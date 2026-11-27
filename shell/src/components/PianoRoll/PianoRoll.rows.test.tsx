@@ -331,4 +331,90 @@ describe('PianoRoll opt-in RollRows', () => {
     });
     expect(onMoveNotes).toHaveBeenCalledWith(['c4'], { start: 0, pitchMidicents: 200 });
   });
+
+  it('supports opt-in snapQuarters for non-uniform polyrhythm dual-guide snapping', () => {
+    const onAddNote = vi.fn();
+    const onMoveNotes = vi.fn();
+    const guides = [0, 1, 4 / 3, 2, 8 / 3, 3, 4];
+    const snapQuarters = (q: number, mode: 'nearest' | 'floor' = 'nearest') => {
+      if (mode === 'floor') {
+        let best = 0;
+        for (const g of guides) {
+          if (g <= q + 1e-9) {
+            best = g;
+          }
+        }
+        return best;
+      }
+      let best = guides[0];
+      let bestDist = Infinity;
+      for (const g of guides) {
+        const dist = Math.abs(g - q);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = g;
+        }
+      }
+      return best;
+    };
+
+    const { unmount } = render(
+      <Harness
+        activeTool="pencil"
+        notes={[]}
+        start={{ pixelsPerQuarter: 120 }}
+        snapQuarters={snapQuarters}
+        onAddNote={onAddNote}
+      />
+    );
+    measure();
+    const roll = screen.getByRole('group', { name: /Piano roll/ });
+    // Click near x = 1.4 quarters -> floors to 4/3 guide
+    fireEvent.pointerDown(roll, {
+      button: 0,
+      clientX: GUTTER_W + 1.4 * 120,
+      clientY: TOP + RULER_H + (127 - 60) * 24 + 12,
+      pointerId: 1,
+    });
+    fireEvent.pointerUp(roll, {
+      button: 0,
+      clientX: GUTTER_W + 1.4 * 120,
+      clientY: TOP + RULER_H + (127 - 60) * 24 + 12,
+      pointerId: 1,
+    });
+    expect(onAddNote).toHaveBeenCalledTimes(1);
+    expect(onAddNote.mock.calls[0][0].start).toBeCloseTo(4 / 3, 6);
+    unmount();
+
+    render(
+      <Harness
+        notes={[{ id: 'n1', start: 0, duration: 0.5, pitchMidicents: 6000, label: 'C4' }]}
+        selectedIds={['n1']}
+        start={{ pixelsPerQuarter: 120 }}
+        snapQuarters={snapQuarters}
+        onMoveNotes={onMoveNotes}
+      />
+    );
+    measure();
+    const roll2 = screen.getByRole('group', { name: /Piano roll/ });
+    const noteEl = screen.getByTitle(/^C4/);
+    // Drag to x = 1.04 quarters -> snaps to nearest guide = 1 (the 4-per-bar guide)
+    fireEvent.pointerDown(noteEl, {
+      button: 0,
+      clientX: GUTTER_W + 12,
+      clientY: TOP + RULER_H + (127 - 60) * 24 + 12,
+      pointerId: 2,
+    });
+    fireEvent.pointerMove(roll2, {
+      clientX: GUTTER_W + 12 + 1.04 * 120,
+      clientY: TOP + RULER_H + (127 - 60) * 24 + 12,
+      pointerId: 2,
+    });
+    fireEvent.pointerUp(roll2, {
+      clientX: GUTTER_W + 12 + 1.04 * 120,
+      clientY: TOP + RULER_H + (127 - 60) * 24 + 12,
+      pointerId: 2,
+    });
+    expect(onMoveNotes).toHaveBeenCalledWith(['n1'], { start: 1, pitchMidicents: 0 });
+  });
 });

@@ -216,6 +216,11 @@ export interface PianoRollProps {
    */
   gridUnit?: number;
   /**
+   * Optional non-uniform snap function in quarter notes (opt-in, e.g. dual-guide polyrhythm
+   * `P:Q` snapping). When omitted, snapping rounds to `gridUnit` / adaptive subdivision.
+   */
+  snapQuarters?: (quarters: number, mode?: 'nearest' | 'floor') => number;
+  /**
    * The length a note entered by a click or double-click gets, in quarter notes; the grid unit when
    * unset. Dragging sideways with the pencil sets a new one and reports it here, so the owner can
    * remember it for the next note.
@@ -356,6 +361,7 @@ type Gesture =
   | {
       kind: 'move' | 'resize' | 'resizeStart' | 'velocity';
       ids: string[];
+      anchorId?: string;
       x: number;
       y: number;
       moved: boolean;
@@ -514,6 +520,7 @@ export function PianoRoll({
   pitchZoomRange,
   fluidNavigation,
   gridUnit,
+  snapQuarters,
   entryLength,
   onEntryLengthChange,
   entryVelocity,
@@ -654,12 +661,17 @@ export function PianoRoll({
     timeStamp >= lastPickAt.current &&
     timeStamp - lastPickAt.current <= DOUBLE_PRESS_MS;
 
-  function snapped(quarters: number) {
-    return Math.round(quarters / snapUnit) * snapUnit;
+  function snapped(quarters: number, mode: 'nearest' | 'floor' = 'nearest') {
+    if (snapQuarters) {
+      return snapQuarters(quarters, mode);
+    }
+    return mode === 'floor'
+      ? Math.floor(quarters / snapUnit + 1e-9) * snapUnit
+      : Math.round(quarters / snapUnit) * snapUnit;
   }
 
   function snapTime(quarters: number, bypass?: boolean) {
-    return bypass ? quarters : snapped(quarters);
+    return bypass ? quarters : snapped(quarters, 'nearest');
   }
 
   function rollPointAt(event: { clientX: number; clientY: number }) {
@@ -776,11 +788,17 @@ export function PianoRoll({
       // Length grows from the press point (the pad origin), not from the remembered length: the
       // travel snaps to the grid and a drag left of the origin gives one grid unit. A click inside
       // the dead zone keeps the remembered length.
+      const rawDuration = dx / view.pixelsPerQuarter;
       const duration = sized
-        ? Math.max(
-            current.bypassSnap ? MIN_NOTE_QUARTERS : snapUnit,
-            snapTime(dx / view.pixelsPerQuarter, current.bypassSnap)
-          )
+        ? snapQuarters && !current.bypassSnap
+          ? Math.max(
+              MIN_NOTE_QUARTERS,
+              snapQuarters(Math.max(0, current.start + rawDuration), 'nearest') - current.start
+            )
+          : Math.max(
+              current.bypassSnap ? MIN_NOTE_QUARTERS : snapUnit,
+              snapTime(rawDuration, current.bypassSnap)
+            )
         : current.length;
       const startRow = customRows
         ? axis.rowAt(
@@ -841,12 +859,31 @@ export function PianoRoll({
             : undefined,
       };
     }
-    const dx = snapTime(
-      (point.x - current.x) / view.pixelsPerQuarter,
-      'bypassSnap' in current ? current.bypassSnap : false
-    );
+    const rawDxQuarters = (point.x - current.x) / view.pixelsPerQuarter;
+    const bypass = 'bypassSnap' in current ? Boolean(current.bypassSnap) : false;
+    let dx = snapTime(rawDxQuarters, bypass);
     const dy = point.y - current.y;
     const ids = new Set(current.ids);
+    if (
+      snapQuarters &&
+      !bypass &&
+      (current.kind === 'move' || current.kind === 'resize' || current.kind === 'resizeStart')
+    ) {
+      const anchor =
+        (current.anchorId
+          ? notes.find((note) => selectionId(note) === current.anchorId)
+          : undefined) ?? notes.find((note) => ids.has(selectionId(note)));
+      if (anchor) {
+        if (current.kind === 'move' || current.kind === 'resizeStart') {
+          const targetStart = Math.max(0, anchor.start + rawDxQuarters);
+          dx = snapQuarters(targetStart, 'nearest') - anchor.start;
+        } else {
+          const anchorEnd = anchor.start + anchor.duration;
+          const targetEnd = Math.max(0, anchorEnd + rawDxQuarters);
+          dx = snapQuarters(targetEnd, 'nearest') - anchorEnd;
+        }
+      }
+    }
     let dStart = current.kind === 'move' || current.kind === 'resizeStart' ? dx : 0;
     let dRows = current.kind === 'move' ? -Math.round(dy / view.pixelsPerSemitone) || 0 : 0;
     let dPitch = current.kind === 'move' ? dRows * 100 : 0;
@@ -1250,7 +1287,11 @@ export function PianoRoll({
     const bypassSnap = fluid && event.shiftKey;
     startGesture(event, {
       kind: 'draw',
-      start: bypassSnap ? Math.max(0, point.x / view.pixelsPerQuarter) : index * snapUnit,
+      start: bypassSnap
+        ? Math.max(0, point.x / view.pixelsPerQuarter)
+        : snapQuarters
+          ? Math.max(0, snapQuarters(point.x / view.pixelsPerQuarter, 'floor'))
+          : index * snapUnit,
       pitchMidicents: row.pitchMidicents,
       x: point.x,
       y: point.y,
@@ -1389,6 +1430,7 @@ export function PianoRoll({
         : copyPress
           ? [...(selectedIds ?? []), id]
           : [id],
+      anchorId: id,
       x: point.x,
       y: point.y,
       moved: false,
