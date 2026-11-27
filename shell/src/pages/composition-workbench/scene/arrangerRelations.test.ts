@@ -30,6 +30,7 @@ const lane = (id: string, subLanes: number, objects: ArrangerLane['objects']): A
   depth: 0,
   mute: false,
   muted: false,
+  color: null,
   subLanes,
   objects,
 });

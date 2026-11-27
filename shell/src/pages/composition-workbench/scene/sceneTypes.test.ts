@@ -40,6 +40,15 @@ describe('the track record type', () => {
     expect(bad(null)).not.toBeNull();
     expect(bad({ mute: true })).toBeNull();
   });
+
+  it('validates optional track colors (theme hue names or null)', () => {
+    const check = (data: unknown) =>
+      validateBlock({ ...createBlankTrack(request), payload: { kind: 'record', data } });
+    expect(check({ mute: false, color: 'cyan' })).toBeNull();
+    expect(check({ mute: false, color: null })).toBeNull();
+    expect(check({ mute: false, color: 'magenta' })).not.toBeNull();
+    expect(check({ mute: false, color: 42 })).not.toBeNull();
+  });
 });
 
 describe('ObjectData.trackRef', () => {

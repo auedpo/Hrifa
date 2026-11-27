@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adaptiveBandQuarters,
+  adaptiveBands,
   adaptiveSubdivision,
   barLabelStep,
+  formatGridLevel,
   gridDensity,
   gridLevel,
   LABEL_DIGIT_PIXELS,
   LABEL_PADDING_PIXELS,
+  MIN_ADAPTIVE_SUBDIVISION,
   MIN_LINE_GAP,
   type GridMeter,
 } from './gridDensity';
@@ -272,5 +276,64 @@ describe('gridDensity', () => {
     expect(gridDensity({ meter, pixelsPerQuarter: 64, from: 10, to: 5, extent: 100 })).toEqual([]);
     const lines = gridDensity({ meter, pixelsPerQuarter: 64, from: 0, to: 1000, extent: 8 });
     expect(Math.max(...lines.map((line) => line.at))).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('deep Bitwig adaptive grid & alternating bands', () => {
+  const meter = { numerator: 4, denominator: 4 };
+
+  it('subdivides automatically down past 1/32768 at deep zoom levels', () => {
+    expect(MIN_ADAPTIVE_SUBDIVISION).toBe(1 / 16384);
+    expect(adaptiveSubdivision(262_144)).toBeCloseTo(1 / 8192, 9);
+    const level = gridLevel(meter, undefined, 262_144);
+    expect(level.kind).toBe('subdivision');
+    expect(level.spacing).toBeCloseTo(1 / 8192, 9);
+    expect(formatGridLevel(level)).toBe('1/32768');
+    expect(formatGridLevel(gridLevel(meter, undefined, 1))).toBe('4 bars');
+  });
+
+  it('shows alternating shade bands only for multi-bar subdivisions (> 1 bar)', () => {
+    expect(adaptiveBandQuarters(meter, 8)).toBe(16); // 4 bars
+    expect(adaptiveBandQuarters(meter, 16)).toBe(8); // 2 bars
+    expect(adaptiveBandQuarters(meter, 48)).toBeNull(); // 100% zoom: <= 1 bar, no bands
+    expect(adaptiveBandQuarters(meter, 96)).toBeNull();
+    expect(adaptiveBandQuarters(meter, 200)).toBeNull();
+
+    expect(
+      adaptiveBands({
+        meter,
+        pixelsPerQuarter: 16,
+        from: 0,
+        to: 32,
+        extent: 32,
+      })
+    ).toEqual([
+      { index: 1, start: 8, width: 8 },
+      { index: 3, start: 24, width: 8 },
+    ]);
+
+    expect(
+      adaptiveBands({
+        meter,
+        pixelsPerQuarter: 48,
+        from: 0,
+        to: 16,
+        extent: 32,
+      })
+    ).toEqual([]);
+  });
+
+  it('emits beat and subdivision ruler labels only when subLabels is enabled', () => {
+    const lines = gridDensity({
+      meter,
+      pixelsPerQuarter: 128,
+      from: 0,
+      to: 4,
+      extent: 16,
+      subLabels: true,
+    });
+    expect(lines.find((line) => line.at === 0)?.label).toBe('1');
+    expect(lines.find((line) => line.at === 1)?.label).toBe('1.2');
+    expect(lines.find((line) => line.at === 0.25)).toMatchObject({ subdivision: true });
   });
 });

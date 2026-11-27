@@ -7,8 +7,25 @@ import {
   objectDataOf,
   sceneDataOf,
   trackDataOf,
+  type TrackColor,
 } from './sceneTypes';
 import { layoutSubLanes } from './subLanes';
+
+/** Curated default track palette following the theme's Bitwig-inspired categorical hues. */
+export const DEFAULT_TRACK_PALETTE: readonly TrackColor[] = [
+  'blue',
+  'green',
+  'orange',
+  'cyan',
+  'violet',
+  'pink',
+  'lime',
+  'yellow',
+  'teal',
+  'red',
+  'indigo',
+  'grape',
+];
 
 /**
  * The Arranger's rows (workbench TK2, W-82), pure. Each Collection but the scene's root is a thin BAND (name,
@@ -46,6 +63,8 @@ export interface ArrangerLane {
   mute: boolean;
   /** Own or an enclosing Collection's mute. */
   muted: boolean;
+  /** Resolved theme color hue (from explicit track color or default palette), or null for neutral. */
+  color: TrackColor | null;
   /** How many sub-lanes the lane needs (at least 1, also when it is empty). */
   subLanes: number;
   /** In start-time order. */
@@ -88,14 +107,21 @@ export function arrangerEntries(
   }
   const entries: ArrangerEntry[] = [];
   const seen = new Set<string>([rootId]);
+  let trackIndex = 0;
 
   const laneOf = (
     track: StoredDataBlock,
     collection: StoredDataBlock,
     depth: number,
-    inherited: boolean
+    inherited: boolean,
+    index: number
   ): ArrangerLane => {
-    const mute = trackDataOf(track)?.mute ?? false;
+    const data = trackDataOf(track);
+    const mute = data?.mute ?? false;
+    const color =
+      data?.color !== undefined
+        ? data.color
+        : DEFAULT_TRACK_PALETTE[index % DEFAULT_TRACK_PALETTE.length];
     const placed: Omit<LaneObject, 'subLane'>[] = [];
     for (const block of onTrack.get(track.id) ?? []) {
       const data = objectDataOf(block);
@@ -123,6 +149,7 @@ export function arrangerEntries(
       depth,
       mute,
       muted: mute || inherited,
+      color,
       subLanes: count,
       objects: placed.map((object) => ({ ...object, subLane: subLaneOf.get(object.id) ?? 0 })),
     };
@@ -143,9 +170,10 @@ export function arrangerEntries(
         seen.add(block.id);
         entries.push({
           kind: 'track',
-          lane: laneOf(block, collection, depth, inherited),
+          lane: laneOf(block, collection, depth, inherited, trackIndex),
           ancestors,
         });
+        trackIndex += 1;
       } else if (collectionDataOf(block)) {
         seen.add(block.id);
         const mute = collectionDataOf(block)?.mute ?? false;

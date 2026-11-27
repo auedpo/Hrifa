@@ -11,20 +11,30 @@ import { isValidMeter, parseMeter } from '../transport';
 /**
  * The Arranger's geometry (workbench O2b), pure: quarter notes to pixels and back, snapping, and what a
  * drag does to an object's time span. All stored time is an exact rational (`musicalTime.ts`); the
- * pixel side is plain numbers and never stored. No zoom in this slice: one fixed scale.
+ * pixel side is plain numbers and never stored.
  */
 
-/** Pixels in one quarter note (fixed; zoom comes later). */
+/** Default pixels in one quarter note (100% zoom). */
 export const PIXELS_PER_QUARTER = 48;
+export const MIN_PIXELS_PER_QUARTER = 0.5;
+export const MAX_PIXELS_PER_QUARTER = 524_288;
+
+/** Clamps a timeline zoom level (pixels per quarter) to valid display bounds. */
+export function clampArrangerZoom(pxPerQuarter: number): number {
+  return typeof pxPerQuarter === 'number' && Number.isFinite(pxPerQuarter)
+    ? Math.min(MAX_PIXELS_PER_QUARTER, Math.max(MIN_PIXELS_PER_QUARTER, pxPerQuarter))
+    : PIXELS_PER_QUARTER;
+}
 
 /** The finest step a drag lands on with snapping off (Bitwig: Shift inverts it), as a rational of a quarter. */
 export const FINE_STEP: Rational = rational(1, 960);
 
-export const quartersToPx = (quarters: Rational): number =>
-  (quarters.numerator / quarters.denominator) * PIXELS_PER_QUARTER;
+export const quartersToPx = (quarters: Rational, pxPerQuarter = PIXELS_PER_QUARTER): number =>
+  (quarters.numerator / quarters.denominator) * pxPerQuarter;
 
 /** The quarter note under a pixel, as a plain number (display and hit tests only, never stored). */
-export const pxToQuarters = (px: number): number => px / PIXELS_PER_QUARTER;
+export const pxToQuarters = (px: number, pxPerQuarter = PIXELS_PER_QUARTER): number =>
+  px / pxPerQuarter;
 
 /** The transport's beat grid: one beat of the meter (the denominator note) in exact quarter notes. */
 export function beatStep(meter: string): Rational {
@@ -42,8 +52,8 @@ export function snapToStep(value: Rational, step: Rational): Rational {
 }
 
 /** A pixel distance as an exact quarter-note amount at the finest step (a tick). */
-export function pxToRational(px: number): Rational {
-  return rational(Math.round(pxToQuarters(px) * 960), 960);
+export function pxToRational(px: number, pxPerQuarter = PIXELS_PER_QUARTER): Rational {
+  return rational(Math.round(pxToQuarters(px, pxPerQuarter) * 960), 960);
 }
 
 /**
@@ -100,9 +110,10 @@ export function dragOutcome(
   deltaPx: number,
   step: Rational | null,
   minimum: Rational,
-  room: DragRoom | null = null
+  room: DragRoom | null = null,
+  pxPerQuarter = PIXELS_PER_QUARTER
 ): DragResult {
-  const delta = pxToRational(deltaPx);
+  const delta = pxToRational(deltaPx, pxPerQuarter);
   const land = (value: Rational) => (step === null ? value : snapToStep(value, step));
   if (kind === 'move') {
     let world = land(addRational(base.worldStart, delta));
@@ -197,7 +208,11 @@ export function dragMove(state: DragState, clientX: number, shift: boolean): Dra
 }
 
 /** What to show while the drag is live: the old span exactly until the threshold is passed. */
-export function dragLive(state: DragState, meter: string): DragResult {
+export function dragLive(
+  state: DragState,
+  meter: string,
+  pxPerQuarter = PIXELS_PER_QUARTER
+): DragResult {
   if (!state.moved) {
     return { start: state.base.relativeStart, duration: state.base.duration };
   }
@@ -207,7 +222,8 @@ export function dragLive(state: DragState, meter: string): DragResult {
     state.deltaPx,
     dragStep(meter, state.shift),
     beatStep(meter),
-    state.room
+    state.room,
+    pxPerQuarter
   );
 }
 
@@ -222,9 +238,10 @@ export function sharedEdgeOutcome(
   rightEnd: Rational,
   deltaPx: number,
   step: Rational | null,
-  minimum: Rational
+  minimum: Rational,
+  pxPerQuarter = PIXELS_PER_QUARTER
 ): Rational {
-  const wanted = addRational(edge, pxToRational(deltaPx));
+  const wanted = addRational(edge, pxToRational(deltaPx, pxPerQuarter));
   const landed = step === null ? wanted : snapToStep(wanted, step);
   const earliest = addRational(leftStart, minimum);
   const latest = subtractRational(rightEnd, minimum);
@@ -246,13 +263,14 @@ export function dragRelease(
   state: DragState,
   clientX: number,
   shift: boolean,
-  meter: string
+  meter: string,
+  pxPerQuarter = PIXELS_PER_QUARTER
 ): DragCommit | null {
   const final = dragMove(state, clientX, shift);
   if (!final.moved) {
     return null;
   }
-  const outcome = dragLive(final, meter);
+  const outcome = dragLive(final, meter, pxPerQuarter);
   const unchanged =
     final.kind === 'move'
       ? compareRational(outcome.start, state.base.relativeStart) === 0

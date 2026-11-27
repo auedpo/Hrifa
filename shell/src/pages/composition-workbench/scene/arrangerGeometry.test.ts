@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { rational, rationalToNumber } from '../musicalTime';
 import {
+  MAX_PIXELS_PER_QUARTER,
+  MIN_PIXELS_PER_QUARTER,
   PIXELS_PER_QUARTER,
   beatStep,
+  clampArrangerZoom,
   DRAG_THRESHOLD_PX,
   dragCancel,
   dragLive,
@@ -240,5 +243,24 @@ describe('the shared edge (L1a)', () => {
     expect(at(100 * PIXELS_PER_QUARTER)).toEqual(q(15));
     // Shift: free, at tick resolution.
     expect(rationalToNumber(at(0.4 * PIXELS_PER_QUARTER, null))).toBeCloseTo(8.4, 6);
+  });
+});
+
+describe('timeline zoom scaling', () => {
+  it('clamps zoom bounds and scales pixels/drag outcomes by pxPerQuarter', () => {
+    expect(clampArrangerZoom(0.1)).toBe(MIN_PIXELS_PER_QUARTER);
+    expect(clampArrangerZoom(1_000_000)).toBe(MAX_PIXELS_PER_QUARTER);
+    expect(clampArrangerZoom(Number.NaN)).toBe(PIXELS_PER_QUARTER);
+    expect(quartersToPx(q(2), 96)).toBe(192);
+    const zoomed = dragOutcome(
+      'move',
+      { worldStart: q(4), relativeStart: q(4), duration: q(4) },
+      96,
+      beat,
+      beat,
+      null,
+      96
+    );
+    expect(zoomed.start).toEqual(q(5));
   });
 });

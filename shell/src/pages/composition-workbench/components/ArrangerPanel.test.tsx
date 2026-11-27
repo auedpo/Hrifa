@@ -517,3 +517,54 @@ describe('two objects of one collection (W-77)', () => {
     expect(document.querySelector('[data-lane="t1"]')).toHaveAttribute('data-sublanes', '2');
   });
 });
+
+describe('track colors & timeline zoom (Arranger polish)', () => {
+  it('opens the track color swatch popover and persists the chosen color', async () => {
+    await renderArranger();
+    const colorBar = screen.getByTestId('track-color-t1');
+    expect(colorBar).toHaveAttribute('data-color', 'blue');
+    await userEvent.click(colorBar);
+    const cyan = await screen.findByRole('button', { name: 'cyan' });
+    await userEvent.click(cyan);
+    await waitFor(() =>
+      expect(screen.getByTestId('track-color-t1')).toHaveAttribute('data-color', 'cyan')
+    );
+    expect(block('Lead')).toHaveAttribute('data-colored', 'true');
+  });
+
+  it('drags vertically on the ruler to zoom the timeline and double-clicks to reset', async () => {
+    await renderArranger();
+    const ruler = screen.getByTestId('arranger-ruler');
+    const initialLeft = leftOf('Lead');
+    fireEvent.pointerDown(ruler, { button: 0, clientX: 200, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(ruler, { clientX: 200, clientY: 180, pointerId: 1 });
+    fireEvent.pointerUp(ruler, { button: 0, clientX: 200, clientY: 180, pointerId: 1 });
+    await waitFor(() => expect(leftOf('Lead')).toBeGreaterThan(initialLeft));
+    expect(screen.getByTestId('arranger-zoom').textContent).not.toBe('100%');
+    fireEvent.doubleClick(ruler);
+    await waitFor(() => expect(leftOf('Lead')).toBe(initialLeft));
+    expect(screen.getByTestId('arranger-zoom').textContent).toBe('100%');
+  });
+
+  it('supports deep Bitwig zoom down to 1/32768 and pans horizontally during 2D ruler drag', async () => {
+    await renderArranger();
+    const ruler = screen.getByTestId('arranger-ruler');
+    const scroller = screen.getByRole('grid', { name: 'Scene timeline' });
+    Object.defineProperty(scroller, 'clientWidth', { value: 600, configurable: true });
+    scroller.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 600, bottom: 400 }) as DOMRect;
+    expect(screen.getByTestId('arranger-grid-unit').textContent).toBe('1/4');
+
+    // Deep vertical drag zoom past 400% down to 1/32768 adaptive grid level.
+    fireEvent.pointerDown(ruler, { button: 0, clientX: 300, clientY: 100, pointerId: 2 });
+    fireEvent.pointerMove(ruler, { clientX: 240, clientY: 1200, pointerId: 2 });
+    fireEvent.pointerUp(ruler, { button: 0, clientX: 240, clientY: 1200, pointerId: 2 });
+    await waitFor(() =>
+      expect(screen.getByTestId('arranger-grid-unit').textContent).toBe('1/32768')
+    );
+    expect(scroller.scrollLeft).toBeGreaterThan(0);
+
+    fireEvent.doubleClick(ruler);
+    await waitFor(() => expect(screen.getByTestId('arranger-zoom').textContent).toBe('100%'));
+  });
+});

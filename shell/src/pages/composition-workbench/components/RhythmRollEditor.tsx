@@ -4,6 +4,8 @@ import type { EditorTool } from '../../../components/EditorPalette';
 import {
   PianoRoll,
   defaultPianoRollView,
+  formatGridLevel,
+  gridLevel,
   type PianoRollNewNote,
   type PianoRollViewState,
 } from '../../../components/PianoRoll';
@@ -26,7 +28,7 @@ import {
   ratioGridSourceFor,
   withRhythmVoiceProvenance,
 } from '../rhythmRollModel';
-import { transportPulse } from '../transport';
+import { parseMeter, transportPulse } from '../transport';
 import { gridSourceFor, NOTE_EDITOR_TIME_ZOOM } from './NotesEditor';
 import classes from './NotesEditor.module.css';
 
@@ -302,6 +304,17 @@ export function RhythmRollEditor({ dataBlock }: DataBlockEditorProps) {
           pitchZoomRange={{ min: 16, max: 64 }}
           rows={rolled.rows}
           gridUnit={gridUnit}
+          gridGuide={
+            activeRatioGrid
+              ? `Ratio ${activeRatioGrid.label}`
+              : formatGridLevel(
+                  gridLevel(
+                    parseMeter(settings.transport.meter),
+                    gridOption.quarters ?? undefined,
+                    view.pixelsPerQuarter
+                  )
+                )
+          }
           snapQuarters={ratioGrid?.snapQuarters}
           notes={rolled.notes}
           duration={rolled.durationQuarters}

@@ -190,7 +190,10 @@ describe('PianoRoll fluidNavigation: ruler X-zoom & gutter Y-zoom drags', () => 
     const back = readView();
     expect(back.pixelsPerQuarter).toBeCloseTo(64, 6);
     expect(back.scrollLeft).toBeCloseTo(200, 4);
-    fireEvent.pointerUp(ruler, { clientX: LEFT + anchorX, clientY: TOP + 12, pointerId: 1 });
+    // Horizontal drag on the ruler pans the timeline while dragging vertically zooms.
+    fireEvent.pointerMove(ruler, { clientX: LEFT + anchorX + 50, clientY: TOP + 12, pointerId: 1 });
+    expect(readView().scrollLeft).toBeCloseTo(150, 4);
+    fireEvent.pointerUp(ruler, { clientX: LEFT + anchorX + 50, clientY: TOP + 12, pointerId: 1 });
     unmount();
 
     // Inverted: drag down zooms out, drag up zooms in.
@@ -495,5 +498,13 @@ describe('PianoRoll W-11 opt-in isolation', () => {
       shiftKey: true,
     });
     expect(onMoveNotes).not.toHaveBeenCalled();
+  });
+
+  it('shows the gridGuide subdivision label in the bottom right in both detached and standard modes', () => {
+    const { rerender } = render(<Harness gridGuide="1/16" />);
+    expect(screen.getByTestId('roll-grid-guide')).toHaveTextContent('1/16');
+
+    rerender(<Harness detachedScroll={false} gridGuide="1/32768" />);
+    expect(screen.getByTestId('roll-grid-guide')).toHaveTextContent('1/32768');
   });
 });

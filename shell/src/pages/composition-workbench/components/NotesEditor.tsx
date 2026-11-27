@@ -13,7 +13,9 @@ import type { EditorAction, EditorTool } from '../../../components/EditorPalette
 import {
   adaptiveSubdivision,
   defaultPianoRollView,
+  formatGridLevel,
   gridDensity,
+  gridLevel,
   PianoRoll,
   VelocityLane,
   VelocityLaneToggle,
@@ -158,7 +160,7 @@ const tools: EditorTool[] = [
  * few bars wide; a notes data-block can be 72000 bars, so this one zooms out to a quarter of a pixel per
  * quarter note (a 1500 px view then shows 1500 bars, the far levels of the grid's bar thinning).
  */
-export const NOTE_EDITOR_TIME_ZOOM = { min: 0.25, max: 192 };
+export const NOTE_EDITOR_TIME_ZOOM = { min: 0.25, max: 524_288 };
 
 /**
  * The grid of a meter and grid unit for the time range the roll asks for (quarter notes): every
@@ -175,6 +177,7 @@ export function gridSourceFor(meter: string, gridUnit?: number): PianoRollGridSo
       from,
       to,
       extent,
+      subLabels: true,
     });
 }
 
@@ -1343,6 +1346,17 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         pitchZoomRange={{ min: 12, max: 96 }}
         rows={activeRows}
         gridUnit={gridUnit}
+        gridGuide={
+          activeRatioGrid
+            ? `Ratio ${activeRatioGrid.label}`
+            : formatGridLevel(
+                gridLevel(
+                  parseMeter(settings.transport.meter),
+                  gridOption.quarters ?? undefined,
+                  view.pixelsPerQuarter
+                )
+              )
+        }
         snapQuarters={ratioGrid?.snapQuarters}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill

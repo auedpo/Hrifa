@@ -7,8 +7,8 @@ export type PianoRollDrawnGridLine = PianoRollGridLine & { subdivision: boolean 
 export const MIN_LINE_GAP = 10;
 /** Least pixels between the subdivision lines the roll chooses itself (no grid unit picked). */
 const AUTO_UNIT_GAP = 28;
-/** The finest subdivisions the roll picks itself, in quarter notes, finest first. */
-const AUTO_UNITS = [0.125, 0.25, 0.5];
+/** Finest automatic subdivision in quarter notes (1/16384 quarter = 1/65536 whole note, past Bitwig's 1/32768). */
+export const MIN_ADAPTIVE_SUBDIVISION = 1 / 16384;
 /** Pixels one digit of a bar number takes (ruler text), and the room kept around each label. */
 export const LABEL_DIGIT_PIXELS = 8;
 export const LABEL_PADDING_PIXELS = 16;
@@ -16,11 +16,20 @@ export const LABEL_PADDING_PIXELS = 16;
 const EPSILON = 1e-9;
 
 /**
- * The subdivision (quarter notes) the roll uses for snapping and for its own lines when the owner
- * sets no grid unit: finer as the zoom grows, a quarter note when even the coarsest would crowd.
+ * The subdivision (quarter notes) the grid uses for snapping and automatic lines when no fixed unit
+ * is active (Bitwig-style binary adaptive grid): starts from `beatQuarters` and halves by powers of
+ * two (`1/2`, `1/4`, ..., down to `MIN_ADAPTIVE_SUBDIVISION`) while spacing keeps at least
+ * `AUTO_UNIT_GAP` pixels.
  */
-export function adaptiveSubdivision(pixelsPerQuarter: number) {
-  return AUTO_UNITS.find((unit) => unit * pixelsPerQuarter >= AUTO_UNIT_GAP) ?? 1;
+export function adaptiveSubdivision(pixelsPerQuarter: number, beatQuarters = 1): number {
+  let unit = beatQuarters;
+  while (
+    unit / 2 >= MIN_ADAPTIVE_SUBDIVISION - EPSILON &&
+    (unit / 2) * pixelsPerQuarter >= AUTO_UNIT_GAP
+  ) {
+    unit /= 2;
+  }
+  return unit;
 }
 
 export interface GridMeter {
@@ -38,6 +47,8 @@ export interface GridDensityInput {
   to: number;
   /** The whole timeline in quarter notes: lines stop there, and bar numbers are sized for it. */
   extent: number;
+  /** When true, beat and subdivision lines at wide spacing carry `bar.beat` / `bar.beat.sub` labels. */
+  subLabels?: boolean;
 }
 
 /** The level a zoom draws lines at, from the finest to the coarsest. */
@@ -75,15 +86,17 @@ export function gridLevel(
   pixelsPerQuarter: number
 ): GridLevel {
   const { beat, bar } = meterLengths(meter);
-  const unit = gridUnit ?? AUTO_UNITS.find((one) => one * pixelsPerQuarter >= AUTO_UNIT_GAP);
-  const minimum = gridUnit === undefined ? AUTO_UNIT_GAP : MIN_LINE_GAP;
-  if (
-    unit !== undefined &&
-    unit > 0 &&
-    unit < beat - EPSILON &&
-    unit * pixelsPerQuarter >= minimum
+  if (gridUnit === undefined) {
+    const auto = adaptiveSubdivision(pixelsPerQuarter, beat);
+    if (auto < beat - EPSILON) {
+      return { kind: 'subdivision', spacing: auto, barStride: 1 };
+    }
+  } else if (
+    gridUnit > 0 &&
+    gridUnit < beat - EPSILON &&
+    gridUnit * pixelsPerQuarter >= MIN_LINE_GAP
   ) {
-    return { kind: 'subdivision', spacing: unit, barStride: 1 };
+    return { kind: 'subdivision', spacing: gridUnit, barStride: 1 };
   }
   if (beat < bar - EPSILON && beat * pixelsPerQuarter >= MIN_LINE_GAP) {
     return { kind: 'beat', spacing: beat, barStride: 1 };
@@ -109,16 +122,91 @@ export function barLabelStep(meter: GridMeter, pixelsPerQuarter: number, extent:
   return powerOfTwoStep(bar * pixelsPerQuarter, width);
 }
 
+/**
+ * Width of one alternating background shade band (in quarter notes) for a timeline view: shows
+ * alternating bands only at multi-bar zoom levels (`> 1 bar`, e.g. `2 bars`, `4 bars`, `8 bars`),
+ * returning `null` at 1-bar or finer zoom so bar/beat/subdivision views stay uncluttered.
+ */
+export function adaptiveBandQuarters(
+  meter: GridMeter,
+  pixelsPerQuarter: number,
+  minBandPx = 96
+): number | null {
+  const { bar } = meterLengths(meter);
+  if (!(pixelsPerQuarter > 0) || bar * pixelsPerQuarter >= minBandPx) {
+    return null;
+  }
+  const stride = powerOfTwoStep(bar * pixelsPerQuarter, minBandPx);
+  return stride > 1 ? bar * stride : null;
+}
+
+export interface AdaptiveBand {
+  /** Zero-based band index (only odd bands are returned for alternating shading). */
+  index: number;
+  /** Start position in quarter notes. */
+  start: number;
+  /** Duration in quarter notes, clamped to `extent`. */
+  width: number;
+}
+
+/** Odd-indexed alternating shade bands visible inside `[from, to]` clamped to `[0, extent]`. */
+export function adaptiveBands(input: {
+  meter: GridMeter;
+  pixelsPerQuarter: number;
+  from: number;
+  to: number;
+  extent: number;
+  minBandPx?: number;
+}): AdaptiveBand[] {
+  const bandQuarters = adaptiveBandQuarters(
+    input.meter,
+    input.pixelsPerQuarter,
+    input.minBandPx ?? 96
+  );
+  const from = Math.max(0, input.from);
+  const to = Math.min(Math.max(0, input.extent), input.to);
+  if (bandQuarters === null || !(bandQuarters > 0) || to <= from) {
+    return [];
+  }
+  let first = Math.max(1, Math.floor(from / bandQuarters));
+  if (first % 2 === 0) {
+    first = Math.max(1, first - 1);
+  }
+  const bands: AdaptiveBand[] = [];
+  for (let index = first; index * bandQuarters < to - EPSILON; index += 2) {
+    const bandStart = index * bandQuarters;
+    const bandEnd = Math.min(input.extent, bandStart + bandQuarters);
+    if (bandEnd > bandStart + EPSILON) {
+      bands.push({ index, start: bandStart, width: bandEnd - bandStart });
+    }
+  }
+  return bands;
+}
+
+/** Human-readable Bitwig grid denomination label for a `GridLevel` (e.g. `4 bars`, `1/16`, `1/32768`). */
+export function formatGridLevel(level: GridLevel): string {
+  if (level.kind === 'bar') {
+    return level.barStride === 1 ? '1 bar' : `${level.barStride} bars`;
+  }
+  const denom = 4 / level.spacing;
+  const rounded = Math.round(denom);
+  if (Math.abs(denom - rounded) < 1e-4 && rounded >= 1) {
+    return `1/${rounded}`;
+  }
+  return `${Number(level.spacing.toPrecision(3))}q`;
+}
+
 function keyOf(at: number) {
-  return Math.round(at * 1_000_000);
+  return Math.round(at * 10_000_000);
 }
 
 /**
  * The grid lines for a window: bounded by the window's pixel width over `MIN_LINE_GAP`, whatever the
- * timeline's length. Bar lines carry the bar number as `label` only on bars 1 + k * labelStep.
+ * timeline's length. Bar lines carry the bar number as `label` only on bars 1 + k * labelStep; when
+ * `subLabels` is true, widely spaced beats and subdivisions also carry musical coordinates.
  */
 export function gridDensity(input: GridDensityInput): PianoRollDrawnGridLine[] {
-  const { meter, pixelsPerQuarter, extent } = input;
+  const { meter, pixelsPerQuarter, extent, subLabels = false } = input;
   const { beat, bar } = meterLengths(meter);
   const from = Math.max(0, input.from);
   const to = Math.min(Math.max(0, extent), input.to);
@@ -145,9 +233,33 @@ export function gridDensity(input: GridDensityInput): PianoRollDrawnGridLine[] {
       });
       return;
     }
-    const beats = at / beat;
-    const isBeat = Math.abs(beats - Math.round(beats)) < EPSILON;
-    lines.set(key, { at, kind: 'beat', subdivision: !isBeat });
+    const barNum = Math.floor(bars + EPSILON) + 1;
+    const inBar = at - (barNum - 1) * bar;
+    const beatsInBar = inBar / beat;
+    const beatIndex = Math.round(beatsInBar);
+    const isBeat = Math.abs(beatsInBar - beatIndex) < EPSILON;
+    if (isBeat) {
+      lines.set(key, {
+        at,
+        kind: 'beat',
+        subdivision: false,
+        ...(subLabels && beat * pixelsPerQuarter >= 64
+          ? { label: `${barNum}.${beatIndex + 1}` }
+          : {}),
+      });
+      return;
+    }
+    const beatNum = Math.floor(beatsInBar + EPSILON) + 1;
+    const inBeat = inBar - (beatNum - 1) * beat;
+    const subIndex = Math.round(inBeat / level.spacing);
+    lines.set(key, {
+      at,
+      kind: 'beat',
+      subdivision: true,
+      ...(subLabels && level.kind === 'subdivision' && level.spacing * pixelsPerQuarter >= 72
+        ? { label: `${barNum}.${beatNum}.${subIndex + 1}` }
+        : {}),
+    });
   }
 
   function multiples(spacing: number) {

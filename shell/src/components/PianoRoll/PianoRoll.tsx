@@ -55,7 +55,7 @@ import classes from './PianoRoll.module.css';
 const KEYBOARD_WIDTH = PIANO_ROLL_KEYBOARD_WIDTH;
 const RULER_HEIGHT = 2 * 16;
 const DEFAULT_MIN_TIME_ZOOM = 16;
-const DEFAULT_MAX_TIME_ZOOM = 192;
+const DEFAULT_MAX_TIME_ZOOM = 524_288;
 const MIN_PITCH_ZOOM = 12;
 const MAX_PITCH_ZOOM = 36;
 
@@ -215,6 +215,11 @@ export interface PianoRollProps {
    * the dotted grid lines. Without it the grid adapts to the zoom.
    */
   gridUnit?: number;
+  /**
+   * Bitwig-style adaptive/selected grid label shown in the bottom-right corner of the roll
+   * (e.g. `1/16`, `1/32768`, `1 bar`, `Ratio 3:4`).
+   */
+  gridGuide?: string;
   /**
    * Optional non-uniform snap function in quarter notes (opt-in, e.g. dual-guide polyrhythm
    * `P:Q` snapping). When omitted, snapping rounds to `gridUnit` / adaptive subdivision.
@@ -416,6 +421,7 @@ type NavDrag =
   | { kind: 'pan'; lastX: number; lastY: number }
   | {
       kind: 'zoomX';
+      startX: number;
       startY: number;
       startZoom: number;
       anchorPx: number;
@@ -520,6 +526,7 @@ export function PianoRoll({
   pitchZoomRange,
   fluidNavigation,
   gridUnit,
+  gridGuide,
   snapQuarters,
   entryLength,
   onEntryLengthChange,
@@ -1464,6 +1471,7 @@ export function PianoRoll({
       : (element?.scrollLeft ?? latest.scrollLeft);
     navDrag.current = {
       kind: 'zoomX',
+      startX: event.clientX,
       startY: event.clientY,
       startZoom: latest.pixelsPerQuarter,
       anchorPx,
@@ -1509,6 +1517,7 @@ export function PianoRoll({
     }
     if (nav.kind === 'zoomX') {
       const dy = event.clientY - nav.startY;
+      const dx = event.clientX - nav.startX;
       const signed = invertZoomDrag ? -dy : dy;
       const pixelsPerQuarter = clamp(
         nav.startZoom * Math.exp(signed * ZOOM_DRAG_SENSITIVITY),
@@ -1518,7 +1527,7 @@ export function PianoRoll({
       changeView({
         pixelsPerQuarter,
         scrollLeft: clampLeft(
-          nav.musicalAnchor * pixelsPerQuarter - nav.anchorPx,
+          nav.musicalAnchor * pixelsPerQuarter - (nav.anchorPx + dx),
           pixelsPerQuarter
         ),
         framed: true,
@@ -2514,10 +2523,11 @@ export function PianoRoll({
                       />
                     ))}
                   {grid
-                    .filter((line) => line.kind === 'bar' && line.label !== undefined)
+                    .filter((line) => line.label !== undefined)
                     .map((line) => (
                       <span
-                        key={`ruler:${line.at}`}
+                        key={`ruler:${line.at}:${line.kind}`}
+                        data-tick-kind={line.kind}
                         style={{ left: atX(line.at * view.pixelsPerQuarter) }}
                       >
                         {line.label}
@@ -2920,7 +2930,7 @@ export function PianoRoll({
               </div>
             </div>
           </div>
-          {detachedScroll && (
+          {detachedScroll ? (
             <>
               <div className={classes.laneSlot} style={{ paddingRight: scrollbarWidth }}>
                 {lane?.({
@@ -2947,8 +2957,27 @@ export function PianoRoll({
                     }
                   />
                 </div>
+                {gridGuide && (
+                  <span
+                    className={classes.barGridGuide}
+                    data-testid="roll-grid-guide"
+                    aria-label="Grid subdivision"
+                  >
+                    {gridGuide}
+                  </span>
+                )}
               </div>
             </>
+          ) : (
+            gridGuide && (
+              <span
+                className={classes.gridGuideOverlay}
+                data-testid="roll-grid-guide"
+                aria-label="Grid subdivision"
+              >
+                {gridGuide}
+              </span>
+            )
           )}
         </div>
         {selectable && (

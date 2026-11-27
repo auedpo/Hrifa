@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { PIXELS_PER_QUARTER, clampArrangerZoom } from './arrangerGeometry';
 
 /**
  * The Outliner's per-viewer session (workbench O2a): which scene is active and which row is selected.
@@ -14,6 +15,8 @@ export interface SceneSession {
   rowHeights: Record<string, number>;
   /** Arranger bands folded shut, by Collection id (TK2): the viewer's, never project data or history. */
   collapsedBands: string[];
+  /** Arranger horizontal timeline zoom in pixels per quarter note (the viewer's, never project data). */
+  arrangerZoom: number;
   /** Properties "Used by" table open (L5): the viewer's, default folded. */
   usersOpen: boolean;
   /** The open Properties tab (U6): the viewer's. A tab that does not apply to the selection is not shown (see `resolvePropertiesTab`). */
@@ -63,6 +66,7 @@ const EMPTY: SceneSession = {
   selectedId: null,
   rowHeights: {},
   collapsedBands: [],
+  arrangerZoom: PIXELS_PER_QUARTER,
   usersOpen: false,
   propertiesTab: 'object',
   lastObjectTab: 'object',
@@ -116,6 +120,7 @@ export function readSceneSession(): SceneSession {
       collapsedBands: Array.isArray(parsed.collapsedBands)
         ? parsed.collapsedBands.filter((id): id is string => typeof id === 'string')
         : [],
+      arrangerZoom: clampArrangerZoom(parsed.arrangerZoom as number),
       usersOpen: parsed.usersOpen === true,
       propertiesTab: tabOr(parsed.propertiesTab, 'object'),
       lastObjectTab: tabOr(parsed.lastObjectTab, 'object'),

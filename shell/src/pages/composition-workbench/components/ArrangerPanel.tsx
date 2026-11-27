@@ -1,15 +1,28 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type WheelEvent,
 } from 'react';
-import { Menu, Text } from '@mantine/core';
+import { Menu, Popover, Text } from '@mantine/core';
+import { gridWindow } from '../../../components/PianoRoll/grid';
+import {
+  adaptiveBands,
+  formatGridLevel,
+  gridDensity,
+  gridLevel,
+} from '../../../components/PianoRoll/gridDensity';
+import { HorizontalScrollbar } from '../../../components/PianoRoll/HorizontalScrollbar';
+import { clampScrollLeft, scrollRange } from '../../../components/PianoRoll/scrollSync';
+import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelineLayout';
 import { Button, MuteButton } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useCompositionSettings } from '../compositionSettings';
@@ -21,6 +34,7 @@ import {
   DRAG_THRESHOLD_PX,
   PIXELS_PER_QUARTER,
   beatStep,
+  clampArrangerZoom,
   dragCancel,
   dragLive,
   dragMove,
@@ -30,7 +44,6 @@ import {
   dragStep,
   playheadQuarters,
   quartersToPx,
-  rulerMarks,
   sceneLengthQuarters,
   sharedEdgeOutcome,
   type DragKind,
@@ -64,6 +77,7 @@ import {
 } from '../scene/sceneOps';
 import { ROW_HEIGHT_MAX_REM, ROW_HEIGHT_MIN_REM, rowHeightRem } from '../scene/sceneSession';
 import {
+  TRACK_COLORS,
   chainPlacement,
   objectChain,
   objectDataOf,
@@ -71,11 +85,13 @@ import {
   type ObjectMapping,
 } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
+import { setTrackColor } from '../scene/trackOps';
 import {
   useSceneEvaluation,
   useScenePlayback,
   useScenePreviewEvaluation,
 } from '../scene/useScenePlayback';
+import { isValidMeter, parseMeter } from '../transport';
 import { useSceneEditor } from './ScenePanels';
 import classes from './ArrangerPanel.module.css';
 
@@ -90,13 +106,17 @@ import classes from './ArrangerPanel.module.css';
  */
 
 /** The name column's width in rem (the CSS uses the same). */
-const NAME_REM = 8;
+const NAME_REM = 9;
 
 /** The gap above and below a block inside its sub-lane, in rem (the same value the CSS had). */
 const BLOCK_GAP_REM = 0.15;
 
-/** The height of a Collection band in rem (the same as the ruler header). */
+/** The height of a Collection band in rem. */
 const BAND_REM = 1.5;
+
+/** Sensitivity for vertical ruler drag-zoom (matching PianoRoll). */
+const ZOOM_DRAG_SENSITIVITY = 0.008;
+const ZOOM_WHEEL_SENSITIVITY = 0.002;
 
 /** One object's placement: world start and duration, plus the objects from itself up its parents. */
 interface PlacedRowObject {
@@ -157,6 +177,10 @@ function ArrangerBody() {
   const [shared, setShared] = useState<SharedDrag | null>(null);
   const [message, setMessage] = useState('');
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [colorTrackId, setColorTrackId] = useState<string | null>(null);
+  const [liveZoom, setLiveZoom] = useState<number | null>(null);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const [logicalScrollLeft, setLogicalScrollLeft] = useState(0);
   // A lane-height drag in progress (local until release, then kept in the viewer's session).
   const [rowDrag, setRowDrag] = useState<{
     id: string;
@@ -165,7 +189,32 @@ function ArrangerBody() {
     rem: number;
     count: number;
   } | null>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const zoomDragRef = useRef<{
+    startX: number;
+    startY: number;
+    startZoom: number;
+    anchorPx: number;
+    musicalAnchor: number;
+  } | null>(null);
   const laneEls = useRef(new Map<string, HTMLElement>());
+  const pxPerQuarter = liveZoom ?? session.arrangerZoom;
+  const previewPxPerQuarter = Math.min(pxPerQuarter, 256);
+
+  useEffect(() => {
+    const element = scrollerRef.current;
+    if (!element) {
+      return undefined;
+    }
+    const measure = () => setViewportWidth(element.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const evaluation = useSceneEvaluation(blocks, scene?.id ?? null);
   const previewEvaluation = useScenePreviewEvaluation(blocks, scene?.id ?? null);
@@ -235,14 +284,14 @@ function ArrangerBody() {
       }
       const notes = toPreviewNotes(events, rationalToNumber(item.world));
       const path = rectsToPath(
-        previewRects(notes, rationalToNumber(item.duration), PIXELS_PER_QUARTER)
+        previewRects(notes, rationalToNumber(item.duration), previewPxPerQuarter)
       );
       if (path !== '') {
         out.set(item.key, path);
       }
     }
     return out;
-  }, [previewEvaluation, placed]);
+  }, [previewEvaluation, placed, previewPxPerQuarter]);
 
   /** Parent display: every parent to child link between blocks, and the ones the selection touches. */
   const links = useMemo(() => {
@@ -300,14 +349,16 @@ function ArrangerBody() {
   }, [links, byId]);
 
   // The live result of the drag in progress (local state only: nothing is written until release).
-  const live = drag ? dragLive(drag, meter) : null;
+  const live = drag ? dragLive(drag, meter, pxPerQuarter) : null;
   const movedAny =
     drag !== null &&
     drag.kind === 'move' &&
     (drag.moved ||
       (moveExtra !== null && Math.abs(moveExtra.y - moveExtra.startY) >= DRAG_THRESHOLD_PX));
   const freeShiftPx =
-    drag && movedAny ? Math.max(drag.deltaPx, -quartersToPx(drag.base.worldStart)) : 0;
+    drag && movedAny
+      ? Math.max(drag.deltaPx, -quartersToPx(drag.base.worldStart, pxPerQuarter))
+      : 0;
   const sharedEdge = shared
     ? sharedEdgeOutcome(
         shared.edge,
@@ -315,7 +366,8 @@ function ArrangerBody() {
         shared.rightEnd,
         shared.moved ? shared.deltaPx : 0,
         dragStep(meter, shared.shift),
-        step
+        step,
+        pxPerQuarter
       )
     : null;
 
@@ -330,9 +382,11 @@ function ArrangerBody() {
         let start = 0;
         for (let index = item.chain.length - 1; index >= 0; index -= 1) {
           const link = item.chain[index];
-          start += quartersToPx(link.data.timeSpan.start) + (link.id === drag.id ? freeShiftPx : 0);
+          start +=
+            quartersToPx(link.data.timeSpan.start, pxPerQuarter) +
+            (link.id === drag.id ? freeShiftPx : 0);
         }
-        const width = quartersToPx(item.chain[0].data.timeSpan.duration);
+        const width = quartersToPx(item.chain[0].data.timeSpan.duration, pxPerQuarter);
         return { left: start, width };
       }
       const chain =
@@ -351,21 +405,27 @@ function ArrangerBody() {
           : item.chain;
       const { start } = chainPlacement(chain);
       const { duration } = chain[0].data.timeSpan;
-      return { left: quartersToPx(start), width: quartersToPx(duration) };
+      return {
+        left: quartersToPx(start, pxPerQuarter),
+        width: quartersToPx(duration, pxPerQuarter),
+      };
     })();
     if (shared && sharedEdge) {
       if (item.key === shared.leftId) {
-        const width = quartersToPx(subtractRational(sharedEdge, item.world));
+        const width = quartersToPx(subtractRational(sharedEdge, item.world), pxPerQuarter);
         return { ...base, width };
       }
       if (item.key === shared.rightId) {
-        const left = quartersToPx(sharedEdge);
-        const width = quartersToPx(subtractRational(shared.rightEnd, sharedEdge));
+        const left = quartersToPx(sharedEdge, pxPerQuarter);
+        const width = quartersToPx(subtractRational(shared.rightEnd, sharedEdge), pxPerQuarter);
         return { left, width };
       }
     }
     return base;
   }
+
+  const remPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const rem = remPx();
 
   let liveEnd = 0;
   for (const item of placed.values()) {
@@ -373,8 +433,58 @@ function ArrangerBody() {
     liveEnd = Math.max(liveEnd, g.left + g.width);
   }
   const lengthQuarters = sceneLengthQuarters(planQuarters, meter);
-  const lanePx = Math.max(lengthQuarters * PIXELS_PER_QUARTER, liveEnd + 4 * quartersToPx(step));
-  const marks = useMemo(() => rulerMarks(meter, lanePx / PIXELS_PER_QUARTER), [meter, lanePx]);
+  const visibleLaneWidth = Math.max(0, viewportWidth - NAME_REM * rem);
+  const lanePx = Math.max(
+    lengthQuarters * pxPerQuarter,
+    liveEnd + 4 * quartersToPx(step, pxPerQuarter),
+    visibleLaneWidth
+  );
+  const clampedScrollLeft = clampScrollLeft(logicalScrollLeft, lanePx, visibleLaneWidth);
+  const layout = timelineLayout(clampedScrollLeft, visibleLaneWidth, lanePx);
+  const laneQuarters = lanePx / pxPerQuarter;
+  const window = useMemo(
+    () => gridWindow(clampedScrollLeft, visibleLaneWidth, pxPerQuarter, laneQuarters),
+    [clampedScrollLeft, visibleLaneWidth, pxPerQuarter, laneQuarters]
+  );
+  const parsedMeter = useMemo(() => parseMeter(isValidMeter(meter) ? meter : '4/4'), [meter]);
+  const gridLines = useMemo(
+    () =>
+      gridDensity({
+        meter: parsedMeter,
+        pixelsPerQuarter: pxPerQuarter,
+        from: window.from,
+        to: window.to,
+        extent: laneQuarters,
+        subLabels: true,
+      }),
+    [parsedMeter, pxPerQuarter, window.from, window.to, laneQuarters]
+  );
+  const barBands = useMemo(
+    () =>
+      adaptiveBands({
+        meter: parsedMeter,
+        pixelsPerQuarter: pxPerQuarter,
+        from: window.from,
+        to: window.to,
+        extent: laneQuarters,
+      }),
+    [parsedMeter, pxPerQuarter, window.from, window.to, laneQuarters]
+  );
+  const gridBadge = useMemo(
+    () => formatGridLevel(gridLevel(parsedMeter, undefined, pxPerQuarter)),
+    [parsedMeter, pxPerQuarter]
+  );
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) {
+      return;
+    }
+    const target = clampedScrollLeft - layout.origin;
+    if (Math.abs(scroller.scrollLeft - target) > 1) {
+      scroller.scrollLeft = target;
+    }
+  }, [clampedScrollLeft, layout.origin]);
 
   function report(result: SceneOpResult) {
     setMessage(result.ok ? '' : result.error);
@@ -478,7 +588,9 @@ function ArrangerBody() {
         final.base,
         final.deltaPx,
         dragStep(meter, event.shiftKey),
-        step
+        step,
+        null,
+        pxPerQuarter
       );
       if (target === from && compareRational(outcome.start, final.base.relativeStart) === 0) {
         return;
@@ -488,7 +600,7 @@ function ArrangerBody() {
       report(editor.commit((list) => applyDrop(list, id, from, target, outcome.start)));
       return;
     }
-    const commit = dragRelease(current, event.clientX, event.shiftKey, meter);
+    const commit = dragRelease(current, event.clientX, event.shiftKey, meter, pxPerQuarter);
     if (commit === null) {
       return;
     }
@@ -567,7 +679,8 @@ function ArrangerBody() {
       current.rightEnd,
       deltaPx,
       dragStep(meter, event.shiftKey),
-      step
+      step,
+      pxPerQuarter
     );
     if (compareRational(landed, current.edge) === 0) {
       return;
@@ -577,7 +690,119 @@ function ArrangerBody() {
     );
   }
 
-  const remPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  function beginRulerZoom(event: PointerEvent<HTMLElement>) {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const scroller = scrollerRef.current;
+    const box = scroller?.getBoundingClientRect();
+    const inset = NAME_REM * rem;
+    const visibleWidth = Math.max(0, (scroller?.clientWidth || viewportWidth) - inset);
+    const anchorPx = Math.min(visibleWidth, Math.max(0, event.clientX - (box?.left ?? 0) - inset));
+    zoomDragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      startZoom: pxPerQuarter,
+      anchorPx,
+      musicalAnchor: (clampedScrollLeft + anchorPx) / pxPerQuarter,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function moveRulerZoom(event: PointerEvent<HTMLElement>) {
+    const active = zoomDragRef.current;
+    if (!active) {
+      return;
+    }
+    const next = clampArrangerZoom(
+      active.startZoom * Math.exp((event.clientY - active.startY) * ZOOM_DRAG_SENSITIVITY)
+    );
+    const nextLanePx = Math.max(
+      lengthQuarters * next,
+      liveEnd + 4 * quartersToPx(step, next),
+      visibleLaneWidth
+    );
+    const targetAnchorPx = active.anchorPx + (event.clientX - active.startX);
+    const nextScroll = clampScrollLeft(
+      active.musicalAnchor * next - targetAnchorPx,
+      nextLanePx,
+      visibleLaneWidth
+    );
+    setLiveZoom(next);
+    setLogicalScrollLeft(nextScroll);
+  }
+
+  function endRulerZoom(event: PointerEvent<HTMLElement>) {
+    const active = zoomDragRef.current;
+    if (!active) {
+      return;
+    }
+    zoomDragRef.current = null;
+    const next = clampArrangerZoom(
+      active.startZoom * Math.exp((event.clientY - active.startY) * ZOOM_DRAG_SENSITIVITY)
+    );
+    const nextLanePx = Math.max(
+      lengthQuarters * next,
+      liveEnd + 4 * quartersToPx(step, next),
+      visibleLaneWidth
+    );
+    const targetAnchorPx = active.anchorPx + (event.clientX - active.startX);
+    const nextScroll = clampScrollLeft(
+      active.musicalAnchor * next - targetAnchorPx,
+      nextLanePx,
+      visibleLaneWidth
+    );
+    setLiveZoom(null);
+    setLogicalScrollLeft(nextScroll);
+    if (next !== session.arrangerZoom) {
+      updateSession({ arrangerZoom: next });
+    }
+  }
+
+  function cancelRulerZoom() {
+    if (!zoomDragRef.current) {
+      return;
+    }
+    zoomDragRef.current = null;
+    setLiveZoom(null);
+  }
+
+  function onScrollerWheel(event: WheelEvent<HTMLDivElement>) {
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      const scroller = scrollerRef.current;
+      const box = scroller?.getBoundingClientRect();
+      const inset = NAME_REM * rem;
+      const visibleWidth = Math.max(0, (scroller?.clientWidth || viewportWidth) - inset);
+      const anchorPx = Math.min(
+        visibleWidth,
+        Math.max(0, event.clientX - (box?.left ?? 0) - inset)
+      );
+      const musicalAnchor = (clampedScrollLeft + anchorPx) / pxPerQuarter;
+      const next = clampArrangerZoom(
+        pxPerQuarter * Math.exp(-event.deltaY * ZOOM_WHEEL_SENSITIVITY)
+      );
+      const nextLanePx = Math.max(
+        lengthQuarters * next,
+        liveEnd + 4 * quartersToPx(step, next),
+        visibleLaneWidth
+      );
+      const nextScroll = clampScrollLeft(
+        musicalAnchor * next - anchorPx,
+        nextLanePx,
+        visibleLaneWidth
+      );
+      setLogicalScrollLeft(nextScroll);
+      updateSession({ arrangerZoom: next });
+      return;
+    }
+    if (layout.windowed && (event.deltaX !== 0 || event.shiftKey)) {
+      const delta = event.deltaX !== 0 ? event.deltaX : event.deltaY;
+      setLogicalScrollLeft(clampScrollLeft(clampedScrollLeft + delta, lanePx, visibleLaneWidth));
+    }
+  }
 
   function beginRow(event: PointerEvent<HTMLElement>, laneId: string, count: number) {
     if (event.button !== 0) {
@@ -655,7 +880,6 @@ function ArrangerBody() {
     return item === undefined ? undefined : geometryOf(item).left;
   };
   // The dashed connectors of the selection, in pixels from the lanes' top left (drawn over the lanes).
-  const rem = remPx();
   const boxes = laneBoxes(
     shownEntries.map((entry) =>
       entry.kind === 'band'
@@ -668,7 +892,8 @@ function ArrangerBody() {
     const parentBox = boxes.get(link.parentLane);
     const childBox = boxes.get(link.childLane);
     const x = startPx(link.childId);
-    if (!parentBox || !childBox || x === undefined) {
+    const span = x === undefined ? null : layerSpan(layout, x, 0);
+    if (!parentBox || !childBox || !span) {
       return [];
     }
     // From the tick at the child's start on the parent's bottom edge to the child's start corner (its top
@@ -680,7 +905,10 @@ function ArrangerBody() {
       {
         key: `${link.parentId}|${link.childId}`,
         // +0.5: a 1 px stroke is centered on its x, so this puts it on the child's first pixel column.
-        d: connectorPath({ x: x + 0.5, y: fromY * rem }, { x: x + 0.5, y: toY * rem }),
+        d: connectorPath(
+          { x: span.left + 0.5, y: fromY * rem },
+          { x: span.left + 0.5, y: toY * rem }
+        ),
       },
     ];
   });
@@ -695,26 +923,31 @@ function ArrangerBody() {
         drag.base,
         drag.deltaPx,
         dragStep(meter, drag.shift),
-        step
+        step,
+        null,
+        pxPerQuarter
       );
       const world = dropLanding(blocks, drag.id, from, moveExtra.over, outcome.start);
       if (world) {
         landing = {
           laneId: moveExtra.over,
-          left: quartersToPx(world),
-          width: quartersToPx(drag.base.duration),
+          left: quartersToPx(world, pxPerQuarter),
+          width: quartersToPx(drag.base.duration, pxPerQuarter),
         };
       }
     }
   }
+  const landingSpan = landing ? layerSpan(layout, landing.left, landing.width) : null;
   const targetLane = movedAny ? (moveExtra?.over ?? null) : null;
   const menuObject = menu ? rows.find((row) => row.id === menu.id) : undefined;
+  const zoomPercent = Math.round((pxPerQuarter / PIXELS_PER_QUARTER) * 100);
 
   return (
     <section className={classes.panel} aria-label="Arranger">
       <div className={classes.bar}>
         <Button
           className={classes.play}
+          size="xs"
           variant="default"
           disabled={!playback.playing && playback.refusal !== null}
           data-info={
@@ -729,376 +962,602 @@ function ArrangerBody() {
         <span className={classes.status} role="status" title={message}>
           {message}
         </span>
+        <button
+          type="button"
+          className={classes.zoomReadout}
+          data-testid="arranger-zoom"
+          aria-label="Reset timeline zoom"
+          data-info="Drag ruler vertically to zoom, horizontally to pan, or Ctrl+wheel. Click to reset to 100%."
+          onClick={() => {
+            setLiveZoom(null);
+            setLogicalScrollLeft(0);
+            updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
+          }}
+        >
+          {zoomPercent}%
+        </button>
       </div>
-      <div
-        className={classes.scroller}
-        role="grid"
-        aria-label="Scene timeline"
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-      >
-        {scene === null ? (
-          <Text className={classes.empty}>Choose a scene in the Outliner.</Text>
-        ) : entries.length === 0 ? (
-          <Text className={classes.empty}>Nothing in this scene yet.</Text>
-        ) : (
-          <div className={classes.content} style={{ width: `calc(${NAME_REM}rem + ${lanePx}px)` }}>
-            <div className={classes.header}>
-              <div className={classes.corner} />
-              <div className={classes.ruler} style={{ width: lanePx }} aria-hidden>
-                {marks.map((mark) => (
-                  <span
-                    key={mark.quarters}
-                    className={`${classes.mark} ${mark.isBar ? classes.markBar : classes.markBeat}`}
-                    style={{ left: mark.quarters * PIXELS_PER_QUARTER }}
-                  >
-                    {mark.isBar && <span className={classes.markLabel}>{mark.bar}</span>}
-                  </span>
-                ))}
+      <div className={classes.viewport}>
+        <div
+          ref={scrollerRef}
+          className={`${classes.scroller} ${layout.windowed ? classes.scrollerWindowed : ''}`}
+          role="grid"
+          aria-label="Scene timeline"
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          onWheel={onScrollerWheel}
+          onScroll={(event) => {
+            if (layout.windowed) {
+              return;
+            }
+            const next = clampScrollLeft(
+              event.currentTarget.scrollLeft + layout.origin,
+              lanePx,
+              visibleLaneWidth
+            );
+            if (Math.abs(next - clampedScrollLeft) > 1) {
+              setLogicalScrollLeft(next);
+            }
+          }}
+        >
+          {scene === null ? (
+            <Text className={classes.empty}>Choose a scene in the Outliner.</Text>
+          ) : entries.length === 0 ? (
+            <Text className={classes.empty}>Nothing in this scene yet.</Text>
+          ) : (
+            <div
+              className={classes.content}
+              style={{ width: `calc(${NAME_REM}rem + ${layout.width}px)` }}
+            >
+              <div className={classes.header}>
+                <div className={classes.corner} />
+                <div
+                  className={classes.ruler}
+                  data-testid="arranger-ruler"
+                  data-info="Drag vertically to zoom, horizontally to pan; double-click to reset"
+                  style={{ width: layout.width }}
+                  onPointerDown={beginRulerZoom}
+                  onPointerMove={moveRulerZoom}
+                  onPointerUp={endRulerZoom}
+                  onPointerCancel={cancelRulerZoom}
+                  onLostPointerCapture={cancelRulerZoom}
+                  onDoubleClick={() => {
+                    setLiveZoom(null);
+                    setLogicalScrollLeft(0);
+                    updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
+                  }}
+                  aria-hidden
+                >
+                  {gridLines.map((line) => {
+                    const span = layerSpan(layout, line.at * pxPerQuarter, 0);
+                    if (!span) {
+                      return null;
+                    }
+                    return (
+                      <span
+                        key={`tick:${line.at}:${line.kind}:${line.subdivision ? 'sub' : 'main'}`}
+                        className={classes.rulerTick}
+                        data-kind={line.kind}
+                        data-subdivision={line.subdivision ? 'true' : undefined}
+                        style={{ left: span.left }}
+                      >
+                        {line.label !== undefined && (
+                          <span className={classes.markLabel}>{line.label}</span>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-            {shownEntries.map((entry) => {
-              if (entry.kind === 'band') {
-                const { band } = entry;
-                const folded = collapsed.has(band.id);
+              <div
+                className={classes.gridLayer}
+                data-testid="arranger-grid"
+                aria-hidden
+                style={{ left: `${NAME_REM}rem`, width: layout.width }}
+              >
+                {barBands.map((band) => {
+                  const span = layerSpan(
+                    layout,
+                    band.start * pxPerQuarter,
+                    band.width * pxPerQuarter
+                  );
+                  if (!span) {
+                    return null;
+                  }
+                  return (
+                    <span
+                      key={`band:${band.index}`}
+                      className={classes.gridBand}
+                      style={{ left: span.left, width: span.width }}
+                    />
+                  );
+                })}
+                {gridLines.map((line) => {
+                  const span = layerSpan(layout, line.at * pxPerQuarter, 0);
+                  if (!span) {
+                    return null;
+                  }
+                  return (
+                    <span
+                      key={`grid:${line.at}:${line.kind}:${line.subdivision ? 'sub' : 'main'}`}
+                      className={classes.gridLine}
+                      data-kind={line.kind}
+                      data-subdivision={line.subdivision ? 'true' : undefined}
+                      style={{ left: span.left }}
+                    />
+                  );
+                })}
+              </div>
+              {shownEntries.map((entry) => {
+                if (entry.kind === 'band') {
+                  const { band } = entry;
+                  const folded = collapsed.has(band.id);
+                  return (
+                    <div
+                      key={band.id}
+                      className={`${classes.row} ${classes.band} ${band.muted ? classes.rowMuted : ''}`}
+                      role="row"
+                      aria-level={band.depth + 1}
+                      aria-selected={band.id === session.selectedId}
+                      aria-expanded={!folded}
+                      data-band={band.id}
+                      style={{ height: `${BAND_REM}rem` }}
+                    >
+                      <div
+                        className={classes.name}
+                        role="rowheader"
+                        style={{ paddingLeft: `${0.35 + band.depth * 0.9}rem` }}
+                        onClick={() => updateSession({ selectedId: band.id })}
+                      >
+                        <button
+                          type="button"
+                          className={classes.nameButton}
+                          aria-label={`${folded ? 'Unfold' : 'Fold'} ${band.name}`}
+                          data-info={folded ? 'Show its tracks' : 'Hide its tracks'}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleFold(band.id);
+                          }}
+                        >
+                          {folded ? '▸' : '▾'}
+                        </button>
+                        <span className={classes.nameText}>{band.name}</span>
+                        <MuteButton
+                          label={`${band.mute ? 'Unmute' : 'Mute'} ${band.name}`}
+                          pressed={band.mute}
+                          info={band.mute ? 'Unmute this collection' : 'Mute this collection'}
+                          disabled={!writable}
+                          onToggle={(next) => toggleMute(band.id, next)}
+                        />
+                      </div>
+                      <div
+                        className={classes.lane}
+                        style={{ width: layout.width }}
+                        role="gridcell"
+                      />
+                    </div>
+                  );
+                }
+                const { lane } = entry;
+                const laneSelected = lane.id === session.selectedId;
+                const subRem =
+                  rowDrag && rowDrag.id === lane.id ? rowDrag.rem : rowHeightRem(session, lane.id);
+                const subTop = (sub: number) => `${sub * subRem + BLOCK_GAP_REM}rem`;
+                const subHeight = `${subRem - 2 * BLOCK_GAP_REM}rem`;
+                const touching = touchingPairs(lane);
+                const rightTouched = new Set(touching.map((pair) => pair.leftId));
+                const leftTouched = new Set(touching.map((pair) => pair.rightId));
                 return (
                   <div
-                    key={band.id}
-                    className={`${classes.row} ${classes.band} ${band.muted ? classes.rowMuted : ''}`}
+                    key={lane.id}
+                    ref={(element) => {
+                      if (element) {
+                        laneEls.current.set(lane.id, element);
+                      } else {
+                        laneEls.current.delete(lane.id);
+                      }
+                    }}
+                    className={`${classes.row} ${lane.muted ? classes.rowMuted : ''}`}
                     role="row"
-                    aria-level={band.depth + 1}
-                    aria-selected={band.id === session.selectedId}
-                    aria-expanded={!folded}
-                    data-band={band.id}
-                    style={{ height: `${BAND_REM}rem` }}
+                    aria-level={lane.depth + 1}
+                    aria-selected={laneSelected}
+                    data-lane={lane.id}
+                    data-sublanes={lane.subLanes}
+                    style={
+                      {
+                        height: `${subRem * lane.subLanes}rem`,
+                        '--track-color': lane.color ? `var(--mark-${lane.color})` : undefined,
+                      } as CSSProperties
+                    }
                   >
                     <div
                       className={classes.name}
                       role="rowheader"
-                      style={{ paddingLeft: `${0.25 + band.depth * 1}rem` }}
-                      onClick={() => updateSession({ selectedId: band.id })}
+                      style={{ paddingLeft: `${0.55 + lane.depth * 0.9}rem` }}
+                      onClick={() => updateSession({ selectedId: lane.id })}
                     >
-                      <button
-                        type="button"
-                        className={classes.nameButton}
-                        aria-label={`${folded ? 'Unfold' : 'Fold'} ${band.name}`}
-                        data-info={folded ? 'Show its tracks' : 'Hide its tracks'}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleFold(band.id);
-                        }}
+                      <Popover
+                        opened={colorTrackId === lane.id}
+                        onChange={(opened) => setColorTrackId(opened ? lane.id : null)}
+                        position="right-start"
+                        withArrow={false}
+                        shadow="sm"
+                        withinPortal
+                        transitionProps={{ duration: 0 }}
                       >
-                        {folded ? '▸' : '▾'}
-                      </button>
-                      <span className={classes.nameText}>{band.name}</span>
+                        <Popover.Target>
+                          <button
+                            type="button"
+                            className={classes.colorBar}
+                            aria-label={`Color for ${lane.name}`}
+                            data-testid={`track-color-${lane.id}`}
+                            data-color={lane.color ?? 'neutral'}
+                            data-info="Click to change track color"
+                            disabled={!writable}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (writable) {
+                                setColorTrackId((current) =>
+                                  current === lane.id ? null : lane.id
+                                );
+                              }
+                            }}
+                          />
+                        </Popover.Target>
+                        <Popover.Dropdown p={6}>
+                          <div
+                            className={classes.colorGrid}
+                            role="group"
+                            aria-label={`Colors for ${lane.name}`}
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {TRACK_COLORS.map((hue) => (
+                              <button
+                                key={hue}
+                                type="button"
+                                className={`${classes.colorSwatch} ${
+                                  lane.color === hue ? classes.colorSwatchActive : ''
+                                }`}
+                                aria-label={hue}
+                                aria-pressed={lane.color === hue}
+                                style={{ '--swatch-color': `var(--mark-${hue})` } as CSSProperties}
+                                onClick={() => {
+                                  report(
+                                    editor.commit((list) => setTrackColor(list, lane.id, hue))
+                                  );
+                                  setColorTrackId(null);
+                                }}
+                              />
+                            ))}
+                            <button
+                              type="button"
+                              className={`${classes.colorSwatch} ${classes.colorNeutral} ${
+                                lane.color === null ? classes.colorSwatchActive : ''
+                              }`}
+                              aria-label="neutral"
+                              aria-pressed={lane.color === null}
+                              title="Neutral"
+                              onClick={() => {
+                                report(editor.commit((list) => setTrackColor(list, lane.id, null)));
+                                setColorTrackId(null);
+                              }}
+                            />
+                          </div>
+                        </Popover.Dropdown>
+                      </Popover>
+                      <span className={classes.nameText}>{lane.name}</span>
                       <MuteButton
-                        label={`${band.mute ? 'Unmute' : 'Mute'} ${band.name}`}
-                        pressed={band.mute}
-                        info={band.mute ? 'Unmute this collection' : 'Mute this collection'}
+                        label={`${lane.mute ? 'Unmute' : 'Mute'} ${lane.name}`}
+                        pressed={lane.mute}
+                        info={lane.mute ? 'Unmute this track' : 'Mute this track'}
                         disabled={!writable}
-                        onToggle={(next) => toggleMute(band.id, next)}
+                        onToggle={(next) => toggleMute(lane.id, next)}
                       />
                     </div>
-                    <div className={classes.lane} style={{ width: lanePx }} role="gridcell" />
-                  </div>
-                );
-              }
-              const { lane } = entry;
-              const laneSelected = lane.id === session.selectedId;
-              const subRem =
-                rowDrag && rowDrag.id === lane.id ? rowDrag.rem : rowHeightRem(session, lane.id);
-              const subTop = (sub: number) => `${sub * subRem + BLOCK_GAP_REM}rem`;
-              const subHeight = `${subRem - 2 * BLOCK_GAP_REM}rem`;
-              const touching = touchingPairs(lane);
-              const rightTouched = new Set(touching.map((pair) => pair.leftId));
-              const leftTouched = new Set(touching.map((pair) => pair.rightId));
-              return (
-                <div
-                  key={lane.id}
-                  ref={(element) => {
-                    if (element) {
-                      laneEls.current.set(lane.id, element);
-                    } else {
-                      laneEls.current.delete(lane.id);
-                    }
-                  }}
-                  className={`${classes.row} ${lane.muted ? classes.rowMuted : ''}`}
-                  role="row"
-                  aria-level={lane.depth + 1}
-                  aria-selected={laneSelected}
-                  data-lane={lane.id}
-                  data-sublanes={lane.subLanes}
-                  style={{ height: `${subRem * lane.subLanes}rem` }}
-                >
-                  <div
-                    className={classes.name}
-                    role="rowheader"
-                    style={{ paddingLeft: `${0.25 + lane.depth * 1}rem` }}
-                    onClick={() => updateSession({ selectedId: lane.id })}
-                  >
-                    <span className={classes.nameText}>{lane.name}</span>
-                    <MuteButton
-                      label={`${lane.mute ? 'Unmute' : 'Mute'} ${lane.name}`}
-                      pressed={lane.mute}
-                      info={lane.mute ? 'Unmute this track' : 'Mute this track'}
-                      disabled={!writable}
-                      onToggle={(next) => toggleMute(lane.id, next)}
-                    />
-                  </div>
-                  <div className={classes.lane} style={{ width: lanePx }} role="gridcell">
-                    {lane.objects.map((object) => {
-                      const item = placed.get(object.id);
-                      if (item === undefined) {
-                        return null;
-                      }
-                      const geometry = geometryOf(item);
-                      const looping = item.mapping === 'loop';
-                      const edgeInfo = looping
-                        ? 'Drag to extend the loop. Hold Shift to turn snapping off.'
-                        : 'Drag to change the length. Hold Shift to turn snapping off.';
-                      const path = previews.get(item.key);
-                      const selected = object.id === session.selectedId;
-                      const dragged =
-                        drag !== null && drag.kind === 'move' && drag.id === object.id;
-                      const lifted = dragged && movedAny;
-                      const followed = parentNameOf.get(object.id);
-                      const share = sharing.get(object.id);
-                      const dataName = dataNameOf.get(object.id);
-                      const shareText =
-                        share === undefined
-                          ? ''
-                          : `Shares ${byId.get(share.dataId)?.name ?? 'its data'} with ${share.others.length} other ${
-                              share.others.length === 1 ? 'object' : 'objects'
-                            }`;
-                      return (
-                        <div
-                          key={item.key}
-                          className={`${classes.block} ${selected ? classes.blockSelected : ''} ${
-                            object.muted ? classes.blockMuted : ''
-                          } ${lifted ? classes.blockLifted : ''} ${
-                            tinted.has(object.id) || sharersOfSelected.has(object.id)
-                              ? classes.blockRelated
-                              : ''
-                          }`}
-                          role="button"
-                          aria-label={`Block ${object.name}`}
-                          aria-pressed={selected}
-                          data-muted={object.muted}
-                          data-info="Drag to move, also to another track. Drag an edge to change the length. Hold Shift to turn snapping off."
-                          style={{
-                            left: geometry.left,
-                            width: geometry.width,
-                            top: subTop(object.subLane),
-                            height: subHeight,
-                            transform:
-                              lifted && moveExtra
-                                ? `translateY(${moveExtra.y - moveExtra.startY}px)`
-                                : undefined,
-                          }}
-                          onPointerDown={(event) => begin(event, object.id, item, 'move')}
-                          onPointerMove={move}
-                          onPointerUp={end}
-                          onPointerCancel={cancel}
-                          onContextMenu={(event) => openMenu(event, object.id)}
-                        >
-                          <div className={classes.titleBar} data-testid="arranger-title-bar">
-                            <span className={classes.titleText}>
-                              {followed !== undefined && (
+                    <div className={classes.lane} style={{ width: layout.width }} role="gridcell">
+                      {lane.objects.map((object) => {
+                        const item = placed.get(object.id);
+                        if (item === undefined) {
+                          return null;
+                        }
+                        const geometry = geometryOf(item);
+                        const blockSpan = layerSpan(layout, geometry.left, geometry.width);
+                        if (!blockSpan) {
+                          return null;
+                        }
+                        const clipOffset = blockSpan.left + layout.origin - geometry.left;
+                        const looping = item.mapping === 'loop';
+                        const edgeInfo = looping
+                          ? 'Drag to extend the loop. Hold Shift to turn snapping off.'
+                          : 'Drag to change the length. Hold Shift to turn snapping off.';
+                        const path = previews.get(item.key);
+                        const selected = object.id === session.selectedId;
+                        const dragged =
+                          drag !== null && drag.kind === 'move' && drag.id === object.id;
+                        const lifted = dragged && movedAny;
+                        const followed = parentNameOf.get(object.id);
+                        const share = sharing.get(object.id);
+                        const dataName = dataNameOf.get(object.id);
+                        const shareText =
+                          share === undefined
+                            ? ''
+                            : `Shares ${byId.get(share.dataId)?.name ?? 'its data'} with ${share.others.length} other ${
+                                share.others.length === 1 ? 'object' : 'objects'
+                              }`;
+                        const clipStartQ = clipOffset / pxPerQuarter;
+                        const clipDurQ = blockSpan.width / pxPerQuarter;
+                        const resizingLeft =
+                          drag !== null &&
+                          drag.id === item.key &&
+                          drag.kind === 'resize-left' &&
+                          live;
+                        const viewX =
+                          clipStartQ * previewPxPerQuarter -
+                          (resizingLeft
+                            ? (rationalToNumber(item.relative) - rationalToNumber(live.start)) *
+                              previewPxPerQuarter
+                            : 0);
+                        return (
+                          <div
+                            key={item.key}
+                            className={`${classes.block} ${selected ? classes.blockSelected : ''} ${
+                              object.muted ? classes.blockMuted : ''
+                            } ${lifted ? classes.blockLifted : ''} ${
+                              tinted.has(object.id) || sharersOfSelected.has(object.id)
+                                ? classes.blockRelated
+                                : ''
+                            }`}
+                            role="button"
+                            aria-label={`Block ${object.name}`}
+                            aria-pressed={selected}
+                            data-colored={lane.color ? 'true' : undefined}
+                            data-muted={object.muted}
+                            data-info="Drag to move, also to another track. Drag an edge to change the length. Hold Shift to turn snapping off."
+                            style={{
+                              left: blockSpan.left,
+                              width: blockSpan.width,
+                              top: subTop(object.subLane),
+                              height: subHeight,
+                              transform:
+                                lifted && moveExtra
+                                  ? `translateY(${moveExtra.y - moveExtra.startY}px)`
+                                  : undefined,
+                            }}
+                            onPointerDown={(event) => begin(event, object.id, item, 'move')}
+                            onPointerMove={move}
+                            onPointerUp={end}
+                            onPointerCancel={cancel}
+                            onContextMenu={(event) => openMenu(event, object.id)}
+                          >
+                            <div className={classes.titleBar} data-testid="arranger-title-bar">
+                              <span className={classes.titleText}>
+                                {followed !== undefined && (
+                                  <span
+                                    className={classes.follows}
+                                    data-testid="arranger-follows"
+                                    data-info={`Follows ${followed}`}
+                                    title={`Follows ${followed}`}
+                                  >
+                                    ↳
+                                  </span>
+                                )}
                                 <span
-                                  className={classes.follows}
-                                  data-testid="arranger-follows"
-                                  data-info={`Follows ${followed}`}
-                                  title={`Follows ${followed}`}
+                                  className={classes.blockName}
+                                  data-testid="arranger-block-name"
                                 >
-                                  ↳
+                                  {object.name}
                                 </span>
-                              )}
-                              <span className={classes.blockName} data-testid="arranger-block-name">
-                                {object.name}
+                                {dataName !== undefined && (
+                                  <span
+                                    className={classes.dataName}
+                                    data-testid="arranger-data-name"
+                                  >
+                                    {dataName}
+                                  </span>
+                                )}
                               </span>
-                              {dataName !== undefined && (
-                                <span className={classes.dataName} data-testid="arranger-data-name">
-                                  {dataName}
+                              {share !== undefined && (
+                                <span
+                                  className={classes.shares}
+                                  data-testid="arranger-shares"
+                                  data-info={shareText}
+                                  title={shareText}
+                                >
+                                  <svg
+                                    width="10"
+                                    height="10"
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.6"
+                                    strokeLinecap="round"
+                                    aria-hidden
+                                  >
+                                    <path d="M6.5 9.5 9.5 6.5M7 4.5 8 3.5a3 3 0 0 1 4.2 4.2L11 8.8M9 11.5 8 12.5a3 3 0 0 1-4.2-4.2L5 7.2" />
+                                  </svg>
+                                  <span>{share.count}</span>
                                 </span>
                               )}
-                            </span>
-                            {share !== undefined && (
-                              <span
-                                className={classes.shares}
-                                data-testid="arranger-shares"
-                                data-info={shareText}
-                                title={shareText}
+                            </div>
+                            {path !== undefined && (
+                              <svg
+                                className={`${classes.preview} ${object.muted ? classes.previewMuted : ''}`}
+                                data-testid="arranger-preview"
+                                aria-hidden
+                                width={blockSpan.width}
+                                height="100%"
+                                viewBox={`${viewX} 0 ${Math.max(1, clipDurQ * previewPxPerQuarter)} ${PREVIEW_HEIGHT}`}
+                                preserveAspectRatio="none"
                               >
-                                <svg
-                                  width="10"
-                                  height="10"
-                                  viewBox="0 0 16 16"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="1.6"
-                                  strokeLinecap="round"
-                                  aria-hidden
-                                >
-                                  <path d="M6.5 9.5 9.5 6.5M7 4.5 8 3.5a3 3 0 0 1 4.2 4.2L11 8.8M9 11.5 8 12.5a3 3 0 0 1-4.2-4.2L5 7.2" />
-                                </svg>
-                                <span>{share.count}</span>
-                              </span>
+                                <path d={path} />
+                              </svg>
+                            )}
+                            {sharersOfSelected.has(object.id) && (
+                              <span
+                                className={classes.sharedMarker}
+                                data-testid="arranger-shared-marker"
+                                aria-hidden
+                              />
+                            )}
+                            {childTicks(links, object.id, startPx, geometry.width)
+                              .filter(
+                                (tick) =>
+                                  tick.x >= clipOffset && tick.x <= clipOffset + blockSpan.width
+                              )
+                              .map((tick) => (
+                                <span
+                                  key={tick.childId}
+                                  className={classes.childTick}
+                                  data-testid="arranger-child-tick"
+                                  data-info={`Child starts here: ${tick.childName}`}
+                                  title={`Child starts here: ${tick.childName}`}
+                                  // The block's 1 px border puts its absolute children 1 px right of the
+                                  // block's outer left edge: pull the tick back so its line sits on the
+                                  // child's first pixel column, where the dashed line also lands.
+                                  style={{ left: tick.x - clipOffset - 1 }}
+                                />
+                              ))}
+                            {!leftTouched.has(object.id) && (
+                              <span
+                                className={`${classes.edge} ${classes.edgeLeft} ${
+                                  looping ? classes.edgeFull : ''
+                                }`}
+                                data-edge="left"
+                                data-info={edgeInfo}
+                                onPointerDown={(event) => {
+                                  event.stopPropagation();
+                                  begin(event, object.id, item, 'resize-left');
+                                }}
+                              />
+                            )}
+                            {!rightTouched.has(object.id) && (
+                              <span
+                                className={`${classes.edge} ${classes.edgeRight} ${
+                                  looping ? classes.edgeFull : ''
+                                }`}
+                                data-edge="right"
+                                data-info={edgeInfo}
+                                onPointerDown={(event) => {
+                                  event.stopPropagation();
+                                  begin(event, object.id, item, 'resize');
+                                }}
+                              />
                             )}
                           </div>
-                          {path !== undefined && (
-                            <svg
-                              className={`${classes.preview} ${object.muted ? classes.previewMuted : ''}`}
-                              data-testid="arranger-preview"
-                              aria-hidden
-                              width={quartersToPx(item.duration)}
-                              height="100%"
-                              style={
-                                drag && drag.id === item.key && drag.kind === 'resize-left' && live
-                                  ? {
-                                      left: quartersToPx(item.relative) - quartersToPx(live.start),
-                                    }
-                                  : undefined
-                              }
-                              viewBox={`0 0 ${quartersToPx(item.duration)} ${PREVIEW_HEIGHT}`}
-                              preserveAspectRatio="none"
-                            >
-                              <path d={path} />
-                            </svg>
-                          )}
-                          {sharersOfSelected.has(object.id) && (
-                            <span
-                              className={classes.sharedMarker}
-                              data-testid="arranger-shared-marker"
-                              aria-hidden
-                            />
-                          )}
-                          {childTicks(links, object.id, startPx, geometry.width).map((tick) => (
-                            <span
-                              key={tick.childId}
-                              className={classes.childTick}
-                              data-testid="arranger-child-tick"
-                              data-info={`Child starts here: ${tick.childName}`}
-                              title={`Child starts here: ${tick.childName}`}
-                              // The block's 1 px border puts its absolute children 1 px right of the
-                              // block's outer left edge: pull the tick back so its line sits on the
-                              // child's first pixel column, where the dashed line also lands.
-                              style={{ left: tick.x - 1 }}
-                            />
-                          ))}
-                          {!leftTouched.has(object.id) && (
-                            <span
-                              className={`${classes.edge} ${classes.edgeLeft} ${
-                                looping ? classes.edgeFull : ''
-                              }`}
-                              data-edge="left"
-                              data-info={edgeInfo}
-                              onPointerDown={(event) => {
-                                event.stopPropagation();
-                                begin(event, object.id, item, 'resize-left');
-                              }}
-                            />
-                          )}
-                          {!rightTouched.has(object.id) && (
-                            <span
-                              className={`${classes.edge} ${classes.edgeRight} ${
-                                looping ? classes.edgeFull : ''
-                              }`}
-                              data-edge="right"
-                              data-info={edgeInfo}
-                              onPointerDown={(event) => {
-                                event.stopPropagation();
-                                begin(event, object.id, item, 'resize');
-                              }}
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                    {touching.map((pair) => {
-                      const left = lane.objects.find((object) => object.id === pair.leftId);
-                      const right = lane.objects.find((object) => object.id === pair.rightId);
-                      const rightItem = placed.get(pair.rightId);
-                      if (!left || !right || !rightItem) {
-                        return null;
-                      }
-                      const at = geometryOf(rightItem).left;
-                      return (
+                        );
+                      })}
+                      {touching.map((pair) => {
+                        const left = lane.objects.find((object) => object.id === pair.leftId);
+                        const right = lane.objects.find((object) => object.id === pair.rightId);
+                        const rightItem = placed.get(pair.rightId);
+                        if (!left || !right || !rightItem) {
+                          return null;
+                        }
+                        const at = geometryOf(rightItem).left;
+                        const edgeSpan = layerSpan(layout, at, 0);
+                        if (!edgeSpan) {
+                          return null;
+                        }
+                        return (
+                          <span
+                            key={`${pair.leftId}|${pair.rightId}`}
+                            className={classes.sharedEdge}
+                            data-shared-edge={`${pair.leftId}|${pair.rightId}`}
+                            data-info="Drag to move the edge between these two blocks. Hold Shift to turn snapping off."
+                            style={{
+                              left: `calc(${edgeSpan.left}px - 0.325rem)`,
+                              top: subTop(left.subLane),
+                              height: subHeight,
+                            }}
+                            onPointerDown={(event) =>
+                              beginShared(
+                                event,
+                                pair.leftId,
+                                pair.rightId,
+                                left.start,
+                                right.end,
+                                left.end
+                              )
+                            }
+                            onPointerMove={moveShared}
+                            onPointerUp={endShared}
+                            onPointerCancel={() => setShared(null)}
+                          />
+                        );
+                      })}
+                      {targetLane === lane.id && drag && targetLane !== laneOf.get(drag.id) && (
                         <span
-                          key={`${pair.leftId}|${pair.rightId}`}
-                          className={classes.sharedEdge}
-                          data-shared-edge={`${pair.leftId}|${pair.rightId}`}
-                          data-info="Drag to move the edge between these two blocks. Hold Shift to turn snapping off."
+                          className={classes.laneTarget}
+                          data-testid="arranger-target-lane"
+                          aria-hidden
+                        />
+                      )}
+                      {landing && landingSpan && landing.laneId === lane.id && (
+                        <span
+                          className={classes.landing}
+                          data-testid="arranger-landing"
+                          aria-hidden
                           style={{
-                            left: `calc(${at}px - 0.325rem)`,
-                            top: subTop(left.subLane),
+                            left: landingSpan.left,
+                            width: landingSpan.width,
+                            top: subTop(0),
                             height: subHeight,
                           }}
-                          onPointerDown={(event) =>
-                            beginShared(
-                              event,
-                              pair.leftId,
-                              pair.rightId,
-                              left.start,
-                              right.end,
-                              left.end
-                            )
-                          }
-                          onPointerMove={moveShared}
-                          onPointerUp={endShared}
-                          onPointerCancel={() => setShared(null)}
                         />
-                      );
-                    })}
-                    {targetLane === lane.id && drag && targetLane !== laneOf.get(drag.id) && (
-                      <span
-                        className={classes.laneTarget}
-                        data-testid="arranger-target-lane"
-                        aria-hidden
-                      />
-                    )}
-                    {landing && landing.laneId === lane.id && (
-                      <span
-                        className={classes.landing}
-                        data-testid="arranger-landing"
-                        aria-hidden
-                        style={{
-                          left: landing.left,
-                          width: landing.width,
-                          top: subTop(0),
-                          height: subHeight,
-                        }}
-                      />
-                    )}
+                      )}
+                    </div>
+                    <span
+                      className={classes.rowGrip}
+                      data-testid="arranger-row-grip"
+                      data-info="Drag to change the height of this track."
+                      onPointerDown={(event) => beginRow(event, lane.id, lane.subLanes)}
+                      onPointerMove={moveRow}
+                      onPointerUp={endRow}
+                      onPointerCancel={() => setRowDrag(null)}
+                      onClick={(event) => event.stopPropagation()}
+                    />
                   </div>
-                  <span
-                    className={classes.rowGrip}
-                    data-testid="arranger-row-grip"
-                    data-info="Drag to change the height of this track."
-                    onPointerDown={(event) => beginRow(event, lane.id, lane.subLanes)}
-                    onPointerMove={moveRow}
-                    onPointerUp={endRow}
-                    onPointerCancel={() => setRowDrag(null)}
-                    onClick={(event) => event.stopPropagation()}
-                  />
-                </div>
-              );
-            })}
-            {connectors.length > 0 && (
-              <svg
-                className={classes.relations}
-                data-testid="arranger-relations"
-                aria-hidden
-                style={{ left: `${NAME_REM}rem`, width: lanePx }}
-              >
-                {connectors.map((connector) => (
-                  <path key={connector.key} d={connector.d} data-connector={connector.key} />
-                ))}
-              </svg>
-            )}
-            <ArrangerPlayhead sceneId={scene.id} tempo={settings.transport.tempo} />
-          </div>
-        )}
+                );
+              })}
+              {connectors.length > 0 && (
+                <svg
+                  className={classes.relations}
+                  data-testid="arranger-relations"
+                  aria-hidden
+                  style={{ left: `${NAME_REM}rem`, width: layout.width }}
+                >
+                  {connectors.map((connector) => (
+                    <path key={connector.key} d={connector.d} data-connector={connector.key} />
+                  ))}
+                </svg>
+              )}
+              <ArrangerPlayhead
+                sceneId={scene.id}
+                tempo={settings.transport.tempo}
+                pxPerQuarter={pxPerQuarter}
+                origin={layout.origin}
+                timelineWidth={layout.width}
+              />
+            </div>
+          )}
+        </div>
+        <span
+          className={classes.gridGuide}
+          data-testid="arranger-grid-unit"
+          aria-label="Grid subdivision"
+        >
+          {gridBadge}
+        </span>
       </div>
+      {layout.windowed && scene !== null && entries.length > 0 && (
+        <div className={classes.hscrollWrap}>
+          <HorizontalScrollbar
+            range={scrollRange(lanePx, visibleLaneWidth)}
+            scrollLeft={clampedScrollLeft}
+            onScrollLeft={setLogicalScrollLeft}
+          />
+        </div>
+      )}
       <Menu
         opened={menu !== null && menuObject !== undefined}
         onClose={() => setMenu(null)}
@@ -1151,7 +1610,19 @@ function ArrangerBody() {
  * session (source id = the scene's block id, started from either Play button). It moves by `transform` from a frame loop that touches only this element,
  * so it costs no layout and re-renders nothing.
  */
-function ArrangerPlayhead({ sceneId, tempo }: { sceneId: string; tempo: number }) {
+function ArrangerPlayhead({
+  sceneId,
+  tempo,
+  pxPerQuarter,
+  origin,
+  timelineWidth,
+}: {
+  sceneId: string;
+  tempo: number;
+  pxPerQuarter: number;
+  origin: number;
+  timelineWidth: number;
+}) {
   const engine = useAudioEngine();
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
   const startedAt = useSyncExternalStore(subscribe, () => engine.clock?.(sceneId)?.startedAtMs);
@@ -1159,8 +1630,14 @@ function ArrangerPlayhead({ sceneId, tempo }: { sceneId: string; tempo: number }
   // The tempo the scheduled audio was started with: read once when playback starts, so a tempo change
   // mid-play cannot move the line away from the audio.
   const tempoRef = useRef(tempo);
+  const pxRef = useRef(pxPerQuarter);
+  const originRef = useRef(origin);
+  const widthRef = useRef(timelineWidth);
   useEffect(() => {
     tempoRef.current = tempo;
+    pxRef.current = pxPerQuarter;
+    originRef.current = origin;
+    widthRef.current = timelineWidth;
   });
   useEffect(() => {
     const element = ref.current;
@@ -1173,8 +1650,13 @@ function ArrangerPlayhead({ sceneId, tempo }: { sceneId: string; tempo: number }
       if (quarters === null) {
         element.style.visibility = 'hidden';
       } else {
-        element.style.visibility = 'visible';
-        element.style.transform = `translateX(${quarters * PIXELS_PER_QUARTER}px)`;
+        const x = quarters * pxRef.current - originRef.current;
+        if (x < 0 || x > widthRef.current) {
+          element.style.visibility = 'hidden';
+        } else {
+          element.style.visibility = 'visible';
+          element.style.transform = `translateX(${x}px)`;
+        }
       }
       frame = requestAnimationFrame(tick);
     });
@@ -1184,6 +1666,8 @@ function ArrangerPlayhead({ sceneId, tempo }: { sceneId: string; tempo: number }
     };
   }, [startedAt]);
   return (
-    <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden />
+    <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden>
+      <span className={classes.playheadCap} />
+    </span>
   );
 }

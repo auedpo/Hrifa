@@ -28,6 +28,7 @@ import {
   moveObjectToTrack,
   moveTrackToCollection,
   reorderMember,
+  setTrackColor,
   setTrackMute,
 } from './trackOps';
 
@@ -363,5 +364,16 @@ describe('rename', () => {
       'Right hand.001'
     );
     expect(renameBlock(scene(), 'rh', '  ').ok).toBe(false);
+  });
+});
+
+describe('setTrackColor', () => {
+  it('sets a theme color or neutral (null), and rejects non-track ids', () => {
+    const colored = ok(setTrackColor(scene(), 'rh', 'cyan')).blocks;
+    expect(trackDataOf(get(colored, 'rh'))?.color).toBe('cyan');
+    const neutral = ok(setTrackColor(colored, 'rh', null)).blocks;
+    expect(trackDataOf(get(neutral, 'rh'))?.color).toBeNull();
+    expect(setTrackColor(scene(), 'theme', 'blue').ok).toBe(false);
+    expect(setTrackColor(scene(), 'missing', 'blue').ok).toBe(false);
   });
 });

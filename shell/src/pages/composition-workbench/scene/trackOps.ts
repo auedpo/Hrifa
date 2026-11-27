@@ -26,6 +26,7 @@ import {
   trackDataOf,
   type CollectionData,
   type ObjectData,
+  type TrackColor,
   type TrackData,
 } from './sceneTypes';
 
@@ -138,6 +139,20 @@ export function setTrackMute(blocks: Blocks, trackId: string, mute: boolean): Sc
   }
   return done(
     update(blocks, trackId, (block) => mapData<TrackData>(block, (data) => ({ ...data, mute })))
+  );
+}
+
+/** Sets or clears a track's theme color (`null` picks neutral). */
+export function setTrackColor(
+  blocks: Blocks,
+  trackId: string,
+  color: TrackColor | null
+): SceneOpResult {
+  if (!trackDataOf(blocks.find((block) => block.id === trackId))) {
+    return fail('Select a track first.');
+  }
+  return done(
+    update(blocks, trackId, (block) => mapData<TrackData>(block, (data) => ({ ...data, color })))
   );
 }
 

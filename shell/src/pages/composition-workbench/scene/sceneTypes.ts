@@ -1,3 +1,4 @@
+import { markerColorNames, type MarkerColorName } from '../../../theme/markers';
 import {
   DATA_BLOCK_SCHEMA_VERSION,
   registerDataBlockType,
@@ -54,13 +55,24 @@ export interface CollectionData {
   mute: boolean;
 }
 
+export type TrackColor = MarkerColorName;
+export const TRACK_COLORS = markerColorNames;
+
+/** True when `value` is a supported theme track color name. */
+export function isTrackColor(value: unknown): value is TrackColor {
+  return typeof value === 'string' && (TRACK_COLORS as readonly string[]).includes(value);
+}
+
 /**
  * A Track (TK1a, W-82): one row of an Arranger inside a Collection. It stores only its name (the block
- * name) and mute; fold is per-viewer session state. A Track belongs to exactly one Collection through
- * that Collection's `memberRefs`; its contents are COMPUTED from `ObjectData.trackRef`, never stored.
+ * name), mute, and optional theme color (`null` for explicit neutral, omitted for default palette);
+ * fold is per-viewer session state. A Track belongs to exactly one Collection through that Collection's
+ * `memberRefs`; its contents are COMPUTED from `ObjectData.trackRef`, never stored.
  */
 export interface TrackData {
   mute: boolean;
+  /** Theme hue name, null for explicit neutral, or undefined for automatic default palette. */
+  color?: TrackColor | null;
 }
 
 export interface ObjectData {
@@ -247,7 +259,13 @@ function validateCollectionData(data: unknown): string | null {
 }
 
 export function validateTrackData(data: unknown): string | null {
-  return isRecordOf(data) && typeof data.mute === 'boolean' ? null : 'A track holds a mute flag.';
+  if (!isRecordOf(data) || typeof data.mute !== 'boolean') {
+    return 'A track holds a mute flag.';
+  }
+  if (data.color !== undefined && data.color !== null && !isTrackColor(data.color)) {
+    return 'A track color must be a theme hue name or neutral.';
+  }
+  return null;
 }
 
 function validateObjectData(data: unknown): string | null {

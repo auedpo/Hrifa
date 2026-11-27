@@ -134,6 +134,11 @@
   padding-left: 0.25rem;
   pointer-events: none;
   position: absolute;
+  white-space: nowrap;
+}
+
+.ruler span[data-tick-kind='beat'] {
+  color: var(--text-subtle);
 }
 
 .playheadCap {
@@ -657,9 +662,20 @@
  * column, and the palette beside it spans all of them. Outside the unified panel the column and the
  * roll row are transparent to layout, so the roll and palette sit side by side as before.
  */
-.column,
+.column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
 .rollRow {
-  display: contents;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
 }
 
 .column[data-panel] {
@@ -709,6 +725,36 @@
 .barCell {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.barGridGuide {
+  align-items: center;
+  border-left: 1px solid var(--grid);
+  color: var(--text-muted);
+  display: flex;
+  flex: 0 0 auto;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  padding: 0 0.45rem;
+  white-space: nowrap;
+}
+
+.gridGuideOverlay {
+  background: color-mix(in srgb, var(--panel-header) 88%, transparent);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  bottom: 0.45rem;
+  color: var(--text-muted);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  padding: 0.1rem 0.35rem;
+  pointer-events: none;
+  position: absolute;
+  right: 0.65rem;
+  z-index: 5;
 }
 
 .keyboard[data-picking] .key {
