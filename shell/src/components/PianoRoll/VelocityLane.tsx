@@ -140,6 +140,8 @@ export interface VelocityLaneProps {
    * move grabbing (copy with Ctrl/Cmd).
    */
   toolCursors?: boolean;
+  /** Width of the left header column, matching `RollRows.gutterWidth` when a custom axis is used. */
+  gutterWidth?: number;
 }
 
 export interface VelocityLaneToggleProps {
@@ -257,6 +259,7 @@ export function VelocityLane({
   viewWidth = 0,
   velocityFill = false,
   toolCursors: withToolCursors = false,
+  gutterWidth = PIANO_ROLL_KEYBOARD_WIDTH,
 }: VelocityLaneProps) {
   const resize = useRef<Resize | null>(null);
   const [liveHeight, setLiveHeight] = useState<number | null>(null);
@@ -959,7 +962,7 @@ export function VelocityLane({
         />
       )}
       <div className={classes.lane} data-collapsed={collapsed || undefined} data-band-press>
-        <div className={classes.header} style={{ width: PIANO_ROLL_KEYBOARD_WIDTH }}>
+        <div className={classes.header} style={{ width: gutterWidth }}>
           <VelocityLaneToggle collapsed={collapsed} onCollapsedChange={onCollapsedChange} />
           {!collapsed && <span className={classes.label}>Velocity</span>}
         </div>

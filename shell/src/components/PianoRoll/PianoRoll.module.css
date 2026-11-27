@@ -761,3 +761,107 @@
 .body[data-nav='zoomY'] .key {
   cursor: ew-resize;
 }
+
+/* Custom RollRows key-strip styling (opt-in: data-row-kind='tuning' | 'rhythm'). */
+.keyboard[data-row-kind] .key {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  box-sizing: border-box;
+  color: var(--text);
+  gap: 0.3rem;
+  justify-content: flex-start;
+  padding-inline: 0.35rem;
+  width: 100%;
+}
+
+.keyboard[data-row-kind] .key[data-tone='root'] {
+  background: color-mix(in srgb, var(--mark-blue) 16%, var(--panel));
+  border-bottom-color: var(--border);
+  font-weight: 600;
+}
+
+.keyboard[data-row-kind] .key[data-tone='subset'] {
+  background: color-mix(in srgb, var(--panel-raised) 82%, var(--panel));
+}
+
+.keyboard[data-row-kind] .key[data-tone='field'] {
+  background: var(--panel-inset);
+  color: var(--text-muted);
+}
+
+.keyboard[data-row-kind] .key[data-tone='voice'] {
+  background: var(--panel-raised);
+}
+
+.keyboard[data-row-kind] .key[data-emphasized] {
+  border-bottom-color: var(--text-muted);
+}
+
+.rowMarker {
+  background: var(--text-muted);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 0.4rem;
+  width: 0.4rem;
+}
+
+.rowMarker[data-marker='root'] {
+  background: var(--mark-blue);
+  border-radius: var(--radius-hairline);
+  height: 0.45rem;
+  transform: rotate(45deg);
+  width: 0.45rem;
+}
+
+.rowMarker[data-marker='prime-3'] {
+  background: var(--mark-green);
+}
+
+.rowMarker[data-marker='prime-5'] {
+  background: var(--mark-orange);
+  border-radius: var(--radius-hairline);
+}
+
+.rowMarker[data-marker='prime-7'] {
+  background: var(--mark-violet);
+  border-radius: var(--radius-hairline);
+  transform: rotate(45deg);
+}
+
+.rowMarker[data-marker='prime-high'] {
+  background: var(--mark-cyan);
+}
+
+.rowMarker[data-marker='edo'] {
+  background: var(--accent);
+}
+
+.rowLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowSublabel {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-xs);
+  margin-left: auto;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.rowBand {
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+.rowBand[data-tone='root'] {
+  background: color-mix(in srgb, var(--mark-blue) 7%, transparent);
+}
+
+.rowBand[data-tone='field'] {
+  background: color-mix(in srgb, var(--panel-inset) 50%, transparent);
+}

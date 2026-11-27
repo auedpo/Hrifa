@@ -1,4 +1,5 @@
 import type { PianoRollNote, PianoRollViewState } from './model';
+import { DEFAULT_12EDO_ROWS, type RollRows } from './rollRows';
 
 export interface PixelRect {
   left: number;
@@ -10,13 +11,14 @@ export interface PixelRect {
 /** Where a note is drawn inside the roll, in pixels. The render and the hit test share this. */
 export function noteRect(
   note: PianoRollNote,
-  view: Pick<PianoRollViewState, 'pixelsPerQuarter' | 'pixelsPerSemitone'>
+  view: Pick<PianoRollViewState, 'pixelsPerQuarter' | 'pixelsPerSemitone'>,
+  rows: RollRows = DEFAULT_12EDO_ROWS
 ): PixelRect {
-  const pitch = note.pitchMidicents / 100;
+  const rowIndex = rows.rowIndexFor(note);
   const height = Math.max(5, view.pixelsPerSemitone * 0.72);
   return {
     left: note.start * view.pixelsPerQuarter,
-    top: (127 - pitch) * view.pixelsPerSemitone + (view.pixelsPerSemitone - height) / 2,
+    top: rowIndex * view.pixelsPerSemitone + (view.pixelsPerSemitone - height) / 2,
     width: Math.max(3, note.duration * view.pixelsPerQuarter),
     height,
   };
@@ -53,9 +55,10 @@ export function selectionId(note: PianoRollNote): string {
 export function notesInRect(
   notes: PianoRollNote[],
   view: Pick<PianoRollViewState, 'pixelsPerQuarter' | 'pixelsPerSemitone'>,
-  rect: PixelRect
+  rect: PixelRect,
+  rows: RollRows = DEFAULT_12EDO_ROWS
 ): string[] {
-  const ids = notes.filter((note) => overlaps(noteRect(note, view), rect)).map(selectionId);
+  const ids = notes.filter((note) => overlaps(noteRect(note, view, rows), rect)).map(selectionId);
   return ids.filter((id, index) => ids.indexOf(id) === index);
 }
 

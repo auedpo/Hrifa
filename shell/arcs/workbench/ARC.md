@@ -27,34 +27,10 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 
 ## Milestones
 
-### C0: Context scan
-- Read `shell/ARCHITECTURE.md`, `DECISIONS.md`, `BACKLOG.md`, active arcs' Status, `arcs/LOCKS.md`, all `PianoRoll` consumers, and `src/lib/harmonic-field/` exports (`relativeRingAt`, `landingPitch`, `monzoLanding`, `mulNotes`, `oddLimit`).
-- Acceptance:
-  - [x] `PROGRESS.md` records the scan result (other arcs, locks, cross-page consumers, relevant decisions/backlog).
-- Human checkpoint after: no
-
-### M1: PianoRoll DAW / Blender fluidity
-- *Pre-build checkpoint (scenarios):* Confirm pan trigger (`Middle-drag`), ruler X-zoom & gutter Y-zoom directions + `invertZoomDrag`, `pitchZoomRange` max (`96`), and live `Shift` snap bypass across `move`, `resize`, `resizeStart`, `timeMove`, and `draw`.
-- **Checkpoint decisions (human, 2026-11-27):** Drop `Space+drag` completely — keep Middle-mouse 2D drag + native wheel/trackpad scrolling only. All other M1 scenarios confirmed.
-- **M1a — Core `PianoRoll` gestures & opt-in props** (`src/components/PianoRoll/`, locked):
-  - Opt-in `fluidNavigation?: boolean | { invertZoomDrag?: boolean }` and `pitchZoomRange?: { min: number; max: number }` (default `{ min: 12, max: 36 }`).
-  - Middle-drag 2D X/Y pan; ruler vertical drag X-zoom and gutter horizontal drag Y-zoom (anchored at click, respecting `invertZoomDrag`); live `Shift` tracking in `toolCursors.ts` bypassing `snapped(...)` mid-drag during `move`, `resize`, `resizeStart`, `timeMove`, and `draw`.
-  - Unit/interaction tests in `src/components/PianoRoll/`; `DECISIONS.md` row.
-- **M1b — `NotesEditor` wiring** (`NotesEditor.tsx`, `noteEditorPreferences.ts`):
-  - Per-viewer `invertZoomDrag` preference (`W-10`); pass `fluidNavigation` and `pitchZoomRange={{ min: 12, max: 96 }}`.
-- Acceptance:
-  - [x] `check:workbench` and `check:stage` pass; omitted-prop 12-EDO `PianoRoll` tests pass unchanged.
-  - [x] `DECISIONS.md` row recorded for opt-in fluidity, `invertZoomDrag`, and `pitchZoomRange`.
-- Human checkpoint after: yes
-
-### M2: Opt-in `RollRows` / `PitchAxis` abstraction
-- Scope (`src/components/PianoRoll/`, locked):
-  - Pure `rollRows.ts` (`RollRows`, `RollRowDescriptor`, `DEFAULT_12EDO_ROWS`). Refactor `selection.ts` and `PianoRoll.tsx` Y/pitch math to delegate to `rows ?? DEFAULT_12EDO_ROWS`, with optional `gutterWidth` (propagated to `PianoRollScrollMetrics`), custom key-strip marker/label rendering, and optional `pitch?: Pitch` / `rowId?: string` pass-through.
-  - Regression tests for omitted `rows` parity + custom non-uniform `RollRows` tests; `DECISIONS.md` row.
-- Acceptance:
-  - [ ] `check:workbench` and `check:stage` pass.
-  - [ ] `DECISIONS.md` row recorded for opt-in `RollRows` / `PitchAxis` (`W-3`, `W-11`).
-- Human checkpoint after: no
+### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
+- C0 context scan: done, commit `0ff41a6`.
+- M1 PianoRoll DAW / Blender fluidity (`W-90`, no `Space+drag`, Bitwig ruler/gutter zoom + `invertZoomDrag`, `pitchZoomRange` `12..96` in `NotesEditor`, live `Shift` snap bypass): done, commits `273d3da` / `86c9617`, human approved 2026-11-27.
+- M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, pending commit hash.
 
 ### M3: School A — Tuning-aware Field / Subset roll (`NotesEditor`)
 - *Pre-build checkpoint:* Scenario table + static HTML mock (`arcs/workbench/MOCK.tuning-roll.html`).

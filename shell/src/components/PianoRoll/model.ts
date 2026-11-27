@@ -1,8 +1,14 @@
+import type { Pitch } from '../../lib/pitch-output/pitch';
+
 export interface PianoRollNote {
   id: string;
   start: number;
   duration: number;
   pitchMidicents: number;
+  /** Optional canonical pitch when driven by a tuning-aware `RollRows` axis (`W-91`). */
+  pitch?: Pitch;
+  /** Optional explicit row id when driven by discrete/named `RollRows` (`W-91`). */
+  rowId?: string;
   label: string;
   velocity?: number;
   /**
@@ -23,12 +29,15 @@ export const DEFAULT_ENTRY_VELOCITY = 0.8;
 
 /**
  * A note drawn in the roll, before its owner gives it an id. Pitch is a whole semitone, in
- * midicents. `velocity` (0 to 1) is set only when the entry gesture chose one.
+ * midicents, or a `Pitch` / `rowId` when entered on a custom `RollRows` axis.
+ * `velocity` (0 to 1) is set only when the entry gesture chose one.
  */
 export interface PianoRollNewNote {
   start: number;
   duration: number;
   pitchMidicents: number;
+  pitch?: Pitch;
+  rowId?: string;
   velocity?: number;
 }
 

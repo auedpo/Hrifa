@@ -4,25 +4,26 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 
 ## Status
 - Arc: PianoRoll Fluidity, Tuning/Rhythm Rows, and Radial Ratio Menu (`arcs/workbench`)
-- Current milestone: M1 (human checkpoint)
-- State: awaiting human (M1 look & feel verification in browser)
+- Current milestone: M3 (pre-build checkpoint: static mock + scenario table)
+- State: awaiting human (confirm `MOCK.tuning-roll.html` and M3 School A scenarios)
 
 ## C0 context scan (2026-11-27)
 - **Other arcs:** `affine-focus`, `interval-placement`, `ratio-rhythm`, `pitch-output` (paused), `stage` & `structure` (done), `harmonic-field-lab` (no active arc). None edit `PianoRoll` or `composition-workbench/`.
-- **Locks (`arcs/LOCKS.md`):** `src/components/PianoRoll/` taken and released in M1.
-- **Cross-page & shared `PianoRoll` consumers:** `NotesEditor.tsx`, `MelodicizationModule.tsx`, `MixerNode.tsx`, `mixerRoll.ts`, `notesEdits.ts`, `noteKeyboard.ts`, `noteTransforms.ts`, `noteEditorPreferences.ts`, and `src/pages/stage/spike/RollModule.tsx`.
+- **Locks (`arcs/LOCKS.md`):** `src/components/PianoRoll/` taken & released in M1 and M2.
+- **Cross-page & shared `PianoRoll` consumers:** `NotesEditor.tsx`, `MelodicizationModule.tsx`, `MixerNode.tsx`, `mixerRoll.ts`, `notesEdits.ts`, `noteKeyboard.ts`, `noteTransforms.ts`, `noteEditorPreferences.ts`, `src/pages/stage/spike/RollModule.tsx`.
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --- | --- | --- | --- |
-| Setup + C0 (2026-11-27) | Archived 2B (`old/ARC.pitch-stream.md`, `old/PROGRESS.pitch-stream.md`); wrote `ARC.md`, `PROGRESS.md`, `DIGEST.md`; completed C0 scan. Commit `0ff41a6`. | `check:stage` green (31 files, 391 tests); `check:workbench` green (144 files, 2,165 tests) | Confirmed: `arcs/workbench/` (`W-`), Bitwig zoom drag + `invertZoomDrag`, School A prefs + `tabs.v1` exception, Rhythm mode on `Notes`, School B unfolded `mulNotes` + `R`+pointerdown + `Ratio` (`8`). |
-| M1 (2026-11-27) | Implemented M1a (`PianoRoll.tsx`, `toolCursors.ts`, `PianoRoll.module.css`, `PianoRoll.fluidity.test.tsx`) & M1b (`NotesEditor.tsx`, `noteEditorPreferences.ts`); logged `W-90`. | `PianoRoll` (15 files, 311 tests), `check:stage` (green), `check:workbench` (144 files, 2,166 tests) all green | Dropped `Space+drag`; ruler X-zoom & middle-drag keep `time` selection; `NotesEditor` sets `pitchZoomRange: 12..96` and `View > Invert zoom drag`. |
+| Setup + C0 (2026-11-27) | Archived 2B; wrote `ARC.md`, `PROGRESS.md`, `DIGEST.md`; completed C0 scan. Commit `0ff41a6`. | `check:stage` (31, 391); `check:workbench` (144, 2,165) | Confirmed: `arcs/workbench/` (`W-`), Bitwig zoom + `invertZoomDrag`, School A prefs + `tabs.v1`, Rhythm mode on `Notes`, School B unfolded `mulNotes`. |
+| M1 (2026-11-27) | Implemented M1a (`PianoRoll`, `toolCursors`) & M1b (`NotesEditor`, prefs); `W-90`. Commits `273d3da`, `86c9617`. | `PianoRoll` (15, 311); `check:stage`; `check:workbench` (144, 2,166) | Dropped `Space+drag`; ruler X-zoom & middle-drag preserve `time` band; `pitchZoomRange: 12..96` + `View > Invert zoom drag`. Human approved. |
+| M2 (2026-11-27) | Added opt-in `RollRows`/`PitchAxis` (`rollRows.ts`), refactored `selection.ts`, `PianoRoll.tsx`, `VelocityLane.tsx`, `model.ts`; `W-91`. | `PianoRoll` (17, 318); `check:stage`; `check:workbench` (144, 2,166) | `DEFAULT_12EDO_ROWS` preserves exact defaults; `createDiscreteRollRows` handles `'tuning'` interpolation & `'rhythm'` voice rows; `gutterWidth` synced. |
 
 ## Shared touches (locks taken)
-- `src/components/PianoRoll/`: taken 2026-11-27, released 2026-11-27 (`273d3da`), `W-90`.
+- `src/components/PianoRoll/`: M1 taken/released 2026-11-27 (`273d3da`), `W-90`; M2 taken/released 2026-11-27 (pending commit), `W-91`.
 
 ## Open questions for human
-- Try M1 navigation in `NotesEditor` (middle-mouse 2D pan, ruler vertical X-zoom, gutter horizontal Y-zoom up to 96 px, `View > Invert zoom drag`, and mid-drag `Shift` snap bypass) before we proceed to M2 (`RollRows`).
+- Review `arcs/workbench/MOCK.tuning-roll.html` and the M3 School A scenario table before M3a build.
 
 ## Next action
-Await human M1 checkpoint confirmation, then lock `src/components/PianoRoll/` and start M2 (`RollRows` / `PitchAxis`).
+Await human confirmation of `MOCK.tuning-roll.html` and the M3 School A scenario table, then build M3a (`tuningRows.ts` and exact-`Pitch` row edit helpers).

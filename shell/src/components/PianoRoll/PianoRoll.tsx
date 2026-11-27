@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Group, Text } from '@mantine/core';
+import type { Pitch } from '../../lib/pitch-output/pitch';
 import { ActionIcon, Button, Switch } from '../../ui';
 import {
   actionEnabled,
@@ -35,6 +36,7 @@ import {
   type PianoRollRange,
   type PianoRollViewState,
 } from './model';
+import { DEFAULT_12EDO_ROWS, midiPitchLabel, type RollRows } from './rollRows';
 import { clampScrollLeft, isWrittenEcho, recordWritten, scrollRange } from './scrollSync';
 import {
   clickSelection,
@@ -67,6 +69,8 @@ export interface PianoRollScrollMetrics {
   scrollbarWidth: number;
   /** The height of the whole unified panel, for a limit expressed as a share of it. */
   panelHeight: number;
+  /** The left key/row gutter width in pixels, so a lane under the roll aligns with custom `RollRows`. */
+  gutterWidth: number;
 }
 
 export interface PianoRollProps {
@@ -125,7 +129,7 @@ export interface PianoRollProps {
   onAddNote?(note: PianoRollNewNote): void;
   onMoveNotes?(
     ids: string[],
-    delta: { start: number; pitchMidicents: number },
+    delta: { start: number; pitchMidicents: number; deltaRows?: number },
     options?: { copy: boolean }
   ): void;
   onResizeNotes?(ids: string[], deltaDuration: number): void;
@@ -302,6 +306,8 @@ export interface PianoRollProps {
    */
   onAnchorClick?(anchor: {
     pitchMidicents: number;
+    pitch?: Pitch;
+    rowId?: string;
     start: number;
     step: number;
     /** True when Ctrl (or Cmd) was held for the click. Opt-in extension of W-15. */
@@ -312,12 +318,27 @@ export interface PianoRollProps {
    * `onAnchorClick`, reported when it changes; `null` when the pointer leaves the roll or the tool
    * changes. Display only: no note, no sound, no selection change.
    */
-  onAnchorHover?(anchor: { pitchMidicents: number; start: number; step: number } | null): void;
+  onAnchorHover?(
+    anchor: {
+      pitchMidicents: number;
+      pitch?: Pitch;
+      rowId?: string;
+      start: number;
+      step: number;
+    } | null
+  ): void;
+  /**
+   * Opt-in vertical axis / row model (`W-3`, `W-91`): defaults to the 128-row 12-EDO piano
+   * mapper when omitted so existing consumers stay unchanged (`W-11`).
+   */
+  rows?: RollRows;
 }
 
-/** One ghost note: pitch in midicents, onset and duration in quarter notes. */
+/** One ghost note: pitch in midicents (or canonical Pitch / rowId), onset and duration in quarter notes. */
 export interface PianoRollGhostNote {
   pitchMidicents: number;
+  pitch?: Pitch;
+  rowId?: string;
   start: number;
   duration: number;
   variant: 'hover' | 'pinned' | 'anchor';
@@ -364,7 +385,7 @@ type Gesture =
     }
   | {
       kind: 'paint';
-      /** Grid step index to the keyboard row (midi) painted there. */
+      /** Grid step index to the row index painted there. */
       cells: Map<number, number>;
       last: number;
       /** The remembered entry velocity, captured at press: every note of the stroke wears it. */
@@ -399,12 +420,10 @@ type NavDrag =
       startX: number;
       startZoom: number;
       anchorPx: number;
-      pitchAtAnchor: number;
+      anchorRow: number;
     };
 
 const ZOOM_DRAG_SENSITIVITY = 0.01;
-
-const MAX_MIDICENTS = 12700;
 
 /** What the roll draws while a gesture runs. */
 interface GesturePreview {
@@ -412,6 +431,7 @@ interface GesturePreview {
   ids: ReadonlySet<string>;
   dStart: number;
   dPitch: number;
+  dRows: number;
   dDuration: number;
   dVelocity: number;
   drawn?: PianoRollNewNote;
@@ -456,11 +476,6 @@ function startEdgeShift(note: PianoRollNote, preview: { kind: string; dStart: nu
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));
-}
-
-function midiPitchLabel(midi: number) {
-  const pitchClasses = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-  return `${pitchClasses[midi % 12]}${Math.floor(midi / 12) - 1}`;
 }
 
 export function PianoRoll({
@@ -517,7 +532,11 @@ export function PianoRoll({
   ghostNotes: ghostOverlay,
   onAnchorClick,
   onAnchorHover,
+  rows,
 }: PianoRollProps) {
+  const axis = rows ?? DEFAULT_12EDO_ROWS;
+  const customRows = rows !== undefined;
+  const gutterWidth = axis.gutterWidth ?? KEYBOARD_WIDTH;
   const infoBar = useInfoBarActive();
   const minTimeZoom = timeZoomRange?.min ?? DEFAULT_MIN_TIME_ZOOM;
   const maxTimeZoom = timeZoomRange?.max ?? DEFAULT_MAX_TIME_ZOOM;
@@ -543,7 +562,7 @@ export function PianoRoll({
     event.preventDefault();
     const at = rollPoint(event);
     const point = { left: at.x, top: at.y, width: 1, height: 1 };
-    const [hit] = notesInRect(notes, view, point);
+    const [hit] = notesInRect(notes, view, point, axis);
     // Right-clicking a note outside the selection selects it first, as editors usually do.
     if (hit !== undefined && !selected.has(hit)) {
       onSelectionChange?.([hit]);
@@ -651,38 +670,50 @@ export function PianoRoll({
     };
   }
 
-  /** The grid step under an x position, and the keyboard row under a y position. */
+  /** The grid step under an x position, and the row under a y position. */
   function cellAt(point: { x: number; y: number }) {
+    const rowIndex = clamp(
+      Math.floor(point.y / view.pixelsPerSemitone),
+      0,
+      Math.max(0, axis.rowCount - 1)
+    );
+    const row = axis.rowAt(rowIndex);
     return {
       index: Math.max(0, Math.floor(point.x / view.pixelsPerQuarter / snapUnit + 1e-9)),
-      midi: clamp(127 - Math.floor(point.y / view.pixelsPerSemitone), 0, 127),
+      rowIndex,
+      row,
+      midi: row.midi ?? rowIndex,
     };
   }
 
   function paintedNotes(current: Extract<Gesture, { kind: 'paint' }>): PianoRollNewNote[] {
     return [...current.cells.entries()]
       .sort(([left], [right]) => left - right)
-      .map(([index, midi]) => ({
-        start: index * snapUnit,
-        duration: snapUnit,
-        pitchMidicents: midi * 100,
-        velocity: current.velocity,
-      }));
+      .map(([index, rowIndex]) => {
+        const row = axis.rowAt(rowIndex);
+        return {
+          start: index * snapUnit,
+          duration: snapUnit,
+          pitchMidicents: row.pitchMidicents,
+          ...(customRows ? { rowId: row.id, ...(row.pitch ? { pitch: row.pitch } : {}) } : {}),
+          velocity: current.velocity,
+        };
+      });
   }
 
-  /** Paints every step between the last one and the pointer, at the pitch under the pointer. */
+  /** Paints every step between the last one and the pointer, at the row under the pointer. */
   function advancePaint(
     current: Extract<Gesture, { kind: 'paint' }>,
     point: { x: number; y: number }
   ) {
-    const { index, midi } = cellAt(point);
+    const { index, rowIndex } = cellAt(point);
     const direction = index >= current.last ? 1 : -1;
     for (let step = current.last; step !== index; step += direction) {
       if (!current.cells.has(step + direction)) {
-        current.cells.set(step + direction, midi);
+        current.cells.set(step + direction, rowIndex);
       }
     }
-    current.cells.set(index, midi);
+    current.cells.set(index, rowIndex);
     current.last = index;
   }
 
@@ -695,7 +726,7 @@ export function PianoRoll({
     for (let step = 1; step <= steps; step += 1) {
       const x = current.x + ((point.x - current.x) * step) / steps;
       const y = current.y + ((point.y - current.y) * step) / steps;
-      notesInRect(notes, view, { left: x, top: y, width: 1, height: 1 }).forEach((id) =>
+      notesInRect(notes, view, { left: x, top: y, width: 1, height: 1 }, axis).forEach((id) =>
         current.ids.add(id)
       );
     }
@@ -720,6 +751,7 @@ export function PianoRoll({
       ids: new Set<string>(),
       dStart: 0,
       dPitch: 0,
+      dRows: 0,
       dDuration: 0,
       dVelocity: 0,
     };
@@ -750,6 +782,15 @@ export function PianoRoll({
             snapTime(dx / view.pixelsPerQuarter, current.bypassSnap)
           )
         : current.length;
+      const startRow = customRows
+        ? axis.rowAt(
+            clamp(
+              Math.round(axis.rowIndexFor({ pitchMidicents: current.pitchMidicents })),
+              0,
+              Math.max(0, axis.rowCount - 1)
+            )
+          )
+        : undefined;
       return {
         ...blank,
         lengthSet: sized,
@@ -759,6 +800,9 @@ export function PianoRoll({
           start: current.start,
           duration,
           pitchMidicents: current.pitchMidicents,
+          ...(startRow
+            ? { rowId: startRow.id, ...(startRow.pitch ? { pitch: startRow.pitch } : {}) }
+            : {}),
           velocity,
         },
       };
@@ -804,16 +848,24 @@ export function PianoRoll({
     const dy = point.y - current.y;
     const ids = new Set(current.ids);
     let dStart = current.kind === 'move' || current.kind === 'resizeStart' ? dx : 0;
-    let dPitch =
-      current.kind === 'move' ? (-Math.round(dy / view.pixelsPerSemitone) || 0) * 100 : 0;
+    let dRows = current.kind === 'move' ? -Math.round(dy / view.pixelsPerSemitone) || 0 : 0;
+    let dPitch = current.kind === 'move' ? dRows * 100 : 0;
     if (current.kind === 'move') {
-      // One delta for the whole group, clamped once (at the start of time and the keyboard's ends),
+      // One delta for the whole group, clamped once (at the start of time and the axis's ends),
       // so a group keeps its shape and the preview is exactly what the owner will commit.
       const moving = notes.filter((note) => ids.has(selectionId(note)));
       if (moving.length) {
-        const pitches = moving.map((note) => note.pitchMidicents);
         dStart = Math.max(dStart, -Math.min(...moving.map((note) => note.start)));
-        dPitch = clamp(dPitch, -Math.min(...pitches), MAX_MIDICENTS - Math.max(...pitches));
+        if (customRows && axis.clampRowDelta && axis.moveNote) {
+          dRows = axis.clampRowDelta(moving, dRows);
+          const first = moving[0];
+          const movedFirst = axis.moveNote(first, dRows);
+          dPitch = movedFirst.pitchMidicents - first.pitchMidicents;
+        } else {
+          const pitches = moving.map((note) => note.pitchMidicents);
+          dPitch = clamp(dPitch, -Math.min(...pitches), 12700 - Math.max(...pitches));
+          dRows = Math.round(dPitch / 100);
+        }
       }
     }
     const dVelocity = current.kind === 'velocity' ? clamp(-dy / VELOCITY_RANGE_PIXELS, -1, 1) : 0;
@@ -822,6 +874,7 @@ export function PianoRoll({
       ids,
       dStart,
       dPitch,
+      dRows,
       dDuration: current.kind === 'resize' ? dx : 0,
       dVelocity,
       copy: current.kind === 'move' && current.copy ? true : undefined,
@@ -983,8 +1036,13 @@ export function PianoRoll({
       return;
     }
     const result = previewFor(current, point);
-    if (current.kind === 'move' && (result.dStart !== 0 || result.dPitch !== 0)) {
-      const delta = { start: result.dStart, pitchMidicents: result.dPitch };
+    if (
+      current.kind === 'move' &&
+      (result.dStart !== 0 || result.dPitch !== 0 || (customRows && result.dRows !== 0))
+    ) {
+      const delta = customRows
+        ? { start: result.dStart, pitchMidicents: result.dPitch, deltaRows: result.dRows }
+        : { start: result.dStart, pitchMidicents: result.dPitch };
       if (current.copy) {
         onMoveNotes?.(current.ids, delta, { copy: true });
       } else {
@@ -1059,8 +1117,23 @@ export function PianoRoll({
       if (!preview.ids.has(selectionId(note))) {
         return note;
       }
-      const pitchMidicents = clamp(note.pitchMidicents + preview.dPitch, 0, 12700);
       const edge = startEdgeShift(note, preview);
+      if (customRows && axis.moveNote) {
+        const moved = preview.dRows !== 0 ? axis.moveNote(note, preview.dRows) : null;
+        const pitchMidicents = moved ? moved.pitchMidicents : note.pitchMidicents;
+        return {
+          ...note,
+          ...(moved?.pitch ? { pitch: moved.pitch } : {}),
+          ...(moved?.rowId ? { rowId: moved.rowId } : {}),
+          ...(moved?.label ? { label: moved.label } : {}),
+          color: pitchColor?.(pitchMidicents) ?? note.color,
+          start: Math.max(0, note.start + (edge ?? preview.dStart)),
+          pitchMidicents,
+          duration: Math.max(MIN_NOTE_QUARTERS, note.duration + preview.dDuration - (edge ?? 0)),
+          velocity: clamp((note.velocity ?? 1) + preview.dVelocity, 0, 1),
+        };
+      }
+      const pitchMidicents = clamp(note.pitchMidicents + preview.dPitch, 0, 12700);
       return {
         ...note,
         color: pitchColor?.(pitchMidicents) ?? note.color,
@@ -1090,7 +1163,7 @@ export function PianoRoll({
       })),
     ];
     return entered.length ? [...changed, ...entered] : changed;
-  }, [notes, preview, ghosting, pitchColor]);
+  }, [notes, preview, ghosting, pitchColor, customRows, axis]);
 
   /** Where the dragged notes would land, drawn as ghosts; a move's label is the pitch under it. */
   const ghostNotes = useMemo(() => {
@@ -1122,9 +1195,21 @@ export function PianoRoll({
     return notes
       .filter((note) => preview.ids.has(selectionId(note)))
       .map((note) => {
-        const pitchMidicents = clamp(note.pitchMidicents + preview.dPitch, 0, MAX_MIDICENTS);
+        const moved =
+          customRows && preview.dRows !== 0 && axis.moveNote
+            ? axis.moveNote(note, preview.dRows)
+            : null;
+        const pitchMidicents = moved
+          ? moved.pitchMidicents
+          : customRows
+            ? note.pitchMidicents
+            : clamp(note.pitchMidicents + preview.dPitch, 0, 12700);
+        const nextPitch = moved?.pitch ?? note.pitch;
+        const nextRowId = moved?.rowId ?? note.rowId;
         return {
           ...note,
+          ...(nextPitch ? { pitch: nextPitch } : {}),
+          ...(nextRowId ? { rowId: nextRowId } : {}),
           id: `ghost:${note.id}`,
           sourceId: selectionId(note),
           start: Math.max(0, note.start + (startEdgeShift(note, preview) ?? preview.dStart)),
@@ -1136,10 +1221,19 @@ export function PianoRoll({
             note.duration + preview.dDuration - (startEdgeShift(note, preview) ?? 0)
           ),
           label:
-            preview.kind === 'move' ? midiPitchLabel(Math.round(pitchMidicents / 100)) : note.label,
+            preview.kind === 'move'
+              ? customRows && axis.ghostLabel
+                ? axis.ghostLabel({
+                    pitchMidicents,
+                    pitch: nextPitch,
+                    rowId: nextRowId,
+                    fallback: moved?.label ?? note.label,
+                  })
+                : midiPitchLabel(Math.round(pitchMidicents / 100))
+              : note.label,
         };
       });
-  }, [notes, preview, ghosting, pitchColor]);
+  }, [notes, preview, ghosting, pitchColor, customRows, axis]);
 
   function startGesture(event: ReactPointerEvent<HTMLDivElement>, current: Gesture) {
     const point = rollPoint(event);
@@ -1152,12 +1246,12 @@ export function PianoRoll({
 
   function beginDraw(event: ReactPointerEvent<HTMLDivElement>) {
     const point = rollPoint(event);
-    const { index, midi } = cellAt(point);
+    const { index, row } = cellAt(point);
     const bypassSnap = fluid && event.shiftKey;
     startGesture(event, {
       kind: 'draw',
       start: bypassSnap ? Math.max(0, point.x / view.pixelsPerQuarter) : index * snapUnit,
-      pitchMidicents: midi * 100,
+      pitchMidicents: row.pitchMidicents,
       x: point.x,
       y: point.y,
       length: entryDefault,
@@ -1167,10 +1261,10 @@ export function PianoRoll({
   }
 
   function beginPaint(event: ReactPointerEvent<HTMLDivElement>) {
-    const { index, midi } = cellAt(rollPoint(event));
+    const { index, rowIndex } = cellAt(rollPoint(event));
     startGesture(event, {
       kind: 'paint',
-      cells: new Map([[index, midi]]),
+      cells: new Map([[index, rowIndex]]),
       last: index,
       velocity: entryVelocityDefault,
     });
@@ -1352,7 +1446,7 @@ export function PianoRoll({
       startX: event.clientX,
       startZoom: latest.pixelsPerSemitone,
       anchorPx,
-      pitchAtAnchor: 127 - (currentTop + anchorPx) / latest.pixelsPerSemitone,
+      anchorRow: (currentTop + anchorPx) / latest.pixelsPerSemitone,
     };
     setNavMode('zoomY');
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1399,11 +1493,11 @@ export function PianoRoll({
       maxPitchZoom
     );
     const longest = viewHeight
-      ? Math.max(0, 128 * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
+      ? Math.max(0, axis.rowCount * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
       : Infinity;
     changeView({
       pixelsPerSemitone,
-      scrollTop: clamp((127 - nav.pitchAtAnchor) * pixelsPerSemitone - nav.anchorPx, 0, longest),
+      scrollTop: clamp(nav.anchorRow * pixelsPerSemitone - nav.anchorPx, 0, longest),
       framed: true,
     });
     return true;
@@ -1418,12 +1512,13 @@ export function PianoRoll({
   }
 
   /** A pick press: reports the row and swallows the press (no gesture, no selection change). */
-  function pickRow(midi: number, timeStamp: number) {
+  function pickRow(rowIndex: number, timeStamp: number) {
     lastEmptyPress.current = null;
     // The dblclick of a quick second click must not draw or delete a note.
     doubleDrewAt.current = timeStamp;
     lastPickAt.current = timeStamp;
-    pickPitch?.onPick(midi);
+    const row = axis.rowAt(rowIndex);
+    pickPitch?.onPick(row.midi ?? rowIndex);
   }
 
   function beginMarquee(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1435,7 +1530,7 @@ export function PianoRoll({
       return;
     }
     if (pickPitch) {
-      pickRow(cellAt(rollPointAt(event)).midi, event.timeStamp);
+      pickRow(cellAt(rollPointAt(event)).rowIndex, event.timeStamp);
       return;
     }
     if (justPicked(event.timeStamp)) {
@@ -1445,11 +1540,12 @@ export function PianoRoll({
     }
     lastPickAt.current = null;
     if (activeTool === 'chords' && onAnchorClick) {
-      const { index, midi } = cellAt(rollPoint(event));
+      const { index, row } = cellAt(rollPoint(event));
       lastEmptyPress.current = null;
       doubleDrewAt.current = null;
       onAnchorClick({
-        pitchMidicents: midi * 100,
+        pitchMidicents: row.pitchMidicents,
+        ...(customRows ? { rowId: row.id, ...(row.pitch ? { pitch: row.pitch } : {}) } : {}),
         start: index * snapUnit,
         step: snapUnit,
         ctrlKey: event.ctrlKey || event.metaKey,
@@ -1523,18 +1619,24 @@ export function PianoRoll({
     }
     const point = rollPoint(event);
     // Overlapping notes: a selected one is drawn on top (z-index), otherwise the one drawn last is.
-    const hits = notesInRect(notes, view, { left: point.x, top: point.y, width: 1, height: 1 });
+    const hits = notesInRect(
+      notes,
+      view,
+      { left: point.x, top: point.y, width: 1, height: 1 },
+      axis
+    );
     const hit = hits.filter((id) => selected.has(id)).pop() ?? hits.pop();
     if (hit !== undefined) {
       onDeleteNotes?.([hit]);
       return;
     }
     if (onAddNote) {
-      const { index, midi } = cellAt(point);
+      const { index, row } = cellAt(point);
       onAddNote({
         start: index * snapUnit,
         duration: entryDefault,
-        pitchMidicents: midi * 100,
+        pitchMidicents: row.pitchMidicents,
+        ...(customRows ? { rowId: row.id, ...(row.pitch ? { pitch: row.pitch } : {}) } : {}),
         velocity: entryVelocityDefault,
       });
     }
@@ -1554,7 +1656,7 @@ export function PianoRoll({
     setMarquee(rect);
     // Show what the marquee would select while it is dragged, not only after release.
     setMarqueeIds(
-      marqueeSelection(selectedIds ?? [], notesInRect(notes, view, rect), start.additive)
+      marqueeSelection(selectedIds ?? [], notesInRect(notes, view, rect, axis), start.additive)
     );
   }
 
@@ -1575,7 +1677,7 @@ export function PianoRoll({
     }
     const point = rollPoint(event);
     const box = rectFromCorners(start.x, start.y, point.x, point.y);
-    const hit = notesInRect(notes, view, box);
+    const hit = notesInRect(notes, view, box, axis);
     onSelectionChange(marqueeSelection(selectedIds ?? [], hit, start.additive));
     const boxRange = {
       start: Math.max(0, Math.floor(box.left / view.pixelsPerQuarter / snapUnit) * snapUnit),
@@ -1598,7 +1700,7 @@ export function PianoRoll({
   const [viewport, setViewport] = useState({ width: 0, height });
   const [panelHeight, setPanelHeight] = useState(0);
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
-  const inset = detachedScroll ? 0 : KEYBOARD_WIDTH;
+  const inset = detachedScroll ? 0 : gutterWidth;
   const safeDuration = Math.max(1, duration);
   /** The timeline's width at a zoom: in fill mode it runs at least to the right edge of the view. */
   function timelineWidthAt(pixelsPerQuarter: number) {
@@ -1660,7 +1762,7 @@ export function PianoRoll({
   // fire faster than React renders (scroll, wheel, pinch bursts) never compute from a stale view.
   const viewRef = useRef(view);
   viewRef.current = view;
-  const pitchHeight = 128 * view.pixelsPerSemitone;
+  const pitchHeight = axis.rowCount * view.pixelsPerSemitone;
   const playheadX = playhead === undefined ? undefined : playhead * view.pixelsPerQuarter;
   const playheadSpan = playheadX !== undefined ? spanOf(playheadX) : null;
   // A source is asked only for the time on screen (plus a margin) and decides its own density; an
@@ -1833,8 +1935,8 @@ export function PianoRoll({
       );
     }
     const rows = rects.flatMap((note) => [
-      127 - note.pitchMidicents / 100,
-      127 - (note.pitchEndMidicents ?? note.pitchMidicents) / 100,
+      axis.rowIndexFor({ pitchMidicents: note.pitchMidicents }),
+      axis.rowIndexFor({ pitchMidicents: note.pitchEndMidicents ?? note.pitchMidicents }),
     ]);
     const top = Math.min(...rows) * view.pixelsPerSemitone;
     const bottom = (Math.max(...rows) + 1) * view.pixelsPerSemitone;
@@ -1857,10 +1959,10 @@ export function PianoRoll({
     if (!notes.length || !viewport.width || !viewport.height) {
       return;
     }
-    const pitches = notes.map((note) => note.pitchMidicents / 100);
-    const lowest = Math.min(...pitches);
-    const highest = Math.max(...pitches);
-    const pitchSpan = Math.max(5, highest - lowest + 3);
+    const rowIndices = notes.map((note) => axis.rowIndexFor(note));
+    const minRow = Math.min(...rowIndices);
+    const maxRow = Math.max(...rowIndices);
+    const pitchSpan = Math.max(5, maxRow - minRow + 3);
     const pixelsPerSemitone = clamp(
       (viewport.height - RULER_HEIGHT - 16) / pitchSpan,
       minPitchZoom,
@@ -1872,9 +1974,9 @@ export function PianoRoll({
       maxTimeZoom
     );
     const scrollTop = clamp(
-      (127 - highest - 1.5) * pixelsPerSemitone,
+      (minRow - 1.5) * pixelsPerSemitone,
       0,
-      128 * pixelsPerSemitone - viewport.height + RULER_HEIGHT
+      Math.max(0, axis.rowCount * pixelsPerSemitone - viewport.height + RULER_HEIGHT)
     );
     changeView({ pixelsPerQuarter, pixelsPerSemitone, scrollLeft: 0, scrollTop, framed: true });
   }
@@ -1950,14 +2052,14 @@ export function PianoRoll({
     const visibleHeight = Math.max(0, viewHeight - RULER_HEIGHT);
     const at = clamp(anchor ?? visibleHeight / 2, 0, visibleHeight);
     const latest = viewRef.current;
-    const pitchAtAnchor = 127 - (latest.scrollTop + at) / latest.pixelsPerSemitone;
+    const anchorRow = (latest.scrollTop + at) / latest.pixelsPerSemitone;
     const pixelsPerSemitone = clamp(latest.pixelsPerSemitone * factor, minPitchZoom, maxPitchZoom);
     const longest = viewHeight
-      ? Math.max(0, 128 * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
+      ? Math.max(0, axis.rowCount * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
       : Infinity;
     changeView({
       pixelsPerSemitone,
-      scrollTop: clamp((127 - pitchAtAnchor) * pixelsPerSemitone - at, 0, longest),
+      scrollTop: clamp(anchorRow * pixelsPerSemitone - at, 0, longest),
       framed: true,
     });
   }
@@ -2081,6 +2183,7 @@ export function PianoRoll({
     <div
       className={classes.keyboard}
       data-picking={pickPitch ? '' : undefined}
+      data-row-kind={axis.kind === 'piano-12edo' ? undefined : axis.kind}
       data-fluid={fluid && !detachedScroll ? '' : undefined}
       onPointerDown={
         fluid && !detachedScroll
@@ -2099,36 +2202,48 @@ export function PianoRoll({
       onLostPointerCapture={fluid && !detachedScroll ? () => cancelNavDrag() : undefined}
       aria-hidden="true"
     >
-      {Array.from({ length: 128 }, (_, index) => 127 - index).map((midi) => {
-        const pitchClass = midi % 12;
-        const black = [1, 3, 6, 8, 10].includes(pitchClass);
+      {Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)).map((row) => {
+        const isDefault = axis.kind === 'piano-12edo';
         return (
           <div
-            key={`key:${midi}`}
+            key={row.id}
             className={classes.key}
-            data-midi={midi}
-            data-black={black || undefined}
-            data-c={pitchClass === 0 || undefined}
-            data-pick-hover={(pickPitch && pickHover === midi) || undefined}
+            data-midi={row.midi}
+            data-row-id={isDefault ? undefined : row.id}
+            data-black={isDefault && row.tone === 'black' ? true : undefined}
+            data-tone={isDefault ? undefined : row.tone}
+            data-c={isDefault && row.emphasized ? true : undefined}
+            data-emphasized={!isDefault && row.emphasized ? true : undefined}
+            data-pick-hover={(pickPitch && pickHover === row.index) || undefined}
             onPointerDown={
               pickPitch
                 ? (event) => {
                     if (event.button === 0) {
                       event.preventDefault();
                       event.stopPropagation();
-                      pickRow(midi, event.timeStamp);
+                      pickRow(row.index, event.timeStamp);
                     }
                   }
                 : undefined
             }
-            onPointerEnter={pickPitch ? () => setPickHover(midi) : undefined}
+            onPointerEnter={pickPitch ? () => setPickHover(row.index) : undefined}
             onPointerLeave={pickPitch ? () => setPickHover(null) : undefined}
             style={{
               height: view.pixelsPerSemitone,
-              top: (127 - midi) * view.pixelsPerSemitone,
+              top: row.index * view.pixelsPerSemitone,
             }}
           >
-            {pitchClass === 0 ? midiPitchLabel(midi) : ''}
+            {isDefault ? (
+              row.label
+            ) : (
+              <>
+                {row.marker && row.marker !== 'none' && (
+                  <span className={classes.rowMarker} data-marker={row.marker} />
+                )}
+                <span className={classes.rowLabel}>{row.label}</span>
+                {row.sublabel && <span className={classes.rowSublabel}>{row.sublabel}</span>}
+              </>
+            )}
           </div>
         );
       })}
@@ -2243,7 +2358,7 @@ export function PianoRoll({
               <div
                 ref={gutterRef}
                 className={classes.gutter}
-                style={{ width: KEYBOARD_WIDTH }}
+                style={{ width: gutterWidth }}
                 aria-hidden="true"
               >
                 <div className={classes.gutterCorner} style={{ height: RULER_HEIGHT }} />
@@ -2403,16 +2518,19 @@ export function PianoRoll({
                       syncKeys(event);
                     }
                     if (pickPitch) {
-                      setPickHover(cellAt(rollPointAt(event)).midi);
+                      setPickHover(cellAt(rollPointAt(event)).rowIndex);
                       return;
                     }
                     if (activeTool === 'chords' && onAnchorHover) {
-                      const { index, midi } = cellAt(rollPoint(event));
-                      const key = `${index}:${midi}`;
+                      const { index, row } = cellAt(rollPoint(event));
+                      const key = `${index}:${row.id}`;
                       if (anchorHoverCell.current !== key) {
                         anchorHoverCell.current = key;
                         onAnchorHover({
-                          pitchMidicents: midi * 100,
+                          pitchMidicents: row.pitchMidicents,
+                          ...(customRows
+                            ? { rowId: row.id, ...(row.pitch ? { pitch: row.pitch } : {}) }
+                            : {}),
                           start: index * snapUnit,
                           step: snapUnit,
                         });
@@ -2466,18 +2584,34 @@ export function PianoRoll({
                     <span
                       className={classes.pickRow}
                       data-testid="roll-pick-row"
-                      data-midi={pickHover}
+                      data-midi={axis.rowAt(pickHover).midi}
                       style={{
-                        top: (127 - pickHover) * view.pixelsPerSemitone,
+                        top: pickHover * view.pixelsPerSemitone,
                         height: view.pixelsPerSemitone,
                       }}
                     />
                   )}
-                  {Array.from({ length: 129 }, (_, index) => (
+                  {customRows &&
+                    Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index))
+                      .filter((row) => row.tone === 'root' || row.tone === 'field')
+                      .map((row) => (
+                        <span
+                          key={`row-band:${row.id}`}
+                          className={classes.rowBand}
+                          data-tone={row.tone}
+                          style={{
+                            top: row.index * view.pixelsPerSemitone,
+                            height: view.pixelsPerSemitone,
+                          }}
+                        />
+                      ))}
+                  {Array.from({ length: axis.rowCount + 1 }, (_, index) => (
                     <span
                       key={`pitch-line:${index}`}
                       className={classes.pitchLine}
-                      data-c={index < 128 && (127 - index) % 12 === 0 ? true : undefined}
+                      data-c={
+                        index < axis.rowCount && axis.rowAt(index).emphasized ? true : undefined
+                      }
                       style={{ top: index * view.pixelsPerSemitone }}
                     />
                   ))}
@@ -2522,7 +2656,7 @@ export function PianoRoll({
                     />
                   )}
                   {shownNotes.map((note) => {
-                    const rect = noteRect(note, view);
+                    const rect = noteRect(note, view, axis);
                     const noteSpan = spanOf(rect.left, rect.width);
                     if (!noteSpan) {
                       return null;
@@ -2608,7 +2742,7 @@ export function PianoRoll({
                     );
                   })}
                   {ghostNotes.map((note) => {
-                    const rect = noteRect(note, view);
+                    const rect = noteRect(note, view, axis);
                     const ghostSpan = spanOf(rect.left, rect.width);
                     if (!ghostSpan) {
                       return null;
@@ -2644,10 +2778,13 @@ export function PianoRoll({
                         id: '',
                         label: '',
                         pitchMidicents: ghost.pitchMidicents,
+                        ...(ghost.pitch ? { pitch: ghost.pitch } : {}),
+                        ...(ghost.rowId ? { rowId: ghost.rowId } : {}),
                         start: ghost.start,
                         duration: ghost.duration,
                       },
-                      view
+                      view,
+                      axis
                     );
                     const span = spanOf(rect.left, rect.width);
                     if (!span) {
@@ -2728,10 +2865,11 @@ export function PianoRoll({
                   viewWidth: viewport.width,
                   scrollbarWidth,
                   panelHeight,
+                  gutterWidth,
                 })}
               </div>
               <div className={classes.barRow} style={{ paddingRight: scrollbarWidth }}>
-                <div className={classes.barGutter} style={{ width: KEYBOARD_WIDTH }}>
+                <div className={classes.barGutter} style={{ width: gutterWidth }}>
                   {barGutter}
                 </div>
                 <div ref={barRef} className={classes.barCell}>

@@ -1,11 +1,13 @@
 # DIGEST: workbench arc (current state only)
 
-Rules for this file: OVERWRITE, never append; hard cap 100 lines; when a design is replaced delete the old rule, never strike it through; pointers over prose. Orchestrator refreshes in the milestone-end step (`shell/CLAUDE.md` rule 4) if contracts or locks changed. Refreshed 2026-11-27 (M1).
+Rules for this file: OVERWRITE, never append; hard cap 100 lines; when a design is replaced delete the old rule, never strike it through; pointers over prose. Orchestrator refreshes in the milestone-end step (`shell/CLAUDE.md` rule 4) if contracts or locks changed. Refreshed 2026-11-27 (M2).
 
 Builders: read this file and your milestone section in `arcs/workbench/ARC.md`. Grep `DECISIONS.md` or `shell/ARCHITECTURE.md` for ONE id or heading only when a pointer below says so.
 
 ## 1. Current contracts and shapes
-- `PianoRoll` (`src/components/PianoRoll/`): opt-in props only (`W-11`) so `MelodicizationModule`, `MixerNode`, and `pages/stage/spike/RollModule.tsx` remain unchanged on defaults. M1 (`W-90`) added opt-in `pitchZoomRange` (default `12..36`; `NotesEditor` `12..96`) and `fluidNavigation` (middle-drag 2D pan, ruler X-zoom, gutter Y-zoom, live `Shift` snap bypass, `invertZoomDrag`). Grid lines are `PianoRollGridLine[] | PianoRollGridSource`; ghost overlays use `ghostNotes?: PianoRollGhostNote[]`; unified panel uses `detachedScroll` + `lane(metrics)` + `barGutter`.
+- `PianoRoll` (`src/components/PianoRoll/`): opt-in props only (`W-11`) so `MelodicizationModule`, `MixerNode`, and `pages/stage/spike/RollModule.tsx` remain unchanged on defaults.
+  - M1 (`W-90`): `pitchZoomRange` (default `12..36`; `NotesEditor` `12..96`), `fluidNavigation` (middle-drag 2D pan, ruler X-zoom, gutter Y-zoom, live `Shift` snap bypass, `invertZoomDrag`).
+  - M2 (`W-91`): `rows?: RollRows` (`PitchAxis` in `rollRows.ts`, defaulting to `DEFAULT_12EDO_ROWS` 128-row 12-EDO). `createDiscreteRollRows` builds `'tuning'` (descending `pitchMidicents`, exact `Pitch` match + proportional off-grid interpolation) and `'rhythm'` (named discrete voice rows matched by `rowId`). `PianoRollNote`, `PianoRollNewNote`, `PianoRollGhostNote`, `onAnchorClick`, `onAnchorHover` carry optional `pitch?: Pitch` and `rowId?: string`; `onMoveNotes` delta carries optional `deltaRows?: number`; `PianoRollScrollMetrics.gutterWidth` & `VelocityLane.gutterWidth` align custom gutters.
 - Canonical `Pitch` (`src/lib/pitch-output/pitch.ts`, `W-87`..`W-89`): `{ kind: 'monzo'; monzo } | { kind: 'edo'; edo; step } | { kind: 'cents'; cents }`, `0 = C4 (1/1)` origin; `REF_HZ_C4` only at `pitchToHz` audio boundary.
 - `NoteEventValue.pitches: Pitch[]` (`pw/melodicization.ts`), `NewNoteInput = PianoRollNewNote & { pitch?: Pitch }` (`pw/notesEdits.ts`). Time edits and octave shifts preserve `monzo`/`edo`; single edit path `commitDataBlockEditById` (`W-6`, one undo step); same-pitch overlap resolution (`W-9`).
 - Per-viewer prefs (`pw/noteEditorPreferences.ts`, key `hrifa.note-editor.v1`, `W-10`): includes `invertZoomDrag` (`W-90`), outside `hrifa.composition-workbench.` prefix; never recorded in project saves or undo.
@@ -19,7 +21,7 @@ Builders: read this file and your milestone section in `arcs/workbench/ARC.md`. 
 - **Rules:** `shell/UI-RULES.md`, `src/theme/THEMING.md` roles only (`--mark-orange`, `--mark-cyan`, no hex), no tonal words in JI contexts (use ratios/monzos/midicents/members), American English, LF line endings.
 
 ## 3. Key file map
-- Shared roll: `src/components/PianoRoll/{PianoRoll.tsx, PianoRoll.module.css, PianoRoll.fluidity.test.tsx, model.ts, selection.ts, toolCursors.ts, grid.ts, gridDensity.ts, timelineLayout.ts, scrollSync.ts}`
+- Shared roll: `src/components/PianoRoll/{PianoRoll.tsx, PianoRoll.module.css, rollRows.ts, model.ts, selection.ts, toolCursors.ts, VelocityLane.tsx, grid.ts, gridDensity.ts, timelineLayout.ts, scrollSync.ts}`
 - Workbench editor & ops: `pw/components/NotesEditor.tsx`, `pw/notesEdits.ts`, `pw/noteKeyboard.ts`, `pw/noteEditorPreferences.ts`, `pw/labHandoff.ts`, `pw/compositionSettings.tsx`, `pw/scaleDegreeColor.ts`
 - Harmonic Field & Pitch: `src/lib/pitch-output/pitch.ts`, `src/lib/harmonic-field/{relativePitches.ts, intervals.ts, field.ts, types.ts}`
 - Reference UI for School B: `src/pages/harmonic-field-lab/components/RelativeMenu.tsx`
