@@ -22,7 +22,7 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 
 ## Shared touches (locks taken)
 - `src/lib/pitch-output/`: taken 2026-11-26, released 2026-11-26 (`712c382`), `W-87`.
-- `src/pages/scale-explorer/playback.ts`: taken 2026-11-26, committed (pending release), `W-88`.
+- `src/pages/scale-explorer/playback.ts`: taken 2026-11-26, released 2026-11-27 (`f326d5d`), `W-88`.
 
 ## Open questions for human
 - None.
