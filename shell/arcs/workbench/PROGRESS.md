@@ -19,7 +19,7 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 | M1 (2026-11-27) | Implemented M1a (`PianoRoll.tsx`, `toolCursors.ts`, `PianoRoll.module.css`, `PianoRoll.fluidity.test.tsx`) & M1b (`NotesEditor.tsx`, `noteEditorPreferences.ts`); logged `W-90`. | `PianoRoll` (15 files, 311 tests), `check:stage` (green), `check:workbench` (144 files, 2,166 tests) all green | Dropped `Space+drag`; ruler X-zoom & middle-drag keep `time` selection; `NotesEditor` sets `pitchZoomRange: 12..96` and `View > Invert zoom drag`. |
 
 ## Shared touches (locks taken)
-- `src/components/PianoRoll/`: taken 2026-11-27, released 2026-11-27 (pending commit), `W-90`.
+- `src/components/PianoRoll/`: taken 2026-11-27, released 2026-11-27 (`273d3da`), `W-90`.
 
 ## Open questions for human
 - Try M1 navigation in `NotesEditor` (middle-mouse 2D pan, ruler vertical X-zoom, gutter horizontal Y-zoom up to 96 px, `View > Invert zoom drag`, and mid-drag `Shift` snap bypass) before we proceed to M2 (`RollRows`).
