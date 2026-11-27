@@ -9,7 +9,6 @@ import {
   rational,
   type Rational,
 } from '../musicalTime';
-import { pitchFrequency } from '../pitch';
 import { defaultSoundSettings, type SoundSet } from '../sounds';
 import {
   applyTransport,
@@ -21,6 +20,7 @@ import {
   transportBusGain,
   type TransportSettings,
 } from '../transport';
+import { eventFrequencyHz } from './eventFrequency';
 import { instrumentDefinition, type SampledInstrumentDefinition } from './instrumentRegistry';
 import { soundfontVoice } from './soundfontLibrary';
 import type { SoundfontNote } from './soundfontSynth';
@@ -445,7 +445,7 @@ export class ToneAudioEngine implements AudioEngine {
   ) {
     const instrument = this.getInstrument(tone, session, event, initialGains);
     instrument.triggerAttackRelease(
-      pitchFrequency(event.pitchMidicents),
+      eventFrequencyHz(event),
       event.durationSeconds,
       start + event.atSeconds,
       Math.max(0, Math.min(1, event.velocity))
@@ -575,7 +575,7 @@ export class ToneAudioEngine implements AudioEngine {
       .schedule(
         (time) =>
           instrument.triggerAttackRelease(
-            pitchFrequency(event.pitchMidicents),
+            eventFrequencyHz(event),
             durationSeconds,
             time,
             Math.max(0, Math.min(1, event.velocity))

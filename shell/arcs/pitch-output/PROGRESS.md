@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: pitch-output (`arcs/pitch-output`). ARC.md approved by the human 2026-11-26 (setup commit `cc9a5f2`, `check:pitch-output` green, no files yet).
-- Current milestone: M3a done, M3b next.
-- State: M3a committed; M3b not started (needs the full `check:workbench` run, the human's order).
+- Current milestone: M3b done, committed. M4 and M5 not started.
+- State: awaiting the human on M4 (a monzo source), which the M3b listening check depends on.
 
 ## C0 scan result (2026-11-26, read-only)
 - **Other arcs:** `workbench` ARC.md is a DRAFT awaiting the human, C0 not started, no `runtime/` or `audio/` change planned in it (its C0 only notes Scale Explorer imports `composition-workbench/audio/*`). `stage`, `affine-focus`, `interval-placement`, `ratio-rhythm`, `structure`, `harmonic-field-lab`: none mention `audio/` or `PerformanceEvent`. No arc is editing `src/pages/composition-workbench/audio/` today.
@@ -18,16 +18,18 @@
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | C0 | done | n/a (read-only) | see scan above |
+| M3b | done (listening check pending, see Open questions) | `check:pitch-output` green (19 tests); full `check:workbench` green, exit 0: 141 files, 2,152 tests, 131 s, 4 workers; `eventFrequency.test.ts` 4, `ToneAudioEngine.test.ts` 30; oxfmt check on touched files clean | design B (PITCHOUTPUT-2): `eventFrequencyHz` at both `triggerAttackRelease` sites; `triggerAttackRelease` scheduling unchanged. Builder 81k tokens, 19 calls (fresh); the format check was in the brief this time and passed first time |
 | M3a | done | `check:pitch-output` green (exit 0, 2 files, 19 tests incl. tsc); `mixer.test.ts` 22, `evaluateScene.test.ts` 37; format check on touched files clean. `check:workbench` skipped by the human's order, saved for M3b | `monzo?` on `PerformanceEventBase` and `ChannelEvent`; `mixer.ts` and `applyRegister` add the key only when defined; `monzoAddOctaves`; PITCHOUTPUT-1; ARCHITECTURE sentence. Builder 84k tokens, 28 calls (fresh); it skipped the format check, so two spacing slips were fixed by hand by the orchestrator |
 | M2 | done | `check:pitch-output` green (exit 0): 2 files, 14 tests | `adapter.ts` (types), `voiceSlots.ts` (steal-oldest, `exclusiveChannels` mode for MPE, returns `stolenVoiceId`), 9 scenario tests; human decided steal-oldest 2026-11-26; builder 77k tokens, 9 calls (fresh) |
 | M1 | done | `check:pitch-output` green: 1 file, 5 tests | `monzo.ts` (`REF_HZ_C4`, `monzoToOctaves`, `monzoToHz`, `monzoToCents`), test, README; builder 67k tokens, 4 calls (fresh) |
 
 ## Shared touches (locks taken)
 - `package.json`: taken and released 2026-11-26 after `cc9a5f2`; no DECISIONS id.
+- M3b (taken and released 2026-11-26 after the M3b commit; PITCHOUTPUT-2): `audio/ToneAudioEngine.ts`, `ToneAudioEngine.test.ts`, new `audio/eventFrequency.ts` and `eventFrequency.test.ts`.
 - M3a (all taken and released 2026-11-26 after `a9b6dff`; PITCHOUTPUT-1): `audio/types.ts`, `mixer.ts`, `mixer.test.ts`, `scene/evaluateScene.ts`, `scene/evaluateScene.test.ts`, shell `ARCHITECTURE.md`.
 
 ## Open questions for human
-- M4 / W-44: first real monzo source (build W-44 or a test-only path); can wait until after M3b.
+- M4 / W-44: first real monzo source (build W-44, or a thin test-only path). The M3b listening check cannot be done in the app until a source exists: no note carries a monzo, so nothing in the workbench plays differently yet. Proven by tests only.
 
 ## Next action
-M3b (Tone adapter, `ToneJsFrequencyAdapter.ts`): first write the scenario table for the noteOn/noteOff scheduling (loop, stop, count-in, retune) for the human, then take locks on `audio/ToneAudioEngine.ts`, `ToneAudioEngine.test.ts` and the new adapter file; this milestone ends with the full `check:workbench` run and a listening checkpoint.
+Ask the human how M4 gets its first monzo source (build W-44's note-side `exact`, or a thin test-only path for the listening check); M5 (MPE) only on request.

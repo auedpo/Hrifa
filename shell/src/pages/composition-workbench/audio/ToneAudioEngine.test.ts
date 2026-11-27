@@ -231,6 +231,72 @@ describe('ToneAudioEngine', () => {
     engine.dispose();
   });
 
+  describe('exact frequencies from monzos', () => {
+    const near = { 73: 1, 137: 1, 2: -4, 5: -4 };
+
+    function withMonzos(withMonzo: boolean): SecondsPerformancePlan {
+      const base = plan('exact');
+      const make = (id: string, monzo: Record<number, number>) => ({
+        ...base.events[0],
+        id,
+        ...(withMonzo ? { monzo } : {}),
+      });
+      return { ...base, events: [make('a', {}), make('b', near)] };
+    }
+
+    function withMonzosMusical(withMonzo: boolean): MusicalPerformancePlan {
+      const base = musicalPlan('exact');
+      const make = (id: string, monzo: Record<number, number>) => ({
+        ...base.events[0],
+        id,
+        ...(withMonzo ? { monzo } : {}),
+      });
+      return { ...base, events: [make('a', {}), make('b', near)] };
+    }
+
+    it('plays two simultaneous seconds events at different exact frequencies', async () => {
+      const fake = createFakeTone();
+      const engine = new ToneAudioEngine(async () => fake.tone as never);
+      await engine.play({ plan: withMonzos(true) });
+      const calls = fake.instruments[0].triggerAttackRelease.mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[0][0]).not.toBe(calls[1][0]);
+      expect(1200 * Math.log2(calls[1][0] / calls[0][0])).toBeCloseTo(0.1731, 4);
+      engine.dispose();
+    });
+
+    it('plays two simultaneous musical events at different exact frequencies', async () => {
+      const fake = createFakeTone();
+      const engine = new ToneAudioEngine(async () => fake.tone as never);
+      await engine.play({ plan: withMonzosMusical(true) });
+      fake.scheduled.forEach((entry) => entry.callback(20));
+      const calls = fake.instruments[0].triggerAttackRelease.mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[0][0]).not.toBe(calls[1][0]);
+      expect(1200 * Math.log2(calls[1][0] / calls[0][0])).toBeCloseTo(0.1731, 4);
+      engine.dispose();
+    });
+
+    it('still uses the midicents frequency when events carry no monzo', async () => {
+      const fake = createFakeTone();
+      const engine = new ToneAudioEngine(async () => fake.tone as never);
+      await engine.play({ plan: withMonzos(false) });
+      const calls = fake.instruments[0].triggerAttackRelease.mock.calls;
+      expect(calls.map((call) => call[0])).toEqual([440, 440]);
+      engine.dispose();
+    });
+
+    it('still uses the midicents frequency for musical events with no monzo', async () => {
+      const fake = createFakeTone();
+      const engine = new ToneAudioEngine(async () => fake.tone as never);
+      await engine.play({ plan: withMonzosMusical(false) });
+      fake.scheduled.forEach((entry) => entry.callback(20));
+      const calls = fake.instruments[0].triggerAttackRelease.mock.calls;
+      expect(calls.map((call) => call[0])).toEqual([440, 440]);
+      engine.dispose();
+    });
+  });
+
   describe('looping', () => {
     it('loops the transport over one pass, never completes, and releases the loop on stop', async () => {
       const fake = createFakeTone();
@@ -531,6 +597,22 @@ describe('ToneAudioEngine', () => {
       expect(event.velocity).toBe(95);
       // no synth was built for it
       expect(fake.instruments).toHaveLength(0);
+      engine.dispose();
+    });
+
+    it('takes note and detune from the exact frequency of a monzo', async () => {
+      const fake = createFakeTone();
+      const { smplr, instruments } = createFakeSmplr();
+      const engine = new ToneAudioEngine(
+        async () => fake.tone as never,
+        async () => smplr as never
+      );
+      const base = sampledPlan('piano-monzo');
+      await engine.play({
+        plan: { ...base, events: [{ ...base.events[0], monzo: { 2: -1, 3: 1 } }] },
+      });
+      const event = instruments[0].start.mock.calls[0][0];
+      expect(event.note + event.detune / 100).toBeCloseTo(60 + 701.955 / 100, 3);
       engine.dispose();
     });
 

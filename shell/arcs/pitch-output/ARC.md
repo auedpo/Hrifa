@@ -37,15 +37,7 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
 - M1 exact Hz math: `src/lib/pitch-output/monzo.ts`, commit af040e4.
 - M2 adapter types and steal-oldest `DynamicVoiceSlotAllocator` (human decision 2026-11-26: steal oldest, `exclusiveChannels` mode for MPE, returns `stolenVoiceId`): commit 30a239f.
 - M3a optional `monzo` on `PerformanceEventBase` and `ChannelEvent`, Mixer pass-through, register fold keeps the monzo in step (`monzoAddOctaves`), PITCHOUTPUT-1 (convention: relative to C4; absent key, never `monzo: undefined`; no source note has a monzo until W-44): commit a9b6dff.
-
-### M3b: Tone frequency adapter
-- Scope: `ToneJsFrequencyAdapter.ts` (the handoff's name) implementing `PitchOutputAdapter` for the `PolySynth` path in `ToneAudioEngine.ts`. Approach: the engine schedules `noteOn` + `noteOff` through the adapter (`triggerAttack`/`triggerRelease`, `voiceId` = event id, a `voiceId -> frequency param` map so `updatePitch` can retune a sustaining note), replacing today's `triggerAttackRelease` on that path; frequency is `monzoToHz` when `event.monzo` exists, else `pitchFrequency(midicents)`. Sequencing and plan code import no Tone. If scheduled attack/release changes loop, stop or count-in behavior, the builder stops and reports (fallback: keep `triggerAttackRelease` and use the adapter only for the frequency).
-- The `smplr` sampled path (:611) already receives a Float64 `frequency` and turns it into note plus cents detune, so it gains precision for free. Only the SoundFont pre-renderer (:389) reads `pitchMidicents` directly; it keeps midicents (limit, documented; MPE in M5).
-- Acceptance:
-  - [ ] `check:pitch-output` and `check:workbench` pass
-  - [ ] Engine test (mock Tone, as in `ToneAudioEngine.test.ts`): two simultaneous notes with monzos 1/1 and 10001/10000 reach the synth's `triggerAttack` (the method the adapter calls; `triggerAttackRelease` if the fallback in the Scope is used) with two different Float64 frequencies; the same notes without monzos still use `pitchFrequency`; each `noteOff` reaches `triggerRelease` at its end time
-  - [ ] No file in the sequencing/plan code imports `tone` (grep in the test)
-- Human checkpoint after: yes (listen: the 10001/10000 pair beats slowly; the human starts playback, I never click Play)
+- M3b event frequency resolver, design B (PITCHOUTPUT-2): `audio/eventFrequency.ts` (`eventFrequencyHz`) used at the two `triggerAttackRelease` sites of `ToneAudioEngine.ts`; `triggerAttackRelease` scheduling kept, adapter-driven `noteOn`/`noteOff`/`updatePitch` on the Tone path deferred; listening check pending until a monzo source exists (M4): commit in `PROGRESS.md`.
 
 ### M4: A real source carries the monzo (DEFERRED, blocked on W-44)
 - The first draft pointed at the lab's `Send.tsx`; the audit showed it only sends to lab composites, and there is no lab-to-workbench hand-off code yet (`harmonic-field-lab/ARCHITECTURE.md:193-194`, `W-44` not built). So no pitch source in the workbench has a monzo today and M3 can only be proven in tests.
