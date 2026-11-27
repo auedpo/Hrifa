@@ -8,11 +8,12 @@ import {
   type RollRowMarker,
   type RollRows,
 } from '../../components/PianoRoll';
-import { pitchFromMidicents, pitchToMidicents } from '../../lib/pitch-output/pitch';
+import { pitchFromMidicents, pitchToMidicents, type Pitch } from '../../lib/pitch-output/pitch';
 import type { DataPacket, Provenance } from './model';
 import { isNoteItem, pitchKey, type NoteItem } from './notesEdits';
 import { pitchLabel } from './routeTreatments';
 import { parseMeter } from './transport';
+import { formatTuningPitchLabel } from './tuningRows';
 
 export const RHYTHM_GUTTER_WIDTH = 112;
 export const RHYTHM_VOICE_TRANSFORMATION = 'rhythm-voice';
@@ -48,6 +49,7 @@ export interface RhythmVoiceInfo {
   order: number;
   marker: RollRowMarker;
   defaultMidicents: number;
+  defaultPitch: Pitch;
 }
 
 export interface RhythmRollModel {
@@ -97,12 +99,59 @@ export function ratioGridSourceFor(
   meter: string,
   ratio: RatioGridSpec,
   scope: RhythmGridScope
-): { gridLines: PianoRollGridSource; gridUnit: number } {
+): {
+  gridLines: PianoRollGridSource;
+  gridUnit: number;
+  snapQuarters: (quarters: number, mode?: 'nearest' | 'floor') => number;
+} {
   const { numerator, denominator } = parseMeter(meter);
   const beat = 4 / Math.max(1, denominator);
   const bar = Math.max(1, numerator) * beat;
   const span = scope === 'bar' ? bar : beat;
   const gridUnit = span / ratio.numerator;
+  const rawGuides: number[] = [0, 1];
+  for (let i = 1; i < ratio.numerator; i += 1) {
+    rawGuides.push(i / ratio.numerator);
+  }
+  for (let j = 1; j < ratio.denominator; j += 1) {
+    rawGuides.push(j / ratio.denominator);
+  }
+  rawGuides.sort((a, b) => a - b);
+  const guides: number[] = [];
+  for (const g of rawGuides) {
+    if (guides.length === 0 || g - guides[guides.length - 1] > EPSILON) {
+      guides.push(g);
+    }
+  }
+
+  const snapQuarters = (quarters: number, mode: 'nearest' | 'floor' = 'nearest'): number => {
+    if (!Number.isFinite(quarters) || quarters <= 0) {
+      return 0;
+    }
+    const spanIndex = Math.floor(quarters / span + EPSILON);
+    const rem = Math.max(0, quarters - spanIndex * span);
+    if (mode === 'floor') {
+      let picked = 0;
+      for (const g of guides) {
+        const candidate = g * span;
+        if (candidate <= rem + EPSILON) {
+          picked = candidate;
+        }
+      }
+      return spanIndex * span + picked;
+    }
+    let picked = 0;
+    let bestDist = Infinity;
+    for (const g of guides) {
+      const candidate = g * span;
+      const dist = Math.abs(candidate - rem);
+      if (dist < bestDist) {
+        bestDist = dist;
+        picked = candidate;
+      }
+    }
+    return spanIndex * span + picked;
+  };
 
   const gridLines: PianoRollGridSource = (from, to, pixelsPerQuarter, extent) => {
     const startWindow = Math.max(0, from);
@@ -183,7 +232,7 @@ export function ratioGridSourceFor(
     return [...lines.values()].sort((a, b) => a.at - b.at);
   };
 
-  return { gridLines, gridUnit };
+  return { gridLines, gridUnit, snapQuarters };
 }
 
 /**
@@ -193,7 +242,7 @@ export function ratioGridSourceFor(
  */
 export function voiceFromItemProvenance(
   item: Pick<NoteItem, 'provenance'>
-): Omit<RhythmVoiceInfo, 'defaultMidicents'> | null {
+): Omit<RhythmVoiceInfo, 'defaultMidicents' | 'defaultPitch'> | null {
   for (let i = item.provenance.length - 1; i >= 0; i -= 1) {
     const step = item.provenance[i];
     const params = step.parameters ?? {};
@@ -337,61 +386,114 @@ export function defaultEditorModeForPacket(packet: DataPacket): 'pitch' | 'rhyth
   return 'pitch';
 }
 
-function nextFreeDefaultMidicents(used: ReadonlySet<number>): number {
+function nextFreeDefaultPitch(
+  takenMidicents: ReadonlySet<number>,
+  takenPitchKeys: ReadonlySet<string>,
+  tuningCandidates: readonly Pitch[]
+): Pitch {
+  for (const candidate of tuningCandidates) {
+    if (!takenPitchKeys.has(pitchKey(candidate))) {
+      return candidate;
+    }
+  }
   for (const mc of DEFAULT_VOICE_MIDICENTS) {
-    if (!used.has(mc)) {
-      return mc;
+    if (!takenMidicents.has(mc)) {
+      return pitchFromMidicents(mc);
     }
   }
   let candidate = 3600;
-  while (used.has(candidate)) {
+  while (takenMidicents.has(candidate)) {
     candidate += 100;
   }
-  return Math.min(12700, candidate);
+  return pitchFromMidicents(Math.min(12700, candidate));
+}
+
+function collectTuningCandidates(tuningRows: RollRows | undefined): Pitch[] {
+  if (!tuningRows || tuningRows.kind !== 'tuning') {
+    return [];
+  }
+  const primarySubset: Pitch[] = [];
+  const primaryField: Pitch[] = [];
+  const belowSubset: Pitch[] = [];
+  const belowField: Pitch[] = [];
+  for (let i = tuningRows.rowCount - 1; i >= 0; i -= 1) {
+    const desc = tuningRows.rowAt(i);
+    if (!desc.pitch) {
+      continue;
+    }
+    const isHighlight = desc.tone === 'root' || desc.tone === 'subset';
+    if (desc.pitchMidicents >= 5999) {
+      (isHighlight ? primarySubset : primaryField).push(desc.pitch);
+    } else {
+      (isHighlight ? belowSubset : belowField).push(desc.pitch);
+    }
+  }
+  const seen = new Set<string>();
+  const out: Pitch[] = [];
+  for (const group of [primarySubset, primaryField, belowSubset, belowField]) {
+    for (const pitch of group) {
+      const key = pitchKey(pitch);
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(pitch);
+      }
+    }
+  }
+  return out;
 }
 
 /**
  * Builds Bitwig-style Rhythm Roll rows (`kind: 'rhythm'`, `gutterWidth = 112`) from a `Notes`
  * packet. Never folds away empty voice slots: present voices are always shown alongside default
  * numbered slots (`1`, `2`, `3`, `4`, ... up to `MAX_RHYTHM_VOICE_COUNT`).
+ * When a non-12-EDO `tuningRows` axis is active, unassigned/new voice slots take exact canonical
+ * `Pitch`es from the tuning so unfolding back to Pitch mode keeps them on-row.
  */
 export function buildRhythmRollRows(
   packet: DataPacket,
-  options?: { extraVoices?: number }
+  options?: { extraVoices?: number; tuningRows?: RollRows; unfoldedRatioLabels?: boolean }
 ): RhythmRollModel {
   const items = packet.items.filter(isNoteItem);
+  const tuningCandidates = collectTuningCandidates(options?.tuningRows);
+  const tuningActive = tuningCandidates.length > 0;
+  const formatSub = (pitch: Pitch) =>
+    tuningActive
+      ? formatTuningPitchLabel(pitch, { unfoldedRatio: options?.unfoldedRatioLabels })
+      : pitchLabel(pitchToMidicents(pitch));
+
   const voiceMap = new Map<
     string,
-    { info: RhythmVoiceInfo; itemMidicents: number[]; explicitPitch: boolean }
+    { info: RhythmVoiceInfo; itemPitches: Pitch[]; explicitPitch: boolean }
   >();
   const rowIdByItemId = new Map<string, string>();
-  const usedMidicents = new Set<number>();
+  const takenPitchKeys = new Set<string>();
 
   let pitchGroupCount = 0;
   for (const item of items) {
-    const mc = item.value.pitches[0] ? pitchToMidicents(item.value.pitches[0]) : 6000;
+    const primaryPitch = item.value.pitches[0] ?? pitchFromMidicents(6000);
+    const mc = pitchToMidicents(primaryPitch);
+    takenPitchKeys.add(pitchKey(primaryPitch));
     const prov = voiceFromItemProvenance(item);
     if (prov) {
       const existing = voiceMap.get(prov.id);
       if (existing) {
-        existing.itemMidicents.push(mc);
+        existing.itemPitches.push(primaryPitch);
       } else {
         voiceMap.set(prov.id, {
-          info: { ...prov, defaultMidicents: mc },
-          itemMidicents: [mc],
+          info: { ...prov, defaultMidicents: mc, defaultPitch: primaryPitch },
+          itemPitches: [primaryPitch],
           explicitPitch: false,
         });
       }
       rowIdByItemId.set(item.id, prov.id);
-      usedMidicents.add(Math.round(mc));
       continue;
     }
 
-    const key = item.value.pitches[0] ? pitchKey(item.value.pitches[0]) : 'c:0';
+    const key = pitchKey(primaryPitch);
     const voiceId = `pitch:${key}`;
     const existing = voiceMap.get(voiceId);
     if (existing) {
-      existing.itemMidicents.push(mc);
+      existing.itemPitches.push(primaryPitch);
     } else {
       pitchGroupCount += 1;
       voiceMap.set(voiceId, {
@@ -401,35 +503,36 @@ export function buildRhythmRollRows(
           order: 500 + pitchGroupCount,
           marker: voiceMarkerForIndex(pitchGroupCount - 1),
           defaultMidicents: Math.round(mc),
+          defaultPitch: primaryPitch,
         },
-        itemMidicents: [mc],
+        itemPitches: [primaryPitch],
         explicitPitch: true,
       });
-      usedMidicents.add(Math.round(mc));
     }
     rowIdByItemId.set(item.id, voiceId);
   }
 
-  // Ensure provenance-grouped voices without uniform pitches hold distinct default midicents
+  // Ensure provenance-grouped voices without uniform pitches hold distinct default midicents & pitches
   const takenDefaults = new Set<number>();
+  const takenDefaultKeys = new Set<string>();
   const orderedPresent = [...voiceMap.values()].sort(
     (a, b) => a.info.order - b.info.order || a.info.label.localeCompare(b.info.label)
   );
   for (const entry of orderedPresent) {
     if (!entry.explicitPitch) {
-      const preferred = Math.round(entry.itemMidicents[0] ?? 6000);
-      if (!takenDefaults.has(preferred)) {
-        entry.info.defaultMidicents = preferred;
-        takenDefaults.add(preferred);
+      const preferredPitch = entry.itemPitches[0] ?? pitchFromMidicents(6000);
+      const preferredMc = Math.round(pitchToMidicents(preferredPitch));
+      if (!takenDefaults.has(preferredMc) && !takenDefaultKeys.has(pitchKey(preferredPitch))) {
+        entry.info.defaultPitch = preferredPitch;
+        entry.info.defaultMidicents = preferredMc;
       } else {
-        const nextMc = nextFreeDefaultMidicents(takenDefaults);
-        entry.info.defaultMidicents = nextMc;
-        takenDefaults.add(nextMc);
+        const nextPitch = nextFreeDefaultPitch(takenDefaults, takenDefaultKeys, tuningCandidates);
+        entry.info.defaultPitch = nextPitch;
+        entry.info.defaultMidicents = pitchToMidicents(nextPitch);
       }
-      usedMidicents.add(entry.info.defaultMidicents);
-    } else {
-      takenDefaults.add(entry.info.defaultMidicents);
     }
+    takenDefaults.add(Math.round(entry.info.defaultMidicents));
+    takenDefaultKeys.add(pitchKey(entry.info.defaultPitch));
   }
 
   // Re-number un-provenanced melodic pitch voices monotonically (1, 2, 3...)
@@ -457,8 +560,14 @@ export function buildRhythmRollRows(
     }
     const id = `voice:${slotNumber}`;
     if (!voiceMap.has(id)) {
-      const defaultMidicents = nextFreeDefaultMidicents(takenDefaults);
-      takenDefaults.add(defaultMidicents);
+      const slotPitch = nextFreeDefaultPitch(
+        takenDefaults,
+        new Set([...takenPitchKeys, ...takenDefaultKeys]),
+        tuningCandidates
+      );
+      const defaultMidicents = pitchToMidicents(slotPitch);
+      takenDefaults.add(Math.round(defaultMidicents));
+      takenDefaultKeys.add(pitchKey(slotPitch));
       usedLabels.add(label);
       const info: RhythmVoiceInfo = {
         id,
@@ -466,8 +575,9 @@ export function buildRhythmRollRows(
         order: 1000 + slotNumber,
         marker: voiceMarkerForIndex(slotNumber - 1),
         defaultMidicents,
+        defaultPitch: slotPitch,
       };
-      orderedPresent.push({ info, itemMidicents: [], explicitPitch: false });
+      orderedPresent.push({ info, itemPitches: [], explicitPitch: false });
     }
     slotNumber += 1;
   }
@@ -475,17 +585,27 @@ export function buildRhythmRollRows(
   const voices: RhythmVoiceInfo[] = [];
   const voiceByRowId = new Map<string, RhythmVoiceInfo>();
   const descriptors: Array<Omit<RollRowDescriptor, 'index'>> = orderedPresent.map((entry) => {
-    const { info, itemMidicents } = entry;
+    const { info, itemPitches } = entry;
     voices.push(info);
     voiceByRowId.set(info.id, info);
     let sublabel: string;
-    if (itemMidicents.length === 0) {
-      sublabel = pitchLabel(info.defaultMidicents);
+    if (itemPitches.length === 0) {
+      sublabel = formatSub(info.defaultPitch);
     } else {
-      const min = Math.min(...itemMidicents);
-      const max = Math.max(...itemMidicents);
+      let minPitch = itemPitches[0];
+      let maxPitch = itemPitches[0];
+      for (const p of itemPitches) {
+        if (pitchToMidicents(p) < pitchToMidicents(minPitch)) {
+          minPitch = p;
+        }
+        if (pitchToMidicents(p) > pitchToMidicents(maxPitch)) {
+          maxPitch = p;
+        }
+      }
       sublabel =
-        Math.abs(max - min) <= 1 ? pitchLabel(min) : `${pitchLabel(min)}–${pitchLabel(max)}`;
+        Math.abs(pitchToMidicents(maxPitch) - pitchToMidicents(minPitch)) <= 1
+          ? formatSub(minPitch)
+          : `${formatSub(minPitch)}–${formatSub(maxPitch)}`;
     }
     return {
       id: info.id,
@@ -494,7 +614,7 @@ export function buildRhythmRollRows(
       tone: 'voice',
       marker: info.marker,
       pitchMidicents: info.defaultMidicents,
-      pitch: pitchFromMidicents(info.defaultMidicents),
+      pitch: info.defaultPitch,
     };
   });
 

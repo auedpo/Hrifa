@@ -1,0 +1,325 @@
+import { Fragment, useMemo, useState } from 'react';
+import { Badge, Menu, Text, Title } from '@mantine/core';
+import type { EditorTool } from '../../../components/EditorPalette';
+import {
+  PianoRoll,
+  defaultPianoRollView,
+  type PianoRollNewNote,
+  type PianoRollViewState,
+} from '../../../components/PianoRoll';
+import { Button } from '../../../ui';
+import { useCompositionSettings } from '../compositionSettings';
+import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
+import { useDesk } from '../desk';
+import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
+import { newNoteItemId } from '../notesEdits';
+import {
+  RHYTHM_EDIT_OPERATION,
+  attacksToRhythmPacket,
+  rhythmBlockToNotesBlock,
+  rhythmPacketToRoll,
+  type RhythmAttackEntry,
+} from '../rhythmPacketEdits';
+import {
+  RATIO_GRID_PRESETS,
+  parseRatioGrid,
+  ratioGridSourceFor,
+  withRhythmVoiceProvenance,
+} from '../rhythmRollModel';
+import { transportPulse } from '../transport';
+import { gridSourceFor, NOTE_EDITOR_TIME_ZOOM } from './NotesEditor';
+import classes from './NotesEditor.module.css';
+
+/** Editor id bound by `rhythm` data-blocks (`dataBlocks/types/rhythm.ts`). */
+export const RHYTHM_EDITOR_ID = 'rhythm-roll';
+
+const RHYTHM_TOOLS: EditorTool[] = [
+  { id: 'pointer', label: 'Pointer', shortcut: '1' },
+  { id: 'pencil', label: 'Pencil', shortcut: '3' },
+  { id: 'eraser', label: 'Eraser', shortcut: '6' },
+];
+
+export function RhythmRollEditor({ dataBlock }: DataBlockEditorProps) {
+  const { addDataBlock, commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
+  const { settings } = useCompositionSettings();
+  const { packet } = dataBlock.payload;
+  const [preferences, updatePreferences] = useNoteEditorPreferences();
+  const gridOption =
+    GRID_OPTIONS.find((option) => option.id === preferences.grid) ?? GRID_OPTIONS[0];
+  const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
+  const [tool, setTool] = useState(() => (packet.items.length > 0 ? 'pointer' : 'pencil'));
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [view, setView] = useState<PianoRollViewState>(() => ({
+    ...defaultPianoRollView,
+    framed: true,
+    scrollTop: 0,
+  }));
+
+  const fallbackPulse = useMemo(
+    () => transportPulse(settings.transport).duration,
+    [settings.transport]
+  );
+  const rolled = useMemo(() => rhythmPacketToRoll(packet, fallbackPulse), [packet, fallbackPulse]);
+
+  const activeRatioGrid = useMemo(
+    () => parseRatioGrid(preferences.ratioGrid),
+    [preferences.ratioGrid]
+  );
+  const ratioGrid = useMemo(
+    () =>
+      activeRatioGrid
+        ? ratioGridSourceFor(settings.transport.meter, activeRatioGrid, preferences.ratioGridScope)
+        : null,
+    [settings.transport.meter, activeRatioGrid, preferences.ratioGridScope]
+  );
+  const gridUnit = ratioGrid ? ratioGrid.gridUnit : (gridOption.quarters ?? undefined);
+  const gridLines = useMemo(
+    () =>
+      ratioGrid
+        ? ratioGrid.gridLines
+        : gridSourceFor(settings.transport.meter, gridOption.quarters ?? undefined),
+    [ratioGrid, settings.transport.meter, gridOption.quarters]
+  );
+
+  function commitEntries(transform: (entries: RhythmAttackEntry[]) => RhythmAttackEntry[]) {
+    if (loading || locked) {
+      setNotice('The desk cannot be edited right now.');
+      return;
+    }
+    const current = latestDataBlockById(dataBlock.id)?.payload.packet ?? packet;
+    const baseView = rhythmPacketToRoll(current, fallbackPulse);
+    const nextPacket = attacksToRhythmPacket(
+      current,
+      transform(baseView.entries),
+      baseView.pulseQuarters
+    );
+    const result = commitDataBlockEditById(dataBlock.id, nextPacket, RHYTHM_EDIT_OPERATION, {
+      handEdit: true,
+    });
+    if (!result.ok) {
+      setNotice(result.error);
+    } else {
+      setNotice(null);
+    }
+  }
+
+  function handleAddNote(note: PianoRollNewNote) {
+    const id = newNoteItemId(dataBlock.id);
+    const voice =
+      (note.rowId ? rolled.voiceByRowId.get(note.rowId) : undefined) ?? rolled.voices[0];
+    commitEntries((entries) => [
+      ...entries,
+      {
+        id,
+        rowId: voice.id,
+        startQuarters: Math.max(0, note.start),
+        durationQuarters: rolled.pulseQuarters,
+        provenance: withRhythmVoiceProvenance([], voice),
+      },
+    ]);
+    setSelectedIds([id]);
+  }
+
+  function handleMoveNotes(
+    ids: readonly string[],
+    delta: { start: number; pitchMidicents: number; deltaRows?: number },
+    options?: { copy?: boolean }
+  ) {
+    const chosen = new Set(ids);
+    commitEntries((entries) => {
+      const movedEntries = entries.map((entry) => {
+        if (!chosen.has(entry.id)) {
+          return entry;
+        }
+        let nextRowId = entry.rowId;
+        let nextProv = entry.provenance;
+        if (delta.deltaRows && delta.deltaRows !== 0 && rolled.rows.moveNote) {
+          const movedRow = rolled.rows.moveNote(
+            { pitchMidicents: 6000, rowId: entry.rowId, label: '' },
+            delta.deltaRows
+          );
+          if (movedRow.rowId) {
+            nextRowId = movedRow.rowId;
+            const voice = rolled.voiceByRowId.get(movedRow.rowId);
+            if (voice) {
+              nextProv = withRhythmVoiceProvenance(entry.provenance, voice);
+            }
+          }
+        }
+        return {
+          ...entry,
+          id: options?.copy ? newNoteItemId(dataBlock.id) : entry.id,
+          rowId: nextRowId,
+          startQuarters: Math.max(0, entry.startQuarters + delta.start),
+          provenance: nextProv,
+        };
+      });
+      return options?.copy
+        ? [...entries, ...movedEntries.filter((_, i) => chosen.has(entries[i].id))]
+        : movedEntries;
+    });
+  }
+
+  function handleDeleteNotes(ids: readonly string[]) {
+    const doomed = new Set(ids);
+    commitEntries((entries) => entries.filter((entry) => !doomed.has(entry.id)));
+    setSelectedIds([]);
+  }
+
+  function handleConvertToNotes() {
+    const createdName = `${dataBlock.name} (Notes)`;
+    const notesBlock = rhythmBlockToNotesBlock(dataBlock, fallbackPulse, settings.transport.meter, {
+      id: `${dataBlock.id}:notes:${Date.now().toString(36)}`,
+      name: createdName,
+      createdAt: new Date().toISOString(),
+    });
+    addDataBlock(notesBlock);
+    setNotice(`Created Notes block "${createdName}" on the desk.`);
+  }
+
+  return (
+    <div className={classes.editor} data-note-editor-scope="">
+      <div className={classes.header}>
+        <div className={classes.title}>
+          <Title order={2} size="xs">
+            {dataBlock.name}
+          </Title>
+          <Badge variant="outline">{rolled.entries.length} hits</Badge>
+        </div>
+        <Text c="dimmed" aria-live="polite">
+          {notice ?? 'Rhythm data-block (inter-onset durations).'}
+        </Text>
+        <div className={classes.controls}>
+          <Button variant="default" onClick={handleConvertToNotes}>
+            Convert to Notes
+          </Button>
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <Button variant="default">
+                Tool: {RHYTHM_TOOLS.find((entry) => entry.id === tool)?.label}
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {RHYTHM_TOOLS.map((entry) => (
+                <Menu.Item
+                  key={entry.id}
+                  leftSection={entry.id === tool ? '✓' : undefined}
+                  rightSection={entry.shortcut}
+                  onClick={() => setTool(entry.id)}
+                >
+                  {entry.label}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <Button variant="default">
+                Grid:{' '}
+                {activeRatioGrid
+                  ? `${activeRatioGrid.label} (${preferences.ratioGridScope})`
+                  : gridOption.label}
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {GRID_OPTIONS.map((option, index) => (
+                <Fragment key={option.id}>
+                  {(index === 1 || option.id === '1/2T') && <Menu.Divider />}
+                  <Menu.Item
+                    leftSection={!activeRatioGrid && option.id === gridOption.id ? '✓' : undefined}
+                    onClick={() => updatePreferences({ grid: option.id, ratioGrid: null })}
+                  >
+                    {option.label}
+                  </Menu.Item>
+                </Fragment>
+              ))}
+              <Menu.Divider />
+              <Menu.Label>Polyrhythm ratio</Menu.Label>
+              {RATIO_GRID_PRESETS.map((preset) => (
+                <Menu.Item
+                  key={preset.label}
+                  leftSection={activeRatioGrid?.label === preset.label ? '✓' : undefined}
+                  onClick={() => {
+                    setCustomRatioText(preset.label);
+                    updatePreferences({ ratioGrid: preset.label });
+                  }}
+                >
+                  Ratio {preset.label}
+                </Menu.Item>
+              ))}
+              <Menu.Item
+                closeMenuOnClick={false}
+                onClick={() =>
+                  updatePreferences({
+                    ratioGridScope: preferences.ratioGridScope === 'bar' ? 'beat' : 'bar',
+                  })
+                }
+              >
+                Ratio scope: {preferences.ratioGridScope === 'bar' ? 'Per bar' : 'Per beat'}
+              </Menu.Item>
+              <div
+                className={classes.ratioForm}
+                role="presentation"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                <input
+                  type="text"
+                  className={classes.ratioInput}
+                  aria-label="Custom ratio grid"
+                  placeholder="P:Q (e.g. 7:4)"
+                  value={customRatioText}
+                  onChange={(event) => setCustomRatioText(event.currentTarget.value)}
+                />
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={parseRatioGrid(customRatioText) === null}
+                  onClick={() => {
+                    const parsed = parseRatioGrid(customRatioText);
+                    if (parsed) {
+                      updatePreferences({ ratioGrid: parsed.label });
+                    }
+                  }}
+                >
+                  Apply
+                </Button>
+              </div>
+            </Menu.Dropdown>
+          </Menu>
+        </div>
+      </div>
+      <div className={classes.work}>
+        <PianoRoll
+          ariaLabel="Rhythm block roll"
+          fill
+          ghostDrag
+          toolCursors
+          wheelZoom
+          fluidNavigation={{ invertZoomDrag: preferences.invertZoomDrag }}
+          timeZoomRange={NOTE_EDITOR_TIME_ZOOM}
+          pitchZoomRange={{ min: 16, max: 64 }}
+          rows={rolled.rows}
+          gridUnit={gridUnit}
+          snapQuarters={ratioGrid?.snapQuarters}
+          notes={rolled.notes}
+          duration={rolled.durationQuarters}
+          gridLines={gridLines}
+          view={view}
+          onViewChange={setView}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          tools={RHYTHM_TOOLS}
+          activeTool={tool}
+          onToolChange={setTool}
+          onAddNote={handleAddNote}
+          onMoveNotes={handleMoveNotes}
+          onDeleteNotes={handleDeleteNotes}
+        />
+      </div>
+    </div>
+  );
+}
+
+registerDataBlockEditor(RHYTHM_EDITOR_ID, RhythmRollEditor);

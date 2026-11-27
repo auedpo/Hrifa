@@ -129,6 +129,7 @@ export function registerRhythmType() {
     createBlank: (request) =>
       packetBlock(RHYTHM_TYPE_ID, request, emptyPacket('list', 'duration', { role: 'interOnset' })),
     preview: 'rhythm-bars',
+    editorId: 'rhythm-roll',
     auditionControls: ['loop'],
     audition: { refuse: refuseWhenEmpty, build: buildRhythm },
   });

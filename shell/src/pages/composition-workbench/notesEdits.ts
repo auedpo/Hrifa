@@ -1290,9 +1290,7 @@ function rhythmVoiceTransition(
     item.value.pitches.length === 1 &&
     sourceVoice !== undefined &&
     Math.abs(primaryMc - sourceVoice.defaultMidicents) <= 0.5;
-  const pitches = onSourceDefault
-    ? [pitchFromMidicents(destVoice.defaultMidicents)]
-    : item.value.pitches;
+  const pitches = onSourceDefault ? [destVoice.defaultPitch] : item.value.pitches;
   return { pitches, provenance };
 }
 

@@ -48,7 +48,7 @@ const blank = (typeId: string, overrides: Partial<BlankRequest> = {}) => {
 };
 
 describe('the data-block-type registry', () => {
-  it('lists the built-in packet types, and only Notes has an editor', () => {
+  it('lists the built-in packet types and registers editors for Notes and Rhythm', () => {
     expect(
       dataBlockTypes()
         .filter((type) => type.payload === 'packet')
@@ -58,7 +58,7 @@ describe('the data-block-type registry', () => {
       dataBlockTypes()
         .filter((type) => type.editorId)
         .map((type) => type.id)
-    ).toEqual(['notes']);
+    ).toEqual(['notes', 'rhythm']);
   });
 
   it('makes every registered blank data-block a valid block accepted by acceptsDataBlocks', () => {

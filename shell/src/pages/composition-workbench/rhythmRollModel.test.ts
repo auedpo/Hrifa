@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
+import { edoPitch, monzoPitch, pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
 import { packet, type DataItem } from './model';
 import { rationalFromNumber } from './musicalTime';
@@ -14,6 +14,7 @@ import {
   voiceFromItemProvenance,
   withRhythmVoiceProvenance,
 } from './rhythmRollModel';
+import { buildTuningRollRows, parseLabActiveField } from './tuningRows';
 
 function note(
   id: string,
@@ -48,6 +49,11 @@ describe('parseRatioGrid & ratioGridSourceFor', () => {
   it('generates bar, primary cross-ratio, and secondary subdivision lines per bar and per beat', () => {
     const perBar = ratioGridSourceFor('4/4', { numerator: 3, denominator: 4, label: '3:4' }, 'bar');
     expect(perBar.gridUnit).toBeCloseTo(4 / 3, 6);
+    // Snaps to BOTH 3-per-bar (4/3, 8/3) AND 4-per-bar (1, 2, 3) guides
+    expect(perBar.snapQuarters(1.03, 'nearest')).toBeCloseTo(1, 6);
+    expect(perBar.snapQuarters(1.31, 'nearest')).toBeCloseTo(4 / 3, 6);
+    expect(perBar.snapQuarters(1.4, 'floor')).toBeCloseTo(4 / 3, 6);
+    expect(perBar.snapQuarters(1.1, 'floor')).toBeCloseTo(1, 6);
     const barLines = perBar.gridLines(0, 4, 80, 8);
     expect(barLines.some((line) => line.kind === 'bar' && Math.abs(line.at - 0) < 1e-6)).toBe(true);
     expect(
@@ -156,5 +162,50 @@ describe('provenance voice detection & RhythmRollModel', () => {
     expect(defaultEditorModeForPacket(packet('events', 'note', [note('t', 0, 3600, tagged)]))).toBe(
       'rhythm'
     );
+  });
+
+  it('assigns exact canonical Pitch from active non-12-EDO tuning to new voice slots', () => {
+    const lab = parseLabActiveField(
+      JSON.stringify({
+        active: 0,
+        list: [
+          {
+            id: 't1',
+            name: '5-limit',
+            snap: {
+              gen: 'harmonic',
+              rep: '2/1',
+              h: 4,
+              mask: Array(25).fill(true),
+              selCents: [0, 386.313714, 701.955001, 968.825906],
+            },
+          },
+        ],
+      })
+    )!;
+    const jiTuning = buildTuningRollRows({
+      source: 'lab-field',
+      folded: false,
+      projectEdo: 12,
+      projectPitchSetPcs: [],
+      labField: lab,
+    }).rows;
+    const jiModel = buildRhythmRollRows(packet('events', 'note', []), { tuningRows: jiTuning });
+    expect(jiModel.voices[0].defaultPitch).toEqual(monzoPitch({}));
+    expect(jiModel.voices[1].defaultPitch).toEqual(monzoPitch({ '2': -2, '5': 1 }));
+    expect(jiModel.rows.rowAt(0).sublabel).toBe('1/1');
+    expect(jiModel.rows.rowAt(1).sublabel).toBe('5/4');
+
+    const edo19 = buildTuningRollRows({
+      source: 'project-edo',
+      folded: false,
+      projectEdo: 19,
+      projectPitchSetPcs: [0, 6, 11],
+      labField: null,
+    }).rows;
+    const edoModel = buildRhythmRollRows(packet('events', 'note', []), { tuningRows: edo19 });
+    expect(edoModel.voices[0].defaultPitch).toEqual(edoPitch(19, 0));
+    expect(edoModel.voices[1].defaultPitch).toEqual(edoPitch(19, 6));
+    expect(edoModel.rows.rowAt(1).sublabel).toBe('step 6');
   });
 });

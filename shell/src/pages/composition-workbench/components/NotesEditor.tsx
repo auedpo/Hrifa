@@ -24,7 +24,7 @@ import {
   type PianoRollViewState,
   type VelocityRamp,
 } from '../../../components/PianoRoll';
-import { pitchFromMidicents, pitchToMidicents } from '../../../lib/pitch-output/pitch';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button } from '../../../ui';
 import type {
   ChordCell,
@@ -659,8 +659,15 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     ]
   );
   const rhythm = useMemo(
-    () => (isRhythmMode ? buildRhythmRollRows(packet, { extraVoices: extraRhythmVoices }) : null),
-    [isRhythmMode, packet, extraRhythmVoices]
+    () =>
+      isRhythmMode
+        ? buildRhythmRollRows(packet, {
+            extraVoices: extraRhythmVoices,
+            tuningRows: tuning.rows,
+            unfoldedRatioLabels: preferences.unfoldedRatioLabels,
+          })
+        : null,
+    [isRhythmMode, packet, extraRhythmVoices, tuning.rows, preferences.unfoldedRatioLabels]
   );
   const tuningRows = isRhythmMode ? undefined : tuning.rows;
   const activeRows = rhythm ? rhythm.rows : tuningRows;
@@ -847,7 +854,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     return {
       ...note,
       pitchMidicents: voice.defaultMidicents,
-      pitch: pitchFromMidicents(voice.defaultMidicents),
+      pitch: voice.defaultPitch,
       provenance: withRhythmVoiceProvenance([], voice),
     };
   }
@@ -1336,6 +1343,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         pitchZoomRange={{ min: 12, max: 96 }}
         rows={activeRows}
         gridUnit={gridUnit}
+        snapQuarters={ratioGrid?.snapQuarters}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill
         detachedScroll
