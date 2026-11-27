@@ -20,7 +20,7 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 | M1a (2026-11-26) | Added canonical `Pitch` union (`monzo` / `edo` / `cents`), pure helpers, `pitch.test.ts`, `README.md`, and `W-87`. | `check:pitch-output` green (3 files, 29 tests) | `0 = C4 (1/1)` origin across all 3 variants; `REF_HZ_C4` default at `pitchToHz` audio boundary only. |
 
 ## Shared touches (locks taken)
-- `src/lib/pitch-output/`: taken 2026-11-26, committed (pending release), `W-87`.
+- `src/lib/pitch-output/`: taken 2026-11-26, released 2026-11-26 (`712c382`), `W-87`.
 
 ## Open questions for human
 - None.
