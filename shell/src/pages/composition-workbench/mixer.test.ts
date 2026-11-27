@@ -208,6 +208,21 @@ describe('limits and guards', () => {
   });
 });
 
+describe('monzo pass-through (PITCHOUTPUT-1)', () => {
+  it('carries a channel event monzo to the performance event', () => {
+    const ch = channel('a', 4, [0]);
+    ch.material!.events[0].monzo = { 2: -1, 3: 1 };
+    const event = compile([ch]).plan!.events[0];
+    expect(event.monzo).toEqual({ 2: -1, 3: 1 });
+  });
+
+  it('adds no monzo key when the channel event has none', () => {
+    const event = compile([channel('a', 4, [0])]).plan!.events[0];
+    expect('monzo' in event).toBe(false);
+    expect(Object.keys(event)).not.toContain('monzo');
+  });
+});
+
 describe('channelBusGains', () => {
   const configs = [defaultChannelConfig('a'), defaultChannelConfig('b'), defaultChannelConfig('c')];
   const gain = (percent: number) => percent / 100;

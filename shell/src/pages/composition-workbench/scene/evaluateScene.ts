@@ -1,3 +1,4 @@
+import { monzoAddOctaves } from '../../../lib/pitch-output/monzo';
 import type { MusicalPerformanceEvent, MusicalPerformancePlan } from '../audio/types';
 import { auditionBlock, type AuditionResult } from '../dataBlocks/audition';
 import { defaultAuditionContext } from '../dataBlocks/auditionPlans';
@@ -176,7 +177,14 @@ export function applyRegister(
       continue;
     }
     const shift = Math.min(Math.max(0, lowest), highest);
-    const placed = shift === 0 ? event : { ...event, pitchMidicents: pitch + shift * OCTAVE_MC };
+    const placed =
+      shift === 0
+        ? event
+        : {
+            ...event,
+            pitchMidicents: pitch + shift * OCTAVE_MC,
+            ...(event.monzo !== undefined ? { monzo: monzoAddOctaves(event.monzo, shift) } : {}),
+          };
     const key = `${placed.at.quarterNotes.numerator}/${placed.at.quarterNotes.denominator}|${placed.pitchMidicents}`;
     const twin = seen.get(key);
     if (twin !== undefined) {

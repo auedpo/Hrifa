@@ -32,53 +32,11 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
 
 ## Milestones
 
-### C0: Context scan
-- Read `shell/ARCHITECTURE.md`, `DECISIONS.md`, `BACKLOG.md`, the Status of every other arc, `arcs/LOCKS.md`. Specifically find: (a) where the workbench evaluator builds `PerformanceEvent`s (`performancePlans.ts` and callers), (b) whether the workbench arc's current work touches `audio/`, (c) whether the lab already plays in Hz, (d) who imports `audio/types.ts`.
-- Acceptance:
-  - [ ] PROGRESS.md notes the scan result
-- Human checkpoint after: no
-
-### M1: Exact Hz math (pure)
-- Scope: `src/lib/pitch-output/monzo.ts` (`monzoToOctaves`, `monzoToHz`, default `refHz` 261.6255653005986 as the handoff gives, a `refHz` that the workbench maps from its 440 A reference is decided in M3), tests.
-- Acceptance:
-  - [ ] `check:pitch-output` passes
-  - [ ] 3/2 `{2:-1,3:1}` gives `refHz * 1.5` within 1e-12 relative
-  - [ ] 10001/10000 as a monzo (factor 10001 = 73 x 137, 10000 = 2^4 x 5^4) gives Hz distinct from the 1/1 Hz and a cent difference of 0.1731 (+/- 1e-6)
-  - [ ] A monzo with primes above 10,000 and several non-zero exponents (e.g. `{10007:1, 10009:-1, 2:3}`) returns a finite number, no NaN
-  - [ ] Empty monzo gives `refHz`; zero exponents are ignored
-- Human checkpoint after: no
-
-### M2: Adapter interface and voice-slot allocator (pure)
-- Scope: `src/lib/pitch-output/adapter.ts` (`PitchEvent`, `PitchOutputAdapter` as in the handoff), `voiceSlots.ts` (`DynamicVoiceSlotAllocator`: voiceId to `(channel, note7)`, no two live voices share a key, LRU reuse across 15 member channels), tests.
-- Checkpoint decision (human, 2026-11-26): at the limit the allocator STEALS THE OLDEST voice (not refuse). `allocate` returns `{ channel, note7, stolenVoiceId? }` so the MPE adapter (M5) can send a NoteOff on the stolen `(channel, note7)` before the new NoteOn.
-- Contract: `new DynamicVoiceSlotAllocator({ channels = 15, exclusiveChannels = false })`; `allocate(voiceId, note7): { channel, note7, stolenVoiceId? }`; `release(voiceId): void`; `slotOf(voiceId)`. Channels are member-channel indexes 0..channels-1. Oldest = earliest allocated, not last touched. Free-channel choice: the channel with the fewest live voices, ties to the least recently used, then the lowest number. `exclusiveChannels: true` is the MPE rule (one voice per channel, because each channel has one pitch bend); `false` only keeps `(channel, note7)` unique (per-note pitch bend, MIDI 2.0 and MTS-ESP).
-- Scenarios (rule 7), each becomes a test; note7 are 7-bit note numbers, "ch" a channel index:
-
-| # | Mode | Steps | Result |
-| - | ---- | ----- | ------ |
-| 1 | both | Notes 0.173 cents apart both round to note7 60: allocate `a`(60), `b`(60) | `a` ch0, `b` ch1; no steal |
-| 2 | non-exclusive | `a`(60) then `b`(62) | `b` gets ch1 (ch0 already has a voice), no steal |
-| 3 | non-exclusive | `a`..`o` = 15 voices all on 60, then `p`(60) | `p` takes `a`'s slot: `{ ch0, 60, stolenVoiceId: 'a' }` |
-| 4 | non-exclusive | 15 voices on 60, one voice `q` on 62 is on ch0, then `r`(60) | oldest voice ON NOTE 60 is stolen, `q` is untouched (62 does not collide) |
-| 5 | exclusive | 15 voices on mixed notes, then `p`(72) | oldest voice overall is stolen and its channel reused |
-| 6 | both | `a`(60) allocated twice | second call returns the same slot, no steal (a retune keeps its slot) |
-| 7 | both | release `a`, allocate `z`(60) | `z` may reuse a's slot; `release` of an unknown id is a no-op |
-| 8 | both | steal then release the stolen id | no-op, the new voice keeps the slot |
-| 9 | both | note7 = 128, -1 or 60.5 | throws RangeError |
-- Acceptance:
-  - [ ] `check:pitch-output` passes
-  - [ ] The confirmed scenario table is a passing test file
-- Human checkpoint after: no (the steal-vs-refuse choice is decided before building)
-
-### M3a: Optional `monzo` on the performance event (types only)
-- Consumer check (REQUIRED, a stored/shared record changes): table `Reader | Reads | Does`, one row each for every event builder (`performancePlans.ts`, `dataBlocks/auditionPlans.ts`, `dataBlocks/types/rhythm.ts`, `mixer.ts`, `rhythmRealization.ts`, `transport.ts`, `scene/evaluateScene.ts`), `ToneAudioEngine.ts` (the synth and `smplr` `triggerAttackRelease` sites; the SoundFont pre-renderer at :389 reads `pitchMidicents / 100` directly), and cross-arc `scale-explorer/playback.ts`. Written and confirmed before building.
-- Convention: `monzo` is relative to C4 (261.6255653005986 Hz, `midicents` 6000 at A4 = 440 as in `pitch.ts:453`) unless an event or plan carries its own `refHz`. Stays consistent with `W-44` (decided, not built: optional `exact` monzo on note items, midicents as fallback), so the field name and shape are checked against `W-44` first.
-- Scope: `PerformanceEventBase.monzo?: Monzo`; plan builders pass it through when the source note has one; nothing plays differently yet.
-- Acceptance:
-  - [ ] `check:pitch-output` and `check:workbench` pass
-  - [ ] An event built from a note without a monzo is byte-identical to today's
-  - [ ] DECISIONS row (PITCHOUTPUT-1): optional monzo beside midicents, midicents stay the contract; `shell/ARCHITECTURE.md` "Pitch is midicents" gets one sentence
-- Human checkpoint after: no
+### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
+- C0 context scan: done, result in `PROGRESS.md`.
+- M1 exact Hz math: `src/lib/pitch-output/monzo.ts`, commit af040e4.
+- M2 adapter types and steal-oldest `DynamicVoiceSlotAllocator` (human decision 2026-11-26: steal oldest, `exclusiveChannels` mode for MPE, returns `stolenVoiceId`): commit 30a239f.
+- M3a optional `monzo` on `PerformanceEventBase` and `ChannelEvent`, Mixer pass-through, register fold keeps the monzo in step (`monzoAddOctaves`), PITCHOUTPUT-1 (convention: relative to C4; absent key, never `monzo: undefined`; no source note has a monzo until W-44): commit in `PROGRESS.md`.
 
 ### M3b: Tone frequency adapter
 - Scope: `ToneJsFrequencyAdapter.ts` (the handoff's name) implementing `PitchOutputAdapter` for the `PolySynth` path in `ToneAudioEngine.ts`. Approach: the engine schedules `noteOn` + `noteOff` through the adapter (`triggerAttack`/`triggerRelease`, `voiceId` = event id, a `voiceId -> frequency param` map so `updatePitch` can retune a sustaining note), replacing today's `triggerAttackRelease` on that path; frequency is `monzoToHz` when `event.monzo` exists, else `pitchFrequency(midicents)`. Sequencing and plan code import no Tone. If scheduled attack/release changes loop, stop or count-in behavior, the builder stops and reports (fallback: keep `triggerAttackRelease` and use the adapter only for the frequency).

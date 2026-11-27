@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monzoToCents, monzoToHz, monzoToOctaves, REF_HZ_C4 } from './monzo';
+import { monzoAddOctaves, monzoToCents, monzoToHz, monzoToOctaves, REF_HZ_C4 } from './monzo';
 
 function relErr(a: number, b: number): number {
   return Math.abs(a - b) / Math.abs(b);
@@ -33,5 +33,38 @@ describe('monzo to Hz', () => {
   it('honors a custom reference', () => {
     expect(monzoToHz({}, 440)).toBe(440);
     expect(relErr(monzoToHz({ 2: 1 }, 100), 200)).toBeLessThan(1e-12);
+  });
+});
+
+describe('monzoAddOctaves', () => {
+  it('removes the key 2 when the result is 0', () => {
+    expect(monzoAddOctaves({ 2: -1, 3: 1 }, 1)).toEqual({ 3: 1 });
+  });
+
+  it('zero octaves returns an equal copy, not the same object', () => {
+    const input = { 2: -1, 3: 1 };
+    const out = monzoAddOctaves(input, 0);
+    expect(out).toEqual(input);
+    expect(out).not.toBe(input);
+  });
+
+  it('never mutates the input', () => {
+    const input = { 2: -1, 3: 1 };
+    monzoAddOctaves(input, 2);
+    expect(input).toEqual({ 2: -1, 3: 1 });
+  });
+
+  it('adds the key 2 when absent, and goes negative', () => {
+    expect(monzoAddOctaves({ 3: 1 }, 3)).toEqual({ 2: 3, 3: 1 });
+    expect(monzoAddOctaves({ 3: 1 }, -1)).toEqual({ 2: -1, 3: 1 });
+  });
+
+  it('multiplies the frequency by 2 ** n', () => {
+    const input = { 2: -1, 3: 1 };
+    for (const n of [-2, 1, 3]) {
+      expect(relErr(monzoToHz(monzoAddOctaves(input, n)), monzoToHz(input) * 2 ** n)).toBeLessThan(
+        1e-12
+      );
+    }
   });
 });

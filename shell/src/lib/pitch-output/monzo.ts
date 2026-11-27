@@ -23,6 +23,18 @@ export function monzoToHz(monzo: Monzo, refHz = REF_HZ_C4): number {
   return refHz * 2 ** monzoToOctaves(monzo);
 }
 
+/** A new monzo shifted by whole octaves (exponent of 2 plus `octaves`); the key '2' is dropped at 0. */
+export function monzoAddOctaves(monzo: Monzo, octaves: number): Monzo {
+  const out: Monzo = { ...monzo };
+  const next = (out[2] ?? 0) + octaves;
+  if (next === 0) {
+    delete out[2];
+  } else {
+    out[2] = next;
+  }
+  return out;
+}
+
 /** Cents above the 1/1 reference (1200 per octave). */
 export function monzoToCents(monzo: Monzo): number {
   return 1200 * monzoToOctaves(monzo);

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MusicalPerformancePlan } from '../audio/types';
+import type { MusicalPerformanceEvent, MusicalPerformancePlan } from '../audio/types';
 import { auditionBlock } from '../dataBlocks/audition';
 import { deleteBlockFromProject } from '../dataBlocks/dataBlockRefs';
 import { validateBlock, type StoredDataBlock } from '../dataBlocks/registry';
 import { musicalDuration, rational, rationalToNumber } from '../musicalTime';
 import { groupEventsByObject } from './arrangerPreview';
-import { createSceneEvaluator, evaluateScene } from './evaluateScene';
+import { applyRegister, createSceneEvaluator, evaluateScene } from './evaluateScene';
 import {
   claveBlock,
   collectionBlock,
@@ -488,6 +488,41 @@ describe('U7b-1: the register step (realization only)', () => {
   it('unpitched (click) events are left alone', () => {
     const { pitches } = run(chord, 6200, 7000, 'filter', 'sound.click');
     expect(pitches).toHaveLength(4);
+  });
+
+  describe('monzo kept in step (PITCHOUTPUT-1)', () => {
+    const note = (monzo?: Record<number, number>): MusicalPerformanceEvent => ({
+      id: 'm',
+      at: { quarterNotes: rational(0) },
+      duration: { quarterNotes: rational(1) },
+      pitchMidicents: 4800 + 702,
+      velocity: 1,
+      instrumentId: 'preview.triangle',
+      busId: 'b',
+      provenance: [],
+      ...(monzo ? { monzo } : {}),
+    });
+    const fold = (event: MusicalPerformanceEvent) =>
+      applyRegister([event], { lowMc: 6000, highMc: 7100 }, 'fold').events[0];
+
+    it('fold by one octave adds 1200 and shifts the monzo', () => {
+      const out = fold(note({ 2: -1, 3: 1 }));
+      expect(out.pitchMidicents).toBe(4800 + 702 + 1200);
+      expect(out.monzo).toEqual({ 3: 1 });
+    });
+
+    it('an event without a monzo gets no monzo key', () => {
+      const out = fold(note());
+      expect(out.pitchMidicents).toBe(4800 + 702 + 1200);
+      expect('monzo' in out).toBe(false);
+    });
+
+    it('shift 0 returns the event untouched', () => {
+      const event = { ...note({ 2: -1, 3: 1 }), pitchMidicents: 6702 };
+      const out = fold(event);
+      expect(out).toBe(event);
+      expect(out.monzo).toEqual({ 2: -1, 3: 1 });
+    });
   });
 
   it('an object that plays nothing reports nothing', () => {
