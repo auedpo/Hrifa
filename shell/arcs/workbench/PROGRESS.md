@@ -3,33 +3,27 @@
 Orchestrator updates after every milestone step. After a compaction, resume from here. Size rule (`shell/CLAUDE.md` rule 4): cap ~60 lines, ONE Next action, one Log line per finished milestone.
 
 ## Status
-- Arc: Canonical Pitch stream (2B) and Lab handoff (`arcs/workbench`)
-- Current milestone: DONE
-- State: finished (human look & listen verified 2026-11-27)
+- Arc: PianoRoll Fluidity, Tuning/Rhythm Rows, and Radial Ratio Menu (`arcs/workbench`)
+- Current milestone: M1 (scenarios checkpoint)
+- State: awaiting human (M1 gesture scenario table)
 
-## C0 context scan (2026-11-26)
-- **Other arcs:** `pitch-output` is PAUSED after M4t (`M4` proper waited on W-44, `M5` MPE parked); `affine-focus`, `interval-placement`, `ratio-rhythm` do not touch `composition-workbench` or `src/lib/pitch-output/`; `stage` and `structure` are finished.
-- **Locks (`arcs/LOCKS.md`):** Empty at C0 start.
-- **Cross-page consumers:** `src/pages/scale-explorer/` imports `composition-workbench/audio/*` (`playback.ts`, `instrumentRegistry`, `types`) and `forteCatalog.ts`.
-- **Relevant decisions & backlog:** `W-1`, `W-3`, `W-44`, `W-51`, `W-60`, `H-1`, `H-7`, `PITCHOUTPUT-1`, `PITCHOUTPUT-2`; `BACKLOG.md` ("Items carry their ratio or monzo", "Non-12-EDO and non-EDO pitch").
+## C0 context scan (2026-11-27)
+- **Other arcs:** `affine-focus` (awaiting human at M3+M4), `interval-placement` (awaiting M3 layout), `ratio-rhythm` (research D1 done, M3 not started), `pitch-output` (PAUSED after M4t), `stage` & `structure` (finished), `harmonic-field-lab` (no active arc). None edit `PianoRoll` or `composition-workbench/`.
+- **Locks (`arcs/LOCKS.md`):** Empty at C0.
+- **Cross-page & shared `PianoRoll` consumers:** `NotesEditor.tsx`, `MelodicizationModule.tsx`, `MixerNode.tsx`, `mixerRoll.ts`, `notesEdits.ts`, `noteKeyboard.ts`, `noteTransforms.ts`, `noteEditorPreferences.ts`, and `src/pages/stage/spike/RollModule.tsx` (`check:stage` required on `src/components/PianoRoll/` edits).
+- **Verified `src/lib/harmonic-field/` read-only exports:** `relativeRingAt`, `landingPitch`, `monzoLanding`, `mulNotes`, `oddLimit` (`relativePitches.ts`); `buildField` (`field.ts`); `fmtRatio`, `mulNotes`, `reduceInto` (`intervals.ts`).
+- **Relevant decisions & backlog:** `W-3`, `W-10`, `W-11`, `W-15`..`W-20`, `W-22`, `W-87`..`W-89`, `H-1`, `H-2`; `BACKLOG.md` ("Tuning-aware pitch axis", "Microtonal mouse editing", "Non-12-EDO and non-EDO pitch").
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --- | --- | --- | --- |
-| Setup + C0 (2026-11-26) | Parked node-trees draft (`old/DRAFT.node-trees.md`, `old/PROGRESS.node-trees-draft.md`); wrote approved `ARC.md` and C0 scan. | none | User approved `arcs/workbench/` + `W-` prefix, `0 = C4 (1/1)` origin (`REF_HZ_C4` audio-boundary-only), baseline reset, and `check:workbench`. Commit `9e77b9a`. |
-| M1a (2026-11-26) | Added canonical `Pitch` union (`monzo` / `edo` / `cents`), pure helpers, `pitch.test.ts`, `README.md`, and `W-87`. | `check:pitch-output` green (3 files, 29 tests) | `0 = C4 (1/1)` origin across all 3 variants; `REF_HZ_C4` default at `pitchToHz` audio boundary only. Commit `712c382`. |
-| M1b (2026-11-27) | Replaced `pitchMidicents` + `monzo?` with `pitch: Pitch` on `PerformanceEventBase` and `ChannelEvent`; updated all Consumer check 1 callers + `scale-explorer/playback.ts` (`W-88`). | `check:workbench` (142 files, 2,155 tests), `check:pitch-output` (3 files, 29 tests), `scale-explorer/playback.test.ts` (1 file, 3 tests) all green | SoundFont pre-renderer and roll views derive midicents via `pitchToMidicents`; `evaluateScene` register fold shifts octave via `pitchAddOctaves`. Commit `f326d5d`. |
-| M2a+M2b (2026-11-27) | Migrated `NoteEventValue.pitches` to `Pitch[]`, updated note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, added `pitchStream.scenarios.test.ts` (`W-89`). | `check:workbench` green (143 files, 2,161 tests) | Midicents derived only at `PianoRoll`/label edges; time edits & octave shifts preserve `monzo` (`10001/10000`) & `edo`; bare numbers rejected. Commit `c970be8`. |
-| M3a (2026-11-27) | Added read-only `chordshelf.v1` Lab -> Workbench `Notes` handoff pure core (`labHandoff.ts`, `labHandoff.test.ts`). | `check:workbench` green (144 files, 2,166 tests) | Supports `parallel` (root subtracted at `1/1`) & `relative`, exact `monzo` + cents fallback, defensive shelf parse. Commit `bb0a9d8`. |
-| M3b (2026-11-27) | Added Desk `ImportLabChordPopover.tsx` + tests, updated `shell/ARCHITECTURE.md`, removed `exactPitchTest.*` + `DeveloperMenu` block; human look & listen verified. | `check:workbench` (144 files, 2,165 tests) & `check:pitch-output` (3 files, 29 tests) green | Tested end-to-end in Desk -> `Import from Lab...` -> `Notes` / `Arranger`. Commits `8dff44e`, `315af0f`. |
+| Setup + C0 (2026-11-27) | Archived 2B (`old/ARC.pitch-stream.md`, `old/PROGRESS.pitch-stream.md`); wrote `ARC.md`, `PROGRESS.md`, `DIGEST.md`; completed C0 scan. | `check:stage` green (31 files, 391 tests); `check:workbench` green (144 files, 2,165 tests) | Confirmed: `arcs/workbench/` (`W-`), Bitwig zoom drag + `invertZoomDrag`, School A prefs + `tabs.v1` exception, Rhythm mode on `Notes` in `NotesEditor`, School B unfolded `mulNotes` + `R`+pointerdown + `Ratio` tool (`8`). |
 
 ## Shared touches (locks taken)
-- `src/lib/pitch-output/`: taken 2026-11-26, released 2026-11-26 (`712c382`), `W-87`.
-- `src/pages/scale-explorer/playback.ts`: taken 2026-11-26, released 2026-11-27 (`f326d5d`), `W-88`.
-- `shell/ARCHITECTURE.md`: taken 2026-11-27, released 2026-11-27 (`8dff44e`).
+- None yet (`src/components/PianoRoll/` lock will be taken before M1a after M1 scenarios are confirmed).
 
 ## Open questions for human
-- None.
+- Confirm M1 gesture scenario table before locking `src/components/PianoRoll/` and starting M1a.
 
 ## Next action
-Arc complete. When ready for the next workbench arc, archive `ARC.md`/`PROGRESS.md` to `old/ARC.pitch-stream.md` and `old/PROGRESS.pitch-stream.md` and restore `old/DRAFT.node-trees.md`.
+Await user confirmation of the M1 gesture scenario table, then lock `src/components/PianoRoll/` and build M1a.
