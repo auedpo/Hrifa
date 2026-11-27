@@ -1,3 +1,4 @@
+import { pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformanceEvent, MusicalPerformancePlan } from '../audio/types';
 import {
   defaultMusicalTimeline,
@@ -61,7 +62,7 @@ export function pitchesPlan(
       id: `${block.id}:audition:${index}`,
       at: musicalPosition(mode === 'sequence' ? index : 0),
       duration: PITCH_LENGTH,
-      pitchMidicents,
+      pitch: pitchFromMidicents(pitchMidicents),
       velocity: AUDITION_VELOCITY,
       instrumentId: AUDITION_INSTRUMENT,
       busId: AUDITION_BUS,

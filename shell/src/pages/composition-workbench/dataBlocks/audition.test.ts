@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan } from '../audio/types';
 import {
   packet,
@@ -63,7 +64,7 @@ function planOf(result: ReturnType<typeof auditionBlock>): MusicalPerformancePla
   return result.plan;
 }
 
-const pitches = (plan: MusicalPerformancePlan) => plan.events.map((e) => e.pitchMidicents);
+const pitches = (plan: MusicalPerformancePlan) => plan.events.map((e) => pitchToMidicents(e.pitch));
 const starts = (plan: MusicalPerformancePlan) =>
   plan.events.map((e) => rationalToNumber(e.at.quarterNotes));
 
@@ -229,7 +230,7 @@ describe('A5: a rhythm plays as dry clicks, one cycle', () => {
     const plan = planOf(auditionBlock(clave, settings({ loop: false })));
     const voice = layerSound(defaultSoundSettings.rhythm, 0);
     expect(defaultAuditionContext.rhythmSound).toEqual(voice);
-    expect(new Set(plan.events.map((e) => e.pitchMidicents))).toEqual(
+    expect(new Set(plan.events.map((e) => pitchToMidicents(e.pitch)))).toEqual(
       new Set([voice.pitchMidicents])
     );
     expect(new Set(plan.events.map((e) => e.instrumentId))).toEqual(new Set(['sound.woodblock']));
@@ -241,7 +242,9 @@ describe('A5: a rhythm plays as dry clicks, one cycle', () => {
       auditionBlock(clave, settings(), undefined, { ...defaultAuditionContext, rhythmSound })
     );
     expect(
-      plan.events.every((e) => e.instrumentId === 'sound.drum' && e.pitchMidicents === 3600)
+      plan.events.every(
+        (e) => e.instrumentId === 'sound.drum' && pitchToMidicents(e.pitch) === 3600
+      )
     ).toBe(true);
   });
 

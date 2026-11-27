@@ -1,3 +1,4 @@
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { compileMixerPlan, channelBusId, defaultChannelConfig } from './mixer';
 import { mixerChannelColor } from './mixerChannels';
 import {
@@ -20,7 +21,7 @@ function channel(id: string, period: number, positions: number[]) {
         id: `${id}-e${index}`,
         at: musicalPosition(position),
         duration: musicalDuration(1, 2),
-        pitchMidicents: 6000 + index * 100,
+        pitch: pitchFromMidicents(6000 + index * 100),
         velocity: 1,
         instrumentId: 'preview.click' as const,
         provenance: [],

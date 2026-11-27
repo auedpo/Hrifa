@@ -1,3 +1,4 @@
+import { centsPitch, pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import { generateInterference, groupingOptions } from '../interference';
 import { melodicize } from '../melodicization';
 import { packet } from '../model';
@@ -45,13 +46,13 @@ describe('performance-plan compilation', () => {
     expect(result.plan.events).toMatchObject([
       {
         atSeconds: 0,
-        pitchMidicents: 6000,
+        pitch: centsPitch(0),
         instrumentId: 'preview.triangle',
         busId: 'preview',
         provenance,
       },
-      { atSeconds: 0, pitchMidicents: 6400 },
-      { atSeconds: 0.3, pitchMidicents: 6200 },
+      { atSeconds: 0, pitch: centsPitch(400) },
+      { atSeconds: 0.3, pitch: centsPitch(200) },
     ]);
     expect(result.audibleEvents).toBe(3);
     expect(result.skippedEvents).toBe(0);
@@ -106,7 +107,7 @@ describe('performance-plan compilation', () => {
     expect(plan.events.filter((event) => event.busId === 'grouping')).toHaveLength(6);
     expect(plan.events[0]).toMatchObject({
       at: { quarterNotes: { numerator: 0, denominator: 1 } },
-      pitchMidicents: 4800,
+      pitch: pitchFromMidicents(4800),
       instrumentId: 'preview.sine',
     });
     // Generator attacks sound for 95% of their own slot (2 pulses = 1/2 quarter).
@@ -160,11 +161,11 @@ describe('performance-plan compilation', () => {
     expect(plan.events[0]).toMatchObject({
       at: { quarterNotes: { numerator: 0, denominator: 1 } },
       duration: { quarterNotes: { numerator: 3, denominator: 4 } },
-      pitchMidicents: 6000,
+      pitch: centsPitch(0),
     });
     expect(plan.events[1]).toMatchObject({
       at: { quarterNotes: { numerator: 0, denominator: 1 } },
-      pitchMidicents: 6400,
+      pitch: centsPitch(400),
     });
     expect(plan.events).toHaveLength(3);
     expect(plan.duration).toEqual(musicalDuration(7, 8));

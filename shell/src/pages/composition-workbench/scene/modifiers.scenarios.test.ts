@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan } from '../audio/types';
 import { auditionBlock } from '../dataBlocks/audition';
 import { defaultAuditionContext } from '../dataBlocks/auditionPlans';
@@ -78,7 +79,10 @@ function world(
 
 /** [start, pitch] pairs of a plan, in order. */
 const sounded = (plan: MusicalPerformancePlan) =>
-  plan.events.map((event) => [rationalToNumber(event.at.quarterNotes), event.pitchMidicents]);
+  plan.events.map((event) => [
+    rationalToNumber(event.at.quarterNotes),
+    pitchToMidicents(event.pitch),
+  ]);
 const pitchesOf = (plan: MusicalPerformancePlan) => sounded(plan).map(([, pitch]) => pitch);
 const startsOf = (plan: MusicalPerformancePlan) => sounded(plan).map(([start]) => start);
 const play = (blocks: StoredDataBlock[]) => evaluateScene(blocks, 'scene');
@@ -614,9 +618,17 @@ describe('row 7: Apply and Apply All', () => {
     );
     // Equal to the evaluated stack, event for event.
     expect(
-      play(all.blocks).plan.events.map((event) => [event.at, event.duration, event.pitchMidicents])
+      play(all.blocks).plan.events.map((event) => [
+        event.at,
+        event.duration,
+        pitchToMidicents(event.pitch),
+      ])
     ).toEqual(
-      play(blocks).plan.events.map((event) => [event.at, event.duration, event.pitchMidicents])
+      play(blocks).plan.events.map((event) => [
+        event.at,
+        event.duration,
+        pitchToMidicents(event.pitch),
+      ])
     );
     // Baked Notes can be modified again: Snap to P then Apply All.
     const e = env();

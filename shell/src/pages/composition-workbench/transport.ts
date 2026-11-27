@@ -1,3 +1,4 @@
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import type {
   MusicalPerformanceEvent,
   MusicalPerformancePlan,
@@ -190,7 +191,7 @@ export function applyTransport(
         id: `${plan.sourceId}:${busId}:${click.index}`,
         atSeconds: at,
         durationSeconds: sound.durationSeconds,
-        pitchMidicents: sound.pitchMidicents,
+        pitch: pitchFromMidicents(sound.pitchMidicents),
         velocity: 1,
         instrumentId: sound.instrumentId,
         busId,
@@ -236,7 +237,7 @@ export function applyTransport(
       id: `${plan.sourceId}:${busId}:${click.index}`,
       at: beatAt(click.index, offset),
       duration: { quarterNotes: clickLength },
-      pitchMidicents: sound.pitchMidicents,
+      pitch: pitchFromMidicents(sound.pitchMidicents),
       velocity: 1,
       instrumentId: sound.instrumentId,
       busId,

@@ -1,4 +1,5 @@
 import { Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
+import { pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import { ActionIcon, Button, ScrubNumber, Select, Switch } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { midiNoteName } from '../interference';
@@ -110,7 +111,7 @@ function useAudition() {
             id: 'sound-audition:hit',
             atSeconds: 0,
             durationSeconds: 0.25,
-            pitchMidicents,
+            pitch: pitchFromMidicents(pitchMidicents),
             velocity: 0.8,
             instrumentId,
             busId: 'preview',

@@ -29,31 +29,8 @@ Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMid
 
 ### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
 - C0 context scan: done, commit `9e77b9a`.
-- M1a canonical `Pitch` union & pure helpers (`src/lib/pitch-output/pitch.ts`, `W-87`): done (`check:pitch-output` 3 files, 29 tests).
-
-### Consumer check 1 (`PerformanceEventBase.pitch: Pitch` & `ChannelEvent.pitch: Pitch`)
-| Panel or op | Reads | Shows or does |
-| --- | --- | --- |
-| `audio/ToneAudioEngine.ts` | `event.pitch` | Synth `triggerAttackRelease` uses `pitchToHz(event.pitch)`; SoundFont pre-renderer (`:389`) uses `pitchToMidicents(event.pitch) / 100`. |
-| `audio/eventFrequency.ts` | `event.pitch` | `eventFrequencyHz(event)` calls `pitchToHz(event.pitch)` with finite/positive guard. |
-| `audio/performancePlans.ts` | `NoteEventValue.pitches` / `PitchPreviewGroup` | Emits `pitch` on `SecondsPerformanceEvent` and `MusicalPerformanceEvent`. |
-| `audio/exactPitchTest.ts` | `Pitch` | Temporary listening test constructs `Pitch` (`monzo` / `cents`) directly. |
-| `mixer.ts` | `ChannelEvent.pitch` | Carries `pitch: Pitch` through to `MusicalPerformanceEvent`. |
-| `mixerRoll.ts` | `ChannelEvent.pitch` | Derives midicents at UI edge via `pitchToMidicents` for roll row and `pitchLabel`. |
-| `rhythmRealization.ts` | `pitch` | Emits `Pitch` (`cents`) on realized click/rhythm events. |
-| `transport.ts` | click pitch | Emits `Pitch` (`cents`) on metronome/count-in `PerformanceEvent`s. |
-| `dataBlocks/auditionPlans.ts` | `pitch` | Emits `Pitch` on pitch-set / pitch-class audition `PerformanceEvent`s (`{ kind: 'edo', edo, step }` or `cents`). |
-| `scene/evaluateScene.ts` | `event.pitch` | Preserves `pitch` across tiling/offset; register fold shifts octave via `pitchAddOctaves`. |
-| `chordInput/ChordAudition.tsx` | audition `Pitch` | Builds `PerformanceEvent`s with `Pitch` (`{ kind: 'edo', edo, step }`) for chord preview. |
-| `components/SoundControls.tsx` | preview `Pitch` | Builds sound-preview `PerformanceEvent` with `Pitch`. |
-| `pages/scale-explorer/playback.ts` | `SecondsPerformanceEvent.pitch` | Cross-page consumer: constructs `SecondsPerformanceEvent` with `pitch: { kind: 'cents', cents }` (or `edo`). |
-
-### M1b: Audio engine, plans, Mixer, Scene & Scale Explorer
-- Scope: replace `pitchMidicents` + `monzo?` with `pitch: Pitch` in `audio/types.ts` (`PerformanceEventBase`) and `mixer.ts` (`ChannelEvent`), and update all Consumer check 1 callers (`ToneAudioEngine.ts`, `eventFrequency.ts`, `performancePlans.ts`, `exactPitchTest.ts`, `mixer.ts`, `mixerRoll.ts`, `rhythmRealization.ts`, `transport.ts`, `auditionPlans.ts`, `evaluateScene.ts`, `ChordAudition.tsx`, `SoundControls.tsx`, `scale-explorer/playback.ts`) and tests.
-- Acceptance:
-  - [ ] `corepack yarn check:workbench`, `corepack yarn check:pitch-output`, and `corepack yarn vitest src/pages/scale-explorer/playback.test.ts` pass
-  - [ ] `ToneAudioEngine.ts:389` SoundFont path derives `midi` via `pitchToMidicents(event.pitch) / 100`; synth path uses `pitchToHz`
-- Human checkpoint after: no
+- M1a canonical `Pitch` union & pure helpers (`src/lib/pitch-output/pitch.ts`, `W-87`): done, commit `712c382` (`check:pitch-output` 3 files, 29 tests).
+- M1b `PerformanceEventBase.pitch` & `ChannelEvent.pitch` across audio, mixer, scene, and `scale-explorer/playback.ts` (`W-88`): done (`check:workbench` 142 files / 2,155 tests; `check:pitch-output` 3 files / 29 tests; `scale-explorer/playback.test.ts` 1 file / 3 tests).
 
 ### Consumer check 2 (`NoteEventValue.pitches: Pitch[]`)
 | Panel or op | Reads | Shows or does |

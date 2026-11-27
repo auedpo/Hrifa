@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformanceEvent } from '../audio/types';
 import { rational } from '../musicalTime';
 import {
@@ -30,7 +31,7 @@ function event(
     id: `${objectId}:e`,
     at: { quarterNotes: rational(...at) },
     duration: { quarterNotes: rational(...length) },
-    pitchMidicents: pitch,
+    pitch: pitchFromMidicents(pitch),
     velocity: 1,
     instrumentId,
     busId: 'preview',

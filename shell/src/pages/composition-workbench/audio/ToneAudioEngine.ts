@@ -1,4 +1,5 @@
 import type { Gain, PolySynth } from 'tone';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { volumePercentToGain } from '../audio';
 import {
   addDuration,
@@ -386,7 +387,7 @@ export class ToneAudioEngine implements AudioEngine {
       group.notes.push({
         at,
         durationSeconds,
-        midi: event.pitchMidicents / 100,
+        midi: pitchToMidicents(event.pitch) / 100,
         velocity: Math.max(0, Math.min(1, event.velocity)),
         patch: voice.patch,
       });

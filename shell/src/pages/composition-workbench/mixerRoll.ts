@@ -9,6 +9,7 @@ import type {
   PianoRollNote,
   PianoRollViewState,
 } from '../../components/PianoRoll';
+import { pitchToMidicents } from '../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan } from './audio/types';
 import { channelBusId, modRational, type ChannelMaterial, type LoopPolicy } from './mixer';
 import { mixerChannelColor } from './mixerChannels';
@@ -43,13 +44,14 @@ export function mixerRoll(
     if (channel === undefined) {
       return [];
     }
+    const midicents = pitchToMidicents(event.pitch);
     return [
       {
         id: event.id,
         start: rationalToNumber(event.at.quarterNotes),
         duration: rationalToNumber(event.duration.quarterNotes),
-        pitchMidicents: event.pitchMidicents,
-        label: `Ch ${channel + 1} · ${pitchLabel(event.pitchMidicents)}`,
+        pitchMidicents: midicents,
+        label: `Ch ${channel + 1} · ${pitchLabel(midicents)}`,
         velocity: event.velocity,
         color: mixerChannelColor(channel),
       },
@@ -103,12 +105,13 @@ export function mixerChannelRoll(
   const notes = material.events.map((event): PianoRollNote => {
     const shifted = addRational(event.at.quarterNotes, offset);
     const at = once ? shifted : modRational(shifted, period);
+    const midicents = pitchToMidicents(event.pitch);
     return {
       id: event.id,
       start: rationalToNumber(at),
       duration: rationalToNumber(event.duration.quarterNotes),
-      pitchMidicents: event.pitchMidicents,
-      label: `Ch ${channelIndex + 1} · ${pitchLabel(event.pitchMidicents)}`,
+      pitchMidicents: midicents,
+      label: `Ch ${channelIndex + 1} · ${pitchLabel(midicents)}`,
       velocity: event.velocity,
       color: mixerChannelColor(channelIndex),
     };

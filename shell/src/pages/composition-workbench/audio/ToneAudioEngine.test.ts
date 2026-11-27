@@ -1,4 +1,5 @@
 import { afterEach, vi } from 'vitest';
+import { centsPitch, monzoPitch } from '../../../lib/pitch-output/pitch';
 import { defaultMusicalTimeline, musicalDuration, musicalPosition } from '../musicalTime';
 import { ToneAudioEngine } from './ToneAudioEngine';
 import type { MusicalPerformancePlan, SecondsPerformancePlan } from './types';
@@ -109,7 +110,7 @@ function plan(sourceId: string): SecondsPerformancePlan {
         id: `${sourceId}:event`,
         atSeconds: 0.25,
         durationSeconds: 0.2,
-        pitchMidicents: 6900,
+        pitch: centsPitch(900),
         velocity: 0.75,
         instrumentId: 'preview.triangle',
         busId: 'preview',
@@ -131,7 +132,7 @@ function musicalPlan(sourceId: string): MusicalPerformancePlan {
         id: `${sourceId}:event`,
         at: musicalPosition(1, 2),
         duration: musicalDuration(1, 4),
-        pitchMidicents: 6900,
+        pitch: centsPitch(900),
         velocity: 0.75,
         instrumentId: 'preview.triangle',
         busId: 'preview',
@@ -154,7 +155,12 @@ describe('ToneAudioEngine', () => {
     const session = await engine.play({ plan: plan('pitch-list'), busGains: { preview: 0.25 } });
 
     expect(fake.tone.start).toHaveBeenCalledOnce();
-    expect(fake.instruments[0].triggerAttackRelease).toHaveBeenCalledWith(440, 0.2, 10.31, 0.75);
+    expect(fake.instruments[0].triggerAttackRelease).toHaveBeenCalledWith(
+      expect.closeTo(440, 10),
+      0.2,
+      10.31,
+      0.75
+    );
     session.setBusGain('preview', 0.5);
     expect(fake.gains[1].gain.rampTo).toHaveBeenCalledWith(0.5, 0.008);
 
@@ -187,7 +193,12 @@ describe('ToneAudioEngine', () => {
     expect(fake.instruments[0].triggerAttackRelease).not.toHaveBeenCalled();
 
     fake.scheduled[0].callback(20);
-    expect(fake.instruments[0].triggerAttackRelease).toHaveBeenCalledWith(440, 0.125, 20, 0.75);
+    expect(fake.instruments[0].triggerAttackRelease).toHaveBeenCalledWith(
+      expect.closeTo(440, 10),
+      0.125,
+      20,
+      0.75
+    );
 
     session.stop();
     expect(fake.transport.clear).toHaveBeenCalledWith(1);
@@ -227,7 +238,12 @@ describe('ToneAudioEngine', () => {
 
     expect(fake.scheduled[1].time).toBe(1500);
     fake.scheduled[1].callback(20);
-    expect(fake.instruments[0].triggerAttackRelease).toHaveBeenCalledWith(440, 0.75, 20, 0.75);
+    expect(fake.instruments[0].triggerAttackRelease).toHaveBeenCalledWith(
+      expect.closeTo(440, 10),
+      0.75,
+      20,
+      0.75
+    );
     engine.dispose();
   });
 
@@ -239,7 +255,7 @@ describe('ToneAudioEngine', () => {
       const make = (id: string, monzo: Record<number, number>) => ({
         ...base.events[0],
         id,
-        ...(withMonzo ? { monzo } : {}),
+        pitch: withMonzo ? monzoPitch(monzo) : centsPitch(900),
       });
       return { ...base, events: [make('a', {}), make('b', near)] };
     }
@@ -249,7 +265,7 @@ describe('ToneAudioEngine', () => {
       const make = (id: string, monzo: Record<number, number>) => ({
         ...base.events[0],
         id,
-        ...(withMonzo ? { monzo } : {}),
+        pitch: withMonzo ? monzoPitch(monzo) : centsPitch(900),
       });
       return { ...base, events: [make('a', {}), make('b', near)] };
     }
@@ -277,22 +293,26 @@ describe('ToneAudioEngine', () => {
       engine.dispose();
     });
 
-    it('still uses the midicents frequency when events carry no monzo', async () => {
+    it('still uses the cents pitch frequency when events use cents', async () => {
       const fake = createFakeTone();
       const engine = new ToneAudioEngine(async () => fake.tone as never);
       await engine.play({ plan: withMonzos(false) });
       const calls = fake.instruments[0].triggerAttackRelease.mock.calls;
-      expect(calls.map((call) => call[0])).toEqual([440, 440]);
+      expect(calls).toHaveLength(2);
+      expect(calls[0][0]).toBe(calls[1][0]);
+      expect(calls[0][0]).toBeCloseTo(440, 10);
       engine.dispose();
     });
 
-    it('still uses the midicents frequency for musical events with no monzo', async () => {
+    it('still uses the cents pitch frequency for musical events with cents', async () => {
       const fake = createFakeTone();
       const engine = new ToneAudioEngine(async () => fake.tone as never);
       await engine.play({ plan: withMonzosMusical(false) });
       fake.scheduled.forEach((entry) => entry.callback(20));
       const calls = fake.instruments[0].triggerAttackRelease.mock.calls;
-      expect(calls.map((call) => call[0])).toEqual([440, 440]);
+      expect(calls).toHaveLength(2);
+      expect(calls[0][0]).toBe(calls[1][0]);
+      expect(calls[0][0]).toBeCloseTo(440, 10);
       engine.dispose();
     });
   });
@@ -382,7 +402,7 @@ describe('ToneAudioEngine', () => {
       return {
         ...base,
         events: [
-          { ...base.events[0], instrumentId: 'sf2:Heaven.sf2%231|0:0:53', pitchMidicents: 6050 },
+          { ...base.events[0], instrumentId: 'sf2:Heaven.sf2%231|0:0:53', pitch: centsPitch(50) },
           { ...base.events[0], id: 'synth', instrumentId: 'preview.triangle' },
         ],
       };
@@ -573,7 +593,7 @@ describe('ToneAudioEngine', () => {
       const base = plan(sourceId);
       return {
         ...base,
-        events: [{ ...base.events[0], instrumentId: 'gm.piano', pitchMidicents: 6950 }],
+        events: [{ ...base.events[0], instrumentId: 'gm.piano', pitch: centsPitch(950) }],
       };
     }
 
@@ -609,7 +629,7 @@ describe('ToneAudioEngine', () => {
       );
       const base = sampledPlan('piano-monzo');
       await engine.play({
-        plan: { ...base, events: [{ ...base.events[0], monzo: { 2: -1, 3: 1 } }] },
+        plan: { ...base, events: [{ ...base.events[0], pitch: monzoPitch({ 2: -1, 3: 1 }) }] },
       });
       const event = instruments[0].start.mock.calls[0][0];
       expect(event.note + event.detune / 100).toBeCloseTo(60 + 701.955 / 100, 3);

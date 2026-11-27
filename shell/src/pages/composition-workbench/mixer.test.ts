@@ -1,3 +1,4 @@
+import { centsPitch, edoPitch, monzoPitch } from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
 import {
   channelBusGains,
@@ -35,7 +36,7 @@ function channel(
       id: `${id}-e${index}`,
       at: musicalPosition(position),
       duration: musicalDuration(options.length ?? 1, 2),
-      pitchMidicents: 6000,
+      pitch: centsPitch(0),
       velocity: 1,
       instrumentId: 'preview.click',
       provenance: [],
@@ -208,18 +209,14 @@ describe('limits and guards', () => {
   });
 });
 
-describe('monzo pass-through (PITCHOUTPUT-1)', () => {
-  it('carries a channel event monzo to the performance event', () => {
-    const ch = channel('a', 4, [0]);
-    ch.material!.events[0].monzo = { 2: -1, 3: 1 };
-    const event = compile([ch]).plan!.events[0];
-    expect(event.monzo).toEqual({ 2: -1, 3: 1 });
-  });
-
-  it('adds no monzo key when the channel event has none', () => {
-    const event = compile([channel('a', 4, [0])]).plan!.events[0];
-    expect('monzo' in event).toBe(false);
-    expect(Object.keys(event)).not.toContain('monzo');
+describe('pitch pass-through (W-88)', () => {
+  it('carries a channel event monzo or edo pitch to the performance event intact', () => {
+    const ch = channel('a', 4, [0, 1]);
+    ch.material!.events[0].pitch = monzoPitch({ 2: -1, 3: 1 });
+    ch.material!.events[1].pitch = edoPitch(19, 5);
+    const events = compile([ch]).plan!.events;
+    expect(events[0].pitch).toEqual({ kind: 'monzo', monzo: { 2: -1, 3: 1 } });
+    expect(events[1].pitch).toEqual({ kind: 'edo', edo: 19, step: 5 });
   });
 });
 

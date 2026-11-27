@@ -12,6 +12,7 @@
  * continues it.
  */
 
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import type { InstrumentId, MusicalPerformanceEvent, MusicalPerformancePlan } from './audio/types';
 import type { ChannelEvent, ChannelMaterial } from './mixer';
 import type { DataPacket, Provenance } from './model';
@@ -214,7 +215,7 @@ export function realizeRhythm({
       id: `${sourceId}:${layerId}:attack:${attack.atPulses}`,
       at: { quarterNotes: at },
       duration: { quarterNotes: multiplyRational(slot, gateRatio) },
-      pitchMidicents: sound.pitchMidicents,
+      pitch: pitchFromMidicents(sound.pitchMidicents),
       velocity: 1,
       instrumentId: sound.instrumentId as InstrumentId,
       provenance: [provenance],

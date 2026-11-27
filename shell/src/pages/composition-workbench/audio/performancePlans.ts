@@ -1,3 +1,4 @@
+import { pitchFromMidicents, pitchToHz } from '../../../lib/pitch-output/pitch';
 import { metronomeGridClicks, type GroupingOption, type InterferenceResult } from '../interference';
 import type { NoteEventValue } from '../melodicization';
 import type { DataPacket, Provenance } from '../model';
@@ -11,7 +12,6 @@ import {
   type MusicalDuration,
   type MusicalTimeline,
 } from '../musicalTime';
-import { pitchFrequency } from '../pitch';
 import { createRhythmPreviewPlan } from '../rhythmRealization';
 import type { ResolvedSound } from '../sounds';
 import type {
@@ -54,7 +54,8 @@ export function createPitchPreviewPlan({
   const warnings: string[] = [];
   const events = groups.flatMap<SecondsPerformanceEvent>((group, groupIndex) =>
     group.pitches.flatMap((pitch) => {
-      const frequency = pitchFrequency(pitch.midicents);
+      const eventPitch = pitchFromMidicents(pitch.midicents);
+      const frequency = pitchToHz(eventPitch);
       if (
         !Number.isFinite(frequency) ||
         frequency < MIN_AUDIBLE_FREQUENCY ||
@@ -68,7 +69,7 @@ export function createPitchPreviewPlan({
           id: `${sourceId}:event:${pitch.id}`,
           atSeconds: groupIndex * stepSeconds,
           durationSeconds: soundingDuration,
-          pitchMidicents: pitch.midicents,
+          pitch: eventPitch,
           velocity: 1,
           instrumentId: 'preview.triangle',
           busId: 'preview',
@@ -160,7 +161,7 @@ export function createInterferencePreviewPlan({
               at: { quarterNotes: at },
               duration: { quarterNotes: length },
               // Every grid unit ticks lightly; each group's start is louder.
-              pitchMidicents: groupingSound.pitchMidicents,
+              pitch: pitchFromMidicents(groupingSound.pitchMidicents),
               velocity: accented ? 0.8 : 0.3,
               instrumentId: groupingSound.instrumentId,
               busId: GROUPING_BUS,
@@ -222,7 +223,7 @@ export function createNotePacketPerformancePlan({
         id: `${sourceId}:performance:${item.id}:pitch:${pitchIndex}`,
         at: item.value.onset,
         duration: item.value.duration,
-        pitchMidicents: midicents,
+        pitch: pitchFromMidicents(midicents),
         velocity: item.value.velocity,
         instrumentId,
         busId: 'preview' as const,

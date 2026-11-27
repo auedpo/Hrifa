@@ -20,7 +20,7 @@
  * to the start), matching cyclic `frame.origin`; on a `once` channel it is a plain delay.
  */
 
-import type { Monzo } from '../../lib/harmonic-field/types';
+import { pitchFromMidicents, type Pitch } from '../../lib/pitch-output/pitch';
 import type { InstrumentId, MusicalPerformanceEvent, MusicalPerformancePlan } from './audio/types';
 import type { NoteEventValue } from './melodicization';
 import type { DataPacket, Provenance } from './model';
@@ -63,9 +63,7 @@ export interface ChannelEvent {
   id: string;
   at: MusicalPosition;
   duration: MusicalDuration;
-  pitchMidicents: number;
-  /** Exact pitch (PITCHOUTPUT-1); passed through to the performance event only when set. */
-  monzo?: Monzo;
+  pitch: Pitch;
   velocity: number;
   instrumentId: InstrumentId;
   provenance: Provenance[];
@@ -218,7 +216,7 @@ export function materialFromNotePacket(
         id: `${item.id}:pitch:${pitchIndex}`,
         at: item.value.onset,
         duration: item.value.duration,
-        pitchMidicents,
+        pitch: pitchFromMidicents(pitchMidicents),
         velocity: item.value.velocity,
         instrumentId,
         provenance: item.provenance,
@@ -350,8 +348,7 @@ export function compileMixerPlan({
       id: `${sourceId}:${channel.config.id}:${pass}:${event.id}`,
       at: { quarterNotes: at },
       duration: { quarterNotes: length },
-      pitchMidicents: event.pitchMidicents,
-      ...(event.monzo !== undefined ? { monzo: event.monzo } : {}),
+      pitch: event.pitch,
       velocity: event.velocity,
       instrumentId: event.instrumentId,
       busId: channelBusId(sourceId, channel.config.id),

@@ -1,4 +1,4 @@
-import type { Monzo } from '../../../lib/harmonic-field/types';
+import type { Pitch } from '../../../lib/pitch-output/pitch';
 import type { Provenance } from '../model';
 import type { MusicalDuration, MusicalPosition, MusicalTimeline } from '../musicalTime';
 import type { SoundSet } from '../sounds';
@@ -35,9 +35,8 @@ export type InstrumentId = StaticInstrumentId | SoundfontVoiceId;
 
 interface PerformanceEventBase {
   id: string;
-  pitchMidicents: number;
-  /** Exact pitch, relative to C4 261.6255653005986 Hz; midicents stay the display value (PITCHOUTPUT-1). */
-  monzo?: Monzo;
+  /** Canonical pitch relative to 0 = C4 (W-87, W-88); midicents are derived only at UI/legacy edges. */
+  pitch: Pitch;
   velocity: number;
   instrumentId: InstrumentId;
   busId: string;

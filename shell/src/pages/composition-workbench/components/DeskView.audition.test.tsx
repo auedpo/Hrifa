@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { render, screen, userEvent, waitFor } from '@test-utils';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan, PlaybackRequest } from '../audio/types';
 import { AUDITION_PREFERENCES_KEY } from '../auditionPreferences';
 import { CompositionSettingsProvider, useCompositionSettings } from '../compositionSettings';
@@ -126,7 +127,7 @@ async function renderCard(dataBlock: PacketBlock, pulse?: string) {
 }
 
 const lastPlan = () => played[played.length - 1].plan as MusicalPerformancePlan;
-const pitches = () => lastPlan().events.map((event) => event.pitchMidicents);
+const pitches = () => lastPlan().events.map((event) => pitchToMidicents(event.pitch));
 const starts = () => lastPlan().events.map((event) => rationalToNumber(event.at.quarterNotes));
 const play = () => userEvent.click(screen.getByRole('button', { name: '▶ Play' }));
 const openSettings = () =>

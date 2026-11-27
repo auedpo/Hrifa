@@ -1,3 +1,4 @@
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformanceEvent } from '../audio/types';
 import { rationalToNumber } from '../musicalTime';
 
@@ -72,7 +73,7 @@ export function toPreviewNotes(
     return {
       start,
       end: start + rationalToNumber(event.duration.quarterNotes),
-      midicents: event.pitchMidicents,
+      midicents: pitchToMidicents(event.pitch),
       unpitched: UNPITCHED.has(event.instrumentId),
     };
   });

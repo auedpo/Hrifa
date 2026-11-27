@@ -1,4 +1,4 @@
-import { monzoAddOctaves } from '../../../lib/pitch-output/monzo';
+import { pitchAddOctaves, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformanceEvent, MusicalPerformancePlan } from '../audio/types';
 import { auditionBlock, type AuditionResult } from '../dataBlocks/audition';
 import { defaultAuditionContext } from '../dataBlocks/auditionPlans';
@@ -131,8 +131,9 @@ export function pitchRange(
   let highMc = -Infinity;
   for (const event of events) {
     if (isPitched(event)) {
-      lowMc = Math.min(lowMc, event.pitchMidicents);
-      highMc = Math.max(highMc, event.pitchMidicents);
+      const mc = pitchToMidicents(event.pitch);
+      lowMc = Math.min(lowMc, mc);
+      highMc = Math.max(highMc, mc);
     }
   }
   return lowMc === Infinity ? null : { lowMc, highMc };
@@ -161,7 +162,7 @@ export function applyRegister(
       out.push(event);
       continue;
     }
-    const pitch = event.pitchMidicents;
+    const pitch = pitchToMidicents(event.pitch);
     if (mapping === 'filter') {
       if (pitch < lowMc || pitch > highMc) {
         counts.dropped += 1;
@@ -182,10 +183,9 @@ export function applyRegister(
         ? event
         : {
             ...event,
-            pitchMidicents: pitch + shift * OCTAVE_MC,
-            ...(event.monzo !== undefined ? { monzo: monzoAddOctaves(event.monzo, shift) } : {}),
+            pitch: pitchAddOctaves(event.pitch, shift),
           };
-    const key = `${placed.at.quarterNotes.numerator}/${placed.at.quarterNotes.denominator}|${placed.pitchMidicents}`;
+    const key = `${placed.at.quarterNotes.numerator}/${placed.at.quarterNotes.denominator}|${pitchToMidicents(placed.pitch)}`;
     const twin = seen.get(key);
     if (twin !== undefined) {
       counts.merged += 1;

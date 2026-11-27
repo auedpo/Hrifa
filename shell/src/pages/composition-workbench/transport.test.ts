@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { renderHook, act } from '@testing-library/react';
+import { centsPitch, pitchToMidicents } from '../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan, SecondsPerformancePlan } from './audio/types';
 import { CompositionSettingsProvider, useCompositionSettings } from './compositionSettings';
 import { musicalDuration, musicalPosition, rationalToNumber } from './musicalTime';
@@ -31,7 +32,7 @@ function secondsPlan(durationSeconds: number): SecondsPerformancePlan {
         id: 'note',
         atSeconds: 0.25,
         durationSeconds: 0.1,
-        pitchMidicents: 6000,
+        pitch: centsPitch(0),
         velocity: 1,
         instrumentId: 'preview.sine',
         busId: 'preview',
@@ -64,7 +65,7 @@ describe('applyTransport', () => {
     const clicks = plan.events.filter((event) => event.busId === METER_BUS);
     expect(clicks.map((click) => click.atSeconds)).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
     expect(
-      clicks.filter((click) => click.pitchMidicents === clicks[0].pitchMidicents)
+      clicks.filter((click) => pitchToMidicents(click.pitch) === pitchToMidicents(clicks[0].pitch))
     ).toHaveLength(2);
     expect(plan.durationSeconds).toBe(4);
   });
@@ -100,7 +101,7 @@ describe('applyTransport', () => {
           id: 'note',
           at: musicalPosition(1),
           duration: musicalDuration(2),
-          pitchMidicents: 6000,
+          pitch: centsPitch(0),
           velocity: 1,
           instrumentId: 'preview.sine',
           busId: 'preview',

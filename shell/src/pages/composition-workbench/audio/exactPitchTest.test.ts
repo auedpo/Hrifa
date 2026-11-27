@@ -30,12 +30,12 @@ describe('exactPitchTestPlan', () => {
     expect(Math.abs(b - a - 0.1047)).toBeLessThan(0.001);
   });
 
-  it('control has no monzo and no gap', () => {
+  it('control uses cents pitch and has no gap', () => {
     const plan = exactPitchTestPlan('control-rounded');
     expect(plan.durationSeconds).toBe(8);
     expect(plan.events).toHaveLength(2);
     for (const event of plan.events) {
-      expect('monzo' in event).toBe(false);
+      expect(event.pitch).toEqual({ kind: 'cents', cents: 0 });
     }
     const { a, b } = gap('control-rounded');
     expect(b - a).toBe(0);

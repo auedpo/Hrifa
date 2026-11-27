@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { chordsOnRoot, chordsWithCommonTone } from '../chordInput/chords';
 import { ChordSessionProvider } from '../chordInput/ChordSessionProvider';
 import { ChordPanelStandIn } from '../chordInput/chordTestUtils';
@@ -178,9 +179,11 @@ describe('the Chords tool picker in the Notes editor', () => {
     await user.click(chord('Am'));
     await waitFor(() => expect(engine.play).toHaveBeenCalledTimes(1));
     const request = engine.play.mock.calls[0] as unknown as [
-      { plan: { events: { pitchMidicents: number }[] } },
+      { plan: { events: { pitch: Pitch }[] } },
     ];
-    expect(request[0].plan.events.map((event) => event.pitchMidicents)).toEqual([6900, 7200, 7600]);
+    expect(request[0].plan.events.map((event) => pitchToMidicents(event.pitch))).toEqual([
+      6900, 7200, 7600,
+    ]);
     expect(noteCount()).toBe(0);
     expect(ghosts('pinned')).toHaveLength(3);
   });
@@ -328,8 +331,8 @@ describe('the Chords tool picker in the Notes editor', () => {
 
   const played = () =>
     engine.play.mock.calls.map((call) =>
-      (call as unknown as [{ plan: { events: { pitchMidicents: number }[] } }])[0].plan.events.map(
-        (event) => event.pitchMidicents
+      (call as unknown as [{ plan: { events: { pitch: Pitch }[] } }])[0].plan.events.map((event) =>
+        pitchToMidicents(event.pitch)
       )
     );
 
@@ -546,9 +549,9 @@ describe('the Chords tool in common-tone mode', () => {
     await user.click(chord('Dm'));
     await waitFor(() => expect(engine.play).toHaveBeenCalled());
     const request = engine.play.mock.calls.at(-1) as unknown as [
-      { plan: { events: { pitchMidicents: number }[] } },
+      { plan: { events: { pitch: Pitch }[] } },
     ];
-    const sounded = request[0].plan.events.map((event) => event.pitchMidicents);
+    const sounded = request[0].plan.events.map((event) => pitchToMidicents(event.pitch));
     expect(sounded).toEqual([6500, 6900, 7400]);
     expect(ghosts('pinned')).toHaveLength(3);
     await user.dblClick(chord('Dm'));

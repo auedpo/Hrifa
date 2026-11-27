@@ -4,6 +4,7 @@
  * touches Web Audio directly: playback is data (a plan) so it can later be routed through the workbench's
  * mixer and transport unchanged.
  */
+import { edoPitch } from '../../lib/pitch-output/pitch';
 import { sampledInstruments } from '../composition-workbench/audio/instrumentRegistry';
 import type {
   InstrumentId,
@@ -97,8 +98,6 @@ export interface PlaybackScript {
   cues: Cue[];
 }
 
-const midicents = (midi: number) => midi * 100;
-
 function newPlan(sourceId: string): SecondsPerformancePlan {
   return {
     id: sourceId,
@@ -128,7 +127,7 @@ function noteEvent(
 ): SecondsPerformanceEvent {
   const event: SecondsPerformanceEvent = {
     id: `${plan.sourceId}:${plan.events.length}`,
-    pitchMidicents: midicents(midi),
+    pitch: edoPitch(12, midi - 60),
     velocity: levelFor(instrumentId, velocity),
     instrumentId,
     busId: NOTE_BUS,
@@ -232,7 +231,7 @@ export function dronePlan(
   plan.durationSeconds = DRONE_SECONDS;
   plan.events.push({
     id: `${sourceId}:0`,
-    pitchMidicents: midicents(36 + pitchClass),
+    pitch: edoPitch(12, 36 + pitchClass - 60),
     velocity: 1,
     instrumentId: WAVE_INSTRUMENT[wave],
     busId: DRONE_BUS,

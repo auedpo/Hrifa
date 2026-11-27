@@ -1,4 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  centsPitch,
+  edoPitch,
+  monzoPitch,
+  pitchFromMidicents,
+  pitchToMidicents,
+  type Pitch,
+} from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformanceEvent, MusicalPerformancePlan } from '../audio/types';
 import { auditionBlock } from '../dataBlocks/audition';
 import { deleteBlockFromProject } from '../dataBlocks/dataBlockRefs';
@@ -57,8 +65,8 @@ describe('row 1: a clave in a 64-quarter object', () => {
     expect(durations(plan)).toEqual(
       base.map((event) => rationalToNumber(event.duration.quarterNotes) * 16)
     );
-    expect(plan.events.map((event) => event.pitchMidicents)).toEqual(
-      base.map((event) => event.pitchMidicents)
+    expect(plan.events.map((event) => pitchToMidicents(event.pitch))).toEqual(
+      base.map((event) => pitchToMidicents(event.pitch))
     );
   });
 
@@ -402,7 +410,7 @@ describe('U7b-1: the register step (realization only)', () => {
         events: notes.map(([at, pitch], index) => ({
           ...model,
           id: `n${index}`,
-          pitchMidicents: pitch,
+          pitch: pitchFromMidicents(pitch),
           instrumentId: instrumentId as typeof model.instrumentId,
           at: { quarterNotes: rational(at) },
           duration: { quarterNotes: rational(1) },
@@ -429,7 +437,7 @@ describe('U7b-1: the register step (realization only)', () => {
       'scene'
     );
     return {
-      pitches: result.plan.events.map((event) => event.pitchMidicents),
+      pitches: result.plan.events.map((event) => pitchToMidicents(event.pitch)),
       object: result.objects.o,
     };
   };
@@ -490,38 +498,41 @@ describe('U7b-1: the register step (realization only)', () => {
     expect(pitches).toHaveLength(4);
   });
 
-  describe('monzo kept in step (PITCHOUTPUT-1)', () => {
-    const note = (monzo?: Record<number, number>): MusicalPerformanceEvent => ({
+  describe('pitch variant kept in step on register fold (W-88)', () => {
+    const note = (pitch: Pitch): MusicalPerformanceEvent => ({
       id: 'm',
       at: { quarterNotes: rational(0) },
       duration: { quarterNotes: rational(1) },
-      pitchMidicents: 4800 + 702,
+      pitch,
       velocity: 1,
       instrumentId: 'preview.triangle',
       busId: 'b',
       provenance: [],
-      ...(monzo ? { monzo } : {}),
     });
     const fold = (event: MusicalPerformanceEvent) =>
       applyRegister([event], { lowMc: 6000, highMc: 7100 }, 'fold').events[0];
 
-    it('fold by one octave adds 1200 and shifts the monzo', () => {
-      const out = fold(note({ 2: -1, 3: 1 }));
-      expect(out.pitchMidicents).toBe(4800 + 702 + 1200);
-      expect(out.monzo).toEqual({ 3: 1 });
+    it('fold by one octave shifts monzo without losing prime exponents', () => {
+      const out = fold(note(monzoPitch({ 2: -2, 3: 1 })));
+      expect(out.pitch).toEqual({ kind: 'monzo', monzo: { 2: -1, 3: 1 } });
+      expect(pitchToMidicents(out.pitch)).toBeCloseTo(6701.955, 3);
     });
 
-    it('an event without a monzo gets no monzo key', () => {
-      const out = fold(note());
-      expect(out.pitchMidicents).toBe(4800 + 702 + 1200);
-      expect('monzo' in out).toBe(false);
+    it('fold by one octave shifts edo step without losing EDO identity', () => {
+      const out = fold(note(edoPitch(31, -20)));
+      expect(out.pitch).toEqual({ kind: 'edo', edo: 31, step: 11 });
+    });
+
+    it('fold shifts cents pitch directly', () => {
+      const out = fold(note(centsPitch(-1200 + 702)));
+      expect(out.pitch).toEqual({ kind: 'cents', cents: 702 });
     });
 
     it('shift 0 returns the event untouched', () => {
-      const event = { ...note({ 2: -1, 3: 1 }), pitchMidicents: 6702 };
+      const event = note(monzoPitch({ 2: -1, 3: 1 }));
       const out = fold(event);
       expect(out).toBe(event);
-      expect(out.monzo).toEqual({ 2: -1, 3: 1 });
+      expect(out.pitch).toEqual({ kind: 'monzo', monzo: { 2: -1, 3: 1 } });
     });
   });
 
