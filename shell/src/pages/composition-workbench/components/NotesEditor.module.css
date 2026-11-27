@@ -1,14 +1,14 @@
-/* The Notes editor fills the bottom panel: a thin header over the piano roll, text by role. */
+/* The Notes editor fills the bottom panel: a single compact header over the framed piano roll. */
 .editor {
   background: var(--panel);
   color: var(--text);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  padding: 0.5rem;
+  padding: 0.25rem 0.375rem 0.375rem;
 }
 
 /* The unified panel (roll, velocity lane, scrollbar, palette) takes all the height under the header. */
@@ -18,59 +18,92 @@
   min-width: 0;
 }
 
-/* The roll fills the Notes editor panel; the chord picker is its own page panel (M6a). */
+/* The roll fills the Notes editor panel with one crisp outer edge; the chord picker is its own panel. */
 .work {
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .header {
   align-items: center;
   display: flex;
-  gap: 0.75rem;
+  flex: 0 0 auto;
+  gap: 0.5rem;
   justify-content: space-between;
+  min-height: var(--ui-strip-height);
 }
 
 .title {
   align-items: center;
   display: flex;
-  gap: 0.5rem;
+  flex: 0 0 auto;
+  gap: 0.375rem;
+}
+
+.count {
+  color: var(--text-muted);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.notice {
+  color: var(--text-muted);
+  flex: 1 1 0;
+  font-size: var(--mantine-font-size-xs);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .controls {
   align-items: center;
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.25rem;
 }
 
 .segmented {
+  align-items: center;
   background: var(--panel-slot);
-  border: var(--radius-hairline) solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
   display: inline-flex;
-  gap: 0.125rem;
-  padding: 0.125rem;
+  gap: 1px;
+  height: 1.375rem;
+  padding: 2px;
 }
 
 .segmentedButton {
+  align-items: center;
   background: transparent;
-  border: var(--radius-hairline) solid transparent;
-  border-radius: var(--radius-xs);
+  border: 0;
+  border-radius: var(--radius-hairline);
   color: var(--text-muted);
   cursor: pointer;
+  display: inline-flex;
   font-family: inherit;
-  font-size: var(--mantine-font-size-xs);
-  line-height: 1.25;
-  padding: 0.15rem 0.45rem;
+  font-size: var(--mantine-font-size-sm);
+  height: 100%;
+  line-height: 1;
+  padding: 0 0.45rem;
+}
+
+.segmentedButton:hover:not([aria-pressed="true"]) {
+  color: var(--text);
 }
 
 .segmentedButton[aria-pressed="true"] {
   background: var(--chrome);
-  border-color: var(--control-border);
   color: var(--text);
 }
 
@@ -87,12 +120,18 @@
 }
 
 .ratioInput {
-  background: var(--panel-well);
-  border: var(--radius-hairline) solid var(--control-border);
-  border-radius: var(--radius-xs);
+  background: var(--input-bg);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  padding: 0.15rem 0.35rem;
+  height: 1.25rem;
+  padding: 0 0.35rem;
   width: 6rem;
+}
+
+.ratioInput:focus {
+  border-color: var(--focus-ring);
+  outline: none;
 }

@@ -5,10 +5,10 @@
  */
 .root {
   --stage-gap: 0.25rem;
-  --body-padding: 0.5rem;
+  --body-padding: 0;
   --splitter-thickness: 0.5rem;
-  --grip-thickness: 3px;
-  --grip-length: 2.5rem;
+  --grip-thickness: 2px;
+  --grip-length: 2rem;
 
   background: var(--surface);
   box-sizing: border-box;
@@ -39,7 +39,7 @@
   z-index: 2;
 }
 
-.splitterPos > [role='separator'][data-orientation] {
+.splitterPos > [role="separator"][data-orientation] {
   box-sizing: border-box;
   height: 100%;
   width: 100%;
@@ -47,6 +47,7 @@
 
 .docker {
   background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--grid) 55%, transparent);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   display: flex;
@@ -58,14 +59,15 @@
   width: 100%;
 }
 
-.docker[data-selected='true'] {
-  outline: 1px solid var(--text);
+.docker[data-selected="true"] {
+  border-color: var(--control-border);
+  outline: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
   outline-offset: -1px;
 }
 
 .header {
   align-items: center;
-  background: var(--panel-header);
+  background: var(--panel-well);
   display: flex;
   flex: none;
   gap: 0.25rem;
@@ -115,11 +117,16 @@
   color: var(--text-muted);
   display: flex;
   flex: 0 1 auto;
+  margin-top: 2px;
   min-width: 0;
 }
 
-.tabWrap[data-active='true'] {
-  background: var(--panel-body);
+.tabWrap:hover:not([data-active="true"]) {
+  color: var(--text);
+}
+
+.tabWrap[data-active="true"] {
+  background: var(--panel);
   color: var(--text);
 }
 
@@ -131,10 +138,15 @@
   font: inherit;
   font-size: var(--mantine-font-size-md);
   overflow: hidden;
-  padding: 0 0.25rem 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+  text-box: trim-both cap alphabetic;
   text-overflow: ellipsis;
   touch-action: none;
   white-space: nowrap;
+}
+
+.tab:not(:last-child) {
+  padding-right: 0.25rem;
 }
 
 .tab:focus-visible {
@@ -181,17 +193,17 @@
   width: 100%;
 }
 
-.strip[data-axis='row'] {
+.strip[data-axis="row"] {
   flex-direction: column;
   padding: 0.125rem 0;
 }
 
-.strip[data-axis='column'] {
+.strip[data-axis="column"] {
   flex-direction: row;
   padding: 0 0.5rem 0 0.125rem;
 }
 
-.strip[data-state='empty'] {
+.strip[data-state="empty"] {
   background: var(--panel-slot);
 }
 
@@ -210,7 +222,7 @@
   white-space: nowrap;
 }
 
-.strip[data-axis='row'] .stripName {
+.strip[data-axis="row"] .stripName {
   writing-mode: vertical-rl;
 }
 
@@ -327,7 +339,7 @@
   z-index: 22;
 }
 
-.tab[data-dragging='true'] {
+.tab[data-dragging="true"] {
   cursor: grabbing;
 }
 
@@ -398,17 +410,17 @@
   outline-offset: -2px;
 }
 
-/* the workspace meta-tab strip (WorkspaceTabs): a thin strip under the Stage, tabs like the docker tabs */
+/* the workspace meta-tab strip (WorkspaceTabs): Blender-style top tabs fusing into the active workspace */
 .workspaces {
   align-items: center;
-  background: var(--panel-header);
+  background: transparent;
   box-sizing: border-box;
   display: flex;
   flex: none;
   gap: 0.25rem;
-  height: var(--kit-strip-height, 1.75rem);
+  height: 100%;
   min-width: 0;
-  padding: 0 0.25rem 0 0.5rem;
+  padding: 0 0.25rem;
 }
 
 .workspaceTabs {
@@ -423,14 +435,19 @@
 
 .workspaceTabWrap {
   align-items: center;
-  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
   color: var(--text-muted);
   display: flex;
+  margin-top: 3px;
   min-width: 0;
 }
 
-.workspaceTabWrap[data-active='true'] {
-  background: var(--panel-body);
+.workspaceTabWrap:hover:not([data-active="true"]) {
+  color: var(--text);
+}
+
+.workspaceTabWrap[data-active="true"] {
+  background: var(--panel);
   color: var(--text);
 }
 
@@ -442,9 +459,14 @@
   font: inherit;
   font-size: var(--mantine-font-size-md);
   overflow: hidden;
-  padding: 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+  text-box: trim-both cap alphabetic;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.workspaceTab:not(:last-child) {
+  padding-right: 0.25rem;
 }
 
 .workspaceTab:focus-visible {

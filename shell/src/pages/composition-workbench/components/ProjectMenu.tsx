@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { FileButton, Group, Modal, Popover, ScrollArea, Stack, Text, Tooltip } from '@mantine/core';
-import { Button, TextInput, ActionIcon } from '../../../ui';
-import { useAudioEngine } from '../audio/AudioEngineProvider';
-import { useOptionalDesk } from '../desk';
+import { useEffect, useRef, useState } from "react";
+import { FileButton, Group, Modal, Popover, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
+import { Button, TextInput, ActionIcon } from "../../../ui";
+import { useAudioEngine } from "../audio/AudioEngineProvider";
+import { useOptionalDesk } from "../desk";
 import {
   deleteProject,
   getProject,
@@ -11,9 +11,9 @@ import {
   renameProject,
   type ProjectRecord,
   type StoredProject,
-} from '../deskStore';
-import { readDeveloperOptions } from '../developerOptions';
-import { historyChangeCount, useHistoryChangeCount } from '../history';
+} from "../deskStore";
+import { readDeveloperOptions } from "../developerOptions";
+import { historyChangeCount, useHistoryChangeCount } from "../history";
 import {
   openProject,
   parseProjectFile,
@@ -22,18 +22,18 @@ import {
   saveProject,
   writeCurrentProject,
   type CurrentProject,
-} from '../projects';
-import { isReloading, setReloading } from '../reloading';
+} from "../projects";
+import { isReloading, setReloading } from "../reloading";
 
 function ProjectIcon() {
   return (
     <svg
-      width="16"
-      height="16"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       aria-hidden
     >
       <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
@@ -44,13 +44,13 @@ function ProjectIcon() {
 function formatSavedAt(iso: string) {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    ? ""
+    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 function downloadText(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const link = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const link = document.createElement("a");
   link.href = url;
   link.download = fileName;
   link.click();
@@ -60,7 +60,7 @@ function downloadText(fileName: string, text: string) {
 /** How long after asking for a reload the page waits before saying the reload did not land. */
 const RELOAD_STALL_MS = 4000;
 
-const UNTITLED: CurrentProject = { id: '', name: '', dirty: false };
+const UNTITLED: CurrentProject = { id: "", name: "", dirty: false };
 
 /**
  * Header menu for saved projects: save the whole workbench (every setting and the desk with its
@@ -73,10 +73,10 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
   const desk = useOptionalDesk();
   const [projects, setProjects] = useState<StoredProject[] | null>(null);
   const [current, setCurrentState] = useState<CurrentProject>(
-    () => readCurrentProject() ?? UNTITLED
+    () => readCurrentProject() ?? UNTITLED,
   );
   const currentRef = useRef(current);
-  const [name, setName] = useState('');
+  const [name, setName] = useState("");
   // Deleting can't be undone, so it asks once more on the same row.
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -90,7 +90,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     busyRef.current = value;
     setBusyState(value);
   }
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState("");
   // Saving or opening while the desk is still loading would capture or touch an empty desk.
   const deskBusy = Boolean(desk?.loading);
 
@@ -123,7 +123,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       setProjects(await listProjects());
     } catch {
       setProjects((existing) => existing ?? []);
-      setStatus('Saved projects could not be read.');
+      setStatus("Saved projects could not be read.");
     }
   }
 
@@ -167,7 +167,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       // A change recorded while the save ran is not in the project.
       dirty: historyChangeCount() !== changesAtCapture,
     });
-    setName('');
+    setName("");
     await refresh();
     setStatus(`Saved “${result.project.name}”.`);
     return true;
@@ -192,7 +192,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
         // frozen by a stray reloading flag.
         setReloading(false);
         setStatus(
-          `Nothing was opened: ${error instanceof Error ? error.message : 'unexpected error'}.`
+          `Nothing was opened: ${error instanceof Error ? error.message : "unexpected error"}.`,
         );
         return;
       }
@@ -239,7 +239,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     try {
       await deleteProject(project.id);
     } catch {
-      setStatus('The project could not be deleted.');
+      setStatus("The project could not be deleted.");
       return;
     }
     if (currentRef.current.id === project.id) {
@@ -262,7 +262,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     try {
       await renameProject(target.id, trimmed);
     } catch {
-      setStatus('The project could not be renamed.');
+      setStatus("The project could not be renamed.");
       return;
     }
     if (currentRef.current.id === target.id) {
@@ -277,10 +277,10 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       const full = await Promise.all((projects ?? []).map((project) => getProject(project.id)));
       downloadText(
         `workbench-projects-${new Date().toISOString().slice(0, 10)}.json`,
-        projectFileText(full.filter((project): project is ProjectRecord => project !== null))
+        projectFileText(full.filter((project): project is ProjectRecord => project !== null)),
       );
     } catch {
-      setStatus('The projects could not be exported.');
+      setStatus("The projects could not be exported.");
     }
   }
 
@@ -291,21 +291,21 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     try {
       const imported = parseProjectFile(await file.text());
       await putProjects(imported);
-      setStatus(`Imported ${imported.length} project${imported.length === 1 ? '' : 's'}.`);
+      setStatus(`Imported ${imported.length} project${imported.length === 1 ? "" : "s"}.`);
       await refresh();
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Import failed.');
+      setStatus(error instanceof Error ? error.message : "Import failed.");
     }
   }
 
-  const currentName = current.id ? current.name : 'Untitled';
+  const currentName = current.id ? current.name : "Untitled";
 
   return (
     <>
       <Popover
         position="bottom-end"
-        withArrow
-        shadow="md"
+        withArrow={false}
+        shadow="sm"
         width={340}
         opened={menuOpen}
         onChange={setMenuOpen}
@@ -321,7 +321,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
           <Tooltip label="Projects">
             <ActionIcon
               variant="default"
-              size="lg"
+              size="sm"
               aria-label="Projects"
               onClick={() => setMenuOpen((value) => !value)}
             >
@@ -337,17 +337,17 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
               </Text>
               <Text c="dimmed" truncate title={currentName}>
                 Current project: {currentName}
-                {current.dirty ? ' (unsaved changes)' : ''}
+                {current.dirty ? " (unsaved changes)" : ""}
               </Text>
             </div>
             <Group gap="xs" wrap="nowrap" align="end">
               <TextInput
                 style={{ flex: 1 }}
                 label="Project name"
-                placeholder={current.id ? current.name : 'Project name'}
+                placeholder={current.id ? current.name : "Project name"}
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
-                onKeyDown={(event) => event.key === 'Enter' && !busy && void save()}
+                onKeyDown={(event) => event.key === "Enter" && !busy && void save()}
               />
               <Button disabled={deskBusy || busy} onClick={() => void save()}>
                 Save project
@@ -374,9 +374,9 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                             }
                             onBlur={() => void commitRename()}
                             onKeyDown={(event) => {
-                              if (event.key === 'Enter') {
+                              if (event.key === "Enter") {
                                 void commitRename();
-                              } else if (event.key === 'Escape') {
+                              } else if (event.key === "Escape") {
                                 setRenaming(null);
                               }
                             }}
@@ -384,13 +384,13 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                         ) : (
                           <Text size="sm" truncate title={project.name}>
                             {project.name}
-                            {project.id === current.id ? ' (current)' : ''}
+                            {project.id === current.id ? " (current)" : ""}
                           </Text>
                         )}
                         <Group gap={4} justify="space-between" wrap="nowrap">
                           <Text c="dimmed" truncate>
                             {formatSavedAt(project.savedAt)}
-                            {project.hasDesk ? '' : ' · no desk'}
+                            {project.hasDesk ? "" : " · no desk"}
                           </Text>
                           {deleting ? (
                             <Group gap={4} wrap="nowrap">
@@ -474,7 +474,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       >
         <Stack gap="md">
           <Text size="sm">
-            {current.id ? `“${current.name}”` : 'The workbench'} has changes that are not saved.
+            {current.id ? `“${current.name}”` : "The workbench"} has changes that are not saved.
             Opening “{asking?.name}” replaces everything on the page, the desk included.
           </Text>
           <Group justify="flex-end" gap="xs">

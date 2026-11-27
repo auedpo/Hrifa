@@ -255,7 +255,7 @@ describe('PianoRoll editing', () => {
     expect(soft.style.opacity).toBe('');
     expect(soft.style.getPropertyValue('--note-fill-opacity')).toBe('');
     const mixOf = (element: HTMLElement) =>
-      Number(/ (\d+)%, color-mix/.exec(element.style.getPropertyValue('--note-fill'))![1]);
+      Number(/ (\d+)%,/.exec(element.style.getPropertyValue('--note-fill'))![1]);
     expect(mixOf(soft)).toBeLessThan(mixOf(loud));
     expect(soft).toHaveAttribute('data-velocity-fill');
     unmount();

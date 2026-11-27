@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Popover, Stack, Text } from '@mantine/core';
-import { SegmentedControl, Switch, Button } from '../../../ui';
-import { useDeveloperOptions } from '../developerOptions';
+import { useState } from "react";
+import { Popover, Stack, Text } from "@mantine/core";
+import { SegmentedControl, Switch, Button } from "../../../ui";
+import { useDeveloperOptions } from "../developerOptions";
 
 /** Top-bar menu for options that are for working on the workbench, not for composing in it. */
 export function DeveloperMenu() {
@@ -10,8 +10,8 @@ export function DeveloperMenu() {
   return (
     <Popover
       position="bottom-end"
-      withArrow
-      shadow="md"
+      withArrow={false}
+      shadow="sm"
       width={300}
       opened={opened}
       onChange={setOpened}
@@ -37,12 +37,12 @@ export function DeveloperMenu() {
             <SegmentedControl
               aria-label="Chord anchor note name placement"
               data={[
-                { value: 'on-note', label: 'On the note' },
-                { value: 'side', label: 'Beside it' },
+                { value: "on-note", label: "On the note" },
+                { value: "side", label: "Beside it" },
               ]}
               value={options.chordAnchorLabel}
               onChange={(value) =>
-                update({ chordAnchorLabel: value === 'side' ? 'side' : 'on-note' })
+                update({ chordAnchorLabel: value === "side" ? "side" : "on-note" })
               }
             />
             <Text c="dimmed">
@@ -54,12 +54,12 @@ export function DeveloperMenu() {
             <SegmentedControl
               aria-label="Preview: on click / Ctrl+click"
               data={[
-                { value: 'click', label: 'On click' },
-                { value: 'ctrl-click', label: 'Ctrl+click' },
+                { value: "click", label: "On click" },
+                { value: "ctrl-click", label: "Ctrl+click" },
               ]}
               value={options.chordPreviewGate}
               onChange={(value) =>
-                update({ chordPreviewGate: value === 'ctrl-click' ? 'ctrl-click' : 'click' })
+                update({ chordPreviewGate: value === "ctrl-click" ? "ctrl-click" : "click" })
               }
             />
             <Text c="dimmed">

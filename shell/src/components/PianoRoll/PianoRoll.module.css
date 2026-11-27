@@ -1,5 +1,6 @@
 .root {
-  border: 1px solid var(--border);
+  background: var(--panel);
+  border: 1px solid var(--grid);
   border-radius: var(--radius-control);
   min-width: 0;
   overflow: hidden;
@@ -45,10 +46,10 @@
 }
 
 .toolbar {
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-  min-height: 2.5rem;
-  padding: 0.35rem 0.5rem;
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
+  min-height: var(--ui-strip-height);
+  padding: 0.125rem 0.375rem;
 }
 
 .zoomReadout {
@@ -68,13 +69,15 @@
 }
 
 .scroller {
-  background: var(--panel-inset);
+  background: var(--roll-bg);
   flex: 1 1 auto;
-  min-width: 0;
   max-width: 100%;
+  min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
   position: relative;
+  scrollbar-color: var(--control-border) var(--panel);
+  scrollbar-width: thin;
 }
 
 .content {
@@ -85,9 +88,9 @@
 }
 
 .corner {
-  background: var(--panel-raised);
-  border-bottom: 1px solid var(--border);
-  border-right: 1px solid var(--border);
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
+  border-right: 1px solid var(--grid);
   grid-column: 1;
   grid-row: 1;
   left: 0;
@@ -97,8 +100,8 @@
 }
 
 .ruler {
-  background: var(--panel-raised);
-  border-bottom: 1px solid var(--border);
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
   grid-column: 2;
   grid-row: 1;
   overflow: hidden;
@@ -107,21 +110,51 @@
   z-index: 4;
 }
 
+.rulerTick {
+  background: var(--grid);
+  bottom: 0;
+  height: 5px;
+  pointer-events: none;
+  position: absolute;
+  width: 1px;
+}
+
+.rulerTick[data-tick-kind='bar'] {
+  background: var(--control-border);
+  height: 14px;
+}
+
 .ruler span {
+  bottom: 0.2rem;
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  padding-left: 0.3rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding-left: 0.25rem;
+  pointer-events: none;
   position: absolute;
-  top: 0.45rem;
+}
+
+.playheadCap {
+  background: var(--accent);
+  bottom: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+  height: 9px;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-3.5px);
+  width: 9px;
+  z-index: 5;
 }
 
 .keyboard {
-  background: var(--panel);
-  border-right: 1px solid var(--border);
+  background: var(--piano-key-white);
+  border-right: 1px solid var(--grid);
   grid-column: 1;
   grid-row: 2;
   left: 0;
+  overflow: hidden;
   position: sticky;
   z-index: 3;
 }
@@ -129,30 +162,51 @@
 .key {
   align-items: center;
   background: var(--piano-key-white);
-  border-bottom: 1px solid var(--piano-key-white-border);
+  border-bottom: 0;
+  box-sizing: border-box;
   color: var(--piano-key-white-text);
   display: flex;
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
   justify-content: flex-end;
-  padding-right: 0.35rem;
+  line-height: 1;
+  padding-right: 0.3rem;
   position: absolute;
+  user-select: none;
   width: 100%;
 }
 
 .key[data-black] {
   background: var(--piano-key-black);
-  border-color: var(--piano-key-black-border);
+  border: 1px solid var(--piano-key-black-border);
+  border-left: 0;
+  border-radius: 0 var(--radius-hairline) var(--radius-hairline) 0;
   color: var(--piano-key-black-text);
-  width: 68%;
+  width: 60%;
+  z-index: 1;
+}
+
+.key[data-black]::after {
+  border-top: 1px solid var(--piano-key-white-border);
+  content: '';
+  left: calc(100% + 1px);
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  width: 70%;
+}
+
+.key[data-f] {
+  border-bottom: 1px solid var(--piano-key-white-border);
 }
 
 .key[data-c] {
-  border-bottom-color: var(--piano-key-c-border);
+  border-bottom: 1px solid var(--piano-key-c-border);
 }
 
 .roll {
-  background: var(--panel-inset);
+  background: var(--roll-bg);
   grid-column: 2;
   grid-row: 2;
   overflow: hidden;
@@ -167,72 +221,73 @@
 }
 
 .pitchLine {
-  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-top: 1px solid var(--roll-grid-row);
   left: 0;
   right: 0;
 }
 
 .pitchLine[data-c] {
-  border-top-color: var(--border);
+  border-top-color: var(--roll-grid-octave);
 }
 
 .timeLine {
-  border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-left: 1px solid var(--roll-grid-beat);
   bottom: 0;
   top: 0;
 }
 
 .timeLine[data-kind='bar'] {
-  border-left-color: var(--mantine-color-text);
-  border-left-width: 2px;
-  opacity: 0.48;
+  border-left-color: var(--roll-grid-bar);
+  border-left-width: 1px;
+  opacity: 1;
 }
 
 .timeLine[data-kind='beat'] {
-  border-left-color: var(--border);
+  border-left-color: var(--roll-grid-beat);
 }
 
 .timeLine[data-subdivision] {
-  border-left-style: dotted;
-  opacity: 0.55;
+  border-left-color: var(--roll-grid-sub);
+  border-left-style: solid;
+  opacity: 1;
 }
 
 .note {
+  --fill: var(--accent);
+
   align-items: center;
-  background: var(--mantine-primary-color-filled);
-  border: 1px solid
-    color-mix(in srgb, var(--mantine-primary-color-filled) 72%, var(--mantine-color-black));
-  border-radius: var(--radius-hairline);
+  background-color: var(--fill);
+  border: 1px solid color-mix(in srgb, var(--fill) 77%, var(--roll-note-edge));
+  border-radius: 0;
+  box-sizing: border-box;
   color: var(--mantine-color-white);
   display: flex;
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
   line-height: 1;
   overflow: hidden;
-  padding-inline: 0.2rem;
+  padding-inline: 0.25rem;
   position: absolute;
   text-overflow: clip;
   white-space: nowrap;
   z-index: 1;
 }
 
-.note[data-active] {
-  background: var(--rx-orange-9);
-  border-color: var(--rx-orange-11);
-  box-shadow: 0 0 0 1px var(--rx-orange-6);
-  z-index: 2;
-}
-
 .note[data-colored] {
-  background: var(--note-color);
-  border-color: color-mix(in srgb, var(--note-color) 72%, var(--mantine-color-black));
+  --fill: color-mix(in srgb, var(--note-color) var(--roll-note-tone), var(--roll-note-neutral));
+
+  color: var(--roll-note-colored-text);
 }
 
-/* A colored note keeps its own color while sounding; the ring marks it, not an orange fill. */
+.note[data-active],
 .note[data-colored][data-active] {
-  background: var(--note-color);
-  border-color: var(--mantine-color-text);
-  box-shadow: 0 0 0 2px var(--mantine-color-text);
+  --fill: color-mix(in srgb, var(--note-color, var(--accent)) 82%, var(--mantine-color-white));
+
+  border-color: var(--mantine-color-white);
+  color: var(--mantine-color-dark-9);
+  z-index: 2;
 }
 
 .roll[data-selectable] {
@@ -257,17 +312,11 @@
  * A sounding note keeps its playing look.
  */
 .note[data-velocity-fill]:not([data-active]) {
-  background-color: var(--note-fill);
-  border-color: color-mix(in srgb, var(--note-fill) 72%, var(--mantine-color-black));
+  --fill: var(--note-fill);
 }
 
-/* These out-specify the fill rule above, so selected and erasing keep their own borders. */
-.note[data-velocity-fill][data-selected]:not([data-active]) {
-  border-color: var(--text);
-}
-
-.note[data-velocity-fill][data-erasing]:not([data-active]) {
-  border-color: var(--text);
+.note[data-colored][data-velocity-fill]:not([data-active]) {
+  --fill: color-mix(in srgb, var(--note-fill) var(--roll-note-tone), var(--roll-note-neutral));
 }
 
 /*
@@ -277,7 +326,17 @@
 .note[data-selected] {
   border-color: var(--text);
   outline: 1px solid var(--text);
+  outline-offset: -2px;
   z-index: 2;
+}
+
+/* These out-specify the fill rule above, so selected and erasing keep their own borders. */
+.note[data-velocity-fill][data-selected]:not([data-active]) {
+  border-color: var(--text);
+}
+
+.note[data-velocity-fill][data-erasing]:not([data-active]) {
+  border-color: var(--text);
 }
 
 /* A see-through fill, so the notes under the marquee stay visible while it is dragged. */
@@ -430,9 +489,11 @@
 .readout {
   background: var(--panel-body);
   border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   padding: 0.2rem 0.35rem;
   pointer-events: none;
@@ -441,7 +502,7 @@
 }
 
 .playhead {
-  background: var(--mantine-color-red-filled);
+  background: var(--accent);
   bottom: 0;
   top: 0;
   width: 2px;
@@ -457,6 +518,8 @@
 
 /* Fill mode: the roll takes the height its parent gives it, with the toolbar above and the scroller below. */
 .root[data-fill] {
+  border: 0;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -478,28 +541,36 @@
  * dashed --text edge and by sitting a little see-through over the note it leaves behind.
  */
 .ghost {
-  background: var(--ghost-fill, var(--mantine-primary-color-filled));
+  background: color-mix(
+    in srgb,
+    var(--ghost-fill, var(--accent)) var(--roll-note-tone),
+    var(--roll-note-neutral)
+  );
   border: 1px dashed var(--text);
   color: var(--mantine-color-white);
-  opacity: 0.8;
+  opacity: 0.85;
   pointer-events: none;
   z-index: 3;
 }
 
+.ghost[data-colored] {
+  color: var(--roll-note-colored-text);
+}
+
 /* The end of the playback area: a line through the roll, with the stretch after it dimmed. */
 .endLine {
-  background: var(--text);
+  background: var(--text-muted);
   bottom: 0;
-  opacity: 0.7;
+  opacity: 0.85;
   pointer-events: none;
   position: absolute;
   top: 0;
-  width: 2px;
+  width: 1.5px;
   z-index: 2;
 }
 
 .afterEnd {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  background: color-mix(in srgb, var(--panel-well) 55%, transparent);
   bottom: 0;
   pointer-events: none;
   position: absolute;
@@ -509,9 +580,9 @@
 
 /* The loop: a band along the top of the ruler and a faint tint through the roll. */
 .ruler .loopRuler {
-  background: var(--text-muted);
-  height: 4px;
-  opacity: 0.8;
+  background: color-mix(in srgb, var(--accent) 45%, var(--text-muted));
+  height: 3px;
+  opacity: 0.9;
   padding: 0;
   pointer-events: none;
   position: absolute;
@@ -528,15 +599,15 @@
 
 /* A closing bracket on the ruler, which stays in view while the keys scroll. */
 .ruler .endBracket {
-  border: 2px solid var(--text);
+  border: 1.5px solid var(--text-muted);
   border-left: 0;
-  padding: 0;
-  bottom: 4px;
+  bottom: 3px;
   opacity: 0.8;
+  padding: 0;
   position: absolute;
-  top: 4px;
+  top: 6px;
   transform: translateX(-100%);
-  width: 8px;
+  width: 6px;
 }
 
 /*
@@ -545,15 +616,15 @@
  */
 .gutter {
   background: var(--panel);
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--grid);
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
 }
 
 .gutterCorner {
-  background: var(--panel-raised);
-  border-bottom: 1px solid var(--border);
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
   flex: 0 0 auto;
 }
 
@@ -606,10 +677,10 @@
   min-width: 0;
 }
 
-/* Under the roll, in the same column: room above for the lane's splitter, none when no lane is drawn. */
+/* Under the roll, in the same column: the lane's splitter straddles the 1px border seamlessly. */
 .laneSlot {
   flex: 0 0 auto;
-  padding-top: 0.5rem;
+  padding-top: 0;
 }
 
 .laneSlot:empty {
@@ -618,13 +689,17 @@
 
 /* The one scrollbar: a gutter as wide as the keys (home of the collapsed lane's icon), then the bar. */
 .barRow {
+  background: var(--panel);
+  border-top: 1px solid var(--grid);
   display: flex;
   flex: 0 0 auto;
-  padding-top: 0.25rem;
+  padding-top: 0;
 }
 
 .barGutter {
   align-items: center;
+  background: var(--panel);
+  border-right: 1px solid var(--grid);
   box-sizing: border-box;
   display: flex;
   flex: 0 0 auto;
@@ -657,6 +732,14 @@
 .roll[data-selectable][data-cursors] .note[data-zone='left'],
 .roll[data-selectable][data-cursors] .note[data-zone='right'] {
   cursor: ew-resize;
+}
+
+.roll[data-selectable][data-cursors] .note[data-zone='left']:not([data-selected]):hover {
+  border-left-color: color-mix(in srgb, var(--text) 75%, transparent);
+}
+
+.roll[data-selectable][data-cursors] .note[data-zone='right']:not([data-selected]):hover {
+  border-right-color: color-mix(in srgb, var(--text) 75%, transparent);
 }
 
 .roll[data-selectable][data-cursors][data-copy-key] .note {
@@ -763,9 +846,13 @@
 }
 
 /* Custom RollRows key-strip styling (opt-in: data-row-kind='tuning' | 'rhythm'). */
+.keyboard[data-row-kind] {
+  background: var(--panel);
+}
+
 .keyboard[data-row-kind] .key {
   background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--grid);
   box-sizing: border-box;
   color: var(--text);
   gap: 0.3rem;
@@ -776,25 +863,25 @@
 
 .keyboard[data-row-kind] .key[data-tone='root'] {
   background: color-mix(in srgb, var(--mark-blue) 16%, var(--panel));
-  border-bottom-color: var(--border);
+  border-bottom-color: var(--grid);
   font-weight: 600;
 }
 
 .keyboard[data-row-kind] .key[data-tone='subset'] {
-  background: color-mix(in srgb, var(--panel-raised) 82%, var(--panel));
+  background: var(--panel-slot);
 }
 
 .keyboard[data-row-kind] .key[data-tone='field'] {
-  background: var(--panel-inset);
+  background: var(--panel-well);
   color: var(--text-muted);
 }
 
 .keyboard[data-row-kind] .key[data-tone='voice'] {
-  background: var(--panel-raised);
+  background: var(--panel-slot);
 }
 
 .keyboard[data-row-kind] .key[data-emphasized] {
-  border-bottom-color: var(--text-muted);
+  border-bottom-color: var(--control-border);
 }
 
 .rowMarker {
@@ -859,9 +946,10 @@
 }
 
 .rowBand[data-tone='root'] {
-  background: color-mix(in srgb, var(--mark-blue) 7%, transparent);
+  background: color-mix(in srgb, var(--mark-blue) 9%, transparent);
 }
 
+.rowBand[data-tone='black'],
 .rowBand[data-tone='field'] {
-  background: color-mix(in srgb, var(--panel-inset) 50%, transparent);
+  background: var(--roll-band-alt);
 }

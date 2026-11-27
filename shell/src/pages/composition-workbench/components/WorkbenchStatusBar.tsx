@@ -35,7 +35,7 @@ export function WorkbenchStatusBar({
         <ActionIcon
           variant="subtle"
           color={inspectorOpen ? 'var(--accent)' : undefined}
-          size={32}
+          size="sm"
           aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
           aria-pressed={inspectorOpen}
           data-info={
@@ -46,12 +46,12 @@ export function WorkbenchStatusBar({
           onClick={onToggleInspector}
         >
           <svg
-            width="19"
-            height="19"
+            width="14"
+            height="14"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2.5"
+            strokeWidth="1.75"
             aria-hidden
           >
             <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -62,7 +62,7 @@ export function WorkbenchStatusBar({
       </div>
       <Text
         className={classes.info}
-        size="sm"
+        size="xs"
         c={info ? undefined : 'dimmed'}
         truncate
         aria-live="polite"
@@ -73,7 +73,7 @@ export function WorkbenchStatusBar({
         <ActionIcon
           variant="subtle"
           color={settingsOpen ? 'var(--accent)' : undefined}
-          size={32}
+          size="sm"
           aria-label={settingsOpen ? 'Hide settings' : 'Show settings'}
           aria-pressed={settingsOpen}
           data-info={
@@ -84,12 +84,12 @@ export function WorkbenchStatusBar({
           onClick={onToggleSettings}
         >
           <svg
-            width="19"
-            height="19"
+            width="14"
+            height="14"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.75"
             aria-hidden
           >
             <circle cx="12" cy="12" r="3" />

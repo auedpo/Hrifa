@@ -9,7 +9,7 @@
   min-width: 0;
 }
 
-.scope[data-fill='true'] {
+.scope[data-fill="true"] {
   display: flex;
   flex-direction: column;
   gap: var(--kit-panel-gap);
@@ -116,7 +116,7 @@
   text-align: right;
 }
 
-.rowValue[data-fill='true'] {
+.rowValue[data-fill="true"] {
   flex: 1;
 }
 
@@ -144,7 +144,7 @@
   width: var(--kit-number-width);
 }
 
-.fieldNumber[data-wide='true'] {
+.fieldNumber[data-wide="true"] {
   width: var(--kit-number-width-wide);
 }
 
@@ -169,7 +169,7 @@
   padding: 0 var(--kit-chip-padding-x);
 }
 
-.toggle[aria-pressed='true'] {
+.toggle[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--mantine-primary-color-contrast);
@@ -194,7 +194,7 @@
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
-  height: var(--kit-row-height);
+  height: var(--kit-row-height, var(--ui-row-height));
   overflow: hidden;
   padding: 0 0.5rem;
   position: relative;
@@ -207,13 +207,13 @@
 }
 
 .scrub:focus-visible,
-.scrub[data-dragging='true'] {
+.scrub[data-dragging="true"] {
   border-color: var(--focus-ring);
   outline: none;
 }
 
 /* Bitwig hides the pointer while a value is dragged, so it never covers the number. */
-.scrub[data-dragging='true'] {
+.scrub[data-dragging="true"] {
   cursor: none;
 }
 
@@ -239,12 +239,12 @@
   color: var(--text-subtle);
 }
 
-.scrub[data-disabled='true'] {
+.scrub[data-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.scrub[data-disabled='true']:hover {
+.scrub[data-disabled="true"]:hover {
   background: var(--panel-slot);
 }
 
@@ -275,7 +275,7 @@
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
-  height: var(--kit-row-height);
+  height: var(--kit-row-height, var(--ui-row-height));
   outline: none;
   padding: 0 0.5rem;
   width: 100%;

@@ -18,9 +18,7 @@ describe('velocityFill', () => {
 
   it('mixes the note color toward a theme neutral, never a hex value', () => {
     const quiet = velocityFillColor('var(--mark-red)', 0);
-    expect(quiet).toBe(
-      'color-mix(in srgb, var(--mark-red) 30%, color-mix(in srgb, var(--text-muted) 45%, var(--panel)))'
-    );
+    expect(quiet).toBe('color-mix(in srgb, var(--mark-red) 30%, var(--roll-note-neutral))');
     expect(velocityFill(0).colorPercent).toBeGreaterThanOrEqual(25);
     expect(velocityFill(0).colorPercent).toBeLessThanOrEqual(35);
     expect(velocityFill(0.5).colorPercent).toBeGreaterThan(velocityFill(0).colorPercent);

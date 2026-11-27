@@ -7,6 +7,11 @@ body {
   line-height: var(--mantine-line-height-md);
 }
 
+* {
+  scrollbar-color: var(--control-border) transparent;
+  scrollbar-width: thin;
+}
+
 /*
  * Mantine v9 declares component-level size/surface variables on its own `.mantine-*` selectors,
  * overriding `:root` values from semantic.ts. Pin them here once so every Mantine control follows
@@ -187,4 +192,41 @@ body {
   color: var(--text-muted);
   font-size: var(--mantine-font-size-xs);
   font-weight: 600;
+}
+
+/* Floating menus, popovers, comboboxes & tooltips (Blender crisp flat panels) */
+.mantine-Menu-dropdown,
+.mantine-Popover-dropdown,
+.mantine-Combobox-dropdown {
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  padding: 0.25rem;
+}
+
+.mantine-Menu-item,
+.mantine-Combobox-option {
+  border-radius: var(--radius-hairline);
+  font-size: var(--mantine-font-size-sm);
+  min-height: 1.375rem;
+  padding: 0.2rem 0.5rem;
+}
+
+.mantine-Menu-label {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-xs);
+  padding: 0.2rem 0.5rem;
+}
+
+.mantine-Menu-divider {
+  border-color: var(--grid);
+  margin-block: 0.2rem;
+}
+
+.mantine-Tooltip-tooltip {
+  background: var(--panel-well);
+  border: 1px solid var(--grid);
+  color: var(--text);
+  font-size: var(--mantine-font-size-xs);
+  padding: 0.2rem 0.45rem;
 }

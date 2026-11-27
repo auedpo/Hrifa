@@ -8,7 +8,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { Badge, Menu, Text, Title, VisuallyHidden } from '@mantine/core';
+import { Menu, Text, Title, VisuallyHidden } from '@mantine/core';
 import type { EditorAction, EditorTool } from '../../../components/EditorPalette';
 import {
   adaptiveSubdivision,
@@ -1476,12 +1476,12 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           <Title order={2} size="xs">
             {dataBlock.name}
           </Title>
-          <Badge variant="outline">{packet.items.length} notes</Badge>
+          <span className={classes.count}>{packet.items.length} notes</span>
         </div>
         <VisuallyHidden role="status" aria-live="polite" data-testid="note-announcement">
           {announcement}
         </VisuallyHidden>
-        <Text c="dimmed" aria-live="polite">
+        <Text className={classes.notice} c="dimmed" aria-live="polite">
           {notice ??
             (!isRhythmMode ? tuning.notice : null) ??
             (packet.items.length === 0

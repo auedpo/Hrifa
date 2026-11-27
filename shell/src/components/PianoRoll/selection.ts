@@ -15,7 +15,7 @@ export function noteRect(
   rows: RollRows = DEFAULT_12EDO_ROWS
 ): PixelRect {
   const rowIndex = rows.rowIndexFor(note);
-  const height = Math.max(5, view.pixelsPerSemitone * 0.72);
+  const height = Math.max(5, view.pixelsPerSemitone - 2);
   return {
     left: note.start * view.pixelsPerQuarter,
     top: rowIndex * view.pixelsPerSemitone + (view.pixelsPerSemitone - height) / 2,

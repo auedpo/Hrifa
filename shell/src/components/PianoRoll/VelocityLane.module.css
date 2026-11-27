@@ -5,16 +5,16 @@
 }
 
 /*
- * The splitter is the boundary between roll and lane: an invisible grab strip a few pixels tall
- * across the boundary, with a thin line that shows on hover, focus and while dragging.
+ * The splitter is the boundary between roll and lane: an invisible grab strip straddling the 1px
+ * boundary, with a thin accent line that shows on hover, focus and while dragging.
  */
 .splitter {
   cursor: row-resize;
-  height: calc(0.5rem + 6px);
+  height: 8px;
   left: 0;
   position: absolute;
   right: 0;
-  top: -0.5rem;
+  top: -4px;
   touch-action: none;
   z-index: 6;
 }
@@ -26,13 +26,13 @@
   left: 0;
   position: absolute;
   right: 0;
-  top: calc(0.25rem - 1px);
+  top: 3px;
 }
 
 .splitter:hover::after,
 .splitter:focus-visible::after,
 .splitter[data-dragging]::after {
-  background: var(--mantine-primary-color-filled);
+  background: var(--accent);
 }
 
 .splitter:focus-visible {
@@ -41,8 +41,8 @@
 
 .lane {
   /* No side borders and no radius: the lane's x origin is exactly the roll's. */
-  background: var(--panel-inset);
-  border-top: 1px solid var(--border);
+  background: var(--roll-bg);
+  border-top: 1px solid var(--grid);
   display: flex;
   flex: 0 0 auto;
   min-width: 0;
@@ -56,14 +56,15 @@
 }
 
 .header {
-  background: var(--panel-raised);
-  border-right: 1px solid var(--border);
-  align-items: flex-start;
+  align-items: center;
+  background: var(--panel);
+  border-right: 1px solid var(--grid);
   box-sizing: border-box;
   display: flex;
   flex: 0 0 auto;
-  flex-direction: column;
-  gap: 0.15rem;
+  flex-direction: row;
+  gap: 0.25rem;
+  justify-content: space-between;
   padding: 0.2rem 0.35rem;
 }
 
@@ -94,6 +95,13 @@
 }
 
 .track {
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(50% - 0.5px),
+    var(--roll-grid-sub) calc(50% - 0.5px),
+    var(--roll-grid-sub) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -150,35 +158,54 @@
 
 /* A stem from the pin down to the floor, coloured like its note. */
 .stem {
-  border-left: 2px solid var(--stem-fill, var(--stem-color));
+  border-left: 1.5px solid
+    color-mix(
+      in srgb,
+      var(--stem-fill, var(--stem-color)) var(--roll-note-tone),
+      var(--roll-note-neutral)
+    );
   position: absolute;
   width: 0;
 }
 
 .pin {
-  background: var(--stem-fill, var(--stem-color));
+  background: color-mix(
+    in srgb,
+    var(--stem-fill, var(--stem-color)) var(--roll-note-tone),
+    var(--roll-note-neutral)
+  );
   border: 1px solid
-    color-mix(in srgb, var(--stem-fill, var(--stem-color)) 60%, var(--mantine-color-black));
+    color-mix(in srgb, var(--stem-fill, var(--stem-color)) 75%, var(--roll-note-edge));
   border-radius: 50%;
+  box-sizing: border-box;
   cursor: ns-resize;
-  height: 11px;
-  left: -6.5px;
+  height: 8px;
+  left: -4.75px;
   position: absolute;
-  top: -5.5px;
+  top: -4px;
   touch-action: none;
-  width: 11px;
+  width: 8px;
+}
+
+.pin::before {
+  content: '';
+  inset: -4px;
+  position: absolute;
 }
 
 .pin[data-selected] {
+  border-color: var(--text);
   outline: 1px solid var(--text);
 }
 
 .readout {
   background: var(--panel-body);
   border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
   left: 10px;
   line-height: 1;
   padding: 0.15rem 0.3rem;
@@ -190,7 +217,7 @@
 
 /* The roll's vertical grid lines, with the roll's own rules (PianoRoll.module.css `.timeLine`). */
 .timeLine {
-  border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-left: 1px solid var(--roll-grid-beat);
   bottom: 0;
   pointer-events: none;
   position: absolute;
@@ -198,18 +225,19 @@
 }
 
 .timeLine[data-kind='bar'] {
-  border-left-color: var(--mantine-color-text);
-  border-left-width: 2px;
-  opacity: 0.48;
+  border-left-color: var(--roll-grid-bar);
+  border-left-width: 1px;
+  opacity: 1;
 }
 
 .timeLine[data-kind='beat'] {
-  border-left-color: var(--border);
+  border-left-color: var(--roll-grid-beat);
 }
 
 .timeLine[data-subdivision] {
-  border-left-style: dotted;
-  opacity: 0.55;
+  border-left-color: var(--roll-grid-sub);
+  border-left-style: solid;
+  opacity: 1;
 }
 
 /* The tools' cursors: the lane shares the roll's tool. Pins keep their own vertical-drag cursor. */
@@ -258,9 +286,11 @@
 .floatReadout {
   background: var(--panel-body);
   border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   margin: -1.4rem 0 0 8px;
   padding: 0.15rem 0.3rem;

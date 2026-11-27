@@ -114,7 +114,7 @@ export function WorkspaceTabs({
         +
       </ActionIcon>
       {active && (
-        <Menu position="top-end" withinPortal returnFocus={false}>
+        <Menu position="bottom-end" withinPortal returnFocus={false}>
           <Menu.Target>
             <StripTool label={`Menu for ${active.name}`} ref={menuButton}>
               <DownIcon />

@@ -2255,6 +2255,7 @@ export function PianoRoll({
             data-black={isDefault && row.tone === 'black' ? true : undefined}
             data-tone={isDefault ? undefined : row.tone}
             data-c={isDefault && row.emphasized ? true : undefined}
+            data-f={isDefault && row.midi !== undefined && row.midi % 12 === 5 ? true : undefined}
             data-emphasized={!isDefault && row.emphasized ? true : undefined}
             data-pick-hover={(pickPitch && pickHover === row.index) || undefined}
             onPointerDown={
@@ -2311,7 +2312,7 @@ export function PianoRoll({
               Fit notes
             </Button>
             <ActionIcon
-              size="sm"
+              size="xs"
               variant="default"
               aria-label="Zoom out in time"
               onClick={() => zoomTime(0.8)}
@@ -2322,7 +2323,7 @@ export function PianoRoll({
               Time
             </Text>
             <ActionIcon
-              size="sm"
+              size="xs"
               variant="default"
               aria-label="Zoom in in time"
               onClick={() => zoomTime(1.25)}
@@ -2330,7 +2331,7 @@ export function PianoRoll({
               +
             </ActionIcon>
             <ActionIcon
-              size="sm"
+              size="xs"
               variant="default"
               aria-label="Zoom out in pitch"
               onClick={() => zoomPitch(0.8)}
@@ -2341,7 +2342,7 @@ export function PianoRoll({
               Pitch
             </Text>
             <ActionIcon
-              size="sm"
+              size="xs"
               variant="default"
               aria-label="Zoom in in pitch"
               onClick={() => zoomPitch(1.25)}
@@ -2502,6 +2503,17 @@ export function PianoRoll({
                   aria-hidden="true"
                 >
                   {grid
+                    .filter((line) => !line.subdivision)
+                    .map((line) => (
+                      <i
+                        key={`ruler-tick:${line.at}:${line.kind}`}
+                        className={classes.rulerTick}
+                        data-tick-kind={line.kind}
+                        aria-hidden="true"
+                        style={{ left: atX(line.at * view.pixelsPerQuarter) }}
+                      />
+                    ))}
+                  {grid
                     .filter((line) => line.kind === 'bar' && line.label !== undefined)
                     .map((line) => (
                       <span
@@ -2523,6 +2535,13 @@ export function PianoRoll({
                       className={classes.endBracket}
                       data-testid="roll-end-bracket"
                       style={{ left: endSpan.left }}
+                    />
+                  )}
+                  {playheadSpan && (
+                    <i
+                      className={classes.playheadCap}
+                      aria-hidden="true"
+                      style={{ left: playheadSpan.left }}
                     />
                   )}
                 </div>
@@ -2633,27 +2652,28 @@ export function PianoRoll({
                       }}
                     />
                   )}
-                  {customRows &&
-                    Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index))
-                      .filter((row) => row.tone === 'root' || row.tone === 'field')
-                      .map((row) => (
-                        <span
-                          key={`row-band:${row.id}`}
-                          className={classes.rowBand}
-                          data-tone={row.tone}
-                          style={{
-                            top: row.index * view.pixelsPerSemitone,
-                            height: view.pixelsPerSemitone,
-                          }}
-                        />
-                      ))}
+                  {Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index))
+                    .filter((row) =>
+                      customRows
+                        ? row.tone === 'root' || row.tone === 'field'
+                        : row.tone === 'black'
+                    )
+                    .map((row) => (
+                      <span
+                        key={`row-band:${row.id}`}
+                        className={classes.rowBand}
+                        data-tone={row.tone}
+                        style={{
+                          top: row.index * view.pixelsPerSemitone,
+                          height: view.pixelsPerSemitone,
+                        }}
+                      />
+                    ))}
                   {Array.from({ length: axis.rowCount + 1 }, (_, index) => (
                     <span
                       key={`pitch-line:${index}`}
                       className={classes.pitchLine}
-                      data-c={
-                        index < axis.rowCount && axis.rowAt(index).emphasized ? true : undefined
-                      }
+                      data-c={index > 0 && axis.rowAt(index - 1).emphasized ? true : undefined}
                       style={{ top: index * view.pixelsPerSemitone }}
                     />
                   ))}
@@ -2798,6 +2818,7 @@ export function PianoRoll({
                       <span
                         key={note.id}
                         className={`${classes.note} ${classes.ghost}`}
+                        data-colored={note.color ? true : undefined}
                         data-ghost={note.sourceId ?? note.id}
                         aria-hidden="true"
                         style={

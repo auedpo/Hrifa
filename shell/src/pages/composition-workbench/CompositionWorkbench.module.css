@@ -5,9 +5,10 @@
   grid-template-columns: minmax(16rem, 19rem) minmax(26rem, 1fr) minmax(19rem, 24rem);
 }
 
-/* The top and bottom bars sit on their own tier, so Mantine's AppShell rules are redundant. */
+/* The top and bottom bars sit on the stage floor, so Mantine's AppShell rules are redundant. */
 .workbench :global(.mantine-AppShell-header),
 .workbench :global(.mantine-AppShell-footer) {
+  background: var(--surface);
   border: 0;
 }
 
@@ -18,8 +19,8 @@
   display: grid;
   gap: var(--mantine-spacing-xs);
   grid-template-columns: minmax(0, 1fr);
-  /* The 40 px header and the 39 px status bar; the dock runs edge to edge (no page padding). */
-  height: calc(100dvh - 40px - 39px);
+  /* The 30 px header and the 26 px status bar; the dock runs edge to edge (no page padding). */
+  height: calc(100dvh - 30px - 26px);
   min-height: 30rem;
 }
 
@@ -122,7 +123,7 @@
 
 .stickyColumn {
   position: sticky;
-  top: calc(40px + var(--mantine-spacing-md));
+  top: calc(30px + var(--mantine-spacing-md));
 }
 
 .generatorRow {
@@ -575,6 +576,7 @@
 /* The workspace tabs sit in the header's left cell (Blender: workspace tabs at the top); the strip may
    shrink and clips its own overflow. */
 .headerTabs {
+  height: 100%;
   min-width: 0;
 }
 

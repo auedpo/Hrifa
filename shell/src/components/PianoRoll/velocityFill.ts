@@ -28,10 +28,10 @@ export function velocityFill(velocity: number | undefined): VelocityFill {
 }
 
 /**
- * The neutral a quiet note is mixed toward: the muted text role pulled toward the panel, so it is a
- * dim grey that reads as dark on the panel in both schemes (it never goes brighter than muted text).
+ * The neutral a quiet note is mixed toward: the theme's `--roll-note-neutral` role, so quiet
+ * notes darken and recede toward the roll floor in dark mode and mute calmly in light mode.
  */
-const NEUTRAL = 'color-mix(in srgb, var(--text-muted) 45%, var(--panel))';
+const NEUTRAL = 'var(--roll-note-neutral)';
 
 /** The CSS color of a filled note: its color mixed toward the neutral by its velocity. */
 export function velocityFillColor(color: string, velocity: number | undefined): string {

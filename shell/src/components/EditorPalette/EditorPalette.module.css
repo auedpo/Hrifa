@@ -1,52 +1,72 @@
 /*
- * Controls sit on the control tiers, never on a screen (THEMING.md rule 2). A tool follows the Tab
- * class: the active one is a filled --panel-body surface in --text, the rest are --text-muted. An
- * action has no persistent active look, only a pressed state.
+ * Controls sit on the control tiers, never on a screen (THEMING.md rule 2). A tool uses raised
+ * --chrome when active over the --panel strip, with crisp single-family stroke icons.
  */
 .palette {
-  background: var(--chrome);
+  align-items: center;
+  background: var(--panel);
+  border-left: 1px solid var(--grid);
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 2rem;
   padding: 0.25rem;
-  width: 3.25rem;
 }
 
 .group {
+  align-items: center;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
+  width: 100%;
 }
 
 .group + .group {
-  margin-top: 0.25rem;
+  border-top: 1px solid var(--grid);
+  margin-top: 0.125rem;
+  padding-top: 0.25rem;
 }
 
 .tool,
 .action {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   color: var(--text-muted);
+  display: inline-flex;
   font-size: var(--mantine-font-size-xs);
-  line-height: 1.1;
-  padding: 0.35rem 0.2rem;
-  text-align: center;
+  height: 1.5rem;
+  justify-content: center;
+  line-height: 1;
+  min-width: 1.5rem;
+  padding: 0 0.2rem;
+}
+
+.fallbackLabel {
+  padding-inline: 0.15rem;
+  white-space: nowrap;
 }
 
 .tool:hover,
 .action:hover:not(:disabled) {
+  background: var(--panel-slot);
   color: var(--text);
 }
 
 .tool[data-active] {
-  background: var(--panel-body);
+  background: var(--chrome);
+  border-color: var(--control-border);
   color: var(--text);
 }
 
 .action {
-  background: var(--panel-slot);
+  background: transparent;
 }
 
 .action:active:not(:disabled) {
-  background: var(--panel-body);
+  background: var(--chrome);
+  border-color: var(--control-border);
   color: var(--text);
 }
 

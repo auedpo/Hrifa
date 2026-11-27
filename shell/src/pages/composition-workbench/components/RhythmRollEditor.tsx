@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { Badge, Menu, Text, Title } from '@mantine/core';
+import { Menu, Text, Title } from '@mantine/core';
 import type { EditorTool } from '../../../components/EditorPalette';
 import {
   PianoRoll,
@@ -185,9 +185,9 @@ export function RhythmRollEditor({ dataBlock }: DataBlockEditorProps) {
           <Title order={2} size="xs">
             {dataBlock.name}
           </Title>
-          <Badge variant="outline">{rolled.entries.length} hits</Badge>
+          <span className={classes.count}>{rolled.entries.length} hits</span>
         </div>
-        <Text c="dimmed" aria-live="polite">
+        <Text className={classes.notice} c="dimmed" aria-live="polite">
           {notice ?? 'Rhythm data-block (inter-onset durations).'}
         </Text>
         <div className={classes.controls}>

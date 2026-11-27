@@ -16,7 +16,7 @@ import { VolumeControl } from './VolumeControl';
 
 function PlayIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <path d="M7 4.5v15l13-7.5z" />
     </svg>
   );
@@ -24,7 +24,7 @@ function PlayIcon() {
 
 function StopIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <rect x="4" y="4" width="16" height="16" rx="1.5" />
     </svg>
   );
@@ -33,12 +33,12 @@ function StopIcon() {
 function UndoIcon() {
   return (
     <svg
-      width="16"
-      height="16"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -52,12 +52,12 @@ function UndoIcon() {
 function RedoIcon() {
   return (
     <svg
-      width="16"
-      height="16"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -71,12 +71,12 @@ function RedoIcon() {
 function MetronomeIcon() {
   return (
     <svg
-      width="16"
-      height="16"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinejoin="round"
       aria-hidden
     >
@@ -215,7 +215,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
         <Tooltip label="Undo the last change (Ctrl+Z)">
           <ActionIcon
             variant="default"
-            size="lg"
+            size="sm"
             aria-label="Undo"
             data-info="Undo the last change to the node tree, a node or the desk. History lasts until the page is reloaded."
             disabled={!canUndo}
@@ -227,7 +227,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
         <Tooltip label="Redo the undone change (Ctrl+Shift+Z)">
           <ActionIcon
             variant="default"
-            size="lg"
+            size="sm"
             aria-label="Redo"
             data-info="Redo the change you just undid."
             disabled={!canRedo}
@@ -242,7 +242,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       >
         <ActionIcon
           variant={playing ? 'light' : 'filled'}
-          size="lg"
+          size="sm"
           aria-label="Play selected node"
           disabled={!playSelected}
           onClick={() => playSelected?.()}
@@ -253,7 +253,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       <Tooltip label="Stop all previews (Space while playing)">
         <ActionIcon
           variant="default"
-          size="lg"
+          size="sm"
           aria-label="Stop all previews"
           onClick={() => engine.stopAll()}
         >
@@ -275,7 +275,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       <Tooltip label={transport.metronome ? 'Metronome on' : 'Metronome off'}>
         <ActionIcon
           variant={transport.metronome ? 'filled' : 'default'}
-          size="lg"
+          size="sm"
           aria-label="Metronome"
           aria-pressed={transport.metronome}
           onClick={() => updateTransport({ metronome: !transport.metronome })}
@@ -283,16 +283,16 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           <MetronomeIcon />
         </ActionIcon>
       </Tooltip>
-      <Popover position="bottom" withArrow shadow="md" width={260}>
+      <Popover position="bottom" withArrow={false} shadow="sm" width={260}>
         <Popover.Target>
-          <ActionIcon variant="subtle" size="lg" aria-label="Metronome options">
+          <ActionIcon variant="subtle" size="sm" aria-label="Metronome options">
             <svg
-              width="14"
-              height="14"
+              width="12"
+              height="12"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.5"
+              strokeWidth="1.75"
               aria-hidden
             >
               <path d="M6 9l6 6 6-6" />

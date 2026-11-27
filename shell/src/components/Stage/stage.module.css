@@ -125,12 +125,17 @@
 .splitter:hover,
 .splitter:focus-visible,
 .splitter[data-drag='true'] {
-  background: var(--panel-slot);
+  background: transparent;
 }
 
 .splitter:hover .grip,
-.splitter:focus-visible .grip,
+.splitter:focus-visible .grip {
+  background: var(--control-border);
+  opacity: 0.9;
+}
+
 .splitter[data-drag='true'] .grip {
+  background: var(--accent);
   opacity: 1;
 }
 

@@ -1,8 +1,10 @@
 .bar {
-  background: var(--panel-inset);
+  background: var(--panel);
   overflow-x: scroll;
   overflow-y: hidden;
   overscroll-behavior: contain;
+  scrollbar-color: var(--control-border) var(--panel);
+  scrollbar-width: thin;
 }
 
 .spacer {
