@@ -1,7 +1,8 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu, Text, Title } from '@mantine/core';
 import type { EditorTool } from '../../../components/EditorPalette';
 import {
+  adaptiveSubdivision,
   PianoRoll,
   defaultPianoRollView,
   formatGridLevel,
@@ -11,8 +12,17 @@ import {
 } from '../../../components/PianoRoll';
 import { Button } from '../../../ui';
 import { useCompositionSettings } from '../compositionSettings';
+import { DATA_BLOCK_SLOT } from '../dataBlockEditorSession';
+import {
+  DataBlockEditorSessionProvider,
+  useDataBlockAttachment,
+  useDataBlockEditorSession,
+  useDataBlockSlot,
+  useOptionalDataBlockEditorSession,
+} from '../DataBlockEditorSessionProvider';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
 import { useDesk } from '../desk';
+import { publishEditorChannel, withdrawEditorChannel } from '../noteEditorChannel';
 import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import { newNoteItemId } from '../notesEdits';
 import {
@@ -41,22 +51,62 @@ const RHYTHM_TOOLS: EditorTool[] = [
   { id: 'eraser', label: 'Eraser', shortcut: '6' },
 ];
 
-export function RhythmRollEditor({ dataBlock }: DataBlockEditorProps) {
+function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   const { addDataBlock, commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
   const { settings } = useCompositionSettings();
   const { packet } = dataBlock.payload;
+  const session = useDataBlockEditorSession();
+  useDataBlockAttachment(session, dataBlock.id);
   const [preferences, updatePreferences] = useNoteEditorPreferences();
   const gridOption =
     GRID_OPTIONS.find((option) => option.id === preferences.grid) ?? GRID_OPTIONS[0];
   const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
-  const [tool, setTool] = useState(() => (packet.items.length > 0 ? 'pointer' : 'pencil'));
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [tool, setTool] = useDataBlockSlot<string>(
+    session,
+    dataBlock.id,
+    DATA_BLOCK_SLOT.tool,
+    () => (packet.items.length > 0 ? 'pointer' : 'pencil')
+  );
+  const [selectedIds, setSelectedIds] = useDataBlockSlot<string[]>(
+    session,
+    dataBlock.id,
+    DATA_BLOCK_SLOT.selection,
+    () => []
+  );
   const [notice, setNotice] = useState<string | null>(null);
-  const [view, setView] = useState<PianoRollViewState>(() => ({
-    ...defaultPianoRollView,
-    framed: true,
-    scrollTop: 0,
-  }));
+  const [view, setView] = useDataBlockSlot<PianoRollViewState>(
+    session,
+    dataBlock.id,
+    DATA_BLOCK_SLOT.view,
+    () => ({
+      ...defaultPianoRollView,
+      framed: true,
+      scrollTop: 0,
+    })
+  );
+
+  const selectedRef = useRef(selectedIds);
+  selectedRef.current = selectedIds;
+  const setSelectedRef = useRef(setSelectedIds);
+  setSelectedRef.current = setSelectedIds;
+  const gridUnitForChannel = ratioGridUnit(preferences.ratioGrid, gridOption.quarters ?? undefined);
+  const snapUnit = gridUnitForChannel ?? adaptiveSubdivision(view.pixelsPerQuarter);
+
+  useEffect(() => {
+    publishEditorChannel(dataBlock.id, {
+      selection: { ids: selectedIds, range: null },
+      gridUnit: gridUnitForChannel,
+      snapUnit,
+      itemLabel: { singular: 'attack', plural: 'attacks' },
+      adopt(result, committed) {
+        const valid = new Set(committed.items.map((item) => item.id));
+        const candidate = result.selection?.ids ?? selectedRef.current;
+        setSelectedRef.current(candidate.filter((id) => valid.has(id)));
+      },
+    });
+  }, [dataBlock.id, selectedIds, gridUnitForChannel, snapUnit]);
+
+  useEffect(() => () => withdrawEditorChannel(dataBlock.id), [dataBlock.id]);
 
   const fallbackPulse = useMemo(
     () => transportPulse(settings.transport).duration,
@@ -333,6 +383,21 @@ export function RhythmRollEditor({ dataBlock }: DataBlockEditorProps) {
       </div>
     </div>
   );
+}
+
+/** Editor for `rhythm` data-blocks; binds a private session when mounted outside `WorkbenchSessions`. */
+export function RhythmRollEditor({ dataBlock }: DataBlockEditorProps) {
+  const sharedSession = useOptionalDataBlockEditorSession();
+  const body = <RhythmRollEditorBody key={dataBlock.id} dataBlock={dataBlock} />;
+  return sharedSession ? (
+    body
+  ) : (
+    <DataBlockEditorSessionProvider>{body}</DataBlockEditorSessionProvider>
+  );
+}
+
+function ratioGridUnit(ratioText: string | null, optionQuarters: number | undefined) {
+  return parseRatioGrid(ratioText) ? undefined : optionQuarters;
 }
 
 registerDataBlockEditor(RHYTHM_EDITOR_ID, RhythmRollEditor);

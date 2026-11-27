@@ -7,6 +7,7 @@ import { DataBlockOperatorsPanel } from './components/DataBlockOperatorsPanel';
 import { NotesEditor } from './components/NotesEditor';
 import { CompositionSettingsProvider } from './compositionSettings';
 import type { PacketBlock } from './dataBlock';
+import { DATA_BLOCK_SCHEMA_VERSION } from './dataBlocks/registry';
 import { DeskProvider, useDesk } from './desk';
 import { historyChangeCount, redo, resetHistory, undo } from './history';
 import type { NoteEventValue } from './melodicization';
@@ -205,7 +206,7 @@ describe('the operators panel', () => {
     expect(desk.dataBlocks[0].lineage).toBeUndefined();
   });
 
-  it('is disabled for a cyclic note packet', async () => {
+  it('enables operators for a cyclic quarter-note packet and normalizes it to linear on apply', async () => {
     const seed = oldDataBlock();
     const cyclic: PacketBlock = {
       ...seed,
@@ -229,15 +230,15 @@ describe('the operators panel', () => {
       desk.addDataBlock(cyclic);
     });
     const group = await screen.findByRole('group', { name: 'Operators' });
-    // Every action button is disabled (the section headers are not actions and stay usable).
-    for (const control of within(group).getAllByRole('button')) {
-      if (control.hasAttribute('aria-expanded')) {
-        continue;
-      }
-      expect(control).toBeDisabled();
-    }
-    await userEvent.click(within(group).getByRole('button', { name: 'Legato' }));
-    expect(desk.dataBlocks[0].lineage).toBeUndefined();
+    const octaveUp = within(group).getByRole('button', { name: 'Octave up' });
+    expect(octaveUp).toBeEnabled();
+
+    await userEvent.click(octaveUp);
+
+    expect(pitchOf('n1')).toEqual([7200]);
+    expect(desk.dataBlocks[0].payload.packet.frame?.topology).toBe('linear');
+    expect(desk.dataBlocks[0].payload.packet.metadata?.notes).toMatchObject({ loopOn: true });
+    expect(versions().map((v) => v.operation)).toEqual(['original', 'transform-transpose']);
   });
 
   it('acts on the selected notes, keeps the selection, and is its own version and one undo step', async () => {
@@ -1165,7 +1166,8 @@ describe('copy and paste across data-blocks', () => {
 });
 
 describe('the actions panel sections', () => {
-  const header = (name: string) => screen.getByRole('button', { name });
+  const header = (name: string) =>
+    within(screen.getByRole('group', { name: 'Operators' })).getByRole('button', { name });
 
   it('groups the controls into Time, Pitch, Values and Clipboard, all open at first', async () => {
     await open(oldDataBlock());
@@ -1283,5 +1285,113 @@ describe('same-pitch overlaps from the transforms', () => {
     expect(items().map((item) => item.id)).toEqual(['a', 'c', copy.id]);
     expect(ops()).toEqual(['original', 'transform-duplicate']);
     expect([...readNoteEditor('old')!.selection.ids]).toEqual([copy.id]);
+  });
+});
+
+describe('operators for non-notes data-block types', () => {
+  function InspectorOnlyHarness() {
+    desk = useDesk();
+    const block = desk.dataBlocks[0];
+    return block ? <DataBlockOperatorsPanel dataBlock={block} /> : null;
+  }
+
+  async function renderBlock(block: PacketBlock) {
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <InspectorOnlyHarness />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    await waitFor(() => expect(desk.loading).toBe(false));
+    act(() => {
+      desk.addDataBlock(block);
+    });
+  }
+
+  it('shows Time, Values, Clipboard (not Pitch) for a rhythm block and runs Scale by 2', async () => {
+    await renderBlock({
+      schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+      typeId: 'rhythm',
+      id: 'r1',
+      name: 'Clave',
+      createdAt: '2026-11-27T00:00:00Z',
+      payload: {
+        kind: 'packet',
+        packet: packet('list', 'duration', [
+          { id: 'd1', value: 3, provenance: [] },
+          { id: 'd2', value: 2, provenance: [] },
+        ]),
+      },
+    });
+    expect(document.querySelector('[data-section="time"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-section="values"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-section="clipboard"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-section="pitch"]')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Scale by 2' }));
+    expect(desk.dataBlocks[0].payload.packet.items.map((i) => i.value)).toEqual([6, 4]);
+    expect(desk.dataBlocks[0].lineage?.versions.map((v) => v.operation)).toEqual([
+      'original',
+      'transform-scale',
+    ]);
+  });
+
+  it('shows Pitch & Clipboard for pitch-set and transposes items', async () => {
+    await renderBlock({
+      schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+      typeId: 'pitch-set',
+      id: 'ps1',
+      name: 'Triad',
+      createdAt: '2026-11-27T00:00:00Z',
+      payload: {
+        kind: 'packet',
+        packet: packet('list', 'pitch', [
+          { id: 'p1', value: 6000, provenance: [] },
+          { id: 'p2', value: 6400, provenance: [] },
+        ]),
+      },
+    });
+    expect(document.querySelector('[data-section="pitch"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-section="time"]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Octave up' }));
+    expect(desk.dataBlocks[0].payload.packet.items.map((i) => i.value)).toEqual([7200, 7600]);
+  });
+
+  it('shows Values & Clipboard for values block and runs Offset -1 preset', async () => {
+    await renderBlock({
+      schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+      typeId: 'values',
+      id: 'val1',
+      name: 'Nums',
+      createdAt: '2026-11-27T00:00:00Z',
+      payload: {
+        kind: 'packet',
+        packet: packet('list', 'integer', [
+          { id: 'v1', value: 5, provenance: [] },
+          { id: 'v2', value: 9, provenance: [] },
+        ]),
+      },
+    });
+    expect(document.querySelector('[data-section="values"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-section="pitch"]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Offset minus 1' }));
+    expect(desk.dataBlocks[0].payload.packet.items.map((i) => i.value)).toEqual([4, 8]);
+  });
+
+  it('shows a calm empty state for types without operators (e.g. bank)', async () => {
+    await renderBlock({
+      schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+      typeId: 'bank',
+      id: 'bk1',
+      name: 'Bank',
+      createdAt: '2026-11-27T00:00:00Z',
+      payload: {
+        kind: 'packet',
+        packet: packet('bank', 'symbol', []),
+      },
+    });
+    expect(screen.getByText('No operators for this data-block type.')).toBeInTheDocument();
+    expect(document.querySelector('[data-section]')).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import type { MusicalPerformanceEvent } from '../../audio/types';
+import { rhythmOperators } from '../../dataBlockTransformPacks';
 import type { DataPacket } from '../../model';
 import {
   compareRational,
@@ -130,6 +131,7 @@ export function registerRhythmType() {
       packetBlock(RHYTHM_TYPE_ID, request, emptyPacket('list', 'duration', { role: 'interOnset' })),
     preview: 'rhythm-bars',
     editorId: 'rhythm-roll',
+    operators: rhythmOperators,
     auditionControls: ['loop'],
     audition: { refuse: refuseWhenEmpty, build: buildRhythm },
   });

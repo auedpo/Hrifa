@@ -297,14 +297,41 @@ describe('melodicization packets and freezing', () => {
       origin: 0,
       musicalExtent: musicalDuration(4),
       musicalOrigin: musicalPosition(0),
+      grouping: {
+        id: 'cycle',
+        label: 'Cycle',
+        units: 4,
+        boundaries: [0, 4],
+      },
     },
   };
 
-  it('refuses a cyclic note packet even when it is measured in quarter notes', () => {
-    expect(notesPropertiesRefusal(cyclicQuarterNotes)).toEqual(expect.any(String));
-    expect(hasNotesProperties(cyclicQuarterNotes)).toBe(false);
-    expect(editNotesProperties(cyclicQuarterNotes, { loopOn: false }).ok).toBe(false);
-    expect(freezeNotesProperties(cyclicQuarterNotes)).toBe(cyclicQuarterNotes);
+  it('accepts a cyclic quarter-note note packet and normalizes it to linear with loop on', () => {
+    expect(notesPropertiesRefusal(cyclicQuarterNotes)).toBeNull();
+    expect(hasNotesProperties(cyclicQuarterNotes)).toBe(true);
+    expect(readNotesProperties(cyclicQuarterNotes)).toMatchObject({
+      length: rational(4),
+      loopOn: true,
+      loopStart: rational(0),
+      loopEnd: rational(4),
+    });
+
+    const frozen = freezeNotesProperties(cyclicQuarterNotes);
+    expect(frozen).not.toBe(cyclicQuarterNotes);
+    expect(frozen.frame?.topology).toBe('linear');
+    expect(frozen.frame?.grouping).toBeUndefined();
+    expect(frozen.metadata?.notes).toMatchObject({
+      loopOn: true,
+      loopStart: rational(0),
+      loopEnd: rational(4),
+    });
+
+    const edit = editNotesProperties(cyclicQuarterNotes, { loopOn: false });
+    expect(edit.ok).toBe(true);
+    if (edit.ok) {
+      expect(edit.packet.frame?.topology).toBe('linear');
+      expect(edit.packet.frame?.grouping).toBeUndefined();
+    }
   });
 
   it('freezes an old data-block with the full default set computed from its content now', () => {

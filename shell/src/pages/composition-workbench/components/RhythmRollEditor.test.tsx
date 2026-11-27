@@ -6,6 +6,8 @@ import { DATA_BLOCK_SCHEMA_VERSION } from '../dataBlocks/registry';
 import { DeskProvider, useDesk } from '../desk';
 import { resetHistory } from '../history';
 import { packet } from '../model';
+import { readNoteEditor } from '../noteEditorChannel';
+import { DataBlockOperatorsPanel } from './DataBlockOperatorsPanel';
 import { RhythmRollEditor } from './RhythmRollEditor';
 
 vi.mock('../audio/AudioEngineProvider', () => ({
@@ -17,7 +19,12 @@ let desk: ReturnType<typeof useDesk>;
 function Harness() {
   desk = useDesk();
   const block = desk.dataBlocks[0];
-  return block ? <RhythmRollEditor dataBlock={block} /> : null;
+  return block ? (
+    <>
+      <RhythmRollEditor dataBlock={block} />
+      <DataBlockOperatorsPanel dataBlock={block} />
+    </>
+  ) : null;
 }
 
 beforeEach(() => {
@@ -102,5 +109,11 @@ describe('RhythmRollEditor for list | duration rhythm blocks', () => {
     expect(desk.dataBlocks).toHaveLength(2);
     expect(desk.dataBlocks[1].typeId).toBe('notes');
     expect(desk.dataBlocks[1].name).toBe('Interference · Generator 2 (Notes)');
+
+    // Channel publishes RhythmRollEditor selection and Inspector operator acts on the selection
+    expect(readNoteEditor('gen2-block')?.selection.ids).toHaveLength(1);
+    expect(screen.getByText('Acts on 1 selected attack.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Scale by 2' }));
+    expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(3);
   });
 });

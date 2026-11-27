@@ -1,3 +1,4 @@
+import { pitchSetOperators } from '../../dataBlockTransformPacks';
 import { pitchGroupToArray, type PitchItemValue } from '../../pitch';
 import { pitchesPlan } from '../auditionPlans';
 import { registerDataBlockType } from '../registry';
@@ -25,6 +26,7 @@ export function registerPitchSetType() {
         emptyPacket('list', 'pitch', { encoding: 'midicent' })
       ),
     preview: 'values-text',
+    operators: pitchSetOperators,
     auditionControls: ['mode', 'loop'],
     audition: {
       refuse: refuseWhenEmpty,

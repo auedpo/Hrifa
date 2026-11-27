@@ -1,3 +1,4 @@
+import { pitchClassOperators } from '../../dataBlockTransformPacks';
 import type { DataPacket } from '../../model';
 import { pitchClassGroupToArray, type PitchClassItemValue } from '../../pitch';
 import { pitchClassMidicents, pitchesPlan } from '../auditionPlans';
@@ -29,6 +30,7 @@ export function registerPitchClassesType() {
         emptyPacket('list', 'pitchClass', { encoding: 'chromatic-12' })
       ),
     preview: 'values-text',
+    operators: pitchClassOperators,
     auditionControls: ['mode', 'octave', 'offset', 'loop'],
     audition: {
       refuse: refuseWhenEmpty,

@@ -50,12 +50,16 @@ export interface NoteEditorChannelState {
   /** The live rotation session (rotationSession.ts), or null when there is none or it ended. */
   rotation?: RotationSessionCore | null;
   /** The action id of the pick the editor is waiting for, or null. */
-  picking: string | null;
+  picking?: string | null;
   /** Puts the editor into pick-pitch mode (replacing any pick already waiting). */
-  beginPick(request: PickPitchRequest): void;
+  beginPick?(request: PickPitchRequest): void;
   /** Leaves pick-pitch mode without applying anything. */
-  cancelPick(): void;
+  cancelPick?(): void;
+  /** Optional item noun used in inspector scope text (`note`/`notes`, `attack`/`attacks`, etc.). */
+  itemLabel?: { singular: string; plural: string };
 }
+
+export type EditorChannelState = NoteEditorChannelState;
 
 // Held on globalThis, not in module scope: a hot-reloaded copy of this module (dev) or a second
 // instance must share the one store with the editor that published into the first, or the inspector
@@ -109,3 +113,8 @@ export function useNoteEditorState(dataBlockId: string): NoteEditorChannelState 
     () => undefined
   );
 }
+
+export const publishEditorChannel = publishNoteEditor;
+export const withdrawEditorChannel = withdrawNoteEditor;
+export const readEditorChannel = readNoteEditor;
+export const useEditorChannelState = useNoteEditorState;

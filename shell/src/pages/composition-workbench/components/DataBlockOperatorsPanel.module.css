@@ -1,27 +1,49 @@
 /*
- * The Actions panel's sections: compact (a small bold title on a thin header, tight panel padding),
- * no horizontal scroll (the panel is the inspector's width and its rows wrap). Only the neutral
- * border role is used for the separators; the sizes follow Mantine's own scale.
+ * Compact Blender-style inspector sections: crisp hairline borders (--grid), shaded section bars
+ * (--panel-header), and tight wrapping rows with zero horizontal overflow.
  */
+.headerRow {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: space-between;
+}
+
+.scopeText {
+  font-size: var(--mantine-font-size-xs);
+}
+
 .item {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--grid);
+}
+
+.item:first-child {
+  border-top: 1px solid var(--grid);
 }
 
 .control {
-  padding: 0.2rem 0;
+  background: var(--panel-header);
+  padding: 0.22rem 0.35rem;
+}
+
+.control:hover {
+  background: var(--chrome);
 }
 
 .label {
+  color: var(--text);
   font-size: var(--mantine-font-size-xs);
   font-weight: 600;
-  padding: 0.1rem 0;
+  padding: 0.05rem 0;
 }
 
 .chevron {
+  color: var(--text-muted);
   margin-inline-end: 0.35rem;
 }
 
 .content {
   min-width: 0;
-  padding: 0.1rem 0 0.4rem;
+  padding: 0.35rem 0.15rem 0.45rem;
 }

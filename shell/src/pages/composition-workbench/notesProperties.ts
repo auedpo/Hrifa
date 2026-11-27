@@ -100,8 +100,9 @@ function stored(packet: DataPacket): Record<string, unknown> | null {
 
 /**
  * Whether notes properties apply to this packet: a notes data-block whose frame is in quarter notes (or
- * that has no frame yet). Any other data-block (a cyclic or pulse frame, an abstract one) keeps its frame
- * extent as the sum of its durations, which a total length in quarter notes would break.
+ * that has no frame yet). Cyclic quarter-note packets (such as Melodicization output) are accepted too
+ * and normalized to a linear frame with `loopOn: true` when frozen or edited. Other units (a pulse or
+ * abstract frame) keep their frame extent in their own units.
  */
 export function notesPropertiesRefusal(packet: DataPacket): string | null {
   if (packet.kind !== 'events' || packet.domain !== 'note') {
@@ -110,12 +111,6 @@ export function notesPropertiesRefusal(packet: DataPacket): string | null {
   const unit = packet.frame?.unit;
   if (unit !== undefined && unit !== 'quarterNote') {
     return 'Notes properties apply only to data-blocks measured in quarter notes.';
-  }
-  // Melodicization's note packets are cyclic (their grouping would disagree with a new extent): only
-  // plain linear notes data-blocks have properties for now.
-  const topology = packet.frame?.topology as string | undefined;
-  if (topology !== undefined && topology !== 'linear' && topology !== 'none') {
-    return 'Notes properties apply only to plain linear notes data-blocks.';
   }
   return null;
 }
@@ -188,16 +183,21 @@ export function withNotesProperties(packet: DataPacket, properties: NotesPropert
   if (notesPropertiesRefusal(packet) !== null) {
     return packet;
   }
-  const frame = packet.frame;
+  const baseFrame = packet.frame;
+  const { grouping, ...restFrame } = baseFrame ?? {};
+  const nextExtent = rationalToNumber(properties.length);
+  const keepGrouping =
+    baseFrame?.topology !== 'cyclic' && grouping !== undefined && baseFrame?.extent === nextExtent;
   return {
     ...packet,
     frame: {
-      topology: 'linear',
-      unit: 'quarterNote',
       origin: 0,
       musicalOrigin: musicalPosition(0),
-      ...frame,
-      extent: rationalToNumber(properties.length),
+      ...restFrame,
+      ...(keepGrouping ? { grouping } : {}),
+      topology: 'linear',
+      unit: 'quarterNote',
+      extent: nextExtent,
       musicalExtent: musicalDuration(properties.length.numerator, properties.length.denominator),
     },
     metadata: {

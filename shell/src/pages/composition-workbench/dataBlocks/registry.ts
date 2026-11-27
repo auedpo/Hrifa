@@ -3,6 +3,7 @@ import { duplicateDataBlock, type DataBlockLineage, type DataBlockOrigin } from 
 import type { Operator } from '../dataBlockOperators';
 import type { DataPacket } from '../model';
 import type { MusicalDuration, Rational } from '../musicalTime';
+import type { RotationSessionCore } from '../rotationSession';
 import type { ResolvedSound } from '../sounds';
 
 /**
@@ -171,6 +172,19 @@ interface DataBlockTypeBase {
   isEmpty?(block: StoredDataBlock): boolean;
 }
 
+export interface PacketEditNormalizeContext {
+  dataBlockId: string;
+  rotation?: RotationSessionCore;
+  newId(): string;
+}
+
+export interface PacketEditNormalizeResult {
+  packet: DataPacket;
+  survivorOf?: ReadonlyMap<string, string>;
+  unchangedMessage?: string;
+  endRotation?: boolean;
+}
+
 export interface PacketDataBlockType extends DataBlockTypeBase {
   payload: 'packet';
   /**
@@ -178,6 +192,14 @@ export interface PacketDataBlockType extends DataBlockTypeBase {
    * and to validate a block's packet against its stored type. Never used to infer a stored block's type.
    */
   accepts(packet: DataPacket): boolean;
+  /** Optional pre-edit preparation run before invoking an operator on a packet of this type. */
+  prepareEdit?(packet: DataPacket): DataPacket;
+  /** Optional post-edit normalization run after an operator produces a modified packet. */
+  normalizeEdit?(
+    next: DataPacket,
+    base: DataPacket,
+    context: PacketEditNormalizeContext
+  ): PacketEditNormalizeResult;
 }
 
 export interface RecordDataBlockType extends DataBlockTypeBase {

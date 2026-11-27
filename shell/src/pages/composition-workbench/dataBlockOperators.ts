@@ -89,6 +89,12 @@ export type OperatorResult =
   /** A refusal: nothing was changed and `error` says why. Never a partial edit. */
   | { ok: false; error: string };
 
+export interface OperatorPreset {
+  label: string;
+  ariaLabel?: string;
+  params: OperatorParams;
+}
+
 export interface Operator {
   /** Stable id; the version's operator name is `transform-<id>`. */
   id: string;
@@ -96,6 +102,8 @@ export interface Operator {
   /** For grouping in a menu or the inspector (for example `Transform`). */
   group: string;
   params: readonly OperatorParam[];
+  /** Optional quick-apply preset buttons rendered beside inputs in data-driven UIs. */
+  presets?: readonly OperatorPreset[];
   /** Whether the action can run on this packet at all (the UI disables it otherwise). */
   applies(packet: DataPacket): boolean;
   run(packet: DataPacket, context: OperatorContext, params: OperatorParams): OperatorResult;

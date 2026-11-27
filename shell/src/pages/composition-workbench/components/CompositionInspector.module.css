@@ -1,12 +1,47 @@
 .part {
+  border-bottom: 1px solid var(--grid);
   min-width: 0;
+  padding: 0.4rem 0.5rem;
 }
 
 .panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 0.5rem;
+  padding: 0;
+}
+
+.blockHeader {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.blockTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blockMeta {
+  background: var(--panel-header);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.2;
+  padding: 0.1rem 0.3rem;
+}
+
+.blockShape {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  margin-top: -0.25rem;
 }
 
 .partHeader {

@@ -2659,13 +2659,13 @@ describe('keyboard note editing', () => {
     input.remove();
     // A pick waits: edits are ignored, but the browser's Alt+Left (Back) is still swallowed.
     act(() => {
-      readNoteEditor('seeded')!.beginPick({ actionId: 'invert', hint: 'Pick', onPick: () => {} });
+      readNoteEditor('seeded')!.beginPick?.({ actionId: 'invert', hint: 'Pick', onPick: () => {} });
     });
     expect(press(roll, { key: 'ArrowRight' })).toBe(true);
     expect(startOf('n2')).toBe(2);
     expect(press(roll, { key: 'ArrowLeft', altKey: true })).toBe(false);
     act(() => {
-      readNoteEditor('seeded')!.cancelPick();
+      readNoteEditor('seeded')!.cancelPick?.();
     });
     expect(historyChangeCount()).toBe(changes);
     // A time selection: the arrows take the key and do nothing.

@@ -1,3 +1,4 @@
+import { valuesOperators } from '../../dataBlockTransformPacks';
 import { packet, type DataItem } from '../../model';
 import { registerConversion } from '../acceptance';
 import { registerDataBlockType, type StoredDataBlock } from '../registry';
@@ -68,6 +69,7 @@ export function registerValuesType() {
       (packet.domain === 'integer' || packet.domain === 'rational'),
     createBlank: (request) => packetBlock(VALUES_TYPE_ID, request, emptyPacket('list', 'integer')),
     preview: 'values-text',
+    operators: valuesOperators,
     auditionControls: ['mode', 'loop'],
     noAuditionReason: 'Values have no sound of their own.',
   });

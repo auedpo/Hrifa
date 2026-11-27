@@ -1,3 +1,4 @@
+import { listOperators } from '../../dataBlockTransformPacks';
 import { registerDataBlockType } from '../registry';
 import { emptyPacket, packetBlock } from './blank';
 
@@ -18,6 +19,7 @@ export function registerListType() {
     accepts: (packet) => packet.kind === 'list',
     createBlank: (request) => packetBlock(LIST_TYPE_ID, request, emptyPacket('list', 'symbol')),
     preview: 'values-text',
+    operators: listOperators,
     noAuditionReason: 'A List has no sound of its own; use Hear as ... or a node.',
   });
 }

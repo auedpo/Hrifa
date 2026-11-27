@@ -14,6 +14,7 @@ import {
   type CompositionNodeId,
   type NodeRouteStates,
 } from '../compositionWorkspace';
+import { dataBlockTypeOf } from '../dataBlocks/registry';
 import { useOptionalDesk } from '../desk';
 import { hasNotesProperties } from '../notesProperties';
 import { signalTypeRegistry } from '../signalTypes';
@@ -169,20 +170,30 @@ function NodePart({
     dataBlockId === null ? undefined : dataBlocks.find((entry) => entry.id === dataBlockId);
   if (dataBlockId !== null) {
     // The data-block inspector: which data-block is open, then its properties and actions.
-    return dataBlock ? (
+    if (!dataBlock) {
+      return null;
+    }
+    const typeLabel = dataBlockTypeOf(dataBlock)?.label ?? dataBlock.typeId;
+    const packetShape = `${dataBlock.payload.packet.kind} | ${dataBlock.payload.packet.domain}`;
+    return (
       <Stack gap="xs">
-        <Title order={3} size="h6">
-          {dataBlock.name}
-        </Title>
-        <Text>
-          {dataBlock.payload.packet.kind} | {dataBlock.payload.packet.domain}
+        <div className={classes.blockHeader}>
+          <Title order={3} size="h6" className={classes.blockTitle}>
+            {dataBlock.name}
+          </Title>
+          <span className={classes.blockMeta} title={packetShape}>
+            {typeLabel}
+          </span>
+        </div>
+        <Text className={classes.blockShape} c="dimmed">
+          {packetShape}
         </Text>
         {hasNotesProperties(dataBlock.payload.packet) && (
           <NotesPropertiesPanel key={dataBlock.id} dataBlock={dataBlock} />
         )}
         <DataBlockOperatorsPanel key={`actions:${dataBlock.id}`} dataBlock={dataBlock} />
       </Stack>
-    ) : null;
+    );
   }
   const instance = instances.find((candidate) => candidate.id === activeInstanceId);
   if (!instance) {
