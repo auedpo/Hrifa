@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: pitch-output (`arcs/pitch-output`). ARC.md approved by the human 2026-11-26 (setup commit `cc9a5f2`, `check:pitch-output` green, no files yet).
-- Current milestone: M1 done, M2 next.
-- State: awaiting M2 scenario table.
+- Current milestone: M2 done, M3a next.
+- State: awaiting the M3a consumer-check table.
 
 ## C0 scan result (2026-11-26, read-only)
 - **Other arcs:** `workbench` ARC.md is a DRAFT awaiting the human, C0 not started, no `runtime/` or `audio/` change planned in it (its C0 only notes Scale Explorer imports `composition-workbench/audio/*`). `stage`, `affine-focus`, `interval-placement`, `ratio-rhythm`, `structure`, `harmonic-field-lab`: none mention `audio/` or `PerformanceEvent`. No arc is editing `src/pages/composition-workbench/audio/` today.
@@ -18,6 +18,7 @@
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | C0 | done | n/a (read-only) | see scan above |
+| M2 | done | `check:pitch-output` green (exit 0): 2 files, 14 tests | `adapter.ts` (types), `voiceSlots.ts` (steal-oldest, `exclusiveChannels` mode for MPE, returns `stolenVoiceId`), 9 scenario tests; human decided steal-oldest 2026-11-26; builder 77k tokens, 9 calls (fresh) |
 | M1 | done | `check:pitch-output` green: 1 file, 5 tests | `monzo.ts` (`REF_HZ_C4`, `monzoToOctaves`, `monzoToHz`, `monzoToCents`), test, README; builder 67k tokens, 4 calls (fresh) |
 
 ## Shared touches (locks taken)
@@ -27,4 +28,4 @@
 - M4 / W-44: first real monzo source (build W-44 or a test-only path); can wait until after M3b.
 
 ## Next action
-M2: write the scenario table for the voice-slot allocator (steal oldest vs refuse at 15 busy channels, shown with an example where they differ) and get the human's confirmation before any builder runs.
+M3a: write the consumer-check table (every `PerformanceEvent` builder and reader, including the `evaluateScene.ts:179` octave shift) into ARC.md, check the field name against W-44, get the human's confirmation, then take locks on `audio/` and the builder files (and the human's OK, since the workbench arc owns them) before any builder runs.

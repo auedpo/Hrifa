@@ -50,7 +50,21 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
 
 ### M2: Adapter interface and voice-slot allocator (pure)
 - Scope: `src/lib/pitch-output/adapter.ts` (`PitchEvent`, `PitchOutputAdapter` as in the handoff), `voiceSlots.ts` (`DynamicVoiceSlotAllocator`: voiceId to `(channel, note7)`, no two live voices share a key, LRU reuse across 15 member channels), tests.
-- Scenarios first (rule 7): a small table of concrete cases (two notes 0.173 cents apart mapped to the same note7 get different channels; a 16th simultaneous voice on one note7 is refused or steals the oldest, which one is a human decision shown with an example where they differ) confirmed before the builder runs.
+- Checkpoint decision (human, 2026-11-26): at the limit the allocator STEALS THE OLDEST voice (not refuse). `allocate` returns `{ channel, note7, stolenVoiceId? }` so the MPE adapter (M5) can send a NoteOff on the stolen `(channel, note7)` before the new NoteOn.
+- Contract: `new DynamicVoiceSlotAllocator({ channels = 15, exclusiveChannels = false })`; `allocate(voiceId, note7): { channel, note7, stolenVoiceId? }`; `release(voiceId): void`; `slotOf(voiceId)`. Channels are member-channel indexes 0..channels-1. Oldest = earliest allocated, not last touched. Free-channel choice: the channel with the fewest live voices, ties to the least recently used, then the lowest number. `exclusiveChannels: true` is the MPE rule (one voice per channel, because each channel has one pitch bend); `false` only keeps `(channel, note7)` unique (per-note pitch bend, MIDI 2.0 and MTS-ESP).
+- Scenarios (rule 7), each becomes a test; note7 are 7-bit note numbers, "ch" a channel index:
+
+| # | Mode | Steps | Result |
+| - | ---- | ----- | ------ |
+| 1 | both | Notes 0.173 cents apart both round to note7 60: allocate `a`(60), `b`(60) | `a` ch0, `b` ch1; no steal |
+| 2 | non-exclusive | `a`(60) then `b`(62) | `b` gets ch1 (ch0 already has a voice), no steal |
+| 3 | non-exclusive | `a`..`o` = 15 voices all on 60, then `p`(60) | `p` takes `a`'s slot: `{ ch0, 60, stolenVoiceId: 'a' }` |
+| 4 | non-exclusive | 15 voices on 60, one voice `q` on 62 is on ch0, then `r`(60) | oldest voice ON NOTE 60 is stolen, `q` is untouched (62 does not collide) |
+| 5 | exclusive | 15 voices on mixed notes, then `p`(72) | oldest voice overall is stolen and its channel reused |
+| 6 | both | `a`(60) allocated twice | second call returns the same slot, no steal (a retune keeps its slot) |
+| 7 | both | release `a`, allocate `z`(60) | `z` may reuse a's slot; `release` of an unknown id is a no-op |
+| 8 | both | steal then release the stolen id | no-op, the new voice keeps the slot |
+| 9 | both | note7 = 128, -1 or 60.5 | throws RangeError |
 - Acceptance:
   - [ ] `check:pitch-output` passes
   - [ ] The confirmed scenario table is a passing test file
