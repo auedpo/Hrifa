@@ -37,7 +37,7 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
 - M1 exact Hz math: `src/lib/pitch-output/monzo.ts`, commit af040e4.
 - M2 adapter types and steal-oldest `DynamicVoiceSlotAllocator` (human decision 2026-11-26: steal oldest, `exclusiveChannels` mode for MPE, returns `stolenVoiceId`): commit 30a239f.
 - M3a optional `monzo` on `PerformanceEventBase` and `ChannelEvent`, Mixer pass-through, register fold keeps the monzo in step (`monzoAddOctaves`), PITCHOUTPUT-1 (convention: relative to C4; absent key, never `monzo: undefined`; no source note has a monzo until W-44): commit a9b6dff.
-- M3b event frequency resolver, design B (PITCHOUTPUT-2): `audio/eventFrequency.ts` (`eventFrequencyHz`) used at the two `triggerAttackRelease` sites of `ToneAudioEngine.ts`; `triggerAttackRelease` scheduling kept, adapter-driven `noteOn`/`noteOff`/`updatePitch` on the Tone path deferred; listening check pending until a monzo source exists (M4): commit in `PROGRESS.md`.
+- M3b event frequency resolver, design B (PITCHOUTPUT-2): `audio/eventFrequency.ts` (`eventFrequencyHz`) used at the two `triggerAttackRelease` sites of `ToneAudioEngine.ts`; `triggerAttackRelease` scheduling kept, adapter-driven `noteOn`/`noteOff`/`updatePitch` on the Tone path deferred; listening check pending until a monzo source exists (M4): commit a158d75.
 
 ### M4: A real source carries the monzo (DEFERRED, blocked on W-44)
 - The first draft pointed at the lab's `Send.tsx`; the audit showed it only sends to lab composites, and there is no lab-to-workbench hand-off code yet (`harmonic-field-lab/ARCHITECTURE.md:193-194`, `W-44` not built). So no pitch source in the workbench has a monzo today and M3 can only be proven in tests.
