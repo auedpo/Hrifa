@@ -26,6 +26,7 @@
 
 ## Shared touches (locks taken)
 - `package.json`: taken and released 2026-11-26 after `cc9a5f2`; no DECISIONS id.
+- M4t (taken and released 2026-11-26 after `a116976`): `components/DeveloperMenu.tsx`, `DeveloperMenu.test.tsx`, new `audio/exactPitchTest.ts` and test.
 - M3b (taken and released 2026-11-26 after the M3b commit; PITCHOUTPUT-2): `audio/ToneAudioEngine.ts`, `ToneAudioEngine.test.ts`, new `audio/eventFrequency.ts` and `eventFrequency.test.ts`.
 - M3a (all taken and released 2026-11-26 after `a9b6dff`; PITCHOUTPUT-1): `audio/types.ts`, `mixer.ts`, `mixer.test.ts`, `scene/evaluateScene.ts`, `scene/evaluateScene.test.ts`, shell `ARCHITECTURE.md`.
 
