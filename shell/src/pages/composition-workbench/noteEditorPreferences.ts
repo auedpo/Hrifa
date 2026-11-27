@@ -53,6 +53,8 @@ export interface NoteEditorPreferences {
   laneHeight: number | null;
   /** The Actions panel sections that are open (several at once; all open until the viewer closes some). */
   actionSections: ActionSectionId[];
+  /** Flip the ruler X-zoom and key-gutter Y-zoom drag directions. */
+  invertZoomDrag: boolean;
 }
 
 const defaults: NoteEditorPreferences = {
@@ -62,6 +64,7 @@ const defaults: NoteEditorPreferences = {
   velocityLaneCollapsed: false,
   laneHeight: null,
   actionSections: [...ACTION_SECTION_IDS],
+  invertZoomDrag: false,
 };
 
 const listeners = new Set<() => void>();
@@ -120,6 +123,7 @@ export function readNoteEditorPreferences(): NoteEditorPreferences {
           ? parsed.laneHeight
           : null,
       actionSections: knownSections(parsed.actionSections),
+      invertZoomDrag: parsed.invertZoomDrag === true,
     };
   } catch {
     // A damaged value reads as the defaults.

@@ -53,16 +53,17 @@ export interface ModifierKeys {
   alt: boolean;
   /** Ctrl or Cmd. */
   copy: boolean;
+  shift: boolean;
 }
 
-const none: ModifierKeys = { alt: false, copy: false };
+const none: ModifierKeys = { alt: false, copy: false, shift: false };
 
 /**
- * Tracks the Alt and Ctrl/Cmd state while `active`, so a cursor can change on the keydown and keyup
- * itself and not only at the next pointer move. The window listeners exist only while `active` (the
- * roll or lane is hovered or in a gesture) and are removed with it; a blur resets the state. `sync`
- * lets a pointer event (which carries the modifier state too) correct it. `onKey` also receives
- * the raw key event, for a gesture that reads the modifiers live.
+ * Tracks the Alt, Ctrl/Cmd and Shift state while `active`, so a cursor or snap bypass can change
+ * on the keydown and keyup itself and not only at the next pointer move. The window listeners exist
+ * only while `active` (the roll or lane is hovered or in a gesture) and are removed with it; a blur
+ * resets the state. `sync` lets a pointer event (which carries the modifier state too) correct it.
+ * `onKey` also receives the raw key event, for a gesture that reads the modifiers live.
  */
 export function useModifierKeys(active: boolean, onKey?: (event: KeyboardEvent) => void) {
   const [keys, setKeys] = useState<ModifierKeys>(none);
@@ -70,12 +71,18 @@ export function useModifierKeys(active: boolean, onKey?: (event: KeyboardEvent) 
   keyHandler.current = onKey;
   const set = useCallback((next: ModifierKeys) => {
     setKeys((previous) =>
-      previous.alt === next.alt && previous.copy === next.copy ? previous : next
+      previous.alt === next.alt && previous.copy === next.copy && previous.shift === next.shift
+        ? previous
+        : next
     );
   }, []);
   const sync = useCallback(
-    (event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean }) =>
-      set({ alt: event.altKey, copy: event.ctrlKey || event.metaKey }),
+    (event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean }) =>
+      set({
+        alt: event.altKey,
+        copy: event.ctrlKey || event.metaKey,
+        shift: Boolean(event.shiftKey),
+      }),
     [set]
   );
   useEffect(() => {

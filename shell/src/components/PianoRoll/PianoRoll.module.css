@@ -731,3 +731,33 @@
 .roll[data-selectable][data-cursors][data-copying] .note {
   cursor: copy;
 }
+
+/* Fluid navigation (opt-in: data-fluid / data-nav). */
+.ruler[data-fluid] {
+  cursor: ns-resize;
+  user-select: none;
+}
+
+.gutterKeys[data-fluid],
+.keyboard[data-fluid]:not([data-picking]) {
+  cursor: ew-resize;
+  user-select: none;
+}
+
+.body[data-nav='pan'],
+.body[data-nav='pan'] .roll,
+.body[data-nav='pan'] .note,
+.body[data-nav='pan'] .ruler,
+.body[data-nav='pan'] .key {
+  cursor: grabbing;
+}
+
+.body[data-nav='zoomX'],
+.body[data-nav='zoomX'] .ruler {
+  cursor: ns-resize;
+}
+
+.body[data-nav='zoomY'],
+.body[data-nav='zoomY'] .key {
+  cursor: ew-resize;
+}

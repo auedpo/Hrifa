@@ -195,6 +195,18 @@ export interface PianoRollProps {
    */
   timeZoomRange?: { min: number; max: number };
   /**
+   * The zoom range in pitch, in pixels per row (default 12 to 36). Microtonal or tuning-aware
+   * editors pass a higher maximum (e.g. 96) so dense spacing and labels stay legible.
+   */
+  pitchZoomRange?: { min: number; max: number };
+  /**
+   * Fluid DAW/Blender navigation (opt-in): middle-mouse drag 2D X/Y pan, vertical drag on the time
+   * ruler to zoom X around the pointer, horizontal drag on the key-gutter to zoom Y around the
+   * pointer, and holding Shift during move/resize/resizeStart/timeMove/draw to bypass grid snap.
+   * Pass `{ invertZoomDrag: true }` to flip the ruler/gutter zoom drag directions.
+   */
+  fluidNavigation?: boolean | { invertZoomDrag?: boolean };
+  /**
    * The grid subdivision, in quarter notes (opt-in): drives snapping, the paint can, the knife and
    * the dotted grid lines. Without it the grid adapts to the zoom.
    */
@@ -334,6 +346,8 @@ type Gesture =
       copy?: boolean;
       /** A Ctrl/Cmd press on an already-selected note toggles it off on release, if it was not a drag. */
       toggleOnRelease?: string;
+      /** Shift held (opt-in fluidNavigation): bypasses grid snapping live. */
+      bypassSnap?: boolean;
     }
   | {
       kind: 'draw';
@@ -345,6 +359,8 @@ type Gesture =
       length: number;
       /** The velocity a drag measures from, and a plain click gives the note. */
       velocity: number;
+      /** Shift held (opt-in fluidNavigation): bypasses grid snapping live. */
+      bypassSnap?: boolean;
     }
   | {
       kind: 'paint';
@@ -365,7 +381,28 @@ type Gesture =
       copy: boolean;
       /** Alt held (read live): keep the notes at the destination (merge) instead of overwriting. */
       merge: boolean;
+      /** Shift held (opt-in fluidNavigation): bypasses grid snapping live. */
+      bypassSnap?: boolean;
     };
+
+type NavDrag =
+  | { kind: 'pan'; lastX: number; lastY: number }
+  | {
+      kind: 'zoomX';
+      startY: number;
+      startZoom: number;
+      anchorPx: number;
+      musicalAnchor: number;
+    }
+  | {
+      kind: 'zoomY';
+      startX: number;
+      startZoom: number;
+      anchorPx: number;
+      pitchAtAnchor: number;
+    };
+
+const ZOOM_DRAG_SENSITIVITY = 0.01;
 
 const MAX_MIDICENTS = 12700;
 
@@ -459,6 +496,8 @@ export function PianoRoll({
   fill = false,
   wheelZoom = false,
   timeZoomRange,
+  pitchZoomRange,
+  fluidNavigation,
   gridUnit,
   entryLength,
   onEntryLengthChange,
@@ -482,6 +521,11 @@ export function PianoRoll({
   const infoBar = useInfoBarActive();
   const minTimeZoom = timeZoomRange?.min ?? DEFAULT_MIN_TIME_ZOOM;
   const maxTimeZoom = timeZoomRange?.max ?? DEFAULT_MAX_TIME_ZOOM;
+  const minPitchZoom = pitchZoomRange?.min ?? MIN_PITCH_ZOOM;
+  const maxPitchZoom = pitchZoomRange?.max ?? MAX_PITCH_ZOOM;
+  const fluid = Boolean(fluidNavigation);
+  const invertZoomDrag =
+    typeof fluidNavigation === 'object' && fluidNavigation.invertZoomDrag === true;
   const selectable = onSelectionChange !== undefined;
   const selected = useMemo(() => new Set(selectedIds ?? []), [selectedIds]);
   const actionContext = useMemo(() => ({ selectedIds: selectedIds ?? [] }), [selectedIds]);
@@ -539,18 +583,37 @@ export function PianoRoll({
   const [pickHover, setPickHover] = useState<number | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<GesturePreview | null>(null);
+  const navDrag = useRef<NavDrag | null>(null);
+  const [navMode, setNavMode] = useState<NavDrag['kind'] | null>(null);
   // Cursor state (opt-in): hover, and the modifier keys read live (on their keydown and keyup, not
   // only at the next pointer move). The same keys also refresh a time-band drag, whose copy and merge
-  // modes are read live.
+  // modes are read live, and fluid Shift snap bypass during active gestures.
   const [hovering, setHovering] = useState(false);
   const lastPoint = useRef<{ x: number; y: number } | null>(null);
   const [heldKeys, syncKeys] = useModifierKeys(
-    (withToolCursors && hovering) || preview?.kind === 'timeMove',
+    (withToolCursors && hovering) || preview?.kind === 'timeMove' || (fluid && preview !== null),
     (event) => {
       const current = gesture.current;
-      if (current?.kind === 'timeMove' && lastPoint.current) {
+      if (!current || !lastPoint.current) {
+        return;
+      }
+      if (current.kind === 'timeMove') {
         current.copy = event.ctrlKey || event.metaKey;
         current.merge = event.altKey;
+        if (fluid) {
+          current.bypassSnap = event.shiftKey;
+        }
+        setPreview(previewFor(current, lastPoint.current));
+        return;
+      }
+      if (
+        fluid &&
+        (current.kind === 'move' ||
+          current.kind === 'resize' ||
+          current.kind === 'resizeStart' ||
+          current.kind === 'draw')
+      ) {
+        current.bypassSnap = event.shiftKey;
         setPreview(previewFor(current, lastPoint.current));
       }
     }
@@ -574,6 +637,10 @@ export function PianoRoll({
 
   function snapped(quarters: number) {
     return Math.round(quarters / snapUnit) * snapUnit;
+  }
+
+  function snapTime(quarters: number, bypass?: boolean) {
+    return bypass ? quarters : snapped(quarters);
   }
 
   function rollPointAt(event: { clientX: number; clientY: number }) {
@@ -678,7 +745,10 @@ export function PianoRoll({
       // travel snaps to the grid and a drag left of the origin gives one grid unit. A click inside
       // the dead zone keeps the remembered length.
       const duration = sized
-        ? Math.max(snapUnit, snapped(dx / view.pixelsPerQuarter))
+        ? Math.max(
+            current.bypassSnap ? MIN_NOTE_QUARTERS : snapUnit,
+            snapTime(dx / view.pixelsPerQuarter, current.bypassSnap)
+          )
         : current.length;
       return {
         ...blank,
@@ -703,9 +773,9 @@ export function PianoRoll({
       return { ...blank, timeRange: timeRangeOf(current.x, point.x) };
     }
     if (current.kind === 'timeMove') {
-      // Time only, on the grid, and the span never starts before 0.
+      // Time only, on the grid (unless Shift bypasses snap), and the span never starts before 0.
       const dStart = Math.max(
-        snapped((point.x - current.x) / view.pixelsPerQuarter),
+        snapTime((point.x - current.x) / view.pixelsPerQuarter, current.bypassSnap),
         -current.range.start
       );
       return {
@@ -727,7 +797,10 @@ export function PianoRoll({
             : undefined,
       };
     }
-    const dx = snapped((point.x - current.x) / view.pixelsPerQuarter);
+    const dx = snapTime(
+      (point.x - current.x) / view.pixelsPerQuarter,
+      'bypassSnap' in current ? current.bypassSnap : false
+    );
     const dy = point.y - current.y;
     const ids = new Set(current.ids);
     let dStart = current.kind === 'move' || current.kind === 'resizeStart' ? dx : 0;
@@ -772,6 +845,16 @@ export function PianoRoll({
     }
     const point = rollPointAt(event);
     lastPoint.current = point;
+    if (
+      fluid &&
+      (current.kind === 'move' ||
+        current.kind === 'resize' ||
+        current.kind === 'resizeStart' ||
+        current.kind === 'timeMove' ||
+        current.kind === 'draw')
+    ) {
+      current.bypassSnap = event.shiftKey;
+    }
     if (current.kind === 'paint') {
       advancePaint(current, point);
     } else if (current.kind === 'erase') {
@@ -800,6 +883,16 @@ export function PianoRoll({
     setPreview(null);
     if (!current) {
       return;
+    }
+    if (
+      fluid &&
+      (current.kind === 'move' ||
+        current.kind === 'resize' ||
+        current.kind === 'resizeStart' ||
+        current.kind === 'timeMove' ||
+        current.kind === 'draw')
+    ) {
+      current.bypassSnap = event.shiftKey;
     }
     const point = rollPointAt(event);
     if (current.kind === 'draw') {
@@ -915,6 +1008,11 @@ export function PianoRoll({
     setPreview(null);
   }
 
+  function cancelNavDrag() {
+    navDrag.current = null;
+    setNavMode(null);
+  }
+
   // A gesture left running (the window loses focus mid-sweep) must not commit later.
   const gestureActive = preview !== null;
   useEffect(() => {
@@ -925,6 +1023,24 @@ export function PianoRoll({
     window.addEventListener('blur', cancel);
     return () => window.removeEventListener('blur', cancel);
   }, [gestureActive]);
+
+  useEffect(() => {
+    if (!navMode) {
+      return undefined;
+    }
+    const onBlur = () => cancelNavDrag();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        cancelNavDrag();
+      }
+    };
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [navMode]);
 
   /** A ghost drag leaves the real notes alone and draws ghosts instead. */
   const ghosting =
@@ -1026,8 +1142,10 @@ export function PianoRoll({
   }, [notes, preview, ghosting, pitchColor]);
 
   function startGesture(event: ReactPointerEvent<HTMLDivElement>, current: Gesture) {
+    const point = rollPoint(event);
+    lastPoint.current = point;
     gesture.current = current;
-    setPreview(previewFor(current, rollPoint(event)));
+    setPreview(previewFor(current, point));
     event.currentTarget.setPointerCapture?.(event.pointerId);
     event.currentTarget.focus();
   }
@@ -1035,14 +1153,16 @@ export function PianoRoll({
   function beginDraw(event: ReactPointerEvent<HTMLDivElement>) {
     const point = rollPoint(event);
     const { index, midi } = cellAt(point);
+    const bypassSnap = fluid && event.shiftKey;
     startGesture(event, {
       kind: 'draw',
-      start: index * snapUnit,
+      start: bypassSnap ? Math.max(0, point.x / view.pixelsPerQuarter) : index * snapUnit,
       pitchMidicents: midi * 100,
       x: point.x,
       y: point.y,
       length: entryDefault,
       velocity: entryVelocityDefault,
+      bypassSnap,
     });
   }
 
@@ -1087,6 +1207,7 @@ export function PianoRoll({
       moved: false,
       copy: event.ctrlKey || event.metaKey,
       merge: event.altKey,
+      bypassSnap: fluid && event.shiftKey,
     });
     return true;
   }
@@ -1166,6 +1287,7 @@ export function PianoRoll({
     if (!kind) {
       return;
     }
+    lastPoint.current = point;
     gesture.current = {
       kind,
       ids: alreadySelected
@@ -1180,8 +1302,119 @@ export function PianoRoll({
       base: kind === 'velocity' ? velocityLevel(note.velocity) : undefined,
       copy: copyPress && kind === 'move' ? true : undefined,
       toggleOnRelease: copyPress && alreadySelected ? id : undefined,
+      bypassSnap: fluid && event.shiftKey,
     };
     rollRef.current?.setPointerCapture?.(event.pointerId);
+  }
+
+  function beginPan(event: ReactPointerEvent<HTMLElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    navDrag.current = { kind: 'pan', lastX: event.clientX, lastY: event.clientY };
+    setNavMode('pan');
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function beginRulerZoom(event: ReactPointerEvent<HTMLElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const element = scroller.current;
+    const box = element?.getBoundingClientRect();
+    const visibleWidth = Math.max(0, (element?.clientWidth || viewport.width) - inset);
+    const anchorPx = clamp(event.clientX - (box?.left ?? 0) - inset, 0, visibleWidth);
+    const latest = viewRef.current;
+    const currentLeft = detachedScroll
+      ? latest.scrollLeft
+      : (element?.scrollLeft ?? latest.scrollLeft);
+    navDrag.current = {
+      kind: 'zoomX',
+      startY: event.clientY,
+      startZoom: latest.pixelsPerQuarter,
+      anchorPx,
+      musicalAnchor: (currentLeft + anchorPx) / latest.pixelsPerQuarter,
+    };
+    setNavMode('zoomX');
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function beginGutterZoom(event: ReactPointerEvent<HTMLElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const element = scroller.current;
+    const box = element?.getBoundingClientRect();
+    const viewHeight = element?.clientHeight || viewport.height;
+    const visibleHeight = Math.max(0, viewHeight - RULER_HEIGHT);
+    const anchorPx = clamp(event.clientY - (box?.top ?? 0) - RULER_HEIGHT, 0, visibleHeight);
+    const latest = viewRef.current;
+    const currentTop = detachedScroll ? latest.scrollTop : (element?.scrollTop ?? latest.scrollTop);
+    navDrag.current = {
+      kind: 'zoomY',
+      startX: event.clientX,
+      startZoom: latest.pixelsPerSemitone,
+      anchorPx,
+      pitchAtAnchor: 127 - (currentTop + anchorPx) / latest.pixelsPerSemitone,
+    };
+    setNavMode('zoomY');
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function moveNavDrag(event: ReactPointerEvent<HTMLElement>) {
+    const nav = navDrag.current;
+    if (!nav) {
+      return false;
+    }
+    if (nav.kind === 'pan') {
+      const dx = event.clientX - nav.lastX;
+      const dy = event.clientY - nav.lastY;
+      nav.lastX = event.clientX;
+      nav.lastY = event.clientY;
+      scrollBy(-dx, -dy);
+      return true;
+    }
+    if (nav.kind === 'zoomX') {
+      const dy = event.clientY - nav.startY;
+      const signed = invertZoomDrag ? -dy : dy;
+      const pixelsPerQuarter = clamp(
+        nav.startZoom * Math.exp(signed * ZOOM_DRAG_SENSITIVITY),
+        minTimeZoom,
+        maxTimeZoom
+      );
+      changeView({
+        pixelsPerQuarter,
+        scrollLeft: clampLeft(
+          nav.musicalAnchor * pixelsPerQuarter - nav.anchorPx,
+          pixelsPerQuarter
+        ),
+        framed: true,
+      });
+      return true;
+    }
+    const element = scroller.current;
+    const viewHeight = element?.clientHeight || viewport.height;
+    const dx = event.clientX - nav.startX;
+    const signed = invertZoomDrag ? -dx : dx;
+    const pixelsPerSemitone = clamp(
+      nav.startZoom * Math.exp(signed * ZOOM_DRAG_SENSITIVITY),
+      minPitchZoom,
+      maxPitchZoom
+    );
+    const longest = viewHeight
+      ? Math.max(0, 128 * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
+      : Infinity;
+    changeView({
+      pixelsPerSemitone,
+      scrollTop: clamp((127 - nav.pitchAtAnchor) * pixelsPerSemitone - nav.anchorPx, 0, longest),
+      framed: true,
+    });
+    return true;
+  }
+
+  function endNavDrag() {
+    if (!navDrag.current) {
+      return false;
+    }
+    cancelNavDrag();
+    return true;
   }
 
   /** A pick press: reports the row and swallows the press (no gesture, no selection change). */
@@ -1194,6 +1427,10 @@ export function PianoRoll({
   }
 
   function beginMarquee(event: ReactPointerEvent<HTMLDivElement>) {
+    if (fluid && event.button === 1) {
+      beginPan(event);
+      return;
+    }
     if (!selectable || event.button !== 0) {
       return;
     }
@@ -1523,8 +1760,8 @@ export function PianoRoll({
    */
   function scrollBy(sideways: number, vertical: number) {
     const patch: Partial<PianoRollViewState> = {};
+    const latest = viewRef.current;
     if (sideways !== 0) {
-      const latest = viewRef.current;
       const next = clampLeft(latest.scrollLeft + sideways, latest.pixelsPerQuarter);
       if (Math.abs(next - latest.scrollLeft) > 0.01) {
         patch.scrollLeft = next;
@@ -1532,11 +1769,14 @@ export function PianoRoll({
     }
     const element = scroller.current;
     if (vertical !== 0 && element) {
-      const longest = Math.max(0, pitchHeight + RULER_HEIGHT - viewport.height);
-      const next = clamp(element.scrollTop + vertical, 0, viewport.height ? longest : Infinity);
+      const viewHeight = element.clientHeight || viewport.height;
+      const longest = viewHeight ? Math.max(0, pitchHeight + RULER_HEIGHT - viewHeight) : Infinity;
+      const next = clamp(element.scrollTop + vertical, 0, longest);
       element.scrollTop = next;
       writtenTops.current = recordWritten(writtenTops.current, next);
-      patch.scrollTop = next;
+      if (Math.abs(next - latest.scrollTop) > 0.01) {
+        patch.scrollTop = next;
+      }
     }
     if (Object.keys(patch).length) {
       changeView({ ...patch, framed: true });
@@ -1623,8 +1863,8 @@ export function PianoRoll({
     const pitchSpan = Math.max(5, highest - lowest + 3);
     const pixelsPerSemitone = clamp(
       (viewport.height - RULER_HEIGHT - 16) / pitchSpan,
-      MIN_PITCH_ZOOM,
-      MAX_PITCH_ZOOM
+      minPitchZoom,
+      maxPitchZoom
     );
     const pixelsPerQuarter = clamp(
       (viewport.width - inset - 24) / safeDuration,
@@ -1711,11 +1951,7 @@ export function PianoRoll({
     const at = clamp(anchor ?? visibleHeight / 2, 0, visibleHeight);
     const latest = viewRef.current;
     const pitchAtAnchor = 127 - (latest.scrollTop + at) / latest.pixelsPerSemitone;
-    const pixelsPerSemitone = clamp(
-      latest.pixelsPerSemitone * factor,
-      MIN_PITCH_ZOOM,
-      MAX_PITCH_ZOOM
-    );
+    const pixelsPerSemitone = clamp(latest.pixelsPerSemitone * factor, minPitchZoom, maxPitchZoom);
     const longest = viewHeight
       ? Math.max(0, 128 * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
       : Infinity;
@@ -1813,7 +2049,9 @@ export function PianoRoll({
     if (event.key === 'Escape') {
       // Escape first cancels a drag in progress (nothing is committed); only an idle
       // roll clears the selection.
-      if (gesture.current) {
+      if (navDrag.current) {
+        cancelNavDrag();
+      } else if (gesture.current) {
         cancelGesture();
       } else {
         onSelectionChange?.([]);
@@ -1840,7 +2078,27 @@ export function PianoRoll({
   }
 
   const keyboard = (
-    <div className={classes.keyboard} data-picking={pickPitch ? '' : undefined} aria-hidden="true">
+    <div
+      className={classes.keyboard}
+      data-picking={pickPitch ? '' : undefined}
+      data-fluid={fluid && !detachedScroll ? '' : undefined}
+      onPointerDown={
+        fluid && !detachedScroll
+          ? (event) => {
+              if (event.button === 1) {
+                beginPan(event);
+              } else if (event.button === 0 && !pickPitch) {
+                beginGutterZoom(event);
+              }
+            }
+          : undefined
+      }
+      onPointerMove={fluid && !detachedScroll ? (event) => moveNavDrag(event) : undefined}
+      onPointerUp={fluid && !detachedScroll ? () => endNavDrag() : undefined}
+      onPointerCancel={fluid && !detachedScroll ? () => cancelNavDrag() : undefined}
+      onLostPointerCapture={fluid && !detachedScroll ? () => cancelNavDrag() : undefined}
+      aria-hidden="true"
+    >
       {Array.from({ length: 128 }, (_, index) => 127 - index).map((midi) => {
         const pitchClass = midi % 12;
         const black = [1, 3, 6, 8, 10].includes(pitchClass);
@@ -1957,8 +2215,27 @@ export function PianoRoll({
         ref={bodyRef}
         className={classes.body}
         data-panel={detachedScroll || undefined}
+        data-nav={navMode ?? undefined}
         tabIndex={detachedScroll && selectable ? -1 : undefined}
         onKeyDown={detachedScroll ? panelKeyDown : undefined}
+        onMouseDown={
+          fluid
+            ? (event) => {
+                if (event.button === 1) {
+                  event.preventDefault();
+                }
+              }
+            : undefined
+        }
+        onAuxClick={
+          fluid
+            ? (event) => {
+                if (event.button === 1) {
+                  event.preventDefault();
+                }
+              }
+            : undefined
+        }
       >
         <div className={classes.column} data-panel={detachedScroll || undefined}>
           <div className={classes.rollRow} data-panel={detachedScroll || undefined}>
@@ -1970,7 +2247,25 @@ export function PianoRoll({
                 aria-hidden="true"
               >
                 <div className={classes.gutterCorner} style={{ height: RULER_HEIGHT }} />
-                <div className={classes.gutterKeys}>
+                <div
+                  className={classes.gutterKeys}
+                  data-fluid={fluid || undefined}
+                  onPointerDown={
+                    fluid
+                      ? (event) => {
+                          if (event.button === 1) {
+                            beginPan(event);
+                          } else if (event.button === 0 && !pickPitch) {
+                            beginGutterZoom(event);
+                          }
+                        }
+                      : undefined
+                  }
+                  onPointerMove={fluid ? (event) => moveNavDrag(event) : undefined}
+                  onPointerUp={fluid ? () => endNavDrag() : undefined}
+                  onPointerCancel={fluid ? () => cancelNavDrag() : undefined}
+                  onLostPointerCapture={fluid ? () => cancelNavDrag() : undefined}
+                >
                   <div
                     className={classes.gutterSlide}
                     style={{ height: pitchHeight, transform: `translateY(${-view.scrollTop}px)` }}
@@ -2031,6 +2326,22 @@ export function PianoRoll({
                   className={classes.ruler}
                   data-testid="roll-ruler"
                   data-band-press
+                  data-fluid={fluid || undefined}
+                  onPointerDown={
+                    fluid
+                      ? (event) => {
+                          if (event.button === 1) {
+                            beginPan(event);
+                          } else if (event.button === 0 && !pickPitch) {
+                            beginRulerZoom(event);
+                          }
+                        }
+                      : undefined
+                  }
+                  onPointerMove={fluid ? (event) => moveNavDrag(event) : undefined}
+                  onPointerUp={fluid ? () => endNavDrag() : undefined}
+                  onPointerCancel={fluid ? () => cancelNavDrag() : undefined}
+                  onLostPointerCapture={fluid ? () => cancelNavDrag() : undefined}
                   aria-hidden="true"
                 >
                   {grid
@@ -2085,6 +2396,9 @@ export function PianoRoll({
                   onPointerDown={beginMarquee}
                   onPointerEnter={withToolCursors ? () => setHovering(true) : undefined}
                   onPointerMove={(event) => {
+                    if (moveNavDrag(event)) {
+                      return;
+                    }
                     if (withToolCursors) {
                       syncKeys(event);
                     }
@@ -2111,6 +2425,9 @@ export function PianoRoll({
                     }
                   }}
                   onPointerUp={(event) => {
+                    if (endNavDrag()) {
+                      return;
+                    }
                     if (gesture.current) {
                       endGesture(event);
                     } else {
@@ -2118,11 +2435,13 @@ export function PianoRoll({
                     }
                   }}
                   onLostPointerCapture={() => {
+                    cancelNavDrag();
                     // Capture released by the browser or the system: the release will never reach us.
                     // After a normal pointerup the gesture is already finished, so this is a no-op.
                     cancelGesture();
                   }}
                   onPointerCancel={() => {
+                    cancelNavDrag();
                     cancelGesture();
                     drag.current = null;
                     setMarquee(null);

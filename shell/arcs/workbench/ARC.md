@@ -34,16 +34,17 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 - Human checkpoint after: no
 
 ### M1: PianoRoll DAW / Blender fluidity
-- *Pre-build checkpoint (scenarios):* Confirm pan triggers (`Middle-drag`, `Space+drag`), ruler X-zoom & gutter Y-zoom directions + `invertZoomDrag`, `pitchZoomRange` max (`96`), and live `Shift` snap bypass across `move`, `resize`, `resizeStart`, `timeMove`, and `draw`.
+- *Pre-build checkpoint (scenarios):* Confirm pan trigger (`Middle-drag`), ruler X-zoom & gutter Y-zoom directions + `invertZoomDrag`, `pitchZoomRange` max (`96`), and live `Shift` snap bypass across `move`, `resize`, `resizeStart`, `timeMove`, and `draw`.
+- **Checkpoint decisions (human, 2026-11-27):** Drop `Space+drag` completely — keep Middle-mouse 2D drag + native wheel/trackpad scrolling only. All other M1 scenarios confirmed.
 - **M1a — Core `PianoRoll` gestures & opt-in props** (`src/components/PianoRoll/`, locked):
   - Opt-in `fluidNavigation?: boolean | { invertZoomDrag?: boolean }` and `pitchZoomRange?: { min: number; max: number }` (default `{ min: 12, max: 36 }`).
-  - Middle-drag and `Space`+drag 2D X/Y pan; ruler vertical drag X-zoom and gutter horizontal drag Y-zoom (anchored at click, respecting `invertZoomDrag`); live `Shift` tracking in `toolCursors.ts` bypassing `snapped(...)` mid-drag during `move`, `resize`, `resizeStart`, `timeMove`, and `draw`.
+  - Middle-drag 2D X/Y pan; ruler vertical drag X-zoom and gutter horizontal drag Y-zoom (anchored at click, respecting `invertZoomDrag`); live `Shift` tracking in `toolCursors.ts` bypassing `snapped(...)` mid-drag during `move`, `resize`, `resizeStart`, `timeMove`, and `draw`.
   - Unit/interaction tests in `src/components/PianoRoll/`; `DECISIONS.md` row.
 - **M1b — `NotesEditor` wiring** (`NotesEditor.tsx`, `noteEditorPreferences.ts`):
   - Per-viewer `invertZoomDrag` preference (`W-10`); pass `fluidNavigation` and `pitchZoomRange={{ min: 12, max: 96 }}`.
 - Acceptance:
-  - [ ] `check:workbench` and `check:stage` pass; omitted-prop 12-EDO `PianoRoll` tests pass unchanged.
-  - [ ] `DECISIONS.md` row recorded for opt-in fluidity, `invertZoomDrag`, and `pitchZoomRange`.
+  - [x] `check:workbench` and `check:stage` pass; omitted-prop 12-EDO `PianoRoll` tests pass unchanged.
+  - [x] `DECISIONS.md` row recorded for opt-in fluidity, `invertZoomDrag`, and `pitchZoomRange`.
 - Human checkpoint after: yes
 
 ### M2: Opt-in `RollRows` / `PitchAxis` abstraction

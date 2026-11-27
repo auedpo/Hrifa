@@ -1677,15 +1677,20 @@ describe('moving the content of a time selection', () => {
       expect(screen.queryByTestId('roll-range')).toBeNull();
     });
 
-    it('presses on the scrollbar and on the tool palette keep the band; roll, ruler and lane clear it', async () => {
-      await withBand();
+    it('presses on the scrollbar, tool palette, ruler and middle-mouse roll keep the band; primary roll and lane clear it', async () => {
+      const roll = await withBand();
       fireEvent.pointerDown(screen.getByTestId('roll-hscroll'), { pointerId: 6 });
       expect(screen.getByTestId('roll-range')).toBeInTheDocument();
       fireEvent.pointerDown(tool('Pencil'), { pointerId: 7 });
       expect(screen.getByTestId('roll-range')).toBeInTheDocument();
       expect(screen.getByTestId('velocity-range')).toBeInTheDocument();
-      // The ruler clears it.
+      // The ruler (X-zoom drag) and middle-mouse pan keep the band.
       fireEvent.pointerDown(screen.getByTestId('roll-ruler'), { pointerId: 8 });
+      expect(screen.getByTestId('roll-range')).toBeInTheDocument();
+      fireEvent.pointerDown(roll, { button: 1, clientX: 700, clientY: 5, pointerId: 11 });
+      expect(screen.getByTestId('roll-range')).toBeInTheDocument();
+      // A primary press on empty space outside the band clears it.
+      fireEvent.pointerDown(roll, { button: 0, clientX: 700, clientY: 5, pointerId: 12 });
       expect(screen.queryByTestId('roll-range')).toBeNull();
       expect(screen.queryByTestId('velocity-range')).toBeNull();
     });

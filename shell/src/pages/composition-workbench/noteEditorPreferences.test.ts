@@ -20,6 +20,7 @@ describe('note editor preferences', () => {
       velocityLaneCollapsed: false,
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
+      invertZoomDrag: false,
     });
   });
 
@@ -32,6 +33,7 @@ describe('note editor preferences', () => {
       velocityLaneCollapsed: false,
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
+      invertZoomDrag: false,
     });
     expect(NOTE_EDITOR_PREFERENCES_KEY.startsWith('hrifa.composition-workbench.')).toBe(false);
     localStorage.setItem(
@@ -45,6 +47,7 @@ describe('note editor preferences', () => {
       velocityLaneCollapsed: false,
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
+      invertZoomDrag: false,
     });
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, '{nope');
     expect(readNoteEditorPreferences()).toEqual({
@@ -54,7 +57,15 @@ describe('note editor preferences', () => {
       velocityLaneCollapsed: false,
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
+      invertZoomDrag: false,
     });
+  });
+
+  it('remembers invertZoomDrag and reads anything but true as false', () => {
+    writeNoteEditorPreferences({ invertZoomDrag: true });
+    expect(readNoteEditorPreferences().invertZoomDrag).toBe(true);
+    localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, JSON.stringify({ invertZoomDrag: 'yes' }));
+    expect(readNoteEditorPreferences().invertZoomDrag).toBe(false);
   });
 
   it('remembers a collapsed velocity lane and reads anything but true as expanded', () => {

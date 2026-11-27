@@ -1148,8 +1148,16 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           return;
         }
         const target = event.target as Element;
+        // Middle-mouse 2D pan and ruler X-zoom drags keep the active time selection.
+        if (event.button === 1) {
+          return;
+        }
         const pressed = target.closest('[data-band-press]');
-        if (!pressed || startsBandMove(pressed, target, event.clientX, tool)) {
+        if (
+          !pressed ||
+          pressed.getAttribute('data-testid') === 'roll-ruler' ||
+          startsBandMove(pressed, target, event.clientX, tool)
+        ) {
           return;
         }
         // A right button on an active ramp curves it (plain right drag): the band is not part of that gesture.
@@ -1165,7 +1173,9 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         ghostDrag
         toolCursors
         wheelZoom
+        fluidNavigation={{ invertZoomDrag: preferences.invertZoomDrag }}
         timeZoomRange={NOTE_EDITOR_TIME_ZOOM}
+        pitchZoomRange={{ min: 12, max: 96 }}
         gridUnit={gridUnit}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill
@@ -1329,6 +1339,19 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
                   </Menu.Item>
                 </Fragment>
               ))}
+            </Menu.Dropdown>
+          </Menu>
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <Button variant="default">View</Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                leftSection={preferences.invertZoomDrag ? '✓' : undefined}
+                onClick={() => updatePreferences({ invertZoomDrag: !preferences.invertZoomDrag })}
+              >
+                Invert zoom drag
+              </Menu.Item>
             </Menu.Dropdown>
           </Menu>
         </div>
