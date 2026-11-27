@@ -27,11 +27,9 @@ Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMid
 
 ## Milestones
 
-### C0: Context scan
-- Read `shell/ARCHITECTURE.md`, `DECISIONS.md`, `BACKLOG.md`, active arc statuses under `arcs/`, and `arcs/LOCKS.md`. Note all `scale-explorer` imports from `composition-workbench` and record findings in `PROGRESS.md`.
-- Acceptance:
-  - [ ] `PROGRESS.md` records the scan result
-- Human checkpoint after: no
+### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
+- C0 context scan: done, commit `9e77b9a`.
+- M1a canonical `Pitch` union & pure helpers (`src/lib/pitch-output/pitch.ts`, `W-87`): done (`check:pitch-output` 3 files, 29 tests).
 
 ### Consumer check 1 (`PerformanceEventBase.pitch: Pitch` & `ChannelEvent.pitch: Pitch`)
 | Panel or op | Reads | Shows or does |
@@ -49,13 +47,6 @@ Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMid
 | `chordInput/ChordAudition.tsx` | audition `Pitch` | Builds `PerformanceEvent`s with `Pitch` (`{ kind: 'edo', edo, step }`) for chord preview. |
 | `components/SoundControls.tsx` | preview `Pitch` | Builds sound-preview `PerformanceEvent` with `Pitch`. |
 | `pages/scale-explorer/playback.ts` | `SecondsPerformanceEvent.pitch` | Cross-page consumer: constructs `SecondsPerformanceEvent` with `pitch: { kind: 'cents', cents }` (or `edo`). |
-
-### M1a: `Pitch` type & pure helpers (`src/lib/pitch-output/pitch.ts`)
-- Scope: add `src/lib/pitch-output/pitch.ts` (`Pitch` union, `MIDICENTS_C4`, constructors, `pitchToOctaves`, `pitchToHz(pitch, refHz = REF_HZ_C4)`, `pitchToCents`, `pitchToMidicents`, `pitchAddOctaves`, `pitchAddMonzo`, `pitchAddEdoSteps`, `pitchAddCents`, `monzoEquals`, `pitchEquals`, `isPlainMonzo`, `isPitch`, `sanitizePitch`), `pitch.test.ts`, and `README.md` update. Append `W-87` to `DECISIONS.md`.
-- Acceptance:
-  - [ ] `corepack yarn check:pitch-output` passes (origin parity, negative below C4, `10001/10000` Float64 Hz, exact same-variant transposition, sanitization)
-  - [ ] `DECISIONS.md` updated with `W-87`
-- Human checkpoint after: no
 
 ### M1b: Audio engine, plans, Mixer, Scene & Scale Explorer
 - Scope: replace `pitchMidicents` + `monzo?` with `pitch: Pitch` in `audio/types.ts` (`PerformanceEventBase`) and `mixer.ts` (`ChannelEvent`), and update all Consumer check 1 callers (`ToneAudioEngine.ts`, `eventFrequency.ts`, `performancePlans.ts`, `exactPitchTest.ts`, `mixer.ts`, `mixerRoll.ts`, `rhythmRealization.ts`, `transport.ts`, `auditionPlans.ts`, `evaluateScene.ts`, `ChordAudition.tsx`, `SoundControls.tsx`, `scale-explorer/playback.ts`) and tests.
