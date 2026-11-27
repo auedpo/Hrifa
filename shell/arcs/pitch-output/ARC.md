@@ -26,7 +26,7 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
 
 ## Non-goals
 - Removing `pitchMidicents` from packets, the roll or labels (the roll has 128 fixed 12-EDO rows; a rewrite across every module). Midicents stay the display and legacy value.
-- Phase 3 of the handoff (MIDI 2.0 UMP, MTS-ESP, native C++ addon): needs an Electron or Tauri wrapper that does not exist. Logged in `BACKLOG.md`, not built.
+- Phase 3 of the handoff (MIDI 2.0 UMP, MTS-ESP, native C++ addon) and M5 (MPE): PARKED until a delivery target exists (see "PARKED"); phase 3 also needs an Electron or Tauri wrapper that does not exist. In `BACKLOG.md`.
 - Other Tone users (`interval-placement/sonify.ts`, `harmonic-field-lab/audio/engine.ts`, raga explorer, `affine-focus`, `segment-tangent-construction`): unchanged. Whether they already work in Hz is a C0 finding.
 - Any new UI, any change to how notes are edited or stored in the Notes editor.
 
@@ -38,14 +38,14 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
 - M2 adapter types and steal-oldest `DynamicVoiceSlotAllocator` (human decision 2026-11-26: steal oldest, `exclusiveChannels` mode for MPE, returns `stolenVoiceId`): commit 30a239f.
 - M3a optional `monzo` on `PerformanceEventBase` and `ChannelEvent`, Mixer pass-through, register fold keeps the monzo in step (`monzoAddOctaves`), PITCHOUTPUT-1 (convention: relative to C4; absent key, never `monzo: undefined`; no source note has a monzo until W-44): commit a9b6dff.
 - M3b event frequency resolver, design B (PITCHOUTPUT-2): `audio/eventFrequency.ts` (`eventFrequencyHz`) used at the two `triggerAttackRelease` sites of `ToneAudioEngine.ts`; `triggerAttackRelease` scheduling kept, adapter-driven `noteOn`/`noteOff`/`updatePitch` on the Tone path deferred; listening check pending until a monzo source exists (M4): commit a158d75.
+- M4t thin listening test (temporary, remove when a real source exists): `audio/exactPitchTest.ts` plus a section in `components/DeveloperMenu.tsx` with three pairs (81/80 clear beat, 10001/10000 at C6 slow beat, whole-semitone control); the human listened 2026-11-26 and confirmed it sounds right: commit in `PROGRESS.md`.
 
 ### M4: A real source carries the monzo (DEFERRED, blocked on W-44)
 - The first draft pointed at the lab's `Send.tsx`; the audit showed it only sends to lab composites, and there is no lab-to-workbench hand-off code yet (`harmonic-field-lab/ARCHITECTURE.md:193-194`, `W-44` not built). So no pitch source in the workbench has a monzo today and M3 can only be proven in tests.
 - Not started until the human decides how the first source gets one: build `W-44` (note items with `exact`), or a thin test-only path. At that point this milestone is rewritten with its own consumer check. The lab's own audio (`audio/engine.ts`) already plays in Float64 Hz and needs nothing.
 
-### M5: MPE / Web MIDI adapter (decide after M4)
-- Scope: `MpeOutputAdapter` on the M2 allocator (nearest note7 plus 14-bit pitch bend, plus-or-minus 2 semitones), Web MIDI binding in the workbench audio folder. Not started until the human asks; needs a hardware or software target to judge by ear.
-- Acceptance: written when it starts.
+### PARKED (human 2026-11-26: until there is a target to deliver against)
+- M5 MPE / Web MIDI adapter and Phase 3 of the handoff (MIDI 2.0 UMP, MTS-ESP, native addon) are parked, not planned. What would unpark them: a named output target (a specific synth, hardware or MPE host the human wants to drive) or an Electron/Tauri wrapper. What is already in place for them: `PitchOutputAdapter` and the steal-oldest `DynamicVoiceSlotAllocator` (`exclusiveChannels` for MPE, `stolenVoiceId` for the NoteOff). Recorded in `BACKLOG.md`.
 
 ## Stop-and-ask conditions
 - A criterion can't be met after 2 builder attempts.

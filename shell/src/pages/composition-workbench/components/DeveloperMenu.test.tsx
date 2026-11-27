@@ -1,8 +1,13 @@
 import { render, screen, userEvent } from '@test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEVELOPER_OPTIONS_KEY, readDeveloperOptions } from '../developerOptions';
 import { historyChangeCount, resetHistory } from '../history';
 import { DeveloperMenu } from './DeveloperMenu';
+
+vi.mock('../audio/AudioEngineProvider', async () => {
+  const { mockEngine } = await import('./sceneEngineMock');
+  return { useAudioEngine: () => mockEngine };
+});
 
 beforeEach(() => {
   localStorage.clear();
