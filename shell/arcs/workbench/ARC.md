@@ -30,7 +30,7 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 ### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
 - C0 context scan: done, commit `0ff41a6`.
 - M1 PianoRoll DAW / Blender fluidity (`W-90`, no `Space+drag`, Bitwig ruler/gutter zoom + `invertZoomDrag`, `pitchZoomRange` `12..96` in `NotesEditor`, live `Shift` snap bypass): done, commits `273d3da` / `86c9617`, human approved 2026-11-27.
-- M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, pending commit hash.
+- M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, commit `b4341d2`.
 
 ### M3: School A — Tuning-aware Field / Subset roll (`NotesEditor`)
 - *Pre-build checkpoint:* Scenario table + static HTML mock (`arcs/workbench/MOCK.tuning-roll.html`).

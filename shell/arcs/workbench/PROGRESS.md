@@ -20,7 +20,7 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 | M2 (2026-11-27) | Added opt-in `RollRows`/`PitchAxis` (`rollRows.ts`), refactored `selection.ts`, `PianoRoll.tsx`, `VelocityLane.tsx`, `model.ts`; `W-91`. | `PianoRoll` (17, 318); `check:stage`; `check:workbench` (144, 2,166) | `DEFAULT_12EDO_ROWS` preserves exact defaults; `createDiscreteRollRows` handles `'tuning'` interpolation & `'rhythm'` voice rows; `gutterWidth` synced. |
 
 ## Shared touches (locks taken)
-- `src/components/PianoRoll/`: M1 taken/released 2026-11-27 (`273d3da`), `W-90`; M2 taken/released 2026-11-27 (pending commit), `W-91`.
+- `src/components/PianoRoll/`: M1 taken/released 2026-11-27 (`273d3da`), `W-90`; M2 taken/released 2026-11-27 (`b4341d2`), `W-91`.
 
 ## Open questions for human
 - Review `arcs/workbench/MOCK.tuning-roll.html` and the M3 School A scenario table before M3a build.
