@@ -1,6 +1,6 @@
 # M6 scenarios: the piano roll and the chord picker as separate panels
 
-Draft 2026-11-18, for the human to confirm before anything is built (shell CLAUDE.md rule 7). Tests come from the confirmed rows only. Sources: ARC.md M6, DESIGN.one-stage.md 1.3, 3.3, 3.5, 7.7 (anchor and selection modes confirmed for M6 on 2026-11-14), 8.4.
+Draft 2026-11-18, for the human to confirm before anything is built (shell CLAUDE.md rule 7). Tests come from the confirmed rows only. Sources: ARC.md M6, old/DESIGN.one-stage.md 1.3, 3.3, 3.5, 7.7 (anchor and selection modes confirmed for M6 on 2026-11-14), 8.4.
 
 What changes for you: the chord picker stops being part of the clip editor. It becomes its own panel (tab "Chords") that you can put in any docker, like the desk or canvas. The editor's inner split (roll | picker) and the "over the canvas" takeover go away.
 

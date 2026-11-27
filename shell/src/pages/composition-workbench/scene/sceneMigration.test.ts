@@ -7,7 +7,7 @@ import { claveBlock, collectionBlock, pitchSetBlock, sceneBlock } from './sceneT
 import { collectionDataOf, objectDataOf, objectWorldStart, type ObjectData } from './sceneTypes';
 
 /**
- * Migration back to one placement per object (W-77; `SCENARIOS.strips.md` row 12 reversed). A stored
+ * Migration back to one placement per object (W-77; `old/SCENARIOS.strips.md` row 12 reversed). A stored
  * W-75 object holds `strips`; the first unwraps into the same id, extra strips become new objects
  * `<id>:<stripId>` in the same collection right after it, and `parentStrip` becomes `parentRef`.
  */

@@ -17,6 +17,7 @@ import {
   trackBlock,
 } from '../scene/sceneTestHelpers';
 import type { ModifierInstance } from '../scene/sceneTypes';
+import { OpenDataBlockContext } from './OpenDataBlockContext';
 import { mockEngineState } from './sceneEngineMock';
 import { OutlinerPanel, PropertiesPanel } from './ScenePanels';
 
@@ -411,13 +412,16 @@ describe('the Modifiers section of Properties (O3-ii)', () => {
     expect(await screen.findByText('Melodicize: Pitch set is missing')).toBeInTheDocument();
   });
 
-  it('the On switch mutes a modifier, and Apply on a muted top card says to turn it on', async () => {
+  it('the M button mutes a modifier, and Apply on a muted top card says to turn it on', async () => {
     await renderObject([modifierOf('m1', MELODICIZE_ID, { pitches: 'P' })]);
-    const on = screen.getByRole('switch', { name: 'Melodicize On' });
-    expect(on).toBeChecked();
-    await userEvent.click(on);
+    const mute = screen.getByRole('button', { name: 'Mute Melodicize' });
+    expect(mute).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(mute);
     await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Melodicize On' })).not.toBeChecked()
+      expect(screen.getByRole('button', { name: 'Mute Melodicize' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
     );
     await click('Apply Melodicize');
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -536,6 +540,33 @@ describe('the tabs of Properties (U6)', () => {
     await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue(''));
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'New' })).toBeDisabled();
+  });
+
+  it('Edit data opens the primary data-block, and is disabled for an Empty', async () => {
+    const open = vi.fn();
+    await seedDesk([
+      claveBlock(),
+      objectBlock('a', { primaryDataRef: { id: 'clave' }, start: 0 }, 'First'),
+      objectBlock('e', { start: 4 }, 'Hollow'),
+      collectionBlock('root', ['a', 'e']),
+      sceneBlock('s', 'root'),
+    ]);
+    writeSceneSession({ activeSceneId: 's', selectedId: 'a', propertiesTab: 'data' });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <OpenDataBlockContext.Provider value={open}>
+            <PropertiesPanel />
+          </OpenDataBlockContext.Provider>
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    const button = await screen.findByRole('button', { name: 'Edit data' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    expect(open).toHaveBeenCalledWith('clave');
+    act(() => writeSceneSession({ selectedId: 'e' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit data' })).toBeDisabled());
   });
 
   it('New copies the data-block for this object', async () => {

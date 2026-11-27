@@ -1,6 +1,6 @@
 # SCENARIOS: Tracks and Collections (TK0)
 
-Status: CONFIRMED by the human (2026-11-25): all scenarios as written, Q1 to Q8 all A, view A. One change: a child on another Track (or in the Outliner generally) shows an ICON for "child of <parent>"; clicking it selects the parent so Properties shows it (scenario 9, Q7). Nothing is built. Source: `DESIGN.scene-tracks-linking.md`, `DECISIONS.md` W-82, `ARC.md` "TK0 to TK2". Tests will come from the table in section 2 once confirmed, never from a case where the options coincide.
+Status: CONFIRMED by the human (2026-11-25): all scenarios as written, Q1 to Q8 all A, view A. One change: a child on another Track (or in the Outliner generally) shows an ICON for "child of <parent>"; clicking it selects the parent so Properties shows it (scenario 9, Q7). Nothing is built. Source: `old/DESIGN.scene-tracks-linking.md`, `DECISIONS.md` W-82, `ARC.md` "TK0 to TK2". Tests will come from the table in section 2 once confirmed, never from a case where the options coincide.
 
 Words used here: **Collection** = group (mute, fold, nesting). **Track** = a named row in the Arranger that holds Objects. **Object** = one placement. The scene's root collection stays hidden, as today.
 
@@ -87,4 +87,4 @@ Changed records: new `TrackData` (name, mute, owning Collection through membersh
 
 1. Confirm scenarios 1 to 12 as written (change any row that is wrong).
 2. Q1 to Q8: say "all A" or name the ones that differ.
-3. Look at `mock-tracks.html` and pick view A or B (Q5).
+3. Look at `old/mock-tracks.html` and pick view A or B (Q5).

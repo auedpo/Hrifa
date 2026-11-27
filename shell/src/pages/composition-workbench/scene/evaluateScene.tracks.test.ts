@@ -12,7 +12,7 @@ import {
 } from './sceneTestHelpers';
 import { objectDataOf } from './sceneTypes';
 
-// Tracks (W-82), SCENARIOS.tracks.md section 2. Each clave object is one-shot: 5 events.
+// Tracks (W-82), old/SCENARIOS.tracks.md section 2. Each clave object is one-shot: 5 events.
 const onTrack = (id: string, track: string | null, patch: Parameters<typeof objectBlock>[1] = {}) =>
   objectBlock(id, {
     primaryDataRef: { id: 'clave' },

@@ -4,7 +4,7 @@
 
 **Source.** docs.blender.org refuses automated fetches (HTTP 403), so the pages were read from the manual's reStructuredText source at `https://projects.blender.org/blender/blender-manual/raw/branch/main/manual/<path>.rst` (branch `main`, read 2026-11-23). The published page for a source path is `https://docs.blender.org/manual/en/latest/<path>.html`. Pages read are listed at the end.
 
-**Labels.** **(manual)**: stated on a page read in this session. **(judgement)**: the researcher's opinion about Hrifa. Hrifa facts come from `src/pages/composition-workbench/ARCHITECTURE.md` ("The desk"), `arcs/workbench/ARC.md` (Timeline draft), `PROPOSAL.derivation-graph.md` and `DESIGN.one-stage.md`.
+**Labels.** **(manual)**: stated on a page read in this session. **(judgement)**: the researcher's opinion about Hrifa. Hrifa facts come from `src/pages/composition-workbench/ARCHITECTURE.md` ("The desk"), `arcs/workbench/ARC.md` (Timeline draft), `PROPOSAL.derivation-graph.md` and `old/DESIGN.one-stage.md`.
 
 ## Summary: adopt, adapt, skip
 

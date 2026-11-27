@@ -1,4 +1,4 @@
-/** M7a: Check a library entry on the subset, and the add action (SCENARIOS.M7.md rows 7 to 10). */
+/** M7a: Check a library entry on the subset, and the add action (old/SCENARIOS.M7.md rows 7 to 10). */
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TEMPLATES,

@@ -1,7 +1,7 @@
 # PROGRESS: Carry a scale between Cust and Rel, and Clear
 
 ## Status
-CLOSED 2026-11-26. M1 built, gated (`check:hfl` exit 0, 157 files, 2,510 tests) and tried by the human ("looks good"). Archived as `ARC.carry-clear.md` / `PROGRESS.carry-clear.md`.
+CLOSED 2026-11-26. M1 built, gated (`check:hfl` exit 0, 157 files, 2,510 tests) and tried by the human ("looks good"). Archived as `old/ARC.carry-clear.md` / `old/PROGRESS.carry-clear.md`.
 
 ## C0 (context scan, done informally)
 - Other arcs: structure, stage, affine-focus, interval-placement, ratio-rhythm, workbench. None owns `src/pages/harmonic-field-lab/`; `arcs/LOCKS.md` had no rows.

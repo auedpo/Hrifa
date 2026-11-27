@@ -3,7 +3,7 @@ import { liveTabs, type PropertiesKind, type PropertiesTab } from '../scene/scen
 import classes from './PropertiesTabs.module.css';
 
 /**
- * The Properties rail and its two header lines (U6; the approved mock is `arcs/workbench/mock-properties-tabs.html`).
+ * The Properties rail and its two header lines (U6; the approved mock is `arcs/workbench/old/mock-properties-tabs.html`).
  * Presentational: which tab is open and what a tab holds is `PropertiesBody`'s.
  */
 
@@ -38,7 +38,7 @@ const ICON_PATHS: Record<PropertiesTab, ReactNode> = {
 };
 
 /**
- * The Track icon (mock-icons.html, variant B, human-approved 2026-11-26): a beam with two hollow bars of
+ * The Track icon (old/mock-icons.html, variant B, human-approved 2026-11-26): a beam with two hollow bars of
  * different lengths beside it. A Track is not a Properties tab, so it has its own component and color
  * (the theme's teal mark) and shares the tab icons' size and stroke.
  */

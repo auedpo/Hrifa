@@ -1,5 +1,5 @@
 /**
- * M7c-a: the preview root and the ring data of a library chord. The numbers are the rows of SCENARIOS.M7c.md (field = the
+ * M7c-a: the preview root and the ring data of a library chord. The numbers are the rows of old/SCENARIOS.M7c.md (field = the
  * 5-limit major scale, computed by script there); the readout uses the true minus sign (U+2212) of the chord chips.
  */
 import { describe, expect, it } from 'vitest';

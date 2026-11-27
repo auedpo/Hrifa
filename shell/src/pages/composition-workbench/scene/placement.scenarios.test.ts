@@ -29,7 +29,7 @@ import {
 import { collectionDataOf, objectDataOf, objectWorldStart } from './sceneTypes';
 
 /**
- * The placement scenarios (W-77, the object-level form of `SCENARIOS.strips.md` rows 2, 4, 4b, 4c, 9
+ * The placement scenarios (W-77, the object-level form of `old/SCENARIOS.strips.md` rows 2, 4, 4b, 4c, 9
  * and 10): Object = one placement, Collection = one lane. The clave has a 4-quarter cycle with attacks
  * at 0, 0.75, 1.5, 2.5, 3. Real ops, real evaluator.
  */

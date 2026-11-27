@@ -15,7 +15,7 @@ import { musicalDuration, musicalPosition } from './musicalTime';
 import { compositionStateKeys } from './usePersistentState';
 
 // M6a: the chord picker is the page's `chords` panel. These tests drive the real page (the dock Stage, the page chord
-// session, the bridge that shows the panel) for the scenarios of SCENARIOS.M6.md that are about placement: A1, A4, A5, A6,
+// session, the bridge that shows the panel) for the scenarios of old/SCENARIOS.M6.md that are about placement: A1, A4, A5, A6,
 // A7, A8, B6 (the panel stays when the tool is left) and the second chord host on the page Stage. The chord behavior
 // itself (insert, W-20 keys, ghosts, audition gate) stays covered by the NotesEditor chord tests.
 

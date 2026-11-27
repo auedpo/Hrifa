@@ -16,7 +16,7 @@ Several arcs (the composition workbench, a new tunings applet under `src/pages/`
     ARC.template.md  PROGRESS.template.md
     arcs/
       LOCKS.md                shared paths currently being edited by an active arc
-      workbench/              PROGRESS.md (no active arc) + archives ARC.desk.md ARC.clips.md PROGRESS.desk.md PROGRESS.clips.md
+      workbench/              PROGRESS.md (no active arc) + archives old/ARC.desk.md old/ARC.clips.md old/PROGRESS.desk.md old/PROGRESS.clips.md
       structure/              this arc, archived here when finished
   ```
 - Concurrency rules to write into `shell/CLAUDE.md` and the templates:
@@ -51,7 +51,7 @@ Several arcs (the composition workbench, a new tunings applet under `src/pages/`
 ## Milestones
 
 ### M1: Structure, rules, templates, agents
-- Create `arcs/`, `arcs/LOCKS.md` (table with columns and the protocol above), and `git mv` `ARC.desk.md`, `ARC.clips.md`, `PROGRESS.desk.md`, `PROGRESS.clips.md` into `arcs/workbench/` (archived text unchanged). Create `arcs/workbench/PROGRESS.md` ("no active arc; last finished: clips arc; read BACKLOG.md and the archives here").
+- Create `arcs/`, `arcs/LOCKS.md` (table with columns and the protocol above), and `git mv` `old/ARC.desk.md`, `old/ARC.clips.md`, `old/PROGRESS.desk.md`, `old/PROGRESS.clips.md` into `arcs/workbench/` (archived text unchanged). Create `arcs/workbench/PROGRESS.md` ("no active arc; last finished: clips arc; read BACKLOG.md and the archives here").
 - Do NOT touch the root `ARC.md`/`PROGRESS.md`: they are this arc's active work log and move to `arcs/structure/` in the Final step.
 - `BACKLOG.md`: add the tag convention at the top and tag every existing item `[workbench]` (or `[shared]` where it concerns PianoRoll/theme/desk generally).
 - Rewrite `shell/CLAUDE.md` to the multi-arc workflow. Keep every existing rule (delegation by role, models fixed in agents and not overridden, never advance a milestone while the arc's check fails, update PROGRESS after every step, human checkpoints and stop-and-ask, workbench check notes including the corepack fallback `node .yarn/releases/yarn-4.18.0.cjs run check:workbench`, the Node 25 jsdom note, LF line endings) and add the twelve concurrency rules (nine original + same-checkout rule 8, standing shared paths, workstream folders, who writes locks; attempt 2 aligned all live files).
@@ -70,7 +70,7 @@ Several arcs (the composition workbench, a new tunings applet under `src/pages/`
   - 'Where a new page plugs in' (routing, page folder, `ARCHITECTURE.md`, scoped check script), written from the actual code;
   - an explicit 'Tunings and pitch' section: today's assumptions a tunings arc is likely to change (12-row roll, 100-midicent steps in keyboard edits, octave 1200, `edo` setting scope) with file pointers.
   - List claims you could not verify against the code.
-- `DECISIONS.md` (new): id, date, arc, decision, why, affects, status. Seed it with the cross-cutting decisions already made in `arcs/workbench/ARC.clips.md` and the workbench `ARCHITECTURE.md` (midicents and rational time, 12-EDO roll vs edo setting, unified roll+lane panel and single-truth scroll, selection/edit contract, same-pitch overlap rule, per-viewer preferences outside history/projects, clip properties in `metadata.clip`), each with what it affects.
+- `DECISIONS.md` (new): id, date, arc, decision, why, affects, status. Seed it with the cross-cutting decisions already made in `arcs/workbench/old/ARC.clips.md` and the workbench `ARCHITECTURE.md` (midicents and rational time, 12-EDO roll vs edo setting, unified roll+lane panel and single-truth scroll, selection/edit contract, same-pitch overlap rule, per-viewer preferences outside history/projects, clip properties in `metadata.clip`), each with what it affects.
 - Acceptance: both files exist; every file/path they cite exists (reviewer greps); the 'Tunings and pitch' claims are verified against the code; DECISIONS.md entries trace to the archive text.
 - Human checkpoint after: yes
 

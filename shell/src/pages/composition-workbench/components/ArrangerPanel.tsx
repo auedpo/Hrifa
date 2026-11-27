@@ -10,7 +10,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { Menu, Text } from '@mantine/core';
-import { Button } from '../../../ui';
+import { Button, MuteButton } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
@@ -791,20 +791,13 @@ function ArrangerBody() {
                         {folded ? '▸' : '▾'}
                       </button>
                       <span className={classes.nameText}>{band.name}</span>
-                      <button
-                        type="button"
-                        className={classes.muteButton}
-                        aria-label={`${band.mute ? 'Unmute' : 'Mute'} ${band.name}`}
-                        aria-pressed={band.mute}
-                        data-info={band.mute ? 'Unmute this collection' : 'Mute this collection'}
+                      <MuteButton
+                        label={`${band.mute ? 'Unmute' : 'Mute'} ${band.name}`}
+                        pressed={band.mute}
+                        info={band.mute ? 'Unmute this collection' : 'Mute this collection'}
                         disabled={!writable}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleMute(band.id, !band.mute);
-                        }}
-                      >
-                        M
-                      </button>
+                        onToggle={(next) => toggleMute(band.id, next)}
+                      />
                     </div>
                     <div className={classes.lane} style={{ width: lanePx }} role="gridcell" />
                   </div>
@@ -844,20 +837,13 @@ function ArrangerBody() {
                     onClick={() => updateSession({ selectedId: lane.id })}
                   >
                     <span className={classes.nameText}>{lane.name}</span>
-                    <button
-                      type="button"
-                      className={classes.muteButton}
-                      aria-label={`${lane.mute ? 'Unmute' : 'Mute'} ${lane.name}`}
-                      aria-pressed={lane.mute}
-                      data-info={lane.mute ? 'Unmute this track' : 'Mute this track'}
+                    <MuteButton
+                      label={`${lane.mute ? 'Unmute' : 'Mute'} ${lane.name}`}
+                      pressed={lane.mute}
+                      info={lane.mute ? 'Unmute this track' : 'Mute this track'}
                       disabled={!writable}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        toggleMute(lane.id, !lane.mute);
-                      }}
-                    >
-                      M
-                    </button>
+                      onToggle={(next) => toggleMute(lane.id, next)}
+                    />
                   </div>
                   <div className={classes.lane} style={{ width: lanePx }} role="gridcell">
                     {lane.objects.map((object) => {

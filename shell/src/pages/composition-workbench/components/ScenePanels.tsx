@@ -6,6 +6,7 @@ import {
   ScrubNumber,
   SegmentedControl,
   Select,
+  MuteButton,
   Switch,
   TextInput,
   Button,
@@ -77,6 +78,7 @@ import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback'
 import { layerSound } from '../sounds';
 import { CompositionSettingsSections } from './CompositionSettingsPanel';
 import { DataBlockMenu } from './DataBlockMenu';
+import { useOpenDataBlock } from './OpenDataBlockContext';
 import { PositionScrub } from './PositionScrub';
 import {
   IdRow,
@@ -684,28 +686,21 @@ function OutlinerRowView({
         </button>
       )}
       <span className={classes.rowData}>{row.data}</span>
-      <button
-        type="button"
-        className={`${classes.toggle} ${classes.mute}`}
+      <MuteButton
         tabIndex={-1}
         disabled={!writable}
-        aria-pressed={row.mute}
-        data-inherited={row.inheritedMute && !row.mute ? 'true' : undefined}
-        aria-label={`Mute ${row.name}`}
-        data-info={
+        pressed={row.mute}
+        inherited={row.inheritedMute}
+        label={`Mute ${row.name}`}
+        info={
           row.inheritedMute
             ? 'Silent because a collection around it is muted.'
             : row.mute
               ? 'Unmute'
               : 'Mute'
         }
-        onClick={(event) => {
-          event.stopPropagation();
-          onMute();
-        }}
-      >
-        M
-      </button>
+        onToggle={onMute}
+      />
     </div>
   );
 }
@@ -862,6 +857,7 @@ function PropertiesBody() {
   const objectOnly = (what: string) =>
     isObject ? null : `${track ? 'A track' : 'A collection'} has no ${what}.`;
   const lock = (what: string) => deskReason ?? objectOnly(what);
+  const openDataBlock = useOpenDataBlock();
 
   const primary = object?.primaryDataRef
     ? blocks.find((b) => b.id === object.primaryDataRef?.id)
@@ -934,11 +930,11 @@ function PropertiesBody() {
         )}
         <Section heading="Playback">
           <Field label="Mute">
-            <Switch
-              aria-label="Mute"
-              checked={collection?.mute ?? track?.mute ?? false}
+            <MuteButton
+              label="Mute"
+              pressed={collection?.mute ?? track?.mute ?? false}
               disabled={deskReason !== null}
-              onChange={(event) => apply((list) => setMute(list, id, event.currentTarget.checked))}
+              onToggle={(next) => apply((list) => setMute(list, id, next))}
             />
           </Field>
         </Section>
@@ -1113,11 +1109,11 @@ function PropertiesBody() {
         </Section>
         <Section heading="Playback">
           <Field label="Mute">
-            <Switch
-              aria-label="Mute"
-              checked={object?.mute ?? false}
+            <MuteButton
+              label="Mute"
+              pressed={object?.mute ?? false}
               disabled={deskReason !== null}
-              onChange={(event) => apply((list) => setMute(list, id, event.currentTarget.checked))}
+              onToggle={(next) => apply((list) => setMute(list, id, next))}
             />
           </Field>
         </Section>
@@ -1150,6 +1146,13 @@ function PropertiesBody() {
 
   function dataTab() {
     const unlinkReason = lock('data') ?? (object?.primaryDataRef ? null : 'Already an Empty.');
+    const editDataReason =
+      deskReason ??
+      (!primary
+        ? 'There is no data to edit: this object is an Empty.'
+        : !openDataBlock
+          ? 'The Data-block editor is not available here.'
+          : null);
     return (
       <>
         <PathLine
@@ -1219,6 +1222,19 @@ function PropertiesBody() {
             ×
           </Button>
         </IdRow>
+        <Button
+          variant="default"
+          aria-label="Edit data"
+          disabled={editDataReason !== null}
+          data-info={editDataReason ?? 'Edit data: open this data-block in the Data-block editor.'}
+          onClick={() => {
+            if (primary && openDataBlock) {
+              openDataBlock(primary.id);
+            }
+          }}
+        >
+          Edit data
+        </Button>
         <Section heading="Users">
           <Field label="Used by">
             {primary ? (
@@ -1473,14 +1489,12 @@ function ModifierCard({
         <span className={classes.cardName} title={def.label}>
           {def.label}
         </span>
-        <Switch
-          aria-label={`${def.label} On`}
-          checked={!modifier.mute}
+        <MuteButton
+          label={`Mute ${def.label}`}
+          pressed={modifier.mute}
           disabled={deskReason !== null}
-          data-info={deskReason ?? 'Play this modifier. Off skips it.'}
-          onChange={(event) =>
-            apply((list) => setModifierMute(list, objectId, id, !event.currentTarget.checked))
-          }
+          info={deskReason ?? 'Skip this modifier. Muted skips it.'}
+          onToggle={(next) => apply((list) => setModifierMute(list, objectId, id, next))}
         />
         <Button
           variant="default"

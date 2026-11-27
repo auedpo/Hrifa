@@ -1,6 +1,6 @@
 # ARC: Clips and the clip editor
 
-> Adopted. The desk arc is archived as `ARC.desk.md`. Proposals below came from the design discussion; edit freely.
+> Adopted. The desk arc is archived as `old/ARC.desk.md`. Proposals below came from the design discussion; edit freely.
 
 ## Goal
 Let a composer start from a blank clip and edit it directly, without a module feeding it. A clip is a desk snippet with a type; double-clicking it opens its editor in the bottom panel, as in a DAW's clip editor. Edits are tracked so they can be undone and so a clip's history can be traced. This subsumes the old M5 (blank clip).

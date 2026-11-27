@@ -1,8 +1,8 @@
 # ARC: Lab help text: tooltips and glossary (help vs teaching)
 
-**COMPLETE 2026-11-16, archived as `ARC.help-text.md` / `PROGRESS.help-text.md`.** Final scope differs from the milestones below: M5 to M7 ran as one go with a revised scope (88 entries hand-converted, about 114 short entries stay in the old form PERMANENTLY, so M8 did not remove the legacy path). See Checkpoint decisions and `PROGRESS.help-text.md`.
+**COMPLETE 2026-11-16, archived as `old/ARC.help-text.md` / `old/PROGRESS.help-text.md`.** Final scope differs from the milestones below: M5 to M7 ran as one go with a revised scope (88 entries hand-converted, about 114 short entries stay in the old form PERMANENTLY, so M8 did not remove the legacy path). See Checkpoint decisions and `old/PROGRESS.help-text.md`.
 
-Approved by the human 2026-11-15 (shell rule 16), as drafted. Workstream folder `arcs/harmonic-field-lab` (previous arc archived as `ARC.retuner-shell.md`). Gate `check:hfl` and DECISIONS prefix `H` already exist, so there is no setup commit.
+Approved by the human 2026-11-15 (shell rule 16), as drafted. Workstream folder `arcs/harmonic-field-lab` (previous arc archived as `old/ARC.retuner-shell.md`). Gate `check:hfl` and DECISIONS prefix `H` already exist, so there is no setup commit.
 
 ## Goal
 Every explanation in the lab has one consistent look and a clear purpose. A tooltip is short **help**: what the control does, the live values it shows, and its key. The glossary is the full **teaching** entry: the same help, plus the longer explanation and worked examples. Wording is broken into small blocks with bold and italic where it helps, instead of one wall of text. Dynamic text (values, selections, a preset's own description) is set off from the fixed help text by a blank line and one shared format. Done means: every `texts.ts` entry is written as help + teaching, the tooltip shows only help, the glossary shows both, and the dynamic tooltips follow one format.
@@ -29,7 +29,7 @@ Facts found at drafting time (2026-11-15), so decisions start from the code, not
 
 - **M3 look decisions (human, 2026-11-16):** the dynamic line goes FIRST, directly under the term (fixed position, not buried in variable-length help); the whole tooltip is ONE uniform color (the dynamic line is not muted; supersedes S4 = A). Tooltip order: term, dynamic, help, keys, example last.
 
-- **M5 to M7 run as one go (human, 2026-11-16):** the per-milestone human checkpoints are waived; the orchestrator converts all 206 remaining old-form entries in 12 sequential batches (`BATCHES.M5-M7.md`; four per milestone), has each milestone reviewed, runs the gate ONCE at the end and commits once, then reports; the human reviews the wording afterwards in `CHECKPOINT.M5-M7.md` (before and after, like `CHECKPOINT.M4.md`). M4 approved by the human 2026-11-16 (`CHECKPOINT.M4.md`: "this looks good").
+- **M5 to M7 run as one go (human, 2026-11-16):** the per-milestone human checkpoints are waived; the orchestrator converts all 206 remaining old-form entries in 12 sequential batches (`BATCHES.M5-M7.md`; four per milestone), has each milestone reviewed, runs the gate ONCE at the end and commits once, then reports; the human reviews the wording afterwards in `old/CHECKPOINT.M5-M7.md` (before and after, like `old/CHECKPOINT.M4.md`). M4 approved by the human 2026-11-16 (`old/CHECKPOINT.M4.md`: "this looks good").
 
 - **Scope revised for M5 to M7 (human, 2026-11-16, "let's combine A and B"):** not all 206 old-form entries are rewritten by hand. M5.1 (22 generator entries) is hand-converted; 20 entries of 400 to 600 characters with an Example and no gestures are split mechanically (sentence cuts, no rewording); 46 entries (over 600 characters, or naming real keys or clicks) are hand-converted in two batches (H1, H2); about 118 short entries stay in the old form, which becomes a permanent short-entry form (M8 does not remove it; the old-form guard allowance stays). `BATCHES.M5-M7.md` has the lists.
 
@@ -105,7 +105,7 @@ Each milestone is small enough for one builder run and has criteria a command or
 - Human checkpoint after: yes (wording review)
 
 ### M8: Close-out
-- Scope: remove the legacy `text` path and the guard's old-form allowance; the page `ARCHITECTURE.md` and `UI-CONVENTIONS.md` section 4 updated with the settled rules; glossary drawer intro text; `BACKLOG.md` leftovers; the arc archived as `ARC.help-text.md` / `PROGRESS.help-text.md`.
+- Scope: remove the legacy `text` path and the guard's old-form allowance; the page `ARCHITECTURE.md` and `UI-CONVENTIONS.md` section 4 updated with the settled rules; glossary drawer intro text; `BACKLOG.md` leftovers; the arc archived as `old/ARC.help-text.md` / `old/PROGRESS.help-text.md`.
 - Acceptance:
   - [ ] The arc's `Check command` passes
   - [ ] No entry in `texts.ts` is in the old form

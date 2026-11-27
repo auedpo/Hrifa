@@ -1,6 +1,6 @@
 /**
  * A1 (H-31): the Sound settings popover's reverb controls, the impulse loader, the Developer toggle for the partials link, and
- * the engine wiring through the page. The numbers are the rows of `arcs/harmonic-field-lab/SCENARIOS.A1.md`. jsdom has no real audio: these
+ * the engine wiring through the page. The numbers are the rows of `arcs/harmonic-field-lab/old/SCENARIOS.A1.md`. jsdom has no real audio: these
  * tests prove the wiring against the fake context; what the reverb and the partials SOUND like is judged by ear.
  * The setup file gives every test a fresh fake IndexedDB, so a loaded impulse is really stored (and read back) here; the
  * no-storage case sets `indexedDB` to undefined.

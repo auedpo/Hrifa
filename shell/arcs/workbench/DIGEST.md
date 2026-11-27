@@ -23,12 +23,12 @@ Page root `src/pages/composition-workbench/` (below: `pw/`).
 - Builder checks, once: `corepack yarn check:fast <changed files>` and `corepack yarn typecheck`. Never the gate, never a test folder, never a barrel file into `check:fast`. Orchestrator: `corepack yarn check:workbench` once per milestone.
 - Human's rules: look or sound = thin slice then STOP; no tonal language (pitch set, members, voices); American spelling; nothing sounds without asking.
 
-## 3. Key file map (active phase: Arranger lanes, then node trees)
+## 3. Key file map (active phase: node trees)
 - `pw/components/ArrangerPanel.tsx` (panel, about 900 lines) and `.module.css`; pure geometry in `pw/scene/arrangerGeometry.ts`, `arrangerLanes.ts`, `arrangerDrop.ts`, `arrangerRelations.ts`, `arrangerPreview.ts`.
 - `pw/components/ScenePanels.tsx` (Outliner and Properties; `PropertiesBody`), `pw/scene/outlinerRows.ts`, `pw/scene/useScenePlayback.ts`.
 - Node runtime for O4a: `pw/runtime/NodeEvaluationRunner.tsx`, `pw/runtime/useNodeEvaluation.ts`.
-- Confirmed scenario tables: `arcs/workbench/SCENARIOS.objects.md`, `SCENARIOS.modifiers.md`; vocabulary: `VOCABULARY.md`.
-- Status truth: `arcs/workbench/PROGRESS.md` "Next action" (L1 to L5b committed after the L2 gate; next: the modifiers tuning by ear, then O4a to O4c).
+- Confirmed scenario tables: `arcs/workbench/old/SCENARIOS.objects.md`, `old/SCENARIOS.modifiers.md`; vocabulary: `VOCABULARY.md`.
+- Status truth: `arcs/workbench/PROGRESS.md` "Next action". Active arc: node trees (O4a to O4c); the objects arc is archived (`old/ARC.objects.md`). Mute is `MuteButton` in `src/ui/LetterToggle.tsx` (W-86).
 
 ## 4. UI only
 If the milestone touches UI, read `shell/UI-RULES.md` (and `src/theme/THEMING.md` for color). Skip both for pure-TS milestones.

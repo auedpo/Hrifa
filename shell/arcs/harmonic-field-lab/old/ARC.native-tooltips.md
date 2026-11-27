@@ -1,8 +1,8 @@
 # ARC: Lab native tooltips to Hint (the `title=` attributes first)
 
-**COMPLETE 2026-11-16 after M1 (human scope cut), archived as `ARC.native-tooltips.md` / `PROGRESS.native-tooltips.md`.** M2, M3 and the optional overlay were dropped; the SVG `<title>`s wait on the unified help panel idea (BACKLOG).
+**COMPLETE 2026-11-16 after M1 (human scope cut), archived as `old/ARC.native-tooltips.md` / `old/PROGRESS.native-tooltips.md`.** M2, M3 and the optional overlay were dropped; the SVG `<title>`s wait on the unified help panel idea (BACKLOG).
 
-Approved by the human 2026-11-16 (shell rule 16), as drafted. Workstream folder `arcs/harmonic-field-lab` (previous arc archived as `ARC.help-text.md`). Gate `check:hfl` and DECISIONS prefix `H` already exist (next id `H-17`), so there is no setup commit.
+Approved by the human 2026-11-16 (shell rule 16), as drafted. Workstream folder `arcs/harmonic-field-lab` (previous arc archived as `old/ARC.help-text.md`). Gate `check:hfl` and DECISIONS prefix `H` already exist (next id `H-17`), so there is no setup commit.
 
 ## Goal
 The seven native `title=` tooltips left in the lab (found by a count on 2026-11-16) become styled `Hint` tooltips, so they get the same look (dynamic line first, glued units), the same delay and the same Developer on/off as every other tooltip. Then, as an optional milestone the human decides after a spike, an HTML tooltip anchored to an SVG element for the seven SVG `<title>`s.
@@ -13,7 +13,7 @@ Facts from the 2026-11-16 count (the lab's components, excluding `title` props t
 - **SVG `<title>` elements (7, M2 only, optional):** `DissonanceView.tsx:198,221`, `RoughnessView.tsx:490,552`, `RingStats.tsx:200`, `LatticePanel.tsx:157`, `ModeRoot.tsx:96` (`MODE_ROOT_TIP`).
 - Not in scope: the ~43 `title` props on `Strip`, `FoldHead`, `Cluster`, `Section`, `ChordCard`, `Modal` (headings or card text, not tooltips).
 - The tooltip rules are in the page `ARCHITECTURE.md`, "Help text: tooltips and glossary" (order: bold term, dynamic line, help, Keys, Example last; `Hint` and `LabTooltip`; the innermost tooltip wins; a `display: contents` host cannot carry a tooltip; a disabled button needs `.hintHost`). `Hint`'s `dynamic` string is not markup.
-- Existing wording is kept verbatim unless the human rewords it; the human approves the wording of any tooltip text at the checkpoint (a before and after list, like `CHECKPOINT.M4.md`).
+- Existing wording is kept verbatim unless the human rewords it; the human approves the wording of any tooltip text at the checkpoint (a before and after list, like `old/CHECKPOINT.M4.md`).
 
 - Owned paths: `src/pages/harmonic-field-lab/` (components, tests, `texts.ts`, `ARCHITECTURE.md`), `arcs/harmonic-field-lab/`.
 - Shared paths it may touch: none planned. `DECISIONS.md`/`BACKLOG.md` need no lock for our own rows.
@@ -24,7 +24,7 @@ Facts from the 2026-11-16 count (the lab's components, excluding `title` props t
 ## Checkpoint decisions
 - **Approved as drafted (human, 2026-11-16).** The question about the Shape and Pitch explanations (`RoughnessView.tsx` ~419 and ~427) is settled by a finding at C0: the glossary's `shape` entry is about scale regularity (propriety, constant structure), NOT the Shape | Pitch roughness register, so no glossary link fits. They become `Hint`s with a bold `label` ("Shape", "Pitch") and the existing sentence verbatim as the `dynamic` line; the human reviews the wording at the M1 checkpoint.
 
-- **Scope cut (human, 2026-11-16): this arc stops after M1.** "I don't want to go any further on this arc than M1. After the builder completes I think I am all done." M2 (the SVG spike), M3 and the optional overlay are DROPPED from this arc. The SVG `<title>`s stay as they are until the unified help panel idea (BACKLOG, "Unified help panel", logged the same day) is decided, because a panel would make per-mark bubbles unnecessary. After M1 the orchestrator runs the reviewer, the one gate and the commit, writes `CHECKPOINT.native-tooltips.md`, does the short close-out (BACKLOG item update, one line each in `ARCHITECTURE.md` and `UI-CONVENTIONS.md`) and archives the arc as `ARC.native-tooltips.md` / `PROGRESS.native-tooltips.md`.
+- **Scope cut (human, 2026-11-16): this arc stops after M1.** "I don't want to go any further on this arc than M1. After the builder completes I think I am all done." M2 (the SVG spike), M3 and the optional overlay are DROPPED from this arc. The SVG `<title>`s stay as they are until the unified help panel idea (BACKLOG, "Unified help panel", logged the same day) is decided, because a panel would make per-mark bubbles unnecessary. After M1 the orchestrator runs the reviewer, the one gate and the commit, writes `old/CHECKPOINT.native-tooltips.md`, does the short close-out (BACKLOG item update, one line each in `ARCHITECTURE.md` and `UI-CONVENTIONS.md`) and archives the arc as `old/ARC.native-tooltips.md` / `old/PROGRESS.native-tooltips.md`.
 
 ## Preconditions
 - `check:hfl` is green at the start (last run 2026-11-16: 95 files, 1412 tests).
@@ -48,7 +48,7 @@ Facts from the 2026-11-16 count (the lab's components, excluding `title` props t
   - [ ] The arc's `Check command` passes
   - [ ] No `title=` on a DOM element remains under `components/` except component props (a guard test reads the sources, like the existing `nativeTitle` guard)
   - [ ] Tooltips-off hides all seven; the nesting rule still holds where one sits inside another tooltip
-  - [ ] The wording of each is listed before and after in `CHECKPOINT.native-tooltips.md`
+  - [ ] The wording of each is listed before and after in `old/CHECKPOINT.native-tooltips.md`
 - Human checkpoint after: yes (hover each; wording)
 
 ### M2 (optional): Spike an HTML tooltip on an SVG element
@@ -62,7 +62,7 @@ Facts from the 2026-11-16 count (the lab's components, excluding `title` props t
 - Scope and acceptance written after the M2 decision; not started before.
 
 ### M4: Close-out
-- Rules into the page `ARCHITECTURE.md` and `UI-CONVENTIONS.md` (one line each), the BACKLOG item "Native `title=` and SVG `<title>` tooltips" updated or removed, the arc archived as `ARC.native-tooltips.md` / `PROGRESS.native-tooltips.md`, two reviewers.
+- Rules into the page `ARCHITECTURE.md` and `UI-CONVENTIONS.md` (one line each), the BACKLOG item "Native `title=` and SVG `<title>` tooltips" updated or removed, the arc archived as `old/ARC.native-tooltips.md` / `old/PROGRESS.native-tooltips.md`, two reviewers.
 - Human checkpoint after: yes
 
 ## Stop-and-ask conditions

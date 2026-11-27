@@ -24,7 +24,7 @@ CREDIT = (
     '"List of chords for Scala" by Manuel Op de Coul (Scala). Do not edit by hand.'
 )
 
-# The confirmed family rules (SCENARIOS.M7.md, D4); first match wins.
+# The confirmed family rules (old/SCENARIOS.M7.md, D4); first match wins.
 RULES = [
     ("Neo-Medieval (NM)", r"\bNM\b"),
     ("Bohlen-Pierce (BP)", r"\bBP\b"),

@@ -89,7 +89,7 @@ or more on the panel; the panel separable from the page; each ramp in strict lig
 Custom pointers are theme roles too, so every control that behaves the same shows the same pointer.
 Use `cursor: var(--cursor-<role>)`; never paste an image URL into a component. The image is a 32px
 or smaller inline SVG with a fallback keyword. The cursor reference mock is
-`arcs/workbench/mock-cursors.html`.
+`arcs/workbench/old/mock-cursors.html`.
 
 | Role | Use | Fallback |
 | --- | --- | --- |

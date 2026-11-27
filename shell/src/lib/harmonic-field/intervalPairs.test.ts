@@ -1,4 +1,4 @@
-// M1 scenarios (arcs/harmonic-field-lab/SCENARIOS.M1.md), 5-limit major scale: 1/1 9/8 5/4 4/3 3/2 5/3 15/8, repeat 2/1.
+// M1 scenarios (arcs/harmonic-field-lab/old/SCENARIOS.M1.md), 5-limit major scale: 1/1 9/8 5/4 4/3 3/2 5/3 15/8, repeat 2/1.
 // Degrees are numbered 1 to 7 in the table; the code is 0-based.
 import { describe, expect, it } from 'vitest';
 import {

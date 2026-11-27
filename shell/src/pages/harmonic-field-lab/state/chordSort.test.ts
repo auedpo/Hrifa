@@ -1,4 +1,4 @@
-/** M4 scenarios (SCENARIOS.M4.md rows 1 to 15, the parts that are pure): sort keys, per-note errors, worst (avg), settings. From the real lab. */
+/** M4 scenarios (old/SCENARIOS.M4.md rows 1 to 15, the parts that are pure): sort keys, per-note errors, worst (avg), settings. From the real lab. */
 import { describe, expect, it } from 'vitest';
 import { cpsChords } from '../../../lib/harmonic-field';
 import { chipOrder } from './chordGroups';

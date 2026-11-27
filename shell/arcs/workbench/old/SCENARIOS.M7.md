@@ -1,6 +1,6 @@
 # M7 scenarios: pin modules, screenset polish and defaults
 
-Draft 2026-11-18, for the human to confirm before anything is built (shell CLAUDE.md rule 7). Sources: ARC.md M7, DESIGN.one-stage.md 1.4, 5.4, 8.3, 9.2 (O1, O2), the M5 checkpoint (narrow footer), BACKLOG "DAW model for playback and view state" (before or with M7) and "Screenset tab menu: Reset".
+Draft 2026-11-18, for the human to confirm before anything is built (shell CLAUDE.md rule 7). Sources: ARC.md M7, old/DESIGN.one-stage.md 1.4, 5.4, 8.3, 9.2 (O1, O2), the M5 checkpoint (narrow footer), BACKLOG "DAW model for playback and view state" (before or with M7) and "Screenset tab menu: Reset".
 
 What M7 adds: today the **Modules** tab shows one module at a time, the one you clicked on the canvas. M7 lets you **pin** a module so it gets its own tab you can put anywhere and keep on screen next to other modules (for example two Householder modules side by side). Plus the screenset strip fixes.
 

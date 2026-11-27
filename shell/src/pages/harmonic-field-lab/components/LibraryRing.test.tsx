@@ -1,6 +1,6 @@
 /**
  * M7c-b: the ring panel of the chord library dialog and hold 1 on a library row. The numbers are the rows of
- * SCENARIOS.M7c.md (field = the 5-limit major scale, tolerance 0, unless a test says otherwise); each chord note is named by
+ * old/SCENARIOS.M7c.md (field = the 5-limit major scale, tolerance 0, unless a test says otherwise); each chord note is named by
  * its ABSOLUTE pitch in the readout. The ring is the main ring's own component (`PitchRing`) at radius 181: its dots, labels and
  * polygons are the main ring's marks (field dots carry `data-kind="field"` and `data-index` from the library's `dotProps`; the
  * lit ones have the `dotLit` class; an exact chord note is its field dot with the blue chord ring, `data-chord`), and what the
@@ -648,7 +648,7 @@ describe('the ring panel in the dialog', () => {
   });
 });
 
-/** M7d: "In your subset: found on N roots" (SCENARIOS.M7d.md; written, not yet run). jsdom: no layout, so the two regions' heights and the pinned marker's look are checked by eye. */
+/** M7d: "In your subset: found on N roots" (old/SCENARIOS.M7d.md; written, not yet run). jsdom: no layout, so the two regions' heights and the pinned marker's look are checked by eye. */
 describe('the roots table (M7d)', () => {
   const tol = (n: number): Action[] => [...major5(), { type: 'ui', patch: { tol: n } }];
   const minor = (dialog: HTMLElement) => rowOf(dialog, '10:12:15', 'minor triad');
@@ -908,7 +908,7 @@ describe('hold 1 on a library row', () => {
 });
 
 /**
- * M7e: holds 1, 4 and 5 on a library row, a shape heading or a root row (SCENARIOS.M7e.md; written, not yet run). Pitches are read
+ * M7e: holds 1, 4 and 5 on a library row, a shape heading or a root row (old/SCENARIOS.M7e.md; written, not yet run). Pitches are read
  * from the oscillators (relative to the lowest, and the lowest against 1/1 = C4). jsdom cannot say how any of it sounds.
  */
 describe('hold 1, 4 and 5 on a library chord (M7e)', () => {

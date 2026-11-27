@@ -2,7 +2,7 @@ import { rational } from '../musicalTime';
 import { COLLECTION_TYPE_ID, OBJECT_TYPE_ID } from './sceneTypes';
 
 /**
- * Migration of stored objects back to one placement each (workbench L0, W-77, `SCENARIOS.strips.md`
+ * Migration of stored objects back to one placement each (workbench L0, W-77, `old/SCENARIOS.strips.md`
  * row 12 reversed). Pure: no React, no storage. Runs on the raw stored list BEFORE it is validated (the
  * desk read and the project open in `deskStore.ts`, a project import in `projects.ts`), because an
  * object that still holds `strips` no longer passes validation, so the whole desk would be rejected.

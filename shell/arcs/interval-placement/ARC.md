@@ -248,7 +248,7 @@ Facts from the C0 redo (2026-11-20) and the rule each one gives:
 ### M6: Hand-off contracts (PitchContext, Preview, Emit) — **tell the human before starting**
 - The human asked to be warned before this step. It starts only after the human says go, and is kept small: no workbench code changes, no port.
 - Scope: owned page folder (`contracts/` or similar, pure types plus the standalone implementations) and the lab's planned names; a shared `DECISIONS.md` row; `ARCHITECTURE.md` (locked) "Who consumes what".
-- Scenarios first: `SCENARIOS.M6.md`, a handful of concrete cases in plain words, each showing what goes in and what comes out (e.g. "the workbench project is in 19-EDO at A4 = 440: what does Placement receive?", "you press Emit on a 31-EDO voicing: what notes, with what exact pitch, does the host get?", "the host plays a preview and you move the structure mid-sound"). Confirmed by the human before any type is written.
+- Scenarios first: `old/SCENARIOS.M6.md`, a handful of concrete cases in plain words, each showing what goes in and what comes out (e.g. "the workbench project is in 19-EDO at A4 = 440: what does Placement receive?", "you press Emit on a 31-EDO voicing: what notes, with what exact pitch, does the host get?", "the host plays a preview and you move the structure mid-sound"). Confirmed by the human before any type is written.
 - Acceptance:
   - [ ] PitchContext (in), Preview (play / stop by voicing), Emit (a voicing out with fractional midicents and the exact identity: EDO step or ratio, per W-44) as small TS types with the standalone page's implementations; the page runs only through them.
   - [ ] A fake host in a test drives all three (a different tuning in, a recorded preview, a captured emit).

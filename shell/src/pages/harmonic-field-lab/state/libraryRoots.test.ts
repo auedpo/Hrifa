@@ -1,5 +1,5 @@
 /**
- * M7d: "Found on N roots" data and the pin rules (SCENARIOS.M7d.md rows 1, 2, 6, 7, 8, 9, 10, 12). The field is the 5-limit
+ * M7d: "Found on N roots" data and the pin rules (old/SCENARIOS.M7d.md rows 1, 2, 6, 7, 8, 9, 10, 12). The field is the 5-limit
  * major scale; the numbers are asserted against the real finder (rounded to one decimal, as the table writes them).
  */
 import { describe, expect, it } from 'vitest';

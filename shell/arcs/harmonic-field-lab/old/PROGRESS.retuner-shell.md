@@ -5,10 +5,10 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 ## Status
 - Arc: Dynamic retuner + move into the Hrifa shell + encyclopaedia UI (`arcs/harmonic-field-lab`)
 - Current milestone: none. Arc COMPLETE (2026-11-15): M1 to M9 and M8a to M8k built, reviewed and gated
-- State: finished and archived (`ARC.retuner-shell.md`, `PROGRESS.retuner-shell.md`); `check:hfl` GREEN, 92 files, 1277 tests (run with `VITEST_MAX_WORKERS=4` under Node 24); not pushed
+- State: finished and archived (`old/ARC.retuner-shell.md`, `old/PROGRESS.retuner-shell.md`); `check:hfl` GREEN, 92 files, 1277 tests (run with `VITEST_MAX_WORKERS=4` under Node 24); not pushed
 
 ## Resuming after a /clear (read this first)
-- **Read order:** `shell/CLAUDE.md` (and the repo-root one, incl. its "Environment notes"), `UI-CONVENTIONS.md`, `WORKBENCH-STEERING.md`, `shell/DECISIONS.md` rows H-1 to H-15, the page `src/pages/harmonic-field-lab/ARCHITECTURE.md`, `arcs/LOCKS.md`, then this file's "Next action". `ARC.retuner-shell.md` is the full arc history.
+- **Read order:** `shell/CLAUDE.md` (and the repo-root one, incl. its "Environment notes"), `UI-CONVENTIONS.md`, `WORKBENCH-STEERING.md`, `shell/DECISIONS.md` rows H-1 to H-15, the page `src/pages/harmonic-field-lab/ARCHITECTURE.md`, `arcs/LOCKS.md`, then this file's "Next action". `old/ARC.retuner-shell.md` is the full arc history.
 - **State (2026-11-15):** the arc is complete and archived. No lock is held. Nothing is pushed (about 30 local commits): push only when the human asks.
 - **How we work:** orchestrator = the main session (writes ARC/PROGRESS/LOCKS/DECISIONS/BACKLOG, runs the gate, commits path-scoped: `git add -- <paths>` then `git commit -- <paths>`, never a bare commit). Builder (Sonnet) for features, persistence, state, audio; reviewer (Opus) for those too, skipped for look-only rounds; the orchestrator does tiny fixes itself. Builders run only `corepack yarn test:related <files>`, never the gate. The gate is `corepack yarn check:hfl` (about 70 s, CPU-bound, about 930 tests). Max 2 builder attempts per step; a follow-up from a human decision is not an attempt.
 - **Quirks that bit us:**

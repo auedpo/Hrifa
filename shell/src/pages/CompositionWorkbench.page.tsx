@@ -29,6 +29,7 @@ import { DeskView } from './composition-workbench/components/DeskView';
 import { DeveloperMenu } from './composition-workbench/components/DeveloperMenu';
 import { InfoBarActiveContext } from './composition-workbench/components/hoverInfo';
 import { NodeInspectorSlotContext } from './composition-workbench/components/NodeHost';
+import { OpenDataBlockContext } from './composition-workbench/components/OpenDataBlockContext';
 import { ProjectMenu } from './composition-workbench/components/ProjectMenu';
 import { TransportBar } from './composition-workbench/components/TransportBar';
 import { WorkbenchStatusBar } from './composition-workbench/components/WorkbenchStatusBar';
@@ -639,14 +640,16 @@ export function CompositionWorkbenchPage() {
                                   value={inspectorShown ? nodeInspectorSlot : null}
                                 >
                                   <WorkbenchPanelsContext.Provider value={panelNodes}>
-                                    <DockStage
-                                      registry={WORKBENCH_REGISTRY}
-                                      workspace={workspace}
-                                      update={updateWorkspace}
-                                      widthRem={stageBox.widthRem}
-                                      heightRem={stageBox.heightRem}
-                                      onApi={onStageApi}
-                                    />
+                                    <OpenDataBlockContext.Provider value={openDataBlockEditor}>
+                                      <DockStage
+                                        registry={WORKBENCH_REGISTRY}
+                                        workspace={workspace}
+                                        update={updateWorkspace}
+                                        widthRem={stageBox.widthRem}
+                                        heightRem={stageBox.heightRem}
+                                        onApi={onStageApi}
+                                      />
+                                    </OpenDataBlockContext.Provider>
                                   </WorkbenchPanelsContext.Provider>
                                 </NodeInspectorSlotContext.Provider>
                               </div>

@@ -1,0 +1,40 @@
+/* The M and S switches: a small square that lights in the accent when on, like a DAW. */
+.letter {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-subtle);
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 1rem;
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  height: 1rem;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  width: 1rem;
+}
+
+.letter:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* off here, silenced by something around it: the accent outline without the fill */
+.letter[data-inherited='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.letter[aria-pressed='true'],
+.letter[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--mantine-primary-color-contrast);
+}
+
+.letter:disabled {
+  cursor: default;
+}

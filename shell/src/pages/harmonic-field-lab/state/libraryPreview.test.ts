@@ -1,6 +1,6 @@
 /**
  * M7c-b: the placed chord of the library dialog (root rule, ring and hold-1 identity). The 5-limit major scale at
- * tolerance 0, as SCENARIOS.M7c.md; the numbers are its rows.
+ * tolerance 0, as old/SCENARIOS.M7c.md; the numbers are its rows.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -105,7 +105,7 @@ describe('libraryPreview', () => {
 
 /**
  * M7e: what hold 1 (own), hold 4 (rounded) and hold 5 (exact) play, against the REAL finder. Figures are the rows of
- * SCENARIOS.M7e.md (5-limit major scale: 1/1 0, 9/8 203.9, 5/4 386.3, 4/3 498.0, 3/2 702.0, 5/3 884.4, 15/8 1088.3 c).
+ * old/SCENARIOS.M7e.md (5-limit major scale: 1/1 0, 9/8 203.9, 5/4 386.3, 4/3 498.0, 3/2 702.0, 5/3 884.4, 15/8 1088.3 c).
  */
 describe('librarySounds (M7e rows 1 to 11)', () => {
   const close = (got: readonly number[], want: number[]) => {

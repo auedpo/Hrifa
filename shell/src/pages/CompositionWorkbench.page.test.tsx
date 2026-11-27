@@ -101,7 +101,10 @@ describe('CompositionWorkbenchPage', () => {
     await user.click(metronome);
     expect(groupingClick).toBeChecked();
     expect(metronome).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('textbox', { name: 'Tempo' })).toHaveValue('120 BPM');
+    expect(screen.getByRole('spinbutton', { name: 'Tempo' })).toHaveAttribute(
+      'aria-valuenow',
+      '120'
+    );
   });
 
   it('supports adding another authored generator list', async () => {
@@ -411,9 +414,13 @@ describe('CompositionWorkbenchPage', () => {
     expect(screen.getByText('22 events', { selector: '.mantine-Badge-label' })).toBeInTheDocument();
     expect(screen.getByText('66 notes', { selector: '.mantine-Badge-label' })).toBeInTheDocument();
 
-    const transpose = screen.getByRole('textbox', { name: 'Pitch route transposition' });
-    await user.clear(transpose);
-    await user.type(transpose, '2');
+    // The field is a scrub box: a click without a drag opens text entry.
+    const scrub = screen.getByRole('spinbutton', { name: 'Pitch route transposition' });
+    fireEvent.pointerDown(scrub, { button: 0, clientX: 10 });
+    fireEvent.pointerUp(scrub, { button: 0, clientX: 10 });
+    const transpose = await screen.findByRole('textbox', { name: 'Pitch route transposition' });
+    fireEvent.change(transpose, { target: { value: '2' } });
+    fireEvent.keyDown(transpose, { key: 'Enter' });
     expect(screen.getAllByText('[D4 F4 A4]').length).toBeGreaterThan(0);
     const modifiedPitchInlet = screen.getByRole('button', {
       name: 'Adjust pitch route: +2 st · ≥ MIDI 60',

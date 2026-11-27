@@ -1,6 +1,6 @@
 /*
  * The Properties rail and header lines (U6). Every value is copied from the approved mock
- * (arcs/workbench/mock-properties-tabs.html): the rail is fixed, so switching tabs moves nothing.
+ * (arcs/workbench/old/mock-properties-tabs.html): the rail is fixed, so switching tabs moves nothing.
  */
 .tabs {
   background: var(--panel);

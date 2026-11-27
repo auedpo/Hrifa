@@ -6,7 +6,7 @@
 - State: finished
 
 ## Where to look
-- `ARC.md` (this arc). Archives of earlier workbench arcs: `ARC.desk.md`, `ARC.clips.md` and their `PROGRESS.*` files.
+- `ARC.md` (this arc). Archives of earlier workbench arcs: `old/ARC.desk.md`, `old/ARC.clips.md` and their `PROGRESS.*` files.
 - `RESEARCH.bitwig-note-editor.md` for the Bitwig comparison; `../../BACKLOG.md` for leftovers.
 
 ## Log
@@ -51,4 +51,4 @@
 - `addNote`/`addNotes` (`noteClipEdits.ts:131,171`) `Math.round` midicents, so a non-12 EDO step (e.g. 31-EDO 38.71c) is rounded to whole cents on placement (error under 0.5c). Acceptable, or should placement keep fractional midicents? Decide before M5; M1/M2 engines stay in exact steps.
 
 ## Next action
-None. Archived as `PROGRESS.chord-input.md` / `ARC.chord-input.md`. The next workbench-side work is a new arc (one Stage for the whole workbench: rows and nesting, lift the chord session and the piano roll out of the note clip editor, canvas takeover and `SplitStage` as panels; see `shell/BACKLOG.md` and `STAGE-ADOPTION.md`), drafted with the human before any code.
+None. Archived as `old/PROGRESS.chord-input.md` / `old/ARC.chord-input.md`. The next workbench-side work is a new arc (one Stage for the whole workbench: rows and nesting, lift the chord session and the piano roll out of the note clip editor, canvas takeover and `SplitStage` as panels; see `shell/BACKLOG.md` and `STAGE-ADOPTION.md`), drafted with the human before any code.

@@ -1,4 +1,4 @@
-/** M10 (Scala-tools arc): the JI reach visualizer view (SCENARIOS.M10.md R1, R2, R14). The math is tested in `state/jiReach.test.ts`; here only the wiring is. */
+/** M10 (Scala-tools arc): the JI reach visualizer view (old/SCENARIOS.M10.md R1, R2, R14). The math is tested in `state/jiReach.test.ts`; here only the wiring is. */
 import { fireEvent, render, screen, within } from '@test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarmonicFieldLabPage } from '../HarmonicFieldLab.page';

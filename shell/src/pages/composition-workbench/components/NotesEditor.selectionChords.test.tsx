@@ -16,7 +16,7 @@ import {
 } from '../musicalTime';
 import { NotesEditor } from './NotesEditor';
 
-// M6b selection mode (SCENARIOS.M6.md B1 to B6): the Chords panel (kept open, decision 1b) acts on the roll's selected
+// M6b selection mode (old/SCENARIOS.M6.md B1 to B6): the Chords panel (kept open, decision 1b) acts on the roll's selected
 // notes while another tool is active. The panel stands in for the dock Stage; the editor and the panel share one chord
 // session, exactly as on the page.
 

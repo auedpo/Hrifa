@@ -1,7 +1,7 @@
 import { COLLECTION_TYPE_ID, OBJECT_TYPE_ID, TRACK_TYPE_ID } from './sceneTypes';
 
 /**
- * Migration of stored objects onto Tracks (workbench TK1a, W-82, `SCENARIOS.tracks.md` scenario 11).
+ * Migration of stored objects onto Tracks (workbench TK1a, W-82, `old/SCENARIOS.tracks.md` scenario 11).
  * Pure: no React, no storage. Works on the raw stored list, loose records in, loose records out.
  *
  * NOT WIRED YET: nothing calls `migrateTracks` (not `deskStore.ts`, not `projects.ts`). The live

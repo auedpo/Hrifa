@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## Status
-- Arc: ARC.md (Clips and the clip editor). The previous desk arc is archived in `ARC.desk.md` / `PROGRESS.desk.md` (committed at 39bb1af).
+- Arc: ARC.md (Clips and the clip editor). The previous desk arc is archived in `old/ARC.desk.md` / `old/PROGRESS.desk.md` (committed at 39bb1af).
 - Current milestone: K5b-1 (clip properties), then K5b-2 (transforms). Acceptance agreed with the human 2026-11-12. K5a/K5a-2 committed 3efb314 (K5t-2 at 2a49a16)
 - State: K1 and K1b committed (415e5e3), K1b checkpoint accepted. K2 built, uncommitted, reviewed PASS-WITH-HUMAN-CHECK (gate green 54 / 626). Human decided the lineage tree should persist like Google Docs version history and chose full snapshots in IndexedDB over session-only or diff-based history; new milestone K2b added to ARC.md. K2 checkpoint is combined with K2b's.
 

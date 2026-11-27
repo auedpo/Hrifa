@@ -1,4 +1,4 @@
-/** M7a: the chord library (SCENARIOS.M7.md rows 1 to 15 for the data and the logic), computed through the real lib. */
+/** M7a: the chord library (old/SCENARIOS.M7.md rows 1 to 15 for the data and the logic), computed through the real lib. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {

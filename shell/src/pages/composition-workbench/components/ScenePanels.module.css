@@ -153,38 +153,6 @@
   white-space: nowrap;
 }
 
-/* Mute is a switch (it changes the sound): a small square "M" that lights in the accent when on, like a
-   DAW. Muted only by something around it (data-inherited): the accent outline without the fill. */
-.mute {
-  align-items: center;
-  background: var(--panel-slot);
-  border: 1px solid var(--grid);
-  border-radius: var(--radius-hairline);
-  display: flex;
-  flex: 0 0 1rem;
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
-  height: 1rem;
-  justify-content: center;
-  line-height: 1;
-  width: 1rem;
-}
-
-.mute[data-inherited='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.mute[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--mantine-primary-color-contrast);
-}
-
-.mute[aria-pressed='true']:hover:not(:disabled) {
-  color: var(--mantine-primary-color-contrast);
-}
-
 .field {
   align-items: center;
   display: grid;

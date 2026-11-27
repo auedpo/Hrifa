@@ -140,42 +140,6 @@
   cursor: default;
 }
 
-/* Mute is a switch (it changes the sound): a small square "M" that lights in the accent when on, like a
-   DAW (same look as the Outliner's). */
-.muteButton {
-  align-items: center;
-  background: var(--panel-slot);
-  border: 1px solid var(--grid);
-  border-radius: var(--radius-hairline);
-  color: var(--text-subtle);
-  cursor: pointer;
-  display: flex;
-  flex: 0 0 1rem;
-  font: inherit;
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
-  height: 1rem;
-  justify-content: center;
-  line-height: 1;
-  padding: 0;
-  width: 1rem;
-}
-
-.muteButton:hover:not(:disabled) {
-  color: var(--text);
-}
-
-.muteButton[aria-pressed='true'],
-.muteButton[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--mantine-primary-color-contrast);
-}
-
-.muteButton:disabled {
-  cursor: default;
-}
-
 .ruler {
   background: var(--panel-header);
   flex: 0 0 auto;

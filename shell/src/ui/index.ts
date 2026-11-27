@@ -1,4 +1,5 @@
 export * from './Kit';
+export * from './LetterToggle';
 export * from './settings';
 export * from './tokens';
 

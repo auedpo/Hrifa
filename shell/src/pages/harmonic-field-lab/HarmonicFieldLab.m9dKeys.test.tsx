@@ -1,5 +1,5 @@
 /**
- * M9d keys (SCENARIOS.M9d.md G11 to G13), through the picker on the page. Source 5/4, hovered cell 6/5: Step measures the 6/5 step,
+ * M9d keys (old/SCENARIOS.M9d.md G11 to G13), through the picker on the page. Source 5/4, hovered cell 6/5: Step measures the 6/5 step,
  * Landing measures the 3/2 it lands on from 1/1, so the two differ in the readout and in what hold 4 plays.
  *   G11: the backtick (physical Backquote) flips the open view's Measure while held; keyup and window blur restore it; ignored while typing.
  *   G12: Alt held first, then 1 / 4 / 5, starts the hold preview.

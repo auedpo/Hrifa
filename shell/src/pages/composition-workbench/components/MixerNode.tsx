@@ -6,7 +6,7 @@ import {
   type PianoRollViewState,
 } from '../../../components/PianoRoll';
 import { Surface } from '../../../components/Surface/Surface';
-import { Button, ScrubNumber, SegmentedControl, Select, ActionIcon } from '../../../ui';
+import { Button, MuteButton, ScrubNumber, SegmentedControl, Select, ActionIcon } from '../../../ui';
 import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import {
@@ -774,14 +774,11 @@ export function MixerNode({
                           onChange={(value) => updateChannel(port, { gainPercent: value })}
                         />
                       </div>
-                      <Button
-                        variant={channel.muted ? 'filled' : 'default'}
-                        aria-pressed={channel.muted}
-                        aria-label={`Mute channel ${index + 1}`}
-                        onClick={() => updateChannel(port, { muted: !channel.muted })}
-                      >
-                        M
-                      </Button>
+                      <MuteButton
+                        pressed={channel.muted}
+                        label={`Mute channel ${index + 1}`}
+                        onToggle={(next) => updateChannel(port, { muted: next })}
+                      />
                       <Button
                         variant={channel.solo ? 'filled' : 'default'}
                         aria-pressed={channel.solo}
