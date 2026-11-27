@@ -19,6 +19,7 @@ import { useNodePreview } from '../useNodePreview';
 import { AuditionSettingsPopover, auditionControlsOf } from './AuditionSettingsPopover';
 import { DataBlockMenu } from './DataBlockMenu';
 import { DataBlockPreview } from './DataBlockPreview';
+import { ImportLabChordPopover } from './ImportLabChordPopover';
 import { MakeSingleUserButton } from './MakeSingleUserButton';
 import { NewDataBlockPopover } from './NewDataBlockPopover';
 import { UsersTable } from './UsersTable';
@@ -144,6 +145,7 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
   const toolbar = (
     <div className={classes.actions}>
       <NewDataBlockPopover onCreated={(dataBlock) => onOpenDataBlock?.(dataBlock)} />
+      <ImportLabChordPopover onImported={(dataBlock) => onOpenDataBlock?.(dataBlock)} />
       <Button
         variant={onlyUnused ? 'filled' : 'default'}
         aria-pressed={onlyUnused}

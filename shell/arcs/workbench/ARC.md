@@ -32,14 +32,14 @@ Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMid
 - M1a canonical `Pitch` union & pure helpers (`src/lib/pitch-output/pitch.ts`, `W-87`): done, commit `712c382` (`check:pitch-output` 3 files, 29 tests).
 - M1b `PerformanceEventBase.pitch` & `ChannelEvent.pitch` across audio, mixer, scene, and `scale-explorer/playback.ts` (`W-88`): done, commit `f326d5d` (`check:workbench` 142 files / 2,155 tests; `check:pitch-output` 3 files / 29 tests; `scale-explorer/playback.test.ts` 1 file / 3 tests).
 - M2a + M2b `NoteEventValue.pitches: Pitch[]`, edge-only midicents across note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, and end-to-end scenario tests (`W-89`): done, commit `c970be8` (`check:workbench` 143 files, 2,161 tests).
-- M3a Harmonic Field Lab -> Workbench `Notes` handoff pure core (`labHandoff.ts`, `labHandoff.test.ts`): done (`check:workbench` 144 files, 2,166 tests).
+- M3a Harmonic Field Lab -> Workbench `Notes` handoff pure core (`labHandoff.ts`, `labHandoff.test.ts`): done, commit `bb0a9d8` (`check:workbench` 144 files, 2,166 tests).
 
 ### M3b: Handoff UI (thin slice) & end-to-end listening check
 - Scope: add a minimal Desk "Import from Lab" action/popover (reads `shell/UI-RULES.md` first) to import a stashed `chordshelf.v1` chord as a `Notes` data-block; update `shell/ARCHITECTURE.md` ("Pitch is midicents" addendum); remove temporary `audio/exactPitchTest.ts` and its DeveloperMenu section once real ratio playback is verified by ear.
 - Acceptance:
-  - [ ] `corepack yarn check:workbench` passes
+  - [x] `corepack yarn check:workbench` passes (`144` files, `2,165` tests; `check:pitch-output` `3` files, `29` tests)
   - [ ] Importing a `10001/10000` or `81/80` chord from the Lab shelf plays audible beating from its exact `monzo` in `Notes` / `Arranger`
-- Human checkpoint after: **yes** (look & listen)
+- Human checkpoint after: **yes** (look & listen) — **IN PROGRESS (awaiting human look & listen)**
 
 ## Stop-and-ask conditions
 - A criterion fails twice, or a needed shared path is locked in `arcs/LOCKS.md`.

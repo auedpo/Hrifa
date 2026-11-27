@@ -1,23 +1,12 @@
 import { useState } from 'react';
 import { Popover, Stack, Text } from '@mantine/core';
 import { SegmentedControl, Switch, Button } from '../../../ui';
-import { useAudioEngine } from '../audio/AudioEngineProvider';
-import { exactPitchTestPlan, type ExactPitchTestKind } from '../audio/exactPitchTest';
 import { useDeveloperOptions } from '../developerOptions';
 
 /** Top-bar menu for options that are for working on the workbench, not for composing in it. */
 export function DeveloperMenu() {
   const [opened, setOpened] = useState(false);
   const [options, update] = useDeveloperOptions();
-  const engine = useAudioEngine();
-  const play = async (kind: ExactPitchTestKind) => {
-    try {
-      await engine.play({ plan: exactPitchTestPlan(kind) });
-    } catch {
-      // A rejected play must not crash the page.
-    }
-  };
-  const stop = () => engine.stopSource('dev:exact-pitch-test');
   return (
     <Popover
       position="bottom-end"
@@ -77,24 +66,6 @@ export function DeveloperMenu() {
               Preview: on click / Ctrl+click. Whether a chord, inversion or spread click sounds
               alone or needs Ctrl (Cmd on a Mac). Hover never sounds.
             </Text>
-          </Stack>
-          <Stack gap={4}>
-            <Text fw={500}>Exact pitch test (temporary)</Text>
-            <Text c="dimmed">
-              Plays two notes at once from exact ratios. Press Stop when you are done.
-            </Text>
-            <Button variant="default" fullWidth onClick={() => play('comma-81-80')}>
-              81/80 pair (clear beat)
-            </Button>
-            <Button variant="default" fullWidth onClick={() => play('slow-10001')}>
-              10001/10000 pair, high (one slow beat every 10 s)
-            </Button>
-            <Button variant="default" fullWidth onClick={() => play('control-rounded')}>
-              Same pair, whole semitones (no beat)
-            </Button>
-            <Button variant="default" fullWidth onClick={stop}>
-              Stop
-            </Button>
           </Stack>
         </Stack>
       </Popover.Dropdown>
