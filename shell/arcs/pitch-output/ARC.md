@@ -36,7 +36,7 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
 - C0 context scan: done, result in `PROGRESS.md`.
 - M1 exact Hz math: `src/lib/pitch-output/monzo.ts`, commit af040e4.
 - M2 adapter types and steal-oldest `DynamicVoiceSlotAllocator` (human decision 2026-11-26: steal oldest, `exclusiveChannels` mode for MPE, returns `stolenVoiceId`): commit 30a239f.
-- M3a optional `monzo` on `PerformanceEventBase` and `ChannelEvent`, Mixer pass-through, register fold keeps the monzo in step (`monzoAddOctaves`), PITCHOUTPUT-1 (convention: relative to C4; absent key, never `monzo: undefined`; no source note has a monzo until W-44): commit in `PROGRESS.md`.
+- M3a optional `monzo` on `PerformanceEventBase` and `ChannelEvent`, Mixer pass-through, register fold keeps the monzo in step (`monzoAddOctaves`), PITCHOUTPUT-1 (convention: relative to C4; absent key, never `monzo: undefined`; no source note has a monzo until W-44): commit a9b6dff.
 
 ### M3b: Tone frequency adapter
 - Scope: `ToneJsFrequencyAdapter.ts` (the handoff's name) implementing `PitchOutputAdapter` for the `PolySynth` path in `ToneAudioEngine.ts`. Approach: the engine schedules `noteOn` + `noteOff` through the adapter (`triggerAttack`/`triggerRelease`, `voiceId` = event id, a `voiceId -> frequency param` map so `updatePitch` can retune a sustaining note), replacing today's `triggerAttackRelease` on that path; frequency is `monzoToHz` when `event.monzo` exists, else `pitchFrequency(midicents)`. Sequencing and plan code import no Tone. If scheduled attack/release changes loop, stop or count-in behavior, the builder stops and reports (fallback: keep `triggerAttackRelease` and use the adapter only for the frequency).
