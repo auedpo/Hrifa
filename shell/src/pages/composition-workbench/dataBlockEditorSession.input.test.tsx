@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { NotesEditor } from './components/NotesEditor';
 import { CompositionSettingsProvider } from './compositionSettings';
 import type { PacketBlock } from './dataBlock';
@@ -28,7 +29,7 @@ function seedNote(id: string, start: number, midicents: number): DataItem<NoteEv
       onset: musicalPosition(start),
       interOnset: musicalDuration(1),
       duration: musicalDuration(1),
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity: 1,
     },
     label: id,

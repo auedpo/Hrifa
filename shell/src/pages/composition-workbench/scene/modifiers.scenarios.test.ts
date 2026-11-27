@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
+import { pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan } from '../audio/types';
 import { auditionBlock } from '../dataBlocks/audition';
 import { defaultAuditionContext } from '../dataBlocks/auditionPlans';
@@ -285,10 +285,10 @@ describe('row 3: Snap to Pitch Set', () => {
       throw new Error('must run');
     }
     const item = result.packet.items[0] as {
-      value: { pitches: number[] };
+      value: { pitches: Pitch[] };
       provenance: { transformation: string }[];
     };
-    expect(item.value.pitches).toEqual([6400]);
+    expect(item.value.pitches.map(pitchToMidicents)).toEqual([6400]);
     expect(item.provenance.at(-1)?.transformation).toBe('snap-to-pitch-set');
   });
 
@@ -350,9 +350,9 @@ describe('row 4: Harmonize', () => {
       onset: { quarterNotes: unknown };
       duration: { quarterNotes: unknown };
       velocity: number;
-      pitches: number[];
+      pitches: Pitch[];
     };
-    expect(value.pitches).toEqual([6000, 6400, 6700]);
+    expect(value.pitches.map(pitchToMidicents)).toEqual([6000, 6400, 6700]);
     expect(value.velocity).toBe(0.5);
     expect(rationalToNumber(value.onset.quarterNotes as never)).toBe(1);
     expect(rationalToNumber(value.duration.quarterNotes as never)).toBe(2);

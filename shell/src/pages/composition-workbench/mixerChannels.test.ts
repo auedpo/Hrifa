@@ -1,3 +1,4 @@
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { volumePercentLabel } from './audio';
 import { defaultMixerPorts, mixerPortLabels } from './compositionWorkspace';
 import type { NoteEventValue } from './melodicization';
@@ -60,7 +61,7 @@ describe('mixerChannelMaterial', () => {
           onset: musicalPosition(0),
           interOnset: musicalDuration(1),
           duration: musicalDuration(1),
-          pitches: [6000],
+          pitches: [pitchFromMidicents(6000)],
           velocity: 1,
         }),
       ],

@@ -6,6 +6,7 @@
  * at the click; inversion and spread put the other voices around it, the inverted ones below. So Am
  * in first inversion at A4 is C4 E4 A4, and C major in first inversion at C4 is E3 G3 C4.
  */
+import { MIDICENTS_C4, edoPitch, type Pitch } from '../../../lib/pitch-output/pitch';
 import type { Chord } from './chords';
 import { normalizePc } from './pitchSet';
 import { chordToneIndex, voiceChord, type VoicingSpec } from './voicing';
@@ -60,6 +61,7 @@ export function voiceAtAnchor(
 
 export interface PlacedNote {
   pitchMidicents: number;
+  pitch?: Pitch;
   start: number;
   duration: number;
 }
@@ -72,8 +74,10 @@ export function chordNotes(
   duration: number,
   anchorPc?: number
 ): PlacedNote[] {
+  const stepCents = 1200 / chord.edo;
   return voiceAtAnchor(chord, anchor.pitchMidicents, spec, anchorPc).map((pitchMidicents) => ({
     pitchMidicents,
+    pitch: edoPitch(chord.edo, Math.round((pitchMidicents - MIDICENTS_C4) / stepCents)),
     start: anchor.start,
     duration,
   }));

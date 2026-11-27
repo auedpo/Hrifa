@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { DataBlockPreview } from './components/DataBlockPreview';
 import {
   acceptsDataBlocks,
@@ -433,7 +434,7 @@ describe('convertDataBlockToPitchClass', () => {
     const items = (source.payload.packet.items as DataItem<NoteEventValue>[]).map(
       (item, index) => ({
         ...item,
-        value: { ...item.value, pitches: groups[index] },
+        value: { ...item.value, pitches: groups[index].map(pitchFromMidicents) },
       })
     );
     return {

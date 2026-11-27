@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pitchFromMidicents, pitchToMidicents } from '../../lib/pitch-output/pitch';
 import { operatorOperation, type OperatorResult } from './dataBlockOperators';
 import { operatorById, operatorsOf } from './dataBlockTypes';
 import type { NoteEventValue } from './melodicization';
@@ -52,7 +53,7 @@ function item(
       onset: { quarterNotes: rationalFromNumber(start) },
       interOnset: { quarterNotes: rationalFromNumber(length) },
       duration: { quarterNotes: rationalFromNumber(length) },
-      pitches,
+      pitches: pitches.map(pitchFromMidicents),
       velocity,
     },
     label: id,
@@ -96,7 +97,7 @@ const value = (p: DataPacket, id: string) =>
   p.items.find((entry) => entry.id === id)!.value as NoteEventValue;
 const onset = (p: DataPacket, id: string) => rationalToNumber(value(p, id).onset.quarterNotes);
 const length = (p: DataPacket, id: string) => rationalToNumber(value(p, id).duration.quarterNotes);
-const pitches = (p: DataPacket, id: string) => value(p, id).pitches;
+const pitches = (p: DataPacket, id: string) => value(p, id).pitches.map(pitchToMidicents);
 const ok = (result: OperatorResult) => {
   if (!result.ok) {
     throw new Error(`refused: ${result.error}`);
@@ -1289,7 +1290,7 @@ describe('copy and paste', () => {
     }
     // In data-block order, offsets from b's onset (2).
     expect(copied.clipboard.notes.map((note) => note.offset)).toEqual([rational(0), rational(2)]);
-    expect(copied.clipboard.notes.map((note) => note.value.pitches)).toEqual([
+    expect(copied.clipboard.notes.map((note) => note.value.pitches.map(pitchToMidicents))).toEqual([
       [6400],
       [6000, 6400],
     ]);
@@ -1337,7 +1338,7 @@ describe('copy and paste', () => {
     expect(
       added.map((entry) => rationalToNumber((entry.value as NoteEventValue).onset.quarterNotes))
     ).toEqual([0, 2]);
-    expect((added[1].value as NoteEventValue).pitches).toEqual([6000, 6400]);
+    expect((added[1].value as NoteEventValue).pitches.map(pitchToMidicents)).toEqual([6000, 6400]);
     expect(result.selection).toEqual({ ids: ['a~1', 'p2'], range: { start: 0, end: 4 } });
     expect(result.selection?.kind).toBeUndefined();
     // The data-block length (frame) never grows.
@@ -1372,8 +1373,8 @@ describe('copy and paste', () => {
     }
     const after = ok(pasteNotes(base(), none, copied.clipboard, () => 'z'));
     expect(after.items[3].provenance).toEqual(source.items[0].provenance);
-    (after.items[3].value as NoteEventValue).pitches.push(1);
-    expect(copied.clipboard.notes[0].value.pitches).toEqual([6000]);
+    (after.items[3].value as NoteEventValue).pitches.push(pitchFromMidicents(1));
+    expect(copied.clipboard.notes[0].value.pitches.map(pitchToMidicents)).toEqual([6000]);
   });
 
   it('refuses an empty clipboard', () => {

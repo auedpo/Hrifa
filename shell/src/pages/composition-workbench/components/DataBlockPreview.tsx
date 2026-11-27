@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { NoteEventValue } from '../melodicization';
 import type { DataPacket } from '../model';
 import { rationalToNumber } from '../musicalTime';
@@ -88,7 +89,7 @@ export function DataBlockPreview({ packet }: { packet: DataPacket }) {
     }
     const events = packet as DataPacket<NoteEventValue>;
     const extent = eventExtent(events);
-    const pitches = events.items.flatMap((item) => item.value.pitches);
+    const pitches = events.items.flatMap((item) => item.value.pitches.map(pitchToMidicents));
     const centre = pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 200 : 60;
     const span = Math.max(
       MIN_SEMITONES,
@@ -96,13 +97,16 @@ export function DataBlockPreview({ packet }: { packet: DataPacket }) {
     );
     const rowHeight = Math.max(2, Math.min(6, HEIGHT / span));
     return events.items.flatMap((item) =>
-      item.value.pitches.map((midicents, index) => ({
-        key: `${item.id}:${index}`,
-        x: (rationalToNumber(item.value.onset.quarterNotes) / extent) * WIDTH,
-        width: Math.max(2, (rationalToNumber(item.value.duration.quarterNotes) / extent) * WIDTH),
-        y: HEIGHT / 2 - ((midicents / 100 - centre) / span) * HEIGHT - rowHeight / 2,
-        height: rowHeight,
-      }))
+      item.value.pitches.map((pitch, index) => {
+        const midicents = pitchToMidicents(pitch);
+        return {
+          key: `${item.id}:${index}`,
+          x: (rationalToNumber(item.value.onset.quarterNotes) / extent) * WIDTH,
+          width: Math.max(2, (rationalToNumber(item.value.duration.quarterNotes) / extent) * WIDTH),
+          y: HEIGHT / 2 - ((midicents / 100 - centre) / span) * HEIGHT - rowHeight / 2,
+          height: rowHeight,
+        };
+      })
     );
   }, [packet]);
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { runOperator, type OperatorDesk } from './dataBlockOperatorRunner';
 import { packetBlock } from './dataBlocks/types/blank';
 import type { NoteEventValue } from './melodicization';
@@ -22,7 +23,7 @@ const note = (id: string, start: number, midicents: number): DataItem<NoteEventV
     onset: { quarterNotes: rationalFromNumber(start) },
     interOnset: musicalDuration(1),
     duration: musicalDuration(1),
-    pitches: [midicents],
+    pitches: [pitchFromMidicents(midicents)],
     velocity: 1,
   },
   label: id,
@@ -147,7 +148,9 @@ describe('runOperator', () => {
     expect(outcome.status).toBe('committed');
     expect(outcome.message).toMatch(/applied/);
     expect(outcome.message).not.toMatch(/nothing was changed/i);
-    expect((current().items[0].value as NoteEventValue).pitches).toEqual([7200]);
+    expect((current().items[0].value as NoteEventValue).pitches).toEqual([
+      pitchFromMidicents(7200),
+    ]);
     expect(log).toHaveBeenCalled();
   });
 

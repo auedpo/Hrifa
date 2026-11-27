@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
+import { pitchFromMidicents, pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { chordsOnRoot, chordsWithCommonTone } from '../chordInput/chords';
 import { ChordSessionProvider } from '../chordInput/ChordSessionProvider';
 import { ChordPanelStandIn } from '../chordInput/chordTestUtils';
@@ -51,7 +51,7 @@ function seedNote(
       onset: musicalPosition(start),
       interOnset: musicalDuration(length),
       duration: musicalDuration(length),
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity: 1,
     },
     label: id,
@@ -118,7 +118,9 @@ function clickAnchor(roll: HTMLElement, midi: number, x = 70) {
 const pitches = () =>
   desk.dataBlocks[0].payload.packet.items
     .map((item) => item.value as NoteEventValue)
-    .flatMap((value) => value.pitches.map((pitch) => ({ pitch, onset: value.onset })))
+    .flatMap((value) =>
+      value.pitches.map((pitch) => ({ pitch: pitchToMidicents(pitch), onset: value.onset }))
+    )
     .sort((a, b) => a.pitch - b.pitch);
 const noteCount = () => desk.dataBlocks[0].payload.packet.items.length;
 const ghosts = (variant: string) =>

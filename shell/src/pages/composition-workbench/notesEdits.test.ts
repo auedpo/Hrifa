@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ENTRY_VELOCITY } from '../../components/PianoRoll';
+import { pitchFromMidicents, pitchToMidicents } from '../../lib/pitch-output/pitch';
 import { commitDataBlockEdit, type PacketBlock } from './dataBlock';
 import type { NoteEventValue } from './melodicization';
 import { packet, type DataItem, type DataPacket } from './model';
@@ -37,7 +38,7 @@ function item(
       onset: start === 1 / 3 ? musicalPosition(1, 3) : musicalPosition(start),
       interOnset: musicalDuration(length),
       duration: musicalDuration(length),
-      pitches,
+      pitches: pitches.map(pitchFromMidicents),
       velocity,
     },
     label: id,
@@ -73,7 +74,7 @@ describe('notes data-block edits', () => {
     const added = after.items[3];
     expect(added.id).toBe('fresh');
     expect(added.provenance).toEqual([]);
-    expect(added.value).toMatchObject({ pitches: [6050], velocity: 0.8 });
+    expect(added.value).toMatchObject({ pitches: [pitchFromMidicents(6050)], velocity: 0.8 });
     // Notes may run past the 8-quarter data-block's end.
     expect(rationalToNumber((added.value as NoteEventValue).duration.quarterNotes)).toBe(5);
     expect(before.items).toHaveLength(3);
@@ -92,7 +93,7 @@ describe('notes data-block edits', () => {
     const after = moveNotes(before, ['b'], { start: 0.25, pitchMidicents: -200 });
     expect(after.items.map((entry) => entry.id)).toEqual(['a', 'b']);
     expect(after.items[0]).toBe(before.items[0]);
-    expect((after.items[1].value as NoteEventValue).pitches).toEqual([6200]);
+    expect((after.items[1].value as NoteEventValue).pitches.map(pitchToMidicents)).toEqual([6200]);
     expect((after.items[1].value as NoteEventValue).onset.quarterNotes).toEqual({
       numerator: 7,
       denominator: 12,
@@ -109,11 +110,13 @@ describe('notes data-block edits', () => {
     const right = moveNotes(before, ['c'], { start: 5, pitchMidicents: 300 });
     // No limit at the data-block's end (8): c moves the full 5. Pitches move together.
     expect(onsets(right)).toEqual([0, 2, 9]);
-    expect((right.items[2].value as NoteEventValue).pitches).toEqual([6300, 6700]);
+    expect((right.items[2].value as NoteEventValue).pitches.map(pitchToMidicents)).toEqual([
+      6300, 6700,
+    ]);
     expect(
       moveNotes(before, ['a'], { start: 0, pitchMidicents: 20000 }).items[0].value
     ).toMatchObject({
-      pitches: [12700],
+      pitches: [pitchFromMidicents(12700)],
     });
     expect(moveNotes(before, ['a'], { start: -1, pitchMidicents: 0 })).toBe(before);
   });
@@ -285,8 +288,8 @@ describe('note entry tools', () => {
     expect(rationalToNumber(left.interOnset.quarterNotes)).toBe(1);
     expect(rationalToNumber(right.onset.quarterNotes)).toBe(2);
     expect(rationalToNumber(right.duration.quarterNotes)).toBe(1);
-    expect(left.pitches).toEqual([6000, 6400]);
-    expect(right.pitches).toEqual([6000, 6400]);
+    expect(left.pitches.map(pitchToMidicents)).toEqual([6000, 6400]);
+    expect(right.pitches.map(pitchToMidicents)).toEqual([6000, 6400]);
     expect(left.velocity).toBe(0.6);
     expect(right.velocity).toBe(0.6);
     expect(after.items[2]).toBe(before.items[1]);
@@ -337,7 +340,10 @@ describe('moveTimeRange: the time-selection drag', () => {
       { id: 'a', span: [3, 4] },
       { id: 'z', span: [6, 7] },
     ]);
-    expect(after.items[0].value).toMatchObject({ pitches: [6000], velocity: 0.5 });
+    expect(after.items[0].value).toMatchObject({
+      pitches: [pitchFromMidicents(6000)],
+      velocity: 0.5,
+    });
     // Untouched notes are returned by reference.
     expect(after.items[1]).toBe(before.items[1]);
     expect(before.items[0].value).toMatchObject({ onset: musicalPosition(1) });
@@ -352,7 +358,7 @@ describe('moveTimeRange: the time-selection drag', () => {
     expect(span(after, 'w')).toEqual([0, 3]);
     expect(moved.id).not.toBe('w');
     expect(span(after, moved.id)).toEqual([7, 8]);
-    expect(moved.value).toMatchObject({ pitches: [6000], velocity: 0.7 });
+    expect(moved.value).toMatchObject({ pitches: [pitchFromMidicents(6000)], velocity: 0.7 });
     expect((moved.value as NoteEventValue).duration).toEqual(musicalDuration(1));
     expect(after.items).toHaveLength(2);
   });
@@ -377,7 +383,10 @@ describe('moveTimeRange: the time-selection drag', () => {
     expect(span(after, right.id)).toEqual([4, 8]);
     // Chords and velocity are kept on every part.
     after.items.forEach((entry) =>
-      expect(entry.value).toMatchObject({ pitches: [6000, 6400], velocity: 0.9 })
+      expect(entry.value).toMatchObject({
+        pitches: [6000, 6400].map(pitchFromMidicents),
+        velocity: 0.9,
+      })
     );
   });
 
@@ -525,7 +534,7 @@ describe('time-selection move and copy: overwrite (default) and merge', () => {
     expect(at(result.packet, 'g')).toEqual([3, 4]);
     expect(right.id).not.toBe('g');
     expect(spans(result.packet)[2].span).toEqual([5, 7]);
-    expect(right.value).toMatchObject({ pitches: [6400], velocity: 0.4 });
+    expect(right.value).toMatchObject({ pitches: [pitchFromMidicents(6400)], velocity: 0.4 });
   });
 
   it('overwrite: source and destination overlapping, the moved content replaces the overlap', () => {
@@ -557,13 +566,17 @@ describe('time-selection move and copy: overwrite (default) and merge', () => {
   it('chords keep all their pitches through a move and a copy', () => {
     const before = dataBlock([item('c', 0, 1, [6000, 6400, 6700])]);
     const moved = timeMoveResult(before, { start: 0, end: 1 }, 3, fresh);
-    expect(moved.packet.items[0].value).toMatchObject({ pitches: [6000, 6400, 6700] });
+    expect(moved.packet.items[0].value).toMatchObject({
+      pitches: [6000, 6400, 6700].map(pitchFromMidicents),
+    });
     const copied = timeMoveResult(before, { start: 0, end: 1 }, 3, fresh, undefined, {
       copy: true,
     });
     expect(copied.packet.items).toHaveLength(2);
     expect(copied.packet.items[0]).toBe(before.items[0]);
-    expect(copied.packet.items[1].value).toMatchObject({ pitches: [6000, 6400, 6700] });
+    expect(copied.packet.items[1].value).toMatchObject({
+      pitches: [6000, 6400, 6700].map(pitchFromMidicents),
+    });
     expect(at(copied.packet, copied.movedIds[0])).toEqual([3, 4]);
   });
 
@@ -581,7 +594,7 @@ describe('time-selection move and copy: overwrite (default) and merge', () => {
     expect(copyId).not.toBe('w');
     expect(at(result.packet, copyId)).toEqual([6, 8]);
     const copy = result.packet.items.find((entry) => entry.id === copyId)!;
-    expect(copy.value).toMatchObject({ pitches: [6000], velocity: 0.6 });
+    expect(copy.value).toMatchObject({ pitches: [pitchFromMidicents(6000)], velocity: 0.6 });
     expect(copy.provenance).toEqual(source.provenance);
     expect(copy.provenance).not.toBe(source.provenance);
   });
@@ -657,7 +670,7 @@ describe('copyNotes: the Ctrl-drag of notes', () => {
     expect(copy.id).toBe(copyIds[0]);
     expect(copy.value).toMatchObject({
       onset: musicalPosition(3),
-      pitches: [6200, 6600],
+      pitches: [6200, 6600].map(pitchFromMidicents),
       velocity: 0.5,
     });
     expect(copy.provenance).toEqual(source.provenance);

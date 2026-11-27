@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
+import { pitchFromMidicents, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan } from '../audio/types';
 import {
   packet,
@@ -188,7 +188,7 @@ describe('A1: notes play as written', () => {
       onset: { quarterNotes: rational(index) },
       interOnset: musicalDuration(1),
       duration: musicalDuration(1),
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity: 1,
     });
     const melody = block('notes', 'Melody', 'events', 'note', [

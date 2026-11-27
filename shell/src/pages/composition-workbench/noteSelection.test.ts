@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
 import { packet, type DataItem } from './model';
 import { musicalDuration, musicalPosition } from './musicalTime';
@@ -22,7 +23,7 @@ function item(id: string, start: number, length: number): DataItem<NoteEventValu
       onset: musicalPosition(start),
       interOnset: musicalDuration(length),
       duration: musicalDuration(length),
-      pitches: [6000],
+      pitches: [pitchFromMidicents(6000)],
       velocity: 1,
     },
     provenance: [],

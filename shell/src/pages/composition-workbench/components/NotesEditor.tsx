@@ -24,6 +24,7 @@ import {
   type PianoRollViewState,
   type VelocityRamp,
 } from '../../../components/PianoRoll';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button } from '../../../ui';
 import type {
   ChordCell,
@@ -78,6 +79,7 @@ import {
   mapMergedIds,
   moveNotes,
   copyNotes,
+  type NewNoteInput,
   newNoteItemId,
   NOTE_EDIT_OPERATION,
   notesOverlapping,
@@ -327,7 +329,7 @@ function describeNote(packet: DataPacket, id: string, meter: string): string {
   }
   const onset = rationalToNumber(item.value.onset.quarterNotes);
   const order = navigationOrder(packet);
-  const name = item.value.pitches.map((midicents) => pitchLabel(midicents)).join(' ');
+  const name = item.value.pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch))).join(' ');
   return `${name} at ${barBeatText(onset, meter)}, selected, ${order.indexOf(id) + 1} of ${order.length}`;
 }
 
@@ -962,7 +964,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
    * no pitch entered twice across requests (`placeChords.ts`); a single request is exactly the Chords tool's insert.
    */
   function insertChords(requests: ChordInsertRequest[]): boolean {
-    const placed: PianoRollNewNote[] = mergeChordInserts(requests, notes, edo);
+    const placed: NewNoteInput[] = mergeChordInserts(requests, notes, edo);
     if (placed.length === 0) {
       return false;
     }

@@ -1,3 +1,4 @@
+import { pitchFromMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import {
   DATA_BLOCK_SCHEMA_VERSION,
   type PacketBlock,
@@ -194,7 +195,7 @@ export function pitchClassesBlock(
 /** A Notes block: one note per entry, `at` in quarters, one quarter long, amplitude as given. */
 export function notesBlock(
   id: string,
-  notes: { at: number; pitches: number[]; velocity?: number; length?: number }[],
+  notes: { at: number; pitches: (number | Pitch)[]; velocity?: number; length?: number }[],
   name = id
 ): PacketBlock {
   return {
@@ -214,7 +215,7 @@ export function notesBlock(
             onset: { quarterNotes: rationalFromNumber(note.at) },
             interOnset: { quarterNotes: rationalFromNumber(1) },
             duration: { quarterNotes: rationalFromNumber(note.length ?? 1) },
-            pitches: note.pitches,
+            pitches: note.pitches.map((p) => (typeof p === 'number' ? pitchFromMidicents(p) : p)),
             velocity: note.velocity ?? 0.8,
           },
           provenance: [],

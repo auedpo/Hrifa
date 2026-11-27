@@ -20,7 +20,7 @@
  * to the start), matching cyclic `frame.origin`; on a `once` channel it is a plain delay.
  */
 
-import { pitchFromMidicents, type Pitch } from '../../lib/pitch-output/pitch';
+import type { Pitch } from '../../lib/pitch-output/pitch';
 import type { InstrumentId, MusicalPerformanceEvent, MusicalPerformancePlan } from './audio/types';
 import type { NoteEventValue } from './melodicization';
 import type { DataPacket, Provenance } from './model';
@@ -212,11 +212,11 @@ export function materialFromNotePacket(
       period = end;
     }
     return item.value.pitches.map(
-      (pitchMidicents, pitchIndex): ChannelEvent => ({
+      (pitch, pitchIndex): ChannelEvent => ({
         id: `${item.id}:pitch:${pitchIndex}`,
         at: item.value.onset,
         duration: item.value.duration,
-        pitch: pitchFromMidicents(pitchMidicents),
+        pitch,
         velocity: item.value.velocity,
         instrumentId,
         provenance: item.provenance,

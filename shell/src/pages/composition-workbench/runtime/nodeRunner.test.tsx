@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, render, screen } from '@test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import {
   createDefaultNodeRouteState,
@@ -73,7 +74,7 @@ function melodicizationRoute(): NodeRouteState {
 const noteValues = (stores: RunnerSetup) =>
   stores.outputStore
     .get({ instanceId: 'mel-1', port: 'notes' })
-    ?.packet.items.map((item) => (item.value as { pitches: number[] }).pitches[0]);
+    ?.packet.items.map((item) => pitchToMidicents((item.value as { pitches: Pitch[] }).pitches[0]));
 
 describe('node runners (no views mounted)', () => {
   beforeEach(() => {

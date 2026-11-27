@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import { createNotePacketPerformancePlan } from '../audio/performancePlans';
 import { useCompositionSettings } from '../compositionSettings';
 import type { NoteEventValue } from '../melodicization';
@@ -40,7 +41,9 @@ export function ChordAudition({ sourceId, session }: { sourceId: string; session
             onset: musicalPosition(0),
             interOnset: musicalDuration(length),
             duration: musicalDuration(length),
-            pitches: notes.map((note) => Math.round(note.pitchMidicents)),
+            pitches: notes.map(
+              (note) => note.pitch ?? pitchFromMidicents(Math.round(note.pitchMidicents))
+            ),
             velocity,
           },
           label: 'chord',

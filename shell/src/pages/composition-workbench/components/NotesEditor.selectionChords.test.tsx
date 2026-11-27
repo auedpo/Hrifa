@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { ChordSessionProvider } from '../chordInput/ChordSessionProvider';
 import { ChordPanelStandIn } from '../chordInput/chordTestUtils';
 import { CompositionSettingsProvider } from '../compositionSettings';
@@ -48,7 +49,7 @@ function seedNote(
       onset: { quarterNotes: rationalFromNumber(start) },
       interOnset: { quarterNotes: rationalFromNumber(length) },
       duration: { quarterNotes: rationalFromNumber(length) },
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity,
     },
     label: id,
@@ -127,7 +128,7 @@ const tuples = () =>
   items()
     .map((item) => [
       onsetOf(item),
-      valueOf(item).pitches[0],
+      pitchToMidicents(valueOf(item).pitches[0]),
       lengthOf(item),
       valueOf(item).velocity,
     ])

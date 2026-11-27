@@ -1,3 +1,9 @@
+import {
+  pitchEquals,
+  pitchFromMidicents,
+  pitchToMidicents,
+  type Pitch,
+} from '../../../../lib/pitch-output/pitch';
 import { pitchClassMidicents } from '../../dataBlocks/auditionPlans';
 import { defaultAuditionSettings, type StoredDataBlock } from '../../dataBlocks/registry';
 import { PITCH_CLASSES_TYPE_ID, edoOf } from '../../dataBlocks/types/pitchClasses';
@@ -113,16 +119,22 @@ function mapNotes(
   instanceId: string,
   transformation: string,
   parameters: Record<string, unknown>,
-  change: (pitches: number[]) => number[]
+  change: (pitches: Pitch[]) => Pitch[]
 ): DataPacket {
-  const items = (input as DataPacket<NoteEventValue>).items.map((item) => ({
-    ...item,
-    value: { ...item.value, pitches: unique(change(item.value.pitches)) },
-    provenance: [
-      ...item.provenance,
-      { sourceNodeInstance: instanceId, sourceItemIds: [item.id], transformation, parameters },
-    ],
-  }));
+  const items = (input as DataPacket<NoteEventValue>).items.map((item) => {
+    const next = change(item.value.pitches);
+    const deduped = next.filter(
+      (pitch, index) => next.findIndex((other) => pitchEquals(other, pitch)) === index
+    );
+    return {
+      ...item,
+      value: { ...item.value, pitches: deduped },
+      provenance: [
+        ...item.provenance,
+        { sourceNodeInstance: instanceId, sourceItemIds: [item.id], transformation, parameters },
+      ],
+    };
+  });
   return { ...input, items };
 }
 
@@ -190,7 +202,14 @@ const snapModifier: ModifierDef = {
         'snap-to-pitch-set',
         { repeat: set.repeat, period: set.period, setId: refs.set.id },
         (pitches) =>
-          pitches.map((pitch) => nearestMember(pitch, set.members, set.repeat, set.period) ?? pitch)
+          pitches.map((pitch) => {
+            const mc = pitchToMidicents(pitch);
+            const snapped = nearestMember(mc, set.members, set.repeat, set.period);
+            if (snapped === null || Math.abs(snapped - mc) <= 1e-9) {
+              return pitch;
+            }
+            return pitchFromMidicents(snapped);
+          })
       ),
     };
   },
@@ -231,7 +250,14 @@ const harmonizeModifier: ModifierDef = {
         context.instanceId,
         'harmonize',
         { ...options, setId: refs.set.id },
-        (pitches) => pitches.flatMap((pitch) => harmonizePitch(pitch, set.members, options))
+        (pitches) =>
+          pitches.flatMap((pitch) => {
+            const mc = pitchToMidicents(pitch);
+            const voiced = harmonizePitch(mc, set.members, options);
+            return voiced.map((voicedMc, index) =>
+              index === 0 && Math.abs(voicedMc - mc) <= 1e-9 ? pitch : pitchFromMidicents(voicedMc)
+            );
+          })
       ),
     };
   },

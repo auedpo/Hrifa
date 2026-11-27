@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { edoPitch } from '../../../lib/pitch-output/pitch';
 import { chordsOnRoot, findChords, type Chord } from './chords';
 import { chromaticSet, makePitchSet } from './pitchSet';
 import { chordNotes, inversionCount, pitchClassOf, voiceAtAnchor, voicingFor } from './placement';
@@ -40,9 +41,9 @@ describe('chord placement (root mode)', () => {
 
   it('notes carry the anchor onset and the given length, one per voice', () => {
     expect(chordNotes(chord(0, 'C'), { pitchMidicents: 6000, start: 1.5 }, close(0), 0.5)).toEqual([
-      { pitchMidicents: 6000, start: 1.5, duration: 0.5 },
-      { pitchMidicents: 6400, start: 1.5, duration: 0.5 },
-      { pitchMidicents: 6700, start: 1.5, duration: 0.5 },
+      { pitchMidicents: 6000, pitch: edoPitch(12, 0), start: 1.5, duration: 0.5 },
+      { pitchMidicents: 6400, pitch: edoPitch(12, 4), start: 1.5, duration: 0.5 },
+      { pitchMidicents: 6700, pitch: edoPitch(12, 7), start: 1.5, duration: 0.5 },
     ]);
   });
 

@@ -4,8 +4,8 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 
 ## Status
 - Arc: Canonical Pitch stream (2B) and Lab handoff (`arcs/workbench`)
-- Current milestone: M2a
-- State: ready for M2a (M1b done; previous node-trees draft parked at `old/DRAFT.node-trees.md`)
+- Current milestone: M3a
+- State: M2a+M2b complete; ready for M3a (Lab -> Workbench handoff pure core)
 
 ## C0 context scan (2026-11-26)
 - **Other arcs:** `pitch-output` is PAUSED after M4t (`M4` proper waited on W-44, `M5` MPE parked); `affine-focus`, `interval-placement`, `ratio-rhythm` do not touch `composition-workbench` or `src/lib/pitch-output/`; `stage` and `structure` are finished.
@@ -18,7 +18,8 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 | --- | --- | --- | --- |
 | Setup + C0 (2026-11-26) | Parked node-trees draft (`old/DRAFT.node-trees.md`, `old/PROGRESS.node-trees-draft.md`); wrote approved `ARC.md` and C0 scan. | none | User approved `arcs/workbench/` + `W-` prefix, `0 = C4 (1/1)` origin (`REF_HZ_C4` audio-boundary-only), baseline reset, and `check:workbench`. Commit `9e77b9a`. |
 | M1a (2026-11-26) | Added canonical `Pitch` union (`monzo` / `edo` / `cents`), pure helpers, `pitch.test.ts`, `README.md`, and `W-87`. | `check:pitch-output` green (3 files, 29 tests) | `0 = C4 (1/1)` origin across all 3 variants; `REF_HZ_C4` default at `pitchToHz` audio boundary only. Commit `712c382`. |
-| M1b (2026-11-27) | Replaced `pitchMidicents` + `monzo?` with `pitch: Pitch` on `PerformanceEventBase` and `ChannelEvent`; updated all Consumer check 1 callers + `scale-explorer/playback.ts` (`W-88`). | `check:workbench` (142 files, 2,155 tests), `check:pitch-output` (3 files, 29 tests), `scale-explorer/playback.test.ts` (1 file, 3 tests) all green | SoundFont pre-renderer and roll views derive midicents via `pitchToMidicents`; `evaluateScene` register fold shifts octave via `pitchAddOctaves`. |
+| M1b (2026-11-27) | Replaced `pitchMidicents` + `monzo?` with `pitch: Pitch` on `PerformanceEventBase` and `ChannelEvent`; updated all Consumer check 1 callers + `scale-explorer/playback.ts` (`W-88`). | `check:workbench` (142 files, 2,155 tests), `check:pitch-output` (3 files, 29 tests), `scale-explorer/playback.test.ts` (1 file, 3 tests) all green | SoundFont pre-renderer and roll views derive midicents via `pitchToMidicents`; `evaluateScene` register fold shifts octave via `pitchAddOctaves`. Commit `f326d5d`. |
+| M2a+M2b (2026-11-27) | Migrated `NoteEventValue.pitches` to `Pitch[]`, updated note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, added `pitchStream.scenarios.test.ts` (`W-89`). | `check:workbench` green (143 files, 2,161 tests) | Midicents derived only at `PianoRoll`/label edges; time edits & octave shifts preserve `monzo` (`10001/10000`) & `edo`; bare numbers rejected. |
 
 ## Shared touches (locks taken)
 - `src/lib/pitch-output/`: taken 2026-11-26, released 2026-11-26 (`712c382`), `W-87`.
@@ -28,4 +29,4 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 - None.
 
 ## Next action
-Start M2a: switch `NoteEventValue.pitches` in `melodicization.ts` from `number[]` to `Pitch[]`, update `isNoteItem` validation (baseline reset: bare numbers rejected), update unit tests, and append `DECISIONS.md` row.
+Start M3a: create `labHandoff.ts` and `labHandoff.test.ts` for read-only `hrifa.harmonic-field-lab.chordshelf.v1` -> `Notes` (`Pitch[]`) conversion and verify with `corepack yarn check:workbench`.

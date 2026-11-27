@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { NotesEditor } from '../components/NotesEditor';
 import { CompositionSettingsProvider, defaultProjectPitchSet } from '../compositionSettings';
 import { DeskProvider, useDesk } from '../desk';
@@ -193,7 +194,7 @@ function Toggle() {
 const rowY = (midi: number) => (127 - midi) * 22 + 11;
 const pitches = () =>
   desk.dataBlocks[0].payload.packet.items
-    .flatMap((item) => (item.value as NoteEventValue).pitches)
+    .flatMap((item) => (item.value as NoteEventValue).pitches.map(pitchToMidicents))
     .sort((a, b) => a - b);
 
 function mountWithDesk(content: ReactNode) {

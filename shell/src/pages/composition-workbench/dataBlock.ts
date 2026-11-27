@@ -1,3 +1,4 @@
+import { pitchToMidicents, type Pitch } from '../../lib/pitch-output/pitch';
 import {
   DATA_BLOCK_SCHEMA_VERSION,
   chooseTypeId,
@@ -803,7 +804,7 @@ export function pitchClassConversionRefusal(dataBlock: PacketBlock): string | nu
   }
   const items = packet.items as DataItem<NoteEventValue>[];
   const invalid = items.some((item) =>
-    item.value.pitches.some((midicents) => !Number.isFinite(midicents))
+    item.value.pitches.some((pitch) => !Number.isFinite(pitchToMidicents(pitch)))
   );
   if (invalid) {
     return 'This data-block has a pitch that is not a finite number, so it cannot be converted. Nothing was converted.';
@@ -836,8 +837,12 @@ export function convertDataBlockToPitchClass(
   }
   const step = 1200 / edo;
   const source = dataBlock.payload.packet as DataPacket<NoteEventValue>;
-  const isOffGrid = (midicents: number) =>
-    Math.abs(midicents - Math.round(midicents / step) * step) > PITCH_GRID_TOLERANCE_MIDICENTS;
+  const isOffGrid = (pitch: Pitch) => {
+    const midicents = pitchToMidicents(pitch);
+    return (
+      Math.abs(midicents - Math.round(midicents / step) * step) > PITCH_GRID_TOLERANCE_MIDICENTS
+    );
+  };
   const offGridCount = source.items.reduce(
     (total, item) => total + item.value.pitches.filter(isOffGrid).length,
     0
@@ -860,7 +865,7 @@ export function convertDataBlockToPitchClass(
       value: {
         ...timing,
         pitchClasses: pitches.map(
-          (midicents) => ((Math.round(midicents / step) % edo) + edo) % edo
+          (pitch) => ((Math.round(pitchToMidicents(pitch) / step) % edo) + edo) % edo
         ),
       },
       provenance: [

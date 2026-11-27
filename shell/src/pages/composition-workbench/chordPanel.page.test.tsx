@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { dockerHolding, parseWorkspaceStore, type WorkspaceStore } from '../../lib/stage';
 import { CompositionWorkbenchPage } from '../CompositionWorkbench.page';
 import type { ChordSession } from './chordInput/chordSession';
@@ -66,7 +67,7 @@ function notesDataBlock(id: string, name: string): PacketBlock {
     onset: musicalPosition(0),
     interOnset: musicalDuration(1),
     duration: musicalDuration(1),
-    pitches: [6000],
+    pitches: [pitchFromMidicents(6000)],
     velocity: 1,
   };
   return {

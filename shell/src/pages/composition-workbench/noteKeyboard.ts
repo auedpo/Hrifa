@@ -1,4 +1,5 @@
 import { MIN_NOTE_QUARTERS } from '../../components/PianoRoll';
+import { pitchToMidicents } from '../../lib/pitch-output/pitch';
 import type { DataPacket } from './model';
 import { rationalToNumber } from './musicalTime';
 import { moveNotes, resizeNotesByDeltas, isNoteItem, type NoteItem } from './notesEdits';
@@ -86,9 +87,10 @@ export function moveNotesInPitch(
     (item): item is NoteItem => isNoteItem(item) && chosen.has(item.id)
   );
   const fits = moving.every((item) =>
-    item.value.pitches.every(
-      (pitch) => pitch + midicents >= 0 && pitch + midicents <= MAX_MIDICENTS
-    )
+    item.value.pitches.every((pitch) => {
+      const next = pitchToMidicents(pitch) + midicents;
+      return next >= 0 && next <= MAX_MIDICENTS;
+    })
   );
   return moving.length && fits
     ? moveNotes(packet, ids, { start: 0, pitchMidicents: midicents })
@@ -125,7 +127,7 @@ export function resizeNotesByGrid(
 
 /** The id of a note's roll position: its highest pitch (a chord event sorts by its top note). */
 function topPitch(item: NoteItem): number {
-  return Math.max(...item.value.pitches);
+  return Math.max(...item.value.pitches.map(pitchToMidicents));
 }
 
 /**

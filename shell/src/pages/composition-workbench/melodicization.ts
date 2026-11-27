@@ -1,3 +1,4 @@
+import { pitchFromMidicents, type Pitch } from '../../lib/pitch-output/pitch';
 import { packet, type DataPacket, type Provenance } from './model';
 import {
   compareRational,
@@ -21,13 +22,13 @@ export interface NoteEventValue {
   onset: MusicalPosition;
   interOnset: MusicalDuration;
   duration: MusicalDuration;
-  /** Bare midicents, one per sounding pitch — no wrapper object (see pitch.ts). */
-  pitches: number[];
+  /** Canonical pitches relative to 0 = C4 (W-87, W-89). */
+  pitches: Pitch[];
   velocity: number;
 }
 
 interface ConcretePitchGroup {
-  pitches: number[];
+  pitches: Pitch[];
   label: string;
 }
 
@@ -59,7 +60,15 @@ function concretePitchGroups(packetValue: DataPacket) {
   return packetValue.items.flatMap((item) => {
     const pitches = pitchGroupToArray(item.value as PitchItemValue);
     return pitches.length && pitches.every((midicents) => Number.isFinite(midicents))
-      ? [{ item, value: { pitches, label: item.label ?? '' } satisfies ConcretePitchGroup }]
+      ? [
+          {
+            item,
+            value: {
+              pitches: pitches.map(pitchFromMidicents),
+              label: item.label ?? '',
+            } satisfies ConcretePitchGroup,
+          },
+        ]
       : [];
   });
 }

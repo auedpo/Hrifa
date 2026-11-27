@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
 import { packet, type DataItem, type DataPacket } from './model';
 import {
@@ -33,7 +34,7 @@ function item(
       onset: { quarterNotes: rationalFromNumber(start) },
       interOnset: { quarterNotes: rationalFromNumber(length) },
       duration: { quarterNotes: rationalFromNumber(length) },
-      pitches,
+      pitches: pitches.map(pitchFromMidicents),
       velocity,
     },
     label: id,

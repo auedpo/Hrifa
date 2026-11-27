@@ -1,4 +1,10 @@
 import { MIN_NOTE_QUARTERS } from '../../components/PianoRoll';
+import {
+  pitchAddCents,
+  pitchEquals,
+  pitchFromMidicents,
+  pitchToMidicents,
+} from '../../lib/pitch-output/pitch';
 import type {
   Operator,
   OperatorContext,
@@ -142,7 +148,7 @@ function sameValue(a: NoteItem, b: NoteItem): boolean {
     compareRational(a.value.interOnset.quarterNotes, b.value.interOnset.quarterNotes) === 0 &&
     a.value.velocity === b.value.velocity &&
     a.value.pitches.length === b.value.pitches.length &&
-    a.value.pitches.every((pitch, index) => pitch === b.value.pitches[index])
+    a.value.pitches.every((pitch, index) => pitchEquals(pitch, b.value.pitches[index]))
   );
 }
 
@@ -447,7 +453,8 @@ function permutePayload(
         item.value.pitches.map((pitch) => ({ pitch, velocity: item.value.velocity }))
       )
       .filter(
-        (entry, position, all) => all.findIndex((other) => other.pitch === entry.pitch) === position
+        (entry, position, all) =>
+          all.findIndex((other) => pitchEquals(other.pitch, entry.pitch)) === position
       );
     if (incoming.length === 0) {
       // A rest (no pitches) lands in a slot of another size: the slot keeps ONE empty-pitch item (the
@@ -890,8 +897,13 @@ export function transposeNotes(
   const shift = Math.round(semitones * 100);
   const next = new Map<string, NoteItem>();
   for (const item of targets.items) {
-    const pitches = item.value.pitches.map((pitch) => pitch + shift);
-    if (pitches.some((pitch) => pitch < MIN_MIDICENTS || pitch > MAX_MIDICENTS)) {
+    const pitches = item.value.pitches.map((pitch) => pitchAddCents(pitch, shift));
+    if (
+      pitches.some((pitch) => {
+        const mc = pitchToMidicents(pitch);
+        return mc < MIN_MIDICENTS || mc > MAX_MIDICENTS;
+      })
+    ) {
       return refuse(
         `Transposing by ${semitones} semitones would move ${noteName(item)} off the keyboard. Nothing was changed.`
       );
@@ -1023,7 +1035,7 @@ export function invertNotes(
   if (axisMidicents !== undefined && !Number.isFinite(axisMidicents)) {
     return refuse('The axis must be a pitch.');
   }
-  const all = targets.items.flatMap((item) => item.value.pitches);
+  const all = targets.items.flatMap((item) => item.value.pitches.map(pitchToMidicents));
   // Twice the axis, so a midpoint between two midicents is still an integer sum.
   const twiceAxis =
     axisMidicents === undefined
@@ -1031,18 +1043,30 @@ export function invertNotes(
       : Math.round(axisMidicents * 2);
   const next = new Map<string, NoteItem>();
   for (const item of targets.items) {
-    const mirrored = item.value.pitches.map((pitch) => twiceAxis - pitch);
-    if (mirrored.some((pitch) => pitch < MIN_MIDICENTS || pitch > MAX_MIDICENTS)) {
+    const mirrored = item.value.pitches.map((pitch) =>
+      pitchFromMidicents(twiceAxis - pitchToMidicents(pitch))
+    );
+    if (
+      mirrored.some((pitch) => {
+        const mc = pitchToMidicents(pitch);
+        return mc < MIN_MIDICENTS || mc > MAX_MIDICENTS;
+      })
+    ) {
       return refuse(
         `Inverting would move ${noteName(item)} off the keyboard. Nothing was changed.`
       );
     }
     const wasAscending = item.value.pitches.every(
-      (pitch, index, list) => index === 0 || list[index - 1] <= pitch
+      (pitch, index, list) =>
+        index === 0 || pitchToMidicents(list[index - 1]) <= pitchToMidicents(pitch)
     );
     next.set(
       item.id,
-      withValue(item, { pitches: wasAscending ? mirrored.sort((a, b) => a - b) : mirrored })
+      withValue(item, {
+        pitches: wasAscending
+          ? [...mirrored].sort((a, b) => pitchToMidicents(a) - pitchToMidicents(b))
+          : mirrored,
+      })
     );
   }
   return done(replaced(packet, next));
@@ -1189,7 +1213,7 @@ export function makeEqualPitch(
   ) {
     return refuse('Pick a pitch on the keyboard.');
   }
-  const wanted = Math.round(pitchMidicents);
+  const wanted = pitchFromMidicents(Math.round(pitchMidicents));
   const next = new Map<string, NoteItem>();
   for (const item of targets.items) {
     next.set(item.id, withValue(item, { pitches: [wanted] }));

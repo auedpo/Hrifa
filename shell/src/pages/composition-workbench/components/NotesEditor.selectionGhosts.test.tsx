@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import type { ChordSession } from '../chordInput/chordSession';
 import { ChordSessionProvider, useChordSession } from '../chordInput/ChordSessionProvider';
 import { ChordPanelStandIn } from '../chordInput/chordTestUtils';
@@ -44,7 +45,7 @@ function seedNote(
       onset: { quarterNotes: rationalFromNumber(start) },
       interOnset: { quarterNotes: rationalFromNumber(length) },
       duration: { quarterNotes: rationalFromNumber(length) },
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity: 1,
     },
     label: id,

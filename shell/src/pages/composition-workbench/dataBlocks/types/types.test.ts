@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pitchFromMidicents } from '../../../../lib/pitch-output/pitch';
 import { captureDataBlock, convertDataBlockToPitchClass } from '../../dataBlock';
 import {
   householderCandidatesPacket,
@@ -43,7 +44,7 @@ const note = (id: string) =>
     onset: { quarterNotes: rationalFromNumber(0) },
     interOnset: musicalDuration(1),
     duration: musicalDuration(1),
-    pitches: [6000],
+    pitches: [pitchFromMidicents(6000)],
     velocity: 1,
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_NOTE_QUARTERS } from '../../components/PianoRoll';
+import { pitchFromMidicents, pitchToMidicents } from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
 import { packet, type DataItem, type DataPacket } from './model';
 import { rationalFromNumber, rationalToNumber } from './musicalTime';
@@ -30,7 +31,7 @@ function item(
       onset: { quarterNotes: rationalFromNumber(start) },
       interOnset: { quarterNotes: rationalFromNumber(length) },
       duration: { quarterNotes: rationalFromNumber(length) },
-      pitches,
+      pitches: pitches.map(pitchFromMidicents),
       velocity: 1,
     },
     label: id,
@@ -146,10 +147,18 @@ describe('moving in pitch', () => {
   it('moves by a semitone and by an octave, keeping the group shape', () => {
     const before = dataBlock([item('a', 0, 1, [6000]), item('b', 0, 1, [6400])]);
     const up = moveNotesInPitch(before, ['a', 'b'], PITCH_STEP_MIDICENTS);
-    expect([value(up, 'a').pitches, value(up, 'b').pitches]).toEqual([[6100], [6500]]);
+    expect([
+      value(up, 'a').pitches.map(pitchToMidicents),
+      value(up, 'b').pitches.map(pitchToMidicents),
+    ]).toEqual([[6100], [6500]]);
     const down = moveNotesInPitch(before, ['a', 'b'], -OCTAVE_MIDICENTS);
-    expect([value(down, 'a').pitches, value(down, 'b').pitches]).toEqual([[4800], [5200]]);
-    expect(value(moveNotesInPitch(before, ['a'], OCTAVE_MIDICENTS), 'a').pitches).toEqual([7200]);
+    expect([
+      value(down, 'a').pitches.map(pitchToMidicents),
+      value(down, 'b').pitches.map(pitchToMidicents),
+    ]).toEqual([[4800], [5200]]);
+    expect(
+      value(moveNotesInPitch(before, ['a'], OCTAVE_MIDICENTS), 'a').pitches.map(pitchToMidicents)
+    ).toEqual([7200]);
   });
 
   it('refuses the whole group at the keyboard ends (no partial move)', () => {
@@ -160,17 +169,21 @@ describe('moving in pitch', () => {
     expect(moveNotesInPitch(bottom, ['a', 'b'], -PITCH_STEP_MIDICENTS)).toBe(bottom);
     const nearTop = dataBlock([item('a', 0, 1, [12000])]);
     expect(moveNotesInPitch(nearTop, ['a'], OCTAVE_MIDICENTS)).toBe(nearTop);
-    expect(value(moveNotesInPitch(nearTop, ['a'], PITCH_STEP_MIDICENTS), 'a').pitches).toEqual([
-      12100,
-    ]);
+    expect(
+      value(moveNotesInPitch(nearTop, ['a'], PITCH_STEP_MIDICENTS), 'a').pitches.map(
+        pitchToMidicents
+      )
+    ).toEqual([12100]);
   });
 
   it('a chord moves as one event and is refused when any of its pitches would leave', () => {
     const chord = dataBlock([item('c', 0, 1, [6000, 12700])]);
     expect(moveNotesInPitch(chord, ['c'], PITCH_STEP_MIDICENTS)).toBe(chord);
-    expect(value(moveNotesInPitch(chord, ['c'], -PITCH_STEP_MIDICENTS), 'c').pitches).toEqual([
-      5900, 12600,
-    ]);
+    expect(
+      value(moveNotesInPitch(chord, ['c'], -PITCH_STEP_MIDICENTS), 'c').pitches.map(
+        pitchToMidicents
+      )
+    ).toEqual([5900, 12600]);
   });
 
   it('nothing selected, or an unknown id, is no change', () => {

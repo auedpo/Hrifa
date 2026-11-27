@@ -4,6 +4,14 @@ import {
   type PianoRollNewNote,
   type PianoRollNote,
 } from '../../components/PianoRoll';
+import {
+  isPitch,
+  pitchAddCents,
+  pitchEquals,
+  pitchFromMidicents,
+  pitchToMidicents,
+  type Pitch,
+} from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
 import type { DataItem, DataPacket } from './model';
 import {
@@ -32,6 +40,23 @@ export const NOTE_EDIT_OPERATION = 'edit-notes';
 const MAX_MIDICENTS = 12700;
 
 export type NoteItem = DataItem<NoteEventValue>;
+export type NewNoteInput = PianoRollNewNote & { pitch?: Pitch };
+
+export function pitchKey(pitch: Pitch): string {
+  switch (pitch.kind) {
+    case 'monzo': {
+      const terms = Object.entries(pitch.monzo)
+        .filter(([, exp]) => exp !== 0)
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([prime, exp]) => `${prime}^${exp}`);
+      return `m:${terms.join(',')}`;
+    }
+    case 'edo':
+      return `e:${pitch.edo}:${pitch.step}`;
+    case 'cents':
+      return `c:${pitch.cents === 0 ? 0 : pitch.cents}`;
+  }
+}
 
 export function isNoteItem(item: DataItem): item is NoteItem {
   const value = item.value as Partial<NoteEventValue> | null;
@@ -39,7 +64,7 @@ export function isNoteItem(item: DataItem): item is NoteItem {
     typeof value === 'object' &&
     value !== null &&
     Array.isArray(value.pitches) &&
-    value.pitches.every((pitch) => Number.isFinite(pitch)) &&
+    value.pitches.every(isPitch) &&
     value.onset !== undefined &&
     value.duration !== undefined
   );
@@ -73,20 +98,23 @@ export function notesRollDuration(packet: DataPacket): number {
 /** Roll rectangles for a packet: one per pitch, so a chord is several rectangles of one event. */
 export function packetRollNotes(packet: DataPacket): PianoRollNote[] {
   return packet.items.filter(isNoteItem).flatMap((item) =>
-    item.value.pitches.map((midicents, pitchIndex) => ({
-      id: `${item.id}:pitch:${pitchIndex}`,
-      sourceId: item.id,
-      start: quarters(item.value.onset),
-      duration: quarters(item.value.duration),
-      pitchMidicents: midicents,
-      label: pitchLabel(midicents),
-      velocity: item.value.velocity,
-    }))
+    item.value.pitches.map((pitch, pitchIndex) => {
+      const midicents = pitchToMidicents(pitch);
+      return {
+        id: `${item.id}:pitch:${pitchIndex}`,
+        sourceId: item.id,
+        start: quarters(item.value.onset),
+        duration: quarters(item.value.duration),
+        pitchMidicents: midicents,
+        label: pitchLabel(midicents),
+        velocity: item.value.velocity,
+      };
+    })
   );
 }
 
-export function noteLabel(pitches: number[], onset: { quarterNotes: Rational }) {
-  const names = pitches.map((midicents) => pitchLabel(midicents));
+export function noteLabel(pitches: readonly Pitch[], onset: { quarterNotes: Rational }) {
+  const names = pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch)));
   const pitch = names.length > 1 ? `[${names.join(' ')}]` : (names[0] ?? '');
   return `${pitch} @ ${onset.quarterNotes.numerator}/${onset.quarterNotes.denominator}`;
 }
@@ -117,9 +145,17 @@ function replaceItems(packet: DataPacket, change: (item: NoteItem) => NoteItem |
  * it). The start is clamped to the data-block's start (0) and the pitch to the keyboard. Like a regular
  * DAW, a note may start or run past the data-block's end: the end marks the playback area, not a limit.
  */
+function resolveNewNotePitch(note: NewNoteInput): Pitch {
+  if (note.pitch) {
+    return note.pitch;
+  }
+  const midicents = Math.min(MAX_MIDICENTS, Math.max(0, Math.round(note.pitchMidicents)));
+  return pitchFromMidicents(midicents);
+}
+
 export function addNote(
   packet: DataPacket,
-  note: PianoRollNewNote,
+  note: NewNoteInput,
   id: string,
   velocity = DEFAULT_ENTRY_VELOCITY
 ): DataPacket {
@@ -128,7 +164,7 @@ export function addNote(
     return packet;
   }
   const duration = Math.max(MIN_NOTE_QUARTERS, note.duration);
-  const midicents = Math.min(MAX_MIDICENTS, Math.max(0, Math.round(note.pitchMidicents)));
+  const pitch = resolveNewNotePitch(note);
   const onset = { quarterNotes: rationalFromNumber(start) };
   const length = rationalFromNumber(duration);
   const item: NoteItem = {
@@ -137,10 +173,10 @@ export function addNote(
       onset,
       interOnset: { quarterNotes: length },
       duration: { quarterNotes: length },
-      pitches: [midicents],
+      pitches: [pitch],
       velocity,
     },
-    label: noteLabel([midicents], onset),
+    label: noteLabel([pitch], onset),
     provenance: [],
   };
   return withItems(packet, [...packet.items, item]);
@@ -153,7 +189,7 @@ export function addNote(
  */
 export function addNotes(
   packet: DataPacket,
-  newNotes: readonly PianoRollNewNote[],
+  newNotes: readonly NewNoteInput[],
   ids: readonly string[],
   velocity = DEFAULT_ENTRY_VELOCITY
 ): DataPacket {
@@ -162,13 +198,14 @@ export function addNotes(
       .filter(isNoteItem)
       .flatMap((item) =>
         item.value.pitches.map(
-          (pitch) => `${Math.round(quarters(item.value.onset) * 1e6)}:${pitch}`
+          (pitch) => `${Math.round(quarters(item.value.onset) * 1e6)}:${pitchKey(pitch)}`
         )
       )
   );
   let next = packet;
   newNotes.forEach((note, index) => {
-    const key = `${Math.round(Math.max(0, note.start) * 1e6)}:${Math.round(note.pitchMidicents)}`;
+    const pitch = resolveNewNotePitch(note);
+    const key = `${Math.round(Math.max(0, note.start) * 1e6)}:${pitchKey(pitch)}`;
     if (taken.has(key)) {
       return;
     }
@@ -255,9 +292,9 @@ export function moveNotes(
   moving.forEach((item) => {
     const start = quarters(item.value.onset);
     lowest = Math.max(lowest, -start);
-    const pitches = item.value.pitches;
-    lowestPitch = Math.max(lowestPitch, -Math.min(...pitches));
-    highestPitch = Math.min(highestPitch, MAX_MIDICENTS - Math.max(...pitches));
+    const midicents = item.value.pitches.map(pitchToMidicents);
+    lowestPitch = Math.max(lowestPitch, -Math.min(...midicents));
+    highestPitch = Math.min(highestPitch, MAX_MIDICENTS - Math.max(...midicents));
   });
   const dStart = Math.max(delta.start, lowest);
   const dPitch = Math.min(Math.max(Math.round(delta.pitchMidicents), lowestPitch), highestPitch);
@@ -272,7 +309,10 @@ export function moveNotes(
     const onset = shift
       ? { quarterNotes: addRational(item.value.onset.quarterNotes, shift) }
       : item.value.onset;
-    const pitches = item.value.pitches.map((pitch) => pitch + dPitch);
+    const pitches =
+      dPitch === 0
+        ? item.value.pitches
+        : item.value.pitches.map((pitch) => pitchAddCents(pitch, dPitch));
     return {
       ...item,
       value: { ...item.value, onset, pitches },
@@ -439,7 +479,7 @@ export function resolveSamePitchOverlaps(
       compareRational(before.value.onset.quarterNotes, item.value.onset.quarterNotes) !== 0 ||
       compareRational(before.value.duration.quarterNotes, item.value.duration.quarterNotes) !== 0 ||
       before.value.pitches.length !== item.value.pitches.length ||
-      before.value.pitches.some((pitch, index) => pitch !== item.value.pitches[index])
+      before.value.pitches.some((pitch, index) => !pitchEquals(pitch, item.value.pitches[index]))
     );
   };
   /** The base note an item is, or is a piece of (a split's fresh half, via `lineage`); else null. */
@@ -451,7 +491,7 @@ export function resolveSamePitchOverlaps(
     a.id !== b.id &&
     a.value.pitches.length === 1 &&
     b.value.pitches.length === 1 &&
-    a.value.pitches[0] === b.value.pitches[0] &&
+    pitchEquals(a.value.pitches[0], b.value.pitches[0]) &&
     compareRational(
       a.value.onset.quarterNotes,
       addRational(b.value.onset.quarterNotes, b.value.duration.quarterNotes)
@@ -470,7 +510,7 @@ export function resolveSamePitchOverlaps(
     return first !== null && second !== null && baseSpanOverlaps(first, second);
   };
   // Pieces per pitch, in packet order. Only single-pitch events take part.
-  const byPitch = new Map<number, OverlapPiece[]>();
+  const byPitch = new Map<string, OverlapPiece[]>();
   packet.items.forEach((item, order) => {
     if (!isNoteItem(item) || item.value.pitches.length !== 1) {
       return;
@@ -485,11 +525,12 @@ export function resolveSamePitchOverlaps(
       order,
       fresh: false,
     };
-    const list = byPitch.get(item.value.pitches[0]);
+    const key = pitchKey(item.value.pitches[0]);
+    const list = byPitch.get(key);
     if (list) {
       list.push(piece);
     } else {
-      byPitch.set(item.value.pitches[0], [piece]);
+      byPitch.set(key, [piece]);
     }
   });
   const taken = new Set(packet.items.map((item) => item.id));
@@ -1074,8 +1115,9 @@ export function copyNotes(
   let highestPitch = Number.POSITIVE_INFINITY;
   copying.forEach((item) => {
     lowest = Math.max(lowest, -quarters(item.value.onset));
-    lowestPitch = Math.max(lowestPitch, -Math.min(...item.value.pitches));
-    highestPitch = Math.min(highestPitch, MAX_MIDICENTS - Math.max(...item.value.pitches));
+    const midicents = item.value.pitches.map(pitchToMidicents);
+    lowestPitch = Math.max(lowestPitch, -Math.min(...midicents));
+    highestPitch = Math.min(highestPitch, MAX_MIDICENTS - Math.max(...midicents));
   });
   const dStart = Math.max(delta.start, lowest);
   const dPitch = Math.min(Math.max(Math.round(delta.pitchMidicents), lowestPitch), highestPitch);
@@ -1088,7 +1130,10 @@ export function copyNotes(
     const id = newIds();
     copyIds.push(id);
     const onset = { quarterNotes: addRational(item.value.onset.quarterNotes, shift) };
-    const pitches = item.value.pitches.map((pitch) => pitch + dPitch);
+    const pitches =
+      dPitch === 0
+        ? [...item.value.pitches]
+        : item.value.pitches.map((pitch) => pitchAddCents(pitch, dPitch));
     return {
       ...item,
       id,

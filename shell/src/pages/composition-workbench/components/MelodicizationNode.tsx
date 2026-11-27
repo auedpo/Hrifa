@@ -7,6 +7,7 @@ import {
   type PianoRollGridLine,
   type PianoRollViewState,
 } from '../../../components/PianoRoll';
+import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button, Select, Table } from '../../../ui';
 import { createNotePacketPerformancePlan } from '../audio/performancePlans';
 import {
@@ -179,15 +180,18 @@ export function MelodicizationNode({
   const pianoRollNotes = useMemo(
     () =>
       result.packet.items.flatMap((item) =>
-        item.value.pitches.map((midicents, pitchIndex) => ({
-          id: `${item.id}:pitch:${pitchIndex}`,
-          sourceId: item.id,
-          start: rationalToNumber(item.value.onset.quarterNotes),
-          duration: rationalToNumber(item.value.duration.quarterNotes),
-          pitchMidicents: midicents,
-          label: pitchLabel(midicents),
-          velocity: item.value.velocity,
-        }))
+        item.value.pitches.map((pitch, pitchIndex) => {
+          const midicents = pitchToMidicents(pitch);
+          return {
+            id: `${item.id}:pitch:${pitchIndex}`,
+            sourceId: item.id,
+            start: rationalToNumber(item.value.onset.quarterNotes),
+            duration: rationalToNumber(item.value.duration.quarterNotes),
+            pitchMidicents: midicents,
+            label: pitchLabel(midicents),
+            velocity: item.value.velocity,
+          };
+        })
       ),
     [result.packet.items]
   );
@@ -455,9 +459,9 @@ export function MelodicizationNode({
                   </Table.Td>
                   <Table.Td>
                     {item.value.pitches.length > 1
-                      ? `[${item.value.pitches.map((midicents) => pitchLabel(midicents)).join(' ')}]`
+                      ? `[${item.value.pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch))).join(' ')}]`
                       : item.value.pitches[0] !== undefined
-                        ? pitchLabel(item.value.pitches[0])
+                        ? pitchLabel(pitchToMidicents(item.value.pitches[0]))
                         : ''}
                   </Table.Td>
                   <Table.Td ff="monospace">{rationalLabel(item.value.interOnset)}</Table.Td>

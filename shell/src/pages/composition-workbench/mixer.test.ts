@@ -1,4 +1,4 @@
-import { centsPitch, edoPitch, monzoPitch } from '../../lib/pitch-output/pitch';
+import { centsPitch, edoPitch, monzoPitch, pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
 import {
   channelBusGains,
@@ -257,7 +257,7 @@ describe('materialFromNotePacket', () => {
         onset: musicalPosition(onset),
         interOnset: musicalDuration(1),
         duration: musicalDuration(1),
-        pitches,
+        pitches: pitches.map(pitchFromMidicents),
         velocity: 1,
       },
       provenance: [],

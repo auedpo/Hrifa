@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, userEvent, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents, pitchToMidicents } from '../../lib/pitch-output/pitch';
 import { CompositionInspector } from './components/CompositionInspector';
 import { DataBlockOperatorsPanel } from './components/DataBlockOperatorsPanel';
 import { NotesEditor } from './components/NotesEditor';
@@ -75,7 +76,7 @@ function seedNote(
       onset: { quarterNotes: rationalFromNumber(start) },
       interOnset: { quarterNotes: rationalFromNumber(length) },
       duration: { quarterNotes: rationalFromNumber(length) },
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity,
     },
     label: id,
@@ -129,7 +130,7 @@ const rowY = (midi: number) => (127 - midi) * 22 + 11;
 const button = (name: string) => screen.getByRole('button', { name });
 const items = () => desk.dataBlocks[0].payload.packet.items;
 const noteValue = (id: string) => items().find((item) => item.id === id)!.value as NoteEventValue;
-const pitchOf = (id: string) => noteValue(id).pitches;
+const pitchOf = (id: string) => noteValue(id).pitches.map(pitchToMidicents);
 const versions = () => desk.dataBlocks[0].lineage?.versions ?? [];
 
 /** Clicks a note in the roll (select), leaving it as the only selected note. */
@@ -1059,8 +1060,8 @@ describe('copy and paste across data-blocks', () => {
     });
     expect(onsets).toEqual([1, 3]);
     expect(pasted.map((entry) => (entry.value as NoteEventValue).pitches)).toEqual([
-      [6000],
-      [6400],
+      [pitchFromMidicents(6000)],
+      [pitchFromMidicents(6400)],
     ]);
     // The pasted notes are the selection; the original note is not.
     expect(roll2).toHaveAccessibleName(/, 2 selected/);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, render, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchAddCents } from '../../lib/pitch-output/pitch';
 import { DataBlockSourceNode } from './components/DataBlockSourceNode';
 import type { PublishedCompositionOutput } from './compositionRouting';
 import {
@@ -113,7 +114,9 @@ function noteDataBlock(id = 'data-block-1'): PacketBlock {
 /** A copy of the data-block packet with the first note raised an octave and one note added. */
 function editedPacket(dataBlock: PacketBlock): DataPacket {
   const copy = structuredClone(dataBlock.payload.packet) as DataPacket<NoteEventValue>;
-  copy.items[0].value.pitches = copy.items[0].value.pitches.map((pitch) => pitch + 1200);
+  copy.items[0].value.pitches = copy.items[0].value.pitches.map((pitch) =>
+    pitchAddCents(pitch, 1200)
+  );
   const extra = structuredClone(copy.items[1]);
   extra.id = 'new-note';
   extra.provenance = [];
@@ -324,7 +327,9 @@ const edit = (dataBlock: PacketBlock, packet: DataPacket, operation = 'edit') =>
 /** The data-block packet with note `index` shifted by `cents`. */
 function shifted(dataBlock: PacketBlock, index: number, cents: number): DataPacket {
   const copy = structuredClone(dataBlock.payload.packet) as DataPacket<NoteEventValue>;
-  copy.items[index].value.pitches = copy.items[index].value.pitches.map((pitch) => pitch + cents);
+  copy.items[index].value.pitches = copy.items[index].value.pitches.map((pitch) =>
+    pitchAddCents(pitch, cents)
+  );
   return copy;
 }
 

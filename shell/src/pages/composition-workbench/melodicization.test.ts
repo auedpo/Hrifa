@@ -1,3 +1,4 @@
+import { pitchToMidicents } from '../../lib/pitch-output/pitch';
 import { melodicize } from './melodicization';
 import { packet, type DataPacket } from './model';
 import { musicalDuration, musicalPosition } from './musicalTime';
@@ -64,7 +65,7 @@ describe('melodicization', () => {
       musicalPosition(3, 4),
       musicalPosition(1),
     ]);
-    expect(result.packet.items.map((item) => item.value.pitches[0])).toEqual([
+    expect(result.packet.items.map((item) => pitchToMidicents(item.value.pitches[0]))).toEqual([
       6000, 6200, 6000, 6200,
     ]);
     expect(result.packet.frame).toMatchObject({
@@ -93,7 +94,7 @@ describe('melodicization', () => {
       musicalPosition(5, 4),
       musicalPosition(3, 2),
     ]);
-    expect(result.packet.items.map((item) => item.value.pitches[0])).toEqual([
+    expect(result.packet.items.map((item) => pitchToMidicents(item.value.pitches[0]))).toEqual([
       6000, 6200, 6400, 6500, 6700,
     ]);
     expect(result.packet.items.map((item) => item.provenance.at(-1)?.parameters)).toMatchObject([
@@ -173,7 +174,10 @@ describe('melodicization', () => {
     const events = result.packet.items;
 
     expect(events).toHaveLength(2);
-    expect(events.map((item) => item.value.pitches)).toEqual([[6000], [6200]]);
+    expect(events.map((item) => item.value.pitches.map(pitchToMidicents))).toEqual([
+      [6000],
+      [6200],
+    ]);
     expect(events.map((item) => item.value.onset)).toEqual([
       musicalPosition(0),
       musicalPosition(5, 4),
@@ -231,7 +235,7 @@ describe('melodicization', () => {
     const result = run('cycle', { pitches });
 
     expect(result.packet.items).toHaveLength(4);
-    expect(result.packet.items.map((item) => item.value.pitches)).toEqual([
+    expect(result.packet.items.map((item) => item.value.pitches.map(pitchToMidicents))).toEqual([
       [6000],
       [6000, 6400, 6700],
       [6200],

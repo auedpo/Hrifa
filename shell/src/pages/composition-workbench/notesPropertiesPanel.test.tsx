@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { CompositionInspector } from './components/CompositionInspector';
 import { DeskView } from './components/DeskView';
 import { NotesEditor } from './components/NotesEditor';
@@ -67,7 +68,7 @@ function seedNote(id: string, start: number, midicents: number): DataItem {
       onset: musicalPosition(start),
       interOnset: musicalDuration(1),
       duration: musicalDuration(1),
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity: 1,
     },
     label: id,

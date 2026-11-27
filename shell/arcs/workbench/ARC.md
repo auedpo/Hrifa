@@ -30,37 +30,8 @@ Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMid
 ### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
 - C0 context scan: done, commit `9e77b9a`.
 - M1a canonical `Pitch` union & pure helpers (`src/lib/pitch-output/pitch.ts`, `W-87`): done, commit `712c382` (`check:pitch-output` 3 files, 29 tests).
-- M1b `PerformanceEventBase.pitch` & `ChannelEvent.pitch` across audio, mixer, scene, and `scale-explorer/playback.ts` (`W-88`): done (`check:workbench` 142 files / 2,155 tests; `check:pitch-output` 3 files / 29 tests; `scale-explorer/playback.test.ts` 1 file / 3 tests).
-
-### Consumer check 2 (`NoteEventValue.pitches: Pitch[]`)
-| Panel or op | Reads | Shows or does |
-| --- | --- | --- |
-| `melodicization.ts` | `NoteEventValue.pitches`, `pitches` packet | Stores `Pitch[]` on `NoteEventValue`; converts input pitch items to `Pitch` (`cents` or `edo`). |
-| `notesEdits.ts` | `NoteEventValue.pitches` | Time edits keep exact `Pitch`; `packetRollNotes` & `noteLabel` derive midicents via `pitchToMidicents`. |
-| `noteTransforms.ts` | `NoteEventValue.pitches` | Octave shifts call `pitchAddOctaves`; non-octave transpose/invert fall back to `cents` (or shift `step` when same EDO). |
-| `noteKeyboard.ts` | `NoteEventValue.pitches` | Octave step uses `pitchAddOctaves`; semitone step updates `cents` (or `edo` step at 12-EDO). |
-| `noteClipboard.ts` | `NoteEventValue.pitches` | Copies/pastes `Pitch[]` intact; paste pitch shift preserves octave or adjusts `cents`. |
-| `dataBlock.ts`, `dataBlockTypes.ts`, `dataBlocks/types/notes.ts` | `NoteEventValue` | Validates `Pitch[]` items; builds `notes` audition plan passing `Pitch` through. |
-| `scene/modifiers/builtins.ts` | `NoteEventValue.pitches` | Snap/Harmonize/Melodicize read `pitchToMidicents` for cents comparison and preserve exact `Pitch` on unchanged/copied tones. |
-| `scene/arrangerPreview.ts` | `NoteEventValue.pitches` | Derives midicents via `pitchToMidicents` for mini note-bar preview. |
-| `chordInput/*` (`chordSession.ts`, `chordGhosts.ts`, `placeChords.ts`, `placement.ts`, `ChordPicker.tsx`) | `NoteEventValue.pitches`, `edo` | Emits `{ kind: 'edo', edo, step }`; derives midicents for `PianoRoll` ghosts, stacking tolerance, and anchor placement. |
-| `components/NotesEditor.tsx`, `DataBlockPreview.tsx`, `MelodicizationNode.tsx` | `NoteEventValue.pitches` | Derive midicents at `PianoRoll` / label edges only. |
-| `scaleDegreeColor.ts` | `Pitch` or midicents | Colors notes from `pitchToMidicents` (or EDO step when matching `edo`). |
-| `audio/performancePlans.ts`, `mixer.ts`, `mixerChannels.ts` | `NoteEventValue.pitches` | Copies each `Pitch` directly onto `MusicalPerformanceEvent` / `ChannelEvent` without midicent round-trip. |
-
-### M2a: `NoteEventValue.pitches: Pitch[]` types & validation
-- Scope: change `NoteEventValue.pitches` in `melodicization.ts` from `number[]` to `Pitch[]`; update `isNoteItem` validation (baseline reset: bare numbers are rejected); update unit tests and append `DECISIONS.md` row superseding the W-1/W-44 two-field bridge.
-- Acceptance:
-  - [ ] `Pitch[]` validation unit tests pass
-  - [ ] `DECISIONS.md` records `NoteEventValue.pitches: Pitch[]` and edge-only midicents
-- Human checkpoint after: no
-
-### M2b: Note editors, ops, transforms, keyboard, modifiers & chord input
-- Scope: update all Consumer check 2 callers so time-only edits keep exact `Pitch`, octave shifts preserve `monzo` and `edo`, `chordInput/` emits `{ kind: 'edo', edo, step }`, and `PianoRoll` / labels derive `midicents` at the edge; add scenario tests.
-- Acceptance:
-  - [ ] `corepack yarn check:workbench` passes
-  - [ ] Scenario tests verify: time edit preserves `monzo`, octave shift preserves `monzo` (`10001/10000`), `chordInput` produces `edo` pitches, and end-to-end `Notes` -> `evaluateScene` -> `eventFrequencyHz` matches `pitchToHz`
-- Human checkpoint after: no
+- M1b `PerformanceEventBase.pitch` & `ChannelEvent.pitch` across audio, mixer, scene, and `scale-explorer/playback.ts` (`W-88`): done, commit `f326d5d` (`check:workbench` 142 files / 2,155 tests; `check:pitch-output` 3 files / 29 tests; `scale-explorer/playback.test.ts` 1 file / 3 tests).
+- M2a + M2b `NoteEventValue.pitches: Pitch[]`, edge-only midicents across note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, and end-to-end scenario tests (`W-89`): done (`check:workbench` 143 files, 2,161 tests).
 
 ### M3a: Harmonic Field Lab -> Workbench handoff (pure core)
 - Scope: add read-only `hrifa.harmonic-field-lab.chordshelf.v1` reader and converter (`labHandoff.ts`): map lab `{ m, c }` to `Pitch` (`{ kind: 'monzo', monzo: m }` when `m !== null`, else `{ kind: 'cents', cents: c }`), support `parallel` vs `relative` chord frame, and build a `Notes` data-block (`events | note`). Unit tests for `10001/10000`, mixed monzo/cents chords, and damaged/empty shelf entries.

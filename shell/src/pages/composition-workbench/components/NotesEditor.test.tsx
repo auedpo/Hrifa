@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, userEvent, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pitchFromMidicents, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { createNotePacketPerformancePlan } from '../audio/performancePlans';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { acceptsDataBlocks, type PacketBlock } from '../dataBlock';
@@ -49,7 +50,7 @@ function seedNote(
       onset: musicalPosition(start),
       interOnset: musicalDuration(length),
       duration: musicalDuration(length),
-      pitches: [midicents],
+      pitches: [pitchFromMidicents(midicents)],
       velocity: 1,
     },
     label: id,
@@ -153,14 +154,14 @@ describe('the Notes editor', () => {
     expect(filled.payload.packet.items).toHaveLength(2);
     const [first, second] = filled.payload.packet.items;
     expect(first.id).not.toBe(second.id);
-    expect(first.value).toMatchObject({ pitches: [6000] });
+    expect(first.value).toMatchObject({ pitches: [pitchFromMidicents(6000)] });
     expect(first.value).toMatchObject({
       onset: { quarterNotes: { numerator: 1, denominator: 1 } },
       // From the press point: 130 px is 2.03 quarters, snapped to 2.
       duration: { quarterNotes: { numerator: 2, denominator: 1 } },
     });
     expect(second.value).toMatchObject({
-      pitches: [6400],
+      pitches: [pitchFromMidicents(6400)],
       onset: { quarterNotes: { numerator: 3, denominator: 1 } },
     });
     expect(editSteps(first.id)).toEqual(['added']);
@@ -192,7 +193,7 @@ describe('the Notes editor', () => {
     );
     states.push(plain(desk.dataBlocks[0]));
     expect(noteValue('n1')).toMatchObject({
-      pitches: [5800],
+      pitches: [pitchFromMidicents(5800)],
       onset: { quarterNotes: { numerator: 1, denominator: 1 } },
     });
     expect(editSteps('n1')).toEqual(['modified']);
@@ -445,7 +446,9 @@ describe('the Notes editor tools', () => {
     fireEvent.pointerUp(roll, { pointerId: 1 });
     expect(itemIds()).toHaveLength(4);
     expect(historyChangeCount()).toBe(changes + 1);
-    expect(desk.dataBlocks[0].payload.packet.items[3].value).toMatchObject({ pitches: [7200] });
+    expect(desk.dataBlocks[0].payload.packet.items[3].value).toMatchObject({
+      pitches: [pitchFromMidicents(7200)],
+    });
     fireEvent.doubleClick(screen.getByTitle(/^E4 · 2\.000 qn/), {
       clientX: 140,
       clientY: rowY(64),
@@ -600,7 +603,7 @@ describe('the Notes editor tools', () => {
       { numerator: 6, denominator: 1 },
     ]);
     added.forEach((entry) => {
-      expect((entry.value as NoteEventValue).pitches).toEqual([7600]);
+      expect((entry.value as NoteEventValue).pitches.map(pitchToMidicents)).toEqual([7600]);
       expect((entry.value as NoteEventValue).duration.quarterNotes).toEqual({
         numerator: 1,
         denominator: 2,
@@ -649,7 +652,7 @@ describe('the Notes editor tools', () => {
     expect(noteValue('n3').duration.quarterNotes).toEqual({ numerator: 1, denominator: 1 });
     expect(noteValue(right.id).onset.quarterNotes).toEqual({ numerator: 5, denominator: 1 });
     expect(noteValue(right.id).duration.quarterNotes).toEqual({ numerator: 1, denominator: 1 });
-    expect(noteValue(right.id).pitches).toEqual([6700]);
+    expect(noteValue(right.id).pitches.map(pitchToMidicents)).toEqual([6700]);
     expect(noteValue(right.id).velocity).toBe(1);
     expect(editSteps('n3')).toEqual(['modified']);
     expect(editSteps(right.id)).toEqual(['added']);
@@ -1266,7 +1269,7 @@ describe('moving the content of a time selection', () => {
     expect(moved).not.toBe('z');
     expect(onsetOf(moved)).toEqual({ numerator: 7, denominator: 1 });
     expect(lengthOf(moved)).toEqual({ numerator: 1, denominator: 1 });
-    expect(noteValue(moved).pitches).toEqual([6000]);
+    expect(noteValue(moved).pitches.map(pitchToMidicents)).toEqual([6000]);
     // The time only: the pitch was not touched by the vertical travel, and z is untouched.
     expect(onsetOf('z')).toEqual({ numerator: 6, denominator: 1 });
     // A hand edit, one undo step, one session version more.
@@ -1520,7 +1523,7 @@ describe('moving the content of a time selection', () => {
       expect(noteValue('n1').onset.quarterNotes).toEqual({ numerator: 0, denominator: 1 });
       const copy = noteIds()[3];
       expect(noteValue(copy).onset.quarterNotes).toEqual({ numerator: 2, denominator: 1 });
-      expect(noteValue(copy).pitches).toEqual([6000]);
+      expect(noteValue(copy).pitches.map(pitchToMidicents)).toEqual([6000]);
       expect(roll).toHaveAccessibleName(/1 selected/);
       act(() => undo());
       expect(noteIds()).toEqual(['n1', 'n2', 'n3']);
@@ -2334,7 +2337,7 @@ describe('keyboard note editing', () => {
     const duration = noteValue(id).duration.quarterNotes;
     return duration.numerator / duration.denominator;
   };
-  const pitchOf = (id: string) => noteValue(id).pitches[0];
+  const pitchOf = (id: string) => pitchToMidicents(noteValue(id).pitches[0]);
 
   /** A click on a note (selects it alone), released over the roll. */
   function select(roll: Element, title: RegExp, x: number, y: number) {
