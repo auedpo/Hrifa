@@ -4,8 +4,8 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 
 ## Status
 - Arc: Canonical Pitch stream (2B) and Lab handoff (`arcs/workbench`)
-- Current milestone: M3b (Human checkpoint)
-- State: M3b implementation verified and ready for human look & listen checkpoint
+- Current milestone: DONE
+- State: finished (human look & listen verified 2026-11-27)
 
 ## C0 context scan (2026-11-26)
 - **Other arcs:** `pitch-output` is PAUSED after M4t (`M4` proper waited on W-44, `M5` MPE parked); `affine-focus`, `interval-placement`, `ratio-rhythm` do not touch `composition-workbench` or `src/lib/pitch-output/`; `stage` and `structure` are finished.
@@ -21,7 +21,7 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 | M1b (2026-11-27) | Replaced `pitchMidicents` + `monzo?` with `pitch: Pitch` on `PerformanceEventBase` and `ChannelEvent`; updated all Consumer check 1 callers + `scale-explorer/playback.ts` (`W-88`). | `check:workbench` (142 files, 2,155 tests), `check:pitch-output` (3 files, 29 tests), `scale-explorer/playback.test.ts` (1 file, 3 tests) all green | SoundFont pre-renderer and roll views derive midicents via `pitchToMidicents`; `evaluateScene` register fold shifts octave via `pitchAddOctaves`. Commit `f326d5d`. |
 | M2a+M2b (2026-11-27) | Migrated `NoteEventValue.pitches` to `Pitch[]`, updated note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, added `pitchStream.scenarios.test.ts` (`W-89`). | `check:workbench` green (143 files, 2,161 tests) | Midicents derived only at `PianoRoll`/label edges; time edits & octave shifts preserve `monzo` (`10001/10000`) & `edo`; bare numbers rejected. Commit `c970be8`. |
 | M3a (2026-11-27) | Added read-only `chordshelf.v1` Lab -> Workbench `Notes` handoff pure core (`labHandoff.ts`, `labHandoff.test.ts`). | `check:workbench` green (144 files, 2,166 tests) | Supports `parallel` (root subtracted at `1/1`) & `relative`, exact `monzo` + cents fallback, defensive shelf parse. Commit `bb0a9d8`. |
-| M3b (2026-11-27) | Added Desk `ImportLabChordPopover.tsx` + tests, updated `shell/ARCHITECTURE.md`, removed `exactPitchTest.*` + `DeveloperMenu` block. | `check:workbench` (144 files, 2,165 tests) & `check:pitch-output` (3 files, 29 tests) green | Ready for Human checkpoint (look & listen) in Desk -> `Import from Lab...` -> `Notes` / `Arranger`. Commit `8dff44e`. |
+| M3b (2026-11-27) | Added Desk `ImportLabChordPopover.tsx` + tests, updated `shell/ARCHITECTURE.md`, removed `exactPitchTest.*` + `DeveloperMenu` block; human look & listen verified. | `check:workbench` (144 files, 2,165 tests) & `check:pitch-output` (3 files, 29 tests) green | Tested end-to-end in Desk -> `Import from Lab...` -> `Notes` / `Arranger`. Commits `8dff44e`, `315af0f`. |
 
 ## Shared touches (locks taken)
 - `src/lib/pitch-output/`: taken 2026-11-26, released 2026-11-26 (`712c382`), `W-87`.
@@ -29,7 +29,7 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 - `shell/ARCHITECTURE.md`: taken 2026-11-27, released 2026-11-27 (`8dff44e`).
 
 ## Open questions for human
-- Human look & listen check: stash a `10001/10000` or `81/80` chord in Harmonic Field Lab, import it via `Import from Lab...` on the Composition Workbench Desk, and listen for audible exact-ratio beating in `Notes` / `Arranger`.
+- None.
 
 ## Next action
-Human checkpoint (look & listen): verify UI and audible beating of imported Lab `monzo` chords in Workbench, then confirm to finish/archive the arc.
+Arc complete. When ready for the next workbench arc, archive `ARC.md`/`PROGRESS.md` to `old/ARC.pitch-stream.md` and `old/PROGRESS.pitch-stream.md` and restore `old/DRAFT.node-trees.md`.

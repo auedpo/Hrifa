@@ -1,6 +1,6 @@
 # DIGEST: workbench arc (current state only)
 
-Rules for this file: OVERWRITE, never append; hard cap 100 lines; when a design is replaced (L0 replaced S0) delete the old rule, never strike it through; pointers over prose. The orchestrator refreshes it in the milestone-end step (`shell/CLAUDE.md` rule 4) if data shapes, contracts or locks changed. If it disagrees with a source file, the source wins: report it. Refreshed 2026-11-25 (L2).
+Rules for this file: OVERWRITE, never append; hard cap 100 lines; when a design is replaced (L0 replaced S0) delete the old rule, never strike it through; pointers over prose. The orchestrator refreshes it in the milestone-end step (`shell/CLAUDE.md` rule 4) if data shapes, contracts or locks changed. If it disagrees with a source file, the source wins: report it. Refreshed 2026-11-27 (pitch-stream).
 
 Builders: read this file and your milestone section in `arcs/workbench/ARC.md`. Grep `DECISIONS.md` or the page `ARCHITECTURE.md` for ONE id or heading only when a pointer below says so.
 
@@ -16,7 +16,7 @@ Page root `src/pages/composition-workbench/` (below: `pw/`).
   5. W-68: users are computed, never stored; records have no desk card (Outliner shows them).
   6. W-71/W-77/W-78: Arranger edits never create an overlap on one sub-lane (clamp or nearest free slot); `ObjectData.lane?` is the human's sub-lane (absent = automatic first-fit, display lanes = dense rank, overlap checked per sub-lane, `pw/scene/subLanes.ts`); selection, row heights and the Users fold are per-viewer session state (`pw/scene/sceneSession.ts`).
   7. W-79/W-80: shared data (same `primaryDataRef`) shows a link icon plus count in the block title bar, a left triangle and tint on the other sharers; `UsersTable` + `sharedUsersTable.ts` serve Properties and the Desk popover.
-  8. Contracts untouched without the human: `DataPacket`, exact-rational quarter-note time, midicent pitch (non-12-EDO is core: exact cents with a period), version tree, PianoRoll, audio engine.
+  8. Pitch (`W-87`/`W-88`/`W-89`): `NoteEventValue.pitches` (`pw/melodicization.ts`), `PerformanceEventBase.pitch`, and `ChannelEvent.pitch` carry canonical `Pitch` (`src/lib/pitch-output/pitch.ts`: `monzo | edo | cents`, `0 = C4 (1/1)` origin, `REF_HZ_C4` default only at `pitchToHz` audio boundary); midicents remain derived only at `PianoRoll`/label/SoundFont edges; Lab shelf handoff (`pw/labHandoff.ts`, `ImportLabChordPopover.tsx`) reads `chordshelf.v1` read-only. Contracts untouched without the human: `DataPacket`, exact-rational quarter-note time, version tree, PianoRoll grid, audio engine.
 
 ## 2. Boundaries
 - Owned: `pw/**`, `arcs/workbench/`. Shared (need a lock row the orchestrator holds, else stop and report): `src/pages/CompositionWorkbench.page.tsx`, `src/components/`, `src/theme/`, `package.json`, `vite.config.mjs`, `.claude/agents/`, `CLAUDE.md` files. Active locks: see `arcs/LOCKS.md` (read it before touching a shared path).

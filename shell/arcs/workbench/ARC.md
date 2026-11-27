@@ -1,6 +1,6 @@
 # ARC: Canonical Pitch stream (2B) and Lab handoff (workbench)
 
-**Status: ACTIVE (approved 2026-11-26).** Previous node-trees draft parked at `old/DRAFT.node-trees.md` (runs after this arc).
+**Status: DONE (completed 2026-11-27).** Previous node-trees draft parked at `old/DRAFT.node-trees.md` (runs after this arc).
 
 ## Goal
 Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMidicents` + `monzo?` bridge with ONE canonical `Pitch` discriminated union (`monzo` reusing `Monzo = Record<string, number>` from `src/lib/harmonic-field/types.ts`, `{ kind: 'edo', edo, step }`, or `{ kind: 'cents', cents }`). Derive `midicents` only at UI and legacy edges (`PianoRoll` row placement, 12-EDO note labels, SoundFont pre-renderer at `ToneAudioEngine.ts:389`), never storing midicents as primary truth. Carry the single `Pitch` stream cleanly to Float64 Hz playback (keeping `scale-explorer` working), and wire the Harmonic Field Lab (`chordshelf.v1`) -> Workbench `Notes` handoff so high-odd-limit and sub-cent ratios play end-to-end.
@@ -33,13 +33,7 @@ Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMid
 - M1b `PerformanceEventBase.pitch` & `ChannelEvent.pitch` across audio, mixer, scene, and `scale-explorer/playback.ts` (`W-88`): done, commit `f326d5d` (`check:workbench` 142 files / 2,155 tests; `check:pitch-output` 3 files / 29 tests; `scale-explorer/playback.test.ts` 1 file / 3 tests).
 - M2a + M2b `NoteEventValue.pitches: Pitch[]`, edge-only midicents across note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, and end-to-end scenario tests (`W-89`): done, commit `c970be8` (`check:workbench` 143 files, 2,161 tests).
 - M3a Harmonic Field Lab -> Workbench `Notes` handoff pure core (`labHandoff.ts`, `labHandoff.test.ts`): done, commit `bb0a9d8` (`check:workbench` 144 files, 2,166 tests).
-
-### M3b: Handoff UI (thin slice) & end-to-end listening check
-- Scope: add a minimal Desk "Import from Lab" action/popover (reads `shell/UI-RULES.md` first) to import a stashed `chordshelf.v1` chord as a `Notes` data-block; update `shell/ARCHITECTURE.md` ("Pitch is midicents" addendum); remove temporary `audio/exactPitchTest.ts` and its DeveloperMenu section once real ratio playback is verified by ear.
-- Acceptance:
-  - [x] `corepack yarn check:workbench` passes (`144` files, `2,165` tests; `check:pitch-output` `3` files, `29` tests)
-  - [ ] Importing a `10001/10000` or `81/80` chord from the Lab shelf plays audible beating from its exact `monzo` in `Notes` / `Arranger`
-- Human checkpoint after: **yes** (look & listen) — **IN PROGRESS (awaiting human look & listen)**
+- M3b Desk `Import from Lab...` UI slice, `shell/ARCHITECTURE.md` addendum, temporary `exactPitchTest` removal, and Human look & listen check: done, commits `8dff44e`, `315af0f` (`check:workbench` 144 files, 2,165 tests; `check:pitch-output` 3 files, 29 tests; human look & listen verified).
 
 ## Stop-and-ask conditions
 - A criterion fails twice, or a needed shared path is locked in `arcs/LOCKS.md`.
