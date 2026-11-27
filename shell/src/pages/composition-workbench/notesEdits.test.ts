@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ENTRY_VELOCITY } from '../../components/PianoRoll';
-import { pitchFromMidicents, pitchToMidicents } from '../../lib/pitch-output/pitch';
+import {
+  centsPitch,
+  edoPitch,
+  monzoPitch,
+  pitchFromMidicents,
+  pitchToMidicents,
+} from '../../lib/pitch-output/pitch';
 import { commitDataBlockEdit, type PacketBlock } from './dataBlock';
 import type { NoteEventValue } from './melodicization';
 import { packet, type DataItem, type DataPacket } from './model';
@@ -9,12 +15,14 @@ import {
   addNote,
   addNotes,
   changeVelocity,
+  copyNotesOnRows,
   setVelocities,
   notesExtent,
   notesRollDuration,
   deleteNotes,
   itemsSpan,
   moveNotes,
+  moveNotesOnRows,
   moveTimeRange,
   timeMoveResult,
   copyNotes,
@@ -24,6 +32,7 @@ import {
   resizeNotes,
   splitNote,
 } from './notesEdits';
+import { buildTuningRollRows, formatTuningPitchLabel, parseLabActiveField } from './tuningRows';
 
 function item(
   id: string,
@@ -692,5 +701,110 @@ describe('copyNotes: the Ctrl-drag of notes', () => {
     ).toEqual([0, 2]);
     expect(copyNotes(before, ['a'], { start: 0, pitchMidicents: 0 }, fresh).packet).toBe(before);
     expect(copyNotes(before, ['x'], { start: 1, pitchMidicents: 0 }, fresh).packet).toBe(before);
+  });
+});
+
+describe('row-aware packetRollNotes, moveNotesOnRows, and copyNotesOnRows', () => {
+  const lab = parseLabActiveField(
+    JSON.stringify({
+      active: 0,
+      list: [
+        {
+          id: 't1',
+          name: '5-limit',
+          snap: {
+            gen: 'harmonic',
+            rep: '2/1',
+            h: 4,
+            mask: Array(25).fill(true),
+            selCents: [],
+          },
+        },
+      ],
+    })
+  )!;
+  const rows = buildTuningRollRows({
+    source: 'lab-field',
+    folded: false,
+    projectEdo: 12,
+    projectPitchSetPcs: [],
+    labField: lab,
+  }).rows!;
+
+  it('attaches canonical Pitch and uses custom formatter on packetRollNotes', () => {
+    const fifth = monzoPitch({ '2': -1, '3': 1 });
+    const pkt = dataBlock([
+      {
+        id: 'n1',
+        value: {
+          onset: musicalPosition(0),
+          interOnset: musicalDuration(1),
+          duration: musicalDuration(1),
+          pitches: [fifth],
+          velocity: 0.9,
+        },
+        label: 'n1',
+        provenance: [],
+      },
+    ]);
+    const rolled = packetRollNotes(pkt, (p) => formatTuningPitchLabel(p));
+    expect(rolled[0].pitch).toEqual(fifth);
+    expect(rolled[0].label).toBe('3/2');
+  });
+
+  it('preserves off-row cents Pitch when moved horizontally only (deltaRows === 0)', () => {
+    const offRow = centsPitch(114); // C#4 +14c
+    const pkt = dataBlock([
+      {
+        id: 'off',
+        value: {
+          onset: musicalPosition(1),
+          interOnset: musicalDuration(1),
+          duration: musicalDuration(1),
+          pitches: [offRow],
+          velocity: 1,
+        },
+        label: 'off',
+        provenance: [],
+      },
+    ]);
+    const moved = moveNotesOnRows(pkt, ['off'], { start: 2, deltaRows: 0 }, rows);
+    const val = moved.items[0].value as NoteEventValue;
+    expect(rationalToNumber(val.onset.quarterNotes)).toBe(3);
+    expect(val.pitches[0]).toBe(offRow);
+  });
+
+  it('snaps an off-row note onto the target tuning row exact Pitch when moved vertically', () => {
+    const offRow = centsPitch(114); // near 6114 mc; 1/1 is at 6000, 5/4 at 6386.31
+    const pkt = dataBlock([
+      {
+        id: 'off',
+        value: {
+          onset: musicalPosition(0),
+          interOnset: musicalDuration(1),
+          duration: musicalDuration(1),
+          pitches: [offRow],
+          velocity: 1,
+        },
+        label: 'off',
+        provenance: [],
+      },
+    ]);
+    const movedUp = moveNotesOnRows(pkt, ['off'], { start: 0, deltaRows: 1 }, rows);
+    const upVal = movedUp.items[0].value as NoteEventValue;
+    expect(upVal.pitches[0]).toEqual(monzoPitch({ '2': -2, '5': 1 }));
+
+    const edoRows = buildTuningRollRows({
+      source: 'project-edo',
+      folded: false,
+      projectEdo: 19,
+      projectPitchSetPcs: [],
+      labField: null,
+    }).rows!;
+    const copiedUp = copyNotesOnRows(pkt, ['off'], { start: 1, deltaRows: 1 }, edoRows, () => 'cp');
+    expect(copiedUp.copyIds).toEqual(['cp']);
+    const cpVal = copiedUp.packet.items[1].value as NoteEventValue;
+    expect(cpVal.pitches[0].kind).toBe('edo');
+    expect((cpVal.pitches[0] as ReturnType<typeof edoPitch>).edo).toBe(19);
   });
 });

@@ -11,7 +11,7 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 - **Concurrency & workflow:** Path-scoped `git add` and `git commit -- <paths>` only; `UI-RULES.md` + scenario tables before UI/gesture milestones; static HTML mocks before M3/M4/M5 visual slices; single-concern builder runs capped per `shell/CLAUDE.md` Workflow cost rules 7–9.
 - **Confirmed arc decisions (human, 2026-11-27):**
   - M1 zoom drag defaults to Bitwig/Ableton (drag down on ruler = zoom X in, drag right on gutter = zoom Y in), with a per-viewer `invertZoomDrag` preference in `noteEditorPreferences.ts`.
-  - M3 School A Field/Subset source lives in `noteEditorPreferences.ts` (`12-EDO` | `Project EDO & Pitch Set` | `Lab Active Field` read-only from `hrifa.harmonic-field-lab.tabs.v1` | `Desk Pitch Set block`) + Full Field / Folded toggle; log reading `hrifa.harmonic-field-lab.tabs.v1` read-only in `DECISIONS.md` as a deliberate exception to `shell/ARCHITECTURE.md`'s cross-page storage rule.
+  - M3 School A Field/Subset source lives in `noteEditorPreferences.ts` (`12-EDO` | `Project EDO & Pitch Set` | `Lab Active Field` read-only from `hrifa.harmonic-field-lab.tabs.v1` | `Desk Pitch Set block`) + Full Field / Folded toggle; log reading `hrifa.harmonic-field-lab.tabs.v1` read-only in `DECISIONS.md` as a deliberate exception to `shell/ARCHITECTURE.md`'s cross-page storage rule. Pre-build checkpoint refinements: (a) empty subset / missing or empty Lab or Desk source falls back cleanly (to Full Field or 12-EDO) with a quiet status note rather than 0 rows; (b) vertical drag off-row snaps to target row's exact `monzo`/`edo` while horizontal drag leaves off-row `Pitch` untouched; (c) octave-shifted JI labels default to `ratio (+/- octave)` with a per-viewer `unfoldedRatioLabels` toggle for unfolded fractions.
   - M4 Rhythm Roll uses Rhythm / Voice Rows mode on existing `Notes` blocks (no new packet schema; `DataItem.provenance` tracks generator/interference origin) inside `NotesEditor`, smart-defaulting to `Rhythm` vs `Pitch` with a `Pitch | Rhythm` toggle.
   - M5 Radial Ratio Menu uses unfolded pitch-space (`mulNotes` up/down, hub clock dot mod 1200c), stacks at clicked note's onset (`W-22`), and triggers via `R+pointerdown` + `Ratio` tool (`8`).
 
@@ -31,17 +31,7 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 - C0 context scan: done, commit `0ff41a6`.
 - M1 PianoRoll DAW / Blender fluidity (`W-90`, no `Space+drag`, Bitwig ruler/gutter zoom + `invertZoomDrag`, `pitchZoomRange` `12..96` in `NotesEditor`, live `Shift` snap bypass): done, commits `273d3da` / `86c9617`, human approved 2026-11-27.
 - M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, commit `b4341d2`.
-
-### M3: School A — Tuning-aware Field / Subset roll (`NotesEditor`)
-- *Pre-build checkpoint:* Scenario table + static HTML mock (`arcs/workbench/MOCK.tuning-roll.html`).
-- **M3a — Pure row builders & exact-`Pitch` row edits** (`tuningRows.ts`, `notesEdits.ts` helpers):
-  - Build `RollRows` from Project EDO/PitchSet, read-only Lab Field (`hrifa.harmonic-field-lab.tabs.v1`), or Desk `Pitch set` block; Full Field (Subset highlighted) vs Folded to Subset; exact `Pitch` labels (`3/2`, `5/4`, `step 7`) and row-step pitch edits preserving `monzo`/`edo`/`cents`.
-- **M3b — `NotesEditor` thin slice** (`NotesEditor.tsx`, `noteEditorPreferences.ts`, CSS):
-  - Per-viewer tuning source selector + Full/Folded toggle (`W-10`), custom prime/simplicity key-strip markers (theme roles + shapes/labels), row-snapped entry/drag emitting exact `Pitch`.
-- Acceptance:
-  - [ ] `check:workbench` passes; scenario tests verify exact `Pitch` preservation and key-strip rendering.
-  - [ ] `DECISIONS.md` rows recorded (School A prefs + read-only `tabs.v1` exception).
-- Human checkpoint after: yes
+- M3 School A tuning-aware Field/Subset roll (`W-92`, `tuningRows.ts`, `moveNotesOnRows`/`copyNotesOnRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, read-only `tabs.v1`, empty-subset fallback, `ratio (+/- octave)` + `unfoldedRatioLabels`): done.
 
 ### M4: Bitwig-style Rhythm Roll
 - *Pre-build checkpoint:* Scenario table + static HTML mock (`arcs/workbench/MOCK.rhythm-roll.html`).

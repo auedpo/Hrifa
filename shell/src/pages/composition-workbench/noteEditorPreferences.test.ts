@@ -21,6 +21,10 @@ describe('note editor preferences', () => {
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
       invertZoomDrag: false,
+      tuningRowSource: '12-edo',
+      tuningFolded: false,
+      tuningDeskBlockId: null,
+      unfoldedRatioLabels: false,
     });
   });
 
@@ -34,6 +38,10 @@ describe('note editor preferences', () => {
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
       invertZoomDrag: false,
+      tuningRowSource: '12-edo',
+      tuningFolded: false,
+      tuningDeskBlockId: null,
+      unfoldedRatioLabels: false,
     });
     expect(NOTE_EDITOR_PREFERENCES_KEY.startsWith('hrifa.composition-workbench.')).toBe(false);
     localStorage.setItem(
@@ -48,6 +56,10 @@ describe('note editor preferences', () => {
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
       invertZoomDrag: false,
+      tuningRowSource: '12-edo',
+      tuningFolded: false,
+      tuningDeskBlockId: null,
+      unfoldedRatioLabels: false,
     });
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, '{nope');
     expect(readNoteEditorPreferences()).toEqual({
@@ -58,6 +70,40 @@ describe('note editor preferences', () => {
       laneHeight: null,
       actionSections: ['time', 'pitch', 'values', 'clipboard'],
       invertZoomDrag: false,
+      tuningRowSource: '12-edo',
+      tuningFolded: false,
+      tuningDeskBlockId: null,
+      unfoldedRatioLabels: false,
+    });
+  });
+
+  it('remembers tuningRowSource, tuningFolded, tuningDeskBlockId, and unfoldedRatioLabels with damaged fallbacks', () => {
+    writeNoteEditorPreferences({
+      tuningRowSource: 'lab-field',
+      tuningFolded: true,
+      tuningDeskBlockId: 'block-ps-1',
+      unfoldedRatioLabels: true,
+    });
+    expect(readNoteEditorPreferences()).toMatchObject({
+      tuningRowSource: 'lab-field',
+      tuningFolded: true,
+      tuningDeskBlockId: 'block-ps-1',
+      unfoldedRatioLabels: true,
+    });
+    localStorage.setItem(
+      NOTE_EDITOR_PREFERENCES_KEY,
+      JSON.stringify({
+        tuningRowSource: 'unknown-source',
+        tuningFolded: 'yes',
+        tuningDeskBlockId: '',
+        unfoldedRatioLabels: 1,
+      })
+    );
+    expect(readNoteEditorPreferences()).toMatchObject({
+      tuningRowSource: '12-edo',
+      tuningFolded: false,
+      tuningDeskBlockId: null,
+      unfoldedRatioLabels: false,
     });
   });
 

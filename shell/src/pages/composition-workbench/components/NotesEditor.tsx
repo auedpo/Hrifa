@@ -52,6 +52,7 @@ import {
   useOptionalDataBlockEditorSession,
 } from '../DataBlockEditorSessionProvider';
 import { runOperator } from '../dataBlockOperatorRunner';
+import { PITCH_SET_TYPE_ID } from '../dataBlocks/types/pitchSet';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 import { inInputScope, isTyping } from '../inputScope';
@@ -72,12 +73,14 @@ import {
   addNote,
   addNotes,
   changeVelocity,
+  copyNotesOnRows,
   notesExtent,
   notesRollDuration,
   deleteNotes,
   isNoteItem,
   mapMergedIds,
   moveNotes,
+  moveNotesOnRows,
   copyNotes,
   type NewNoteInput,
   newNoteItemId,
@@ -111,6 +114,13 @@ import { selectionKeyOf, type RotationSessionCore } from '../rotationSession';
 import { pitchLabel } from '../routeTreatments';
 import { scaleDegreeColor } from '../scaleDegreeColor';
 import { parseMeter } from '../transport';
+import {
+  LAB_TABS_STORAGE_KEY,
+  buildTuningRollRows,
+  formatTuningPitchLabel,
+  readLabActiveField,
+  type LabActiveFieldSnapshot,
+} from '../tuningRows';
 import classes from './NotesEditor.module.css';
 
 /** The editor id the Notes data-block type names (dataBlockTypes.ts). */
@@ -360,7 +370,7 @@ export function noteAtCell(
 }
 
 function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
-  const { commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
+  const { dataBlocks, commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
   const { settings } = useCompositionSettings();
   const { packet } = dataBlock.payload;
   // Transient view state: tool, selection (events and the time they occupy), zoom and scroll live in
@@ -579,12 +589,68 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
 
   // Optionally coloured by scale degree (a setting); otherwise the roll's single note color.
   const { colorByScaleDegree, edo } = settings;
+  const [labField, setLabField] = useState<LabActiveFieldSnapshot | null>(() =>
+    readLabActiveField()
+  );
+  useEffect(() => {
+    setLabField(readLabActiveField());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === LAB_TABS_STORAGE_KEY) {
+        setLabField(readLabActiveField());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [preferences.tuningRowSource]);
+  const pitchSetBlocks = useMemo(
+    () => dataBlocks.filter((block) => block.typeId === PITCH_SET_TYPE_ID),
+    [dataBlocks]
+  );
+  const selectedDeskPitchSet = useMemo(
+    () =>
+      pitchSetBlocks.find((block) => block.id === preferences.tuningDeskBlockId) ??
+      pitchSetBlocks[0] ??
+      null,
+    [pitchSetBlocks, preferences.tuningDeskBlockId]
+  );
+  const tuning = useMemo(
+    () =>
+      buildTuningRollRows({
+        source: preferences.tuningRowSource,
+        folded: preferences.tuningFolded,
+        unfoldedRatioLabels: preferences.unfoldedRatioLabels,
+        projectEdo: edo,
+        projectPitchSetPcs: settings.pitchSet.pcs,
+        labField,
+        deskPitchSetBlock: selectedDeskPitchSet
+          ? {
+              id: selectedDeskPitchSet.id,
+              name: selectedDeskPitchSet.name,
+              packet: selectedDeskPitchSet.payload.packet,
+            }
+          : null,
+      }),
+    [
+      preferences.tuningRowSource,
+      preferences.tuningFolded,
+      preferences.unfoldedRatioLabels,
+      edo,
+      settings.pitchSet.pcs,
+      labField,
+      selectedDeskPitchSet,
+    ]
+  );
+  const tuningRows = tuning.rows;
   const notes = useMemo(() => {
-    const plain = packetRollNotes(packet);
+    const labelFormatter = tuningRows
+      ? (pitch: Parameters<typeof formatTuningPitchLabel>[0]) =>
+          formatTuningPitchLabel(pitch, { unfoldedRatio: preferences.unfoldedRatioLabels })
+      : undefined;
+    const plain = packetRollNotes(packet, labelFormatter);
     return colorByScaleDegree
       ? plain.map((note) => ({ ...note, color: scaleDegreeColor(note.pitchMidicents, edo) }))
       : plain;
-  }, [packet, colorByScaleDegree, edo]);
+  }, [packet, colorByScaleDegree, edo, tuningRows, preferences.unfoldedRatioLabels]);
   // Previews (entry, paint, ghosts) wear the color of the pitch under the pointer, same function.
   const pitchColor = useCallback(
     (pitchMidicents: number) =>
@@ -802,11 +868,23 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   }
 
   /** Ctrl/Cmd-drag of notes: copies land at the destination, the originals stay, the copies are selected. */
-  function copySelection(ids: string[], delta: { start: number; pitchMidicents: number }) {
+  function copySelection(
+    ids: string[],
+    delta: { start: number; pitchMidicents: number; deltaRows?: number }
+  ) {
     let copyIds: string[] = [];
     commit(
       (base) => {
-        const result = copyNotes(base, ids, delta, () => newNoteItemId(dataBlock.id));
+        const result =
+          tuningRows && delta.deltaRows !== undefined
+            ? copyNotesOnRows(
+                base,
+                ids,
+                { start: delta.start, deltaRows: delta.deltaRows },
+                tuningRows,
+                () => newNoteItemId(dataBlock.id)
+              )
+            : copyNotes(base, ids, delta, () => newNoteItemId(dataBlock.id));
         copyIds = result.copyIds;
         return result.packet;
       },
@@ -915,7 +993,12 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     if (edit.kind === 'move') {
       commit((current) => moveNotesInTime(current, ids, edit.quarters));
     } else if (edit.kind === 'pitch') {
-      commit((current) => moveNotesInPitch(current, ids, edit.midicents));
+      if (tuningRows) {
+        const deltaRows = Math.round(edit.midicents / 100) || Math.sign(edit.midicents);
+        commit((current) => moveNotesOnRows(current, ids, { start: 0, deltaRows }, tuningRows));
+      } else {
+        commit((current) => moveNotesInPitch(current, ids, edit.midicents));
+      }
     } else {
       commit((current) => resizeNotesByGrid(current, ids, edit.quarters, snapUnit));
     }
@@ -1176,6 +1259,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         fluidNavigation={{ invertZoomDrag: preferences.invertZoomDrag }}
         timeZoomRange={NOTE_EDITOR_TIME_ZOOM}
         pitchZoomRange={{ min: 12, max: 96 }}
+        rows={tuningRows}
         gridUnit={gridUnit}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill
@@ -1205,6 +1289,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
               height={preferences.laneHeight ?? undefined}
               onHeightChange={(laneHeight) => updatePreferences({ laneHeight })}
               availableHeight={metrics.panelHeight}
+              gutterWidth={metrics.gutterWidth}
               gridLines={gridLines}
               gridUnit={gridUnit}
               viewWidth={metrics.viewWidth}
@@ -1274,7 +1359,16 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         onMoveNotes={(ids, delta, options) =>
           options?.copy
             ? copySelection(ids, delta)
-            : commit((current) => moveNotes(current, ids, delta))
+            : commit((current) =>
+                tuningRows && delta.deltaRows !== undefined
+                  ? moveNotesOnRows(
+                      current,
+                      ids,
+                      { start: delta.start, deltaRows: delta.deltaRows },
+                      tuningRows
+                    )
+                  : moveNotes(current, ids, delta)
+              )
         }
         onResizeNotes={(ids, delta) => commit((current) => resizeNotes(current, ids, delta))}
         onResizeNotesStart={(ids, delta) =>
@@ -1299,11 +1393,86 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         </VisuallyHidden>
         <Text c="dimmed" aria-live="polite">
           {notice ??
+            tuning.notice ??
             (packet.items.length === 0
               ? 'Empty data-block. Enter notes on the grid with the Pencil tool.'
               : '')}
         </Text>
         <div className={classes.controls}>
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <Button variant="default">Rows: {tuning.summary}</Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                leftSection={preferences.tuningRowSource === '12-edo' ? '✓' : undefined}
+                onClick={() => updatePreferences({ tuningRowSource: '12-edo' })}
+              >
+                12-EDO (default)
+              </Menu.Item>
+              <Menu.Item
+                leftSection={preferences.tuningRowSource === 'project-edo' ? '✓' : undefined}
+                onClick={() => updatePreferences({ tuningRowSource: 'project-edo' })}
+              >
+                Project EDO ({edo}-EDO)
+              </Menu.Item>
+              <Menu.Item
+                leftSection={preferences.tuningRowSource === 'lab-field' ? '✓' : undefined}
+                rightSection={labField ? labField.tabName : undefined}
+                onClick={() => {
+                  setLabField(readLabActiveField());
+                  updatePreferences({ tuningRowSource: 'lab-field' });
+                }}
+              >
+                Lab Active Field
+              </Menu.Item>
+              <Menu.Divider />
+              <Menu.Label>Desk Pitch sets</Menu.Label>
+              {pitchSetBlocks.length === 0 ? (
+                <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>
+              ) : (
+                pitchSetBlocks.map((block) => (
+                  <Menu.Item
+                    key={block.id}
+                    leftSection={
+                      preferences.tuningRowSource === 'desk-pitch-set' &&
+                      selectedDeskPitchSet?.id === block.id
+                        ? '✓'
+                        : undefined
+                    }
+                    onClick={() =>
+                      updatePreferences({
+                        tuningRowSource: 'desk-pitch-set',
+                        tuningDeskBlockId: block.id,
+                      })
+                    }
+                  >
+                    {block.name}
+                  </Menu.Item>
+                ))
+              )}
+            </Menu.Dropdown>
+          </Menu>
+          {tuningRows !== undefined && (
+            <div className={classes.segmented} role="group" aria-label="Tuning row scope">
+              <button
+                type="button"
+                className={classes.segmentedButton}
+                aria-pressed={!tuning.effectiveFolded}
+                onClick={() => updatePreferences({ tuningFolded: false })}
+              >
+                Full
+              </button>
+              <button
+                type="button"
+                className={classes.segmentedButton}
+                aria-pressed={tuning.effectiveFolded}
+                onClick={() => updatePreferences({ tuningFolded: true })}
+              >
+                Folded
+              </button>
+            </div>
+          )}
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
               <Button variant="default">
@@ -1351,6 +1520,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
                 onClick={() => updatePreferences({ invertZoomDrag: !preferences.invertZoomDrag })}
               >
                 Invert zoom drag
+              </Menu.Item>
+              <Menu.Item
+                leftSection={preferences.unfoldedRatioLabels ? '✓' : undefined}
+                onClick={() =>
+                  updatePreferences({ unfoldedRatioLabels: !preferences.unfoldedRatioLabels })
+                }
+              >
+                Unfolded ratio labels
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>

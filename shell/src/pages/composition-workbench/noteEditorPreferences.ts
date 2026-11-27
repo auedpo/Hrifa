@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { MAX_VELOCITY_LANE_HEIGHT, MIN_VELOCITY_LANE_HEIGHT } from '../../components/PianoRoll';
+import { TUNING_ROW_SOURCES, type TuningRowSource } from './tuningRows';
 
 /**
  * Per-viewer settings of the Notes editor: the length and velocity a newly entered note gets
@@ -55,6 +56,14 @@ export interface NoteEditorPreferences {
   actionSections: ActionSectionId[];
   /** Flip the ruler X-zoom and key-gutter Y-zoom drag directions. */
   invertZoomDrag: boolean;
+  /** School A tuning-aware row source for the roll (`12-edo` keeps default 128-row layout). */
+  tuningRowSource: TuningRowSource;
+  /** Show only Subset rows instead of Full Field with Subset highlighted. */
+  tuningFolded: boolean;
+  /** Selected Desk `pitch-set` block id when `tuningRowSource === 'desk-pitch-set'`. */
+  tuningDeskBlockId: string | null;
+  /** Render octave-shifted JI ratios as unfolded fractions (`3/1`) instead of `ratio (+/- octave)`. */
+  unfoldedRatioLabels: boolean;
 }
 
 const defaults: NoteEditorPreferences = {
@@ -65,6 +74,10 @@ const defaults: NoteEditorPreferences = {
   laneHeight: null,
   actionSections: [...ACTION_SECTION_IDS],
   invertZoomDrag: false,
+  tuningRowSource: '12-edo',
+  tuningFolded: false,
+  tuningDeskBlockId: null,
+  unfoldedRatioLabels: false,
 };
 
 const listeners = new Set<() => void>();
@@ -124,6 +137,17 @@ export function readNoteEditorPreferences(): NoteEditorPreferences {
           : null,
       actionSections: knownSections(parsed.actionSections),
       invertZoomDrag: parsed.invertZoomDrag === true,
+      tuningRowSource:
+        typeof parsed.tuningRowSource === 'string' &&
+        (TUNING_ROW_SOURCES as readonly string[]).includes(parsed.tuningRowSource)
+          ? (parsed.tuningRowSource as TuningRowSource)
+          : defaults.tuningRowSource,
+      tuningFolded: parsed.tuningFolded === true,
+      tuningDeskBlockId:
+        typeof parsed.tuningDeskBlockId === 'string' && parsed.tuningDeskBlockId.trim()
+          ? parsed.tuningDeskBlockId
+          : null,
+      unfoldedRatioLabels: parsed.unfoldedRatioLabels === true,
     };
   } catch {
     // A damaged value reads as the defaults.

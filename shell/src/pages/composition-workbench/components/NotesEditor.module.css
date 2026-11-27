@@ -43,5 +43,38 @@
 .controls {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.segmented {
+  background: var(--panel-slot);
+  border: var(--radius-hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+}
+
+.segmentedButton {
+  background: transparent;
+  border: var(--radius-hairline) solid transparent;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.25;
+  padding: 0.15rem 0.45rem;
+}
+
+.segmentedButton[aria-pressed="true"] {
+  background: var(--chrome);
+  border-color: var(--control-border);
+  color: var(--text);
+}
+
+.segmentedButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }

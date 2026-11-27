@@ -3,6 +3,7 @@ import {
   MIN_NOTE_QUARTERS,
   type PianoRollNewNote,
   type PianoRollNote,
+  type RollRows,
 } from '../../components/PianoRoll';
 import {
   isPitch,
@@ -96,7 +97,10 @@ export function notesRollDuration(packet: DataPacket): number {
 }
 
 /** Roll rectangles for a packet: one per pitch, so a chord is several rectangles of one event. */
-export function packetRollNotes(packet: DataPacket): PianoRollNote[] {
+export function packetRollNotes(
+  packet: DataPacket,
+  formatLabel?: (pitch: Pitch) => string
+): PianoRollNote[] {
   return packet.items.filter(isNoteItem).flatMap((item) =>
     item.value.pitches.map((pitch, pitchIndex) => {
       const midicents = pitchToMidicents(pitch);
@@ -106,7 +110,8 @@ export function packetRollNotes(packet: DataPacket): PianoRollNote[] {
         start: quarters(item.value.onset),
         duration: quarters(item.value.duration),
         pitchMidicents: midicents,
-        label: pitchLabel(midicents),
+        pitch,
+        label: formatLabel ? formatLabel(pitch) : pitchLabel(midicents),
         velocity: item.value.velocity,
       };
     })
@@ -1134,6 +1139,119 @@ export function copyNotes(
       dPitch === 0
         ? [...item.value.pitches]
         : item.value.pitches.map((pitch) => pitchAddCents(pitch, dPitch));
+    return {
+      ...item,
+      id,
+      value: { ...item.value, onset, pitches },
+      label: noteLabel(pitches, onset),
+      provenance: [...item.provenance],
+    };
+  });
+  return { packet: withItems(packet, [...packet.items, ...copies]), copyIds };
+}
+
+function resolveMovedRowPitch(pitch: Pitch, deltaRows: number, rows: RollRows): Pitch {
+  if (!rows.moveNote) {
+    return pitch;
+  }
+  const moved = rows.moveNote(
+    { pitchMidicents: pitchToMidicents(pitch), pitch, label: '' },
+    deltaRows
+  );
+  return moved.pitch ?? pitchFromMidicents(moved.pitchMidicents);
+}
+
+/**
+ * Row-aware move for custom `RollRows` (School A tuning rows / rhythm rows).
+ * When `deltaRows === 0` (horizontal time drag only), `item.value.pitches` stays untouched by
+ * reference so off-row pitches remain exact; when `deltaRows !== 0`, each pitch moves along
+ * `rows.moveNote` and snaps onto the target row's exact `monzo`/`edo`.
+ */
+export function moveNotesOnRows(
+  packet: DataPacket,
+  ids: readonly string[],
+  delta: { start: number; deltaRows: number },
+  rows: RollRows
+): DataPacket {
+  const chosen = new Set(ids);
+  const moving = packet.items.filter(
+    (item): item is NoteItem => isNoteItem(item) && chosen.has(item.id)
+  );
+  if (!moving.length) {
+    return packet;
+  }
+  let lowest = Number.NEGATIVE_INFINITY;
+  const targets: { pitchMidicents: number; pitch: Pitch }[] = [];
+  moving.forEach((item) => {
+    lowest = Math.max(lowest, -quarters(item.value.onset));
+    item.value.pitches.forEach((pitch) =>
+      targets.push({ pitchMidicents: pitchToMidicents(pitch), pitch })
+    );
+  });
+  const dStart = Math.max(delta.start, lowest);
+  const dRows = rows.clampRowDelta ? rows.clampRowDelta(targets, delta.deltaRows) : delta.deltaRows;
+  if (dStart === 0 && dRows === 0) {
+    return packet;
+  }
+  const shift = dStart === 0 ? null : rationalFromNumber(dStart);
+  return replaceItems(packet, (item) => {
+    if (!chosen.has(item.id)) {
+      return item;
+    }
+    const onset = shift
+      ? { quarterNotes: addRational(item.value.onset.quarterNotes, shift) }
+      : item.value.onset;
+    const pitches =
+      dRows === 0
+        ? item.value.pitches
+        : item.value.pitches.map((pitch) => resolveMovedRowPitch(pitch, dRows, rows));
+    return {
+      ...item,
+      value: { ...item.value, onset, pitches },
+      label: noteLabel(pitches, onset),
+    };
+  });
+}
+
+/** Row-aware Ctrl/Cmd copy for custom `RollRows`: mirrors `moveNotesOnRows` semantics on fresh items. */
+export function copyNotesOnRows(
+  packet: DataPacket,
+  ids: readonly string[],
+  delta: { start: number; deltaRows: number },
+  rows: RollRows,
+  makeIds: () => string
+): { packet: DataPacket; copyIds: string[] } {
+  const newIds = collisionSafe(packet, makeIds);
+  const chosen = new Set(ids);
+  const copying = packet.items.filter(
+    (item): item is NoteItem => isNoteItem(item) && chosen.has(item.id)
+  );
+  if (!copying.length) {
+    return { packet, copyIds: [] };
+  }
+  let lowest = Number.NEGATIVE_INFINITY;
+  const targets: { pitchMidicents: number; pitch: Pitch }[] = [];
+  copying.forEach((item) => {
+    lowest = Math.max(lowest, -quarters(item.value.onset));
+    item.value.pitches.forEach((pitch) =>
+      targets.push({ pitchMidicents: pitchToMidicents(pitch), pitch })
+    );
+  });
+  const dStart = Math.max(delta.start, lowest);
+  const dRows = rows.clampRowDelta ? rows.clampRowDelta(targets, delta.deltaRows) : delta.deltaRows;
+  if (dStart === 0 && dRows === 0) {
+    return { packet, copyIds: [] };
+  }
+  const shift = rationalFromNumber(dStart);
+  const copyIds: string[] = [];
+  const copies = copying.map((item): NoteItem => {
+    const id = newIds();
+    copyIds.push(id);
+    const onset = { quarterNotes: addRational(item.value.onset.quarterNotes, shift) };
+    const pitches =
+      dRows === 0
+        ? [...item.value.pitches]
+        : item.value.pitches.map((pitch) => resolveMovedRowPitch(pitch, dRows, rows));
     return {
       ...item,
       id,
