@@ -1,0 +1,30 @@
+# PROGRESS
+
+## Status
+- Arc: pitch-output (`arcs/pitch-output`). ARC.md approved by the human 2026-11-26 (setup commit `cc9a5f2`, `check:pitch-output` green, no files yet).
+- Current milestone: M1 done, M2 next.
+- State: awaiting M2 scenario table.
+
+## C0 scan result (2026-11-26, read-only)
+- **Other arcs:** `workbench` ARC.md is a DRAFT awaiting the human, C0 not started, no `runtime/` or `audio/` change planned in it (its C0 only notes Scale Explorer imports `composition-workbench/audio/*`). `stage`, `affine-focus`, `interval-placement`, `ratio-rhythm`, `structure`, `harmonic-field-lab`: none mention `audio/` or `PerformanceEvent`. No arc is editing `src/pages/composition-workbench/audio/` today.
+- **Locks:** `arcs/LOCKS.md` empty (our `package.json` row released after `cc9a5f2`; the row removal itself is still uncommitted).
+- **Decisions:** `W-44` (decided, not built): optional `exact: { m: monzo, c }` or `{ edo, step }` on note items, `PlacedNote`, `ChordInsertRequest`, packet encodings; midicents stay the playback value; time-only edits keep `exact`, pitch edits drop it; fractional midicents allowed (revises W-1). It lands with the integration plan's "X2 pitch seam" and affects lab Emit. BACKLOG (workbench, "Items carry their ratio or monzo", H-1) and the integration-plan item (`[shared]`, 2026-11-18) say the same. So the monzo field on `PerformanceEvent` is the playback end of W-44; the note and packet end is not built.
+- **`PerformanceEvent` builders** (all set `pitchMidicents`): `audio/performancePlans.ts` (:71, :109, :163, :225), `mixer.ts` (:65, :350), `rhythmRealization.ts:217`, `transport.ts` (:193, :239), `scene/evaluateScene.ts:179` (octave shift rebuilds the event: a monzo would need the octave added to it, or dropped), `dataBlocks/auditionPlans.ts`, `dataBlocks/types/rhythm.ts`. Cross-arc consumer: `scale-explorer/playback.ts` (:131, :235) builds events too.
+- **Importers of `audio/*`:** Mixer, Interference and Rhythm nodes, `DeskView`, `useScenePlayback`, `arrangerPreview`, `useNodePreview`, `sounds.ts`, `AudioEngineProvider`, `scale-explorer` (`PlaybackPanel`, `playback`, `usePlayback`, settings), plus `raga-explorer`, `affine-focus` and `segment-tangent-construction` hits that are their own audio files (not the workbench types; to confirm in M3a's table).
+- **Other Tone users already in Hz:** lab `audio/engine.ts` (`hzOf(baseHz, cents)`), `interval-placement/sonify.ts` (`note.frequency` in Hz). Out of scope, unchanged.
+- **Wrinkle for M3a:** `evaluateScene.ts:179` shifts pitch by octaves on a copied event. With a monzo it must add the shift to the exponent of 2 (or drop the monzo), a case the consumer-check table has to decide.
+
+## Log
+| Milestone | Result | Test status | Notes / decisions made |
+| --------- | ------ | ----------- | ---------------------- |
+| C0 | done | n/a (read-only) | see scan above |
+| M1 | done | `check:pitch-output` green: 1 file, 5 tests | `monzo.ts` (`REF_HZ_C4`, `monzoToOctaves`, `monzoToHz`, `monzoToCents`), test, README; builder 67k tokens, 4 calls (fresh) |
+
+## Shared touches (locks taken)
+- `package.json`: taken 2026-11-26, released 2026-11-26 after `cc9a5f2`; no DECISIONS id.
+
+## Open questions for human
+- M4 / W-44: first real monzo source (build W-44 or a test-only path); can wait until after M3b.
+
+## Next action
+M2: write the scenario table for the voice-slot allocator (steal oldest vs refuse at 15 busy channels, shown with an example where they differ) and get the human's confirmation before any builder runs.
