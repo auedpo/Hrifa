@@ -31,14 +31,8 @@ Replace `NoteEventValue.pitches: number[]` and the temporary two-field `pitchMid
 - C0 context scan: done, commit `9e77b9a`.
 - M1a canonical `Pitch` union & pure helpers (`src/lib/pitch-output/pitch.ts`, `W-87`): done, commit `712c382` (`check:pitch-output` 3 files, 29 tests).
 - M1b `PerformanceEventBase.pitch` & `ChannelEvent.pitch` across audio, mixer, scene, and `scale-explorer/playback.ts` (`W-88`): done, commit `f326d5d` (`check:workbench` 142 files / 2,155 tests; `check:pitch-output` 3 files / 29 tests; `scale-explorer/playback.test.ts` 1 file / 3 tests).
-- M2a + M2b `NoteEventValue.pitches: Pitch[]`, edge-only midicents across note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, and end-to-end scenario tests (`W-89`): done (`check:workbench` 143 files, 2,161 tests).
-
-### M3a: Harmonic Field Lab -> Workbench handoff (pure core)
-- Scope: add read-only `hrifa.harmonic-field-lab.chordshelf.v1` reader and converter (`labHandoff.ts`): map lab `{ m, c }` to `Pitch` (`{ kind: 'monzo', monzo: m }` when `m !== null`, else `{ kind: 'cents', cents: c }`), support `parallel` vs `relative` chord frame, and build a `Notes` data-block (`events | note`). Unit tests for `10001/10000`, mixed monzo/cents chords, and damaged/empty shelf entries.
-- Acceptance:
-  - [ ] `labHandoff.test.ts` passes (`10001/10000` and `81/80` round-trip to `Notes` with exact `monzo` intact)
-  - [ ] `corepack yarn check:workbench` passes
-- Human checkpoint after: no
+- M2a + M2b `NoteEventValue.pitches: Pitch[]`, edge-only midicents across note edits/transforms/keyboard/modifiers/chordInput/performancePlans/mixer, and end-to-end scenario tests (`W-89`): done, commit `c970be8` (`check:workbench` 143 files, 2,161 tests).
+- M3a Harmonic Field Lab -> Workbench `Notes` handoff pure core (`labHandoff.ts`, `labHandoff.test.ts`): done (`check:workbench` 144 files, 2,166 tests).
 
 ### M3b: Handoff UI (thin slice) & end-to-end listening check
 - Scope: add a minimal Desk "Import from Lab" action/popover (reads `shell/UI-RULES.md` first) to import a stashed `chordshelf.v1` chord as a `Notes` data-block; update `shell/ARCHITECTURE.md` ("Pitch is midicents" addendum); remove temporary `audio/exactPitchTest.ts` and its DeveloperMenu section once real ratio playback is verified by ear.
