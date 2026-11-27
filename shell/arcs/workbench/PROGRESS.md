@@ -1,28 +1,28 @@
 # PROGRESS
 
-Orchestrator updates after every milestone step. After a compaction, resume from here. Size rule (`shell/CLAUDE.md` rule 4): about 60 lines, ONE Next action, one Log line per milestone; everything older is in `old/PROGRESS.objects.md` and git history.
+Orchestrator updates after every milestone step. After a compaction, resume from here. Size rule (`shell/CLAUDE.md` rule 4): cap ~60 lines, ONE Next action, one Log line per finished milestone.
 
 ## Status
-- Arc: Node trees as data-blocks (`arcs/workbench`), successor of the objects arc (archived: `old/ARC.objects.md`, `old/PROGRESS.objects.md`). **ARC.md is a DRAFT awaiting the human's approval; C0 not started.**
-- Last commit of the previous arc: TK2 `39f3a86` (gate green: 139 files, 2,133 tests, 4 workers). Dev server: http://127.0.0.1:5174.
-- Setup work committed 2026-11-26 after the human's look and one green gate (139 files, 2,134 tests, 4 workers). No locks held.
+- Arc: Canonical Pitch stream (2B) and Lab handoff (`arcs/workbench`)
+- Current milestone: M1a
+- State: building (Setup and C0 done; previous node-trees draft parked at `old/DRAFT.node-trees.md`)
 
-## Where to look
-- `ARC.md` (this arc), `DIGEST.md` (current contracts), `DECISIONS.md` W-66 to W-86, `VOCABULARY.md`, `shell/UI-RULES.md`, `BACKLOG.md` ("Deferred from the objects arc").
+## C0 context scan (2026-11-26)
+- **Other arcs:** `pitch-output` is PAUSED after M4t (`M4` proper waited on W-44, `M5` MPE parked); `affine-focus`, `interval-placement`, `ratio-rhythm` do not touch `composition-workbench` or `src/lib/pitch-output/`; `stage` and `structure` are finished.
+- **Locks (`arcs/LOCKS.md`):** Empty at C0 start.
+- **Cross-page consumers:** `src/pages/scale-explorer/` imports `composition-workbench/audio/*` (`playback.ts`, `instrumentRegistry`, `types`) and `forteCatalog.ts`.
+- **Relevant decisions & backlog:** `W-1`, `W-3`, `W-44`, `W-51`, `W-60`, `H-1`, `H-7`, `PITCHOUTPUT-1`, `PITCHOUTPUT-2`; `BACKLOG.md` ("Items carry their ratio or monzo", "Non-12-EDO and non-EDO pitch").
 
-## Log (one line per finished milestone; the objects arc's log is in `old/PROGRESS.objects.md`)
-| Milestone | Result |
-| --- | --- |
-| Setup 2026-11-26 | Arc archived into `arcs/workbench/old/` (same for the lab's finished arcs, scenarios, designs, mocks; references rewritten); size and `old/` rules in `shell/CLAUDE.md`; U5 dropped; W-86 shared `MuteButton` (M everywhere; modifier "On" switch is now Mute); "Edit data" button in Properties > Data (`OpenDataBlockContext`); two stale page tests fixed (scrub boxes are spinbuttons); stage doc `sub-group` row removed. Gate green. |
+## Log
+| Milestone | Result | Test status | Notes / decisions made |
+| --- | --- | --- | --- |
+| Setup + C0 (2026-11-26) | Parked node-trees draft (`old/DRAFT.node-trees.md`, `old/PROGRESS.node-trees-draft.md`); wrote approved `ARC.md` and C0 scan. | none | User approved `arcs/workbench/` + `W-` prefix, `0 = C4 (1/1)` origin (`REF_HZ_C4` audio-boundary-only), baseline reset, and `check:workbench`. |
+
+## Shared touches (locks taken)
+- None yet.
 
 ## Open questions for human
-- Approve `ARC.md` (milestones X1, C0, O4a to O4c, end review), then C0 starts.
+- None.
 
 ## Next action
-1. The human approves `ARC.md` (X1, C0, O4a to O4c, end review), or changes it.
-2. Then C0 (context scan, record here), then O4a (fresh builder, 100k token cap, named files: `runtime/NodeEvaluationRunner.tsx`, `runtime/useNodeEvaluation.ts`).
-
-## Standing procedure
-- Gate: `corepack yarn check:workbench` in PowerShell, Node 24 on PATH, `VITEST_MAX_WORKERS=4`, output to a file, read the real exit code. Run `tsc` and `corepack yarn oxlint src/pages/composition-workbench` BEFORE the gate (builders leave dead code).
-- Format: `oxfmt -c oxfmt.config.mjs` with literal file names, check mode only; to see what it wants, format a copy in the job tmp folder and diff. Scripts are written with the Write tool; no inline Python or backslashes.
-- Flaky tests are defects. Small look tweaks are done by the orchestrator; builders only for real milestones. Stale Vite cache can serve an empty module: touch the file.
+Take lock on `src/lib/pitch-output/` in `arcs/LOCKS.md`, implement M1a (`src/lib/pitch-output/pitch.ts`, `pitch.test.ts`, `README.md`, `DECISIONS.md` `W-87`), verify with `corepack yarn check:pitch-output`, commit, and release the lock.
