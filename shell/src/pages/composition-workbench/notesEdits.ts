@@ -14,7 +14,7 @@ import {
   type Pitch,
 } from '../../lib/pitch-output/pitch';
 import type { NoteEventValue } from './melodicization';
-import type { DataItem, DataPacket } from './model';
+import type { DataItem, DataPacket, Provenance } from './model';
 import {
   addRational,
   compareRational,
@@ -25,6 +25,7 @@ import {
   type Rational,
 } from './musicalTime';
 import { readNotesProperties } from './notesProperties';
+import { withRhythmVoiceProvenance, type RhythmRollModel } from './rhythmRollModel';
 import { pitchLabel } from './routeTreatments';
 
 /**
@@ -41,7 +42,7 @@ export const NOTE_EDIT_OPERATION = 'edit-notes';
 const MAX_MIDICENTS = 12700;
 
 export type NoteItem = DataItem<NoteEventValue>;
-export type NewNoteInput = PianoRollNewNote & { pitch?: Pitch };
+export type NewNoteInput = PianoRollNewNote & { pitch?: Pitch; provenance?: Provenance[] };
 
 export function pitchKey(pitch: Pitch): string {
   switch (pitch.kind) {
@@ -99,10 +100,12 @@ export function notesRollDuration(packet: DataPacket): number {
 /** Roll rectangles for a packet: one per pitch, so a chord is several rectangles of one event. */
 export function packetRollNotes(
   packet: DataPacket,
-  formatLabel?: (pitch: Pitch) => string
+  formatLabel?: (pitch: Pitch) => string,
+  rowIdFor?: (item: NoteItem) => string | undefined
 ): PianoRollNote[] {
-  return packet.items.filter(isNoteItem).flatMap((item) =>
-    item.value.pitches.map((pitch, pitchIndex) => {
+  return packet.items.filter(isNoteItem).flatMap((item) => {
+    const rowId = rowIdFor?.(item);
+    return item.value.pitches.map((pitch, pitchIndex) => {
       const midicents = pitchToMidicents(pitch);
       return {
         id: `${item.id}:pitch:${pitchIndex}`,
@@ -111,11 +114,12 @@ export function packetRollNotes(
         duration: quarters(item.value.duration),
         pitchMidicents: midicents,
         pitch,
+        ...(rowId !== undefined ? { rowId } : {}),
         label: formatLabel ? formatLabel(pitch) : pitchLabel(midicents),
         velocity: item.value.velocity,
       };
-    })
-  );
+    });
+  });
 }
 
 export function noteLabel(pitches: readonly Pitch[], onset: { quarterNotes: Rational }) {
@@ -182,7 +186,7 @@ export function addNote(
       velocity,
     },
     label: noteLabel([pitch], onset),
-    provenance: [],
+    provenance: note.provenance ? [...note.provenance] : [],
   };
   return withItems(packet, [...packet.items, item]);
 }
@@ -1258,6 +1262,147 @@ export function copyNotesOnRows(
       value: { ...item.value, onset, pitches },
       label: noteLabel(pitches, onset),
       provenance: [...item.provenance],
+    };
+  });
+  return { packet: withItems(packet, [...packet.items, ...copies]), copyIds };
+}
+
+function rhythmVoiceTransition(
+  item: NoteItem,
+  deltaRows: number,
+  rhythm: RhythmRollModel
+): { pitches: Pitch[]; provenance: Provenance[] } {
+  const sourceRowId = rhythm.rowIdByItemId.get(item.id);
+  const sourceVoice = sourceRowId ? rhythm.voiceByRowId.get(sourceRowId) : undefined;
+  const primaryMc = item.value.pitches[0] ? pitchToMidicents(item.value.pitches[0]) : 6000;
+  const moved = rhythm.rows.moveNote?.(
+    { pitchMidicents: primaryMc, rowId: sourceRowId, label: '' },
+    deltaRows
+  );
+  const destVoice = moved?.rowId ? rhythm.voiceByRowId.get(moved.rowId) : undefined;
+  if (!destVoice) {
+    return { pitches: item.value.pitches, provenance: item.provenance };
+  }
+  const provenance = withRhythmVoiceProvenance(item.provenance, destVoice);
+  // Preserve explicit melodic pitches when re-voicing; reassign unpitched default rhythm hits to
+  // the destination row's distinct default pitch so Pitch mode keeps lanes separated.
+  const onSourceDefault =
+    item.value.pitches.length === 1 &&
+    sourceVoice !== undefined &&
+    Math.abs(primaryMc - sourceVoice.defaultMidicents) <= 0.5;
+  const pitches = onSourceDefault
+    ? [pitchFromMidicents(destVoice.defaultMidicents)]
+    : item.value.pitches;
+  return { pitches, provenance };
+}
+
+/** Row-aware move in Rhythm Roll mode: shifts onset and reassigns `rhythm-voice` provenance across rows. */
+export function moveNotesOnRhythmRows(
+  packet: DataPacket,
+  ids: readonly string[],
+  delta: { start: number; deltaRows: number },
+  rhythm: RhythmRollModel
+): DataPacket {
+  const chosen = new Set(ids);
+  const moving = packet.items.filter(
+    (item): item is NoteItem => isNoteItem(item) && chosen.has(item.id)
+  );
+  if (!moving.length) {
+    return packet;
+  }
+  let lowest = Number.NEGATIVE_INFINITY;
+  const targets = moving.map((item) => {
+    lowest = Math.max(lowest, -quarters(item.value.onset));
+    return {
+      pitchMidicents: item.value.pitches[0] ? pitchToMidicents(item.value.pitches[0]) : 6000,
+      rowId: rhythm.rowIdByItemId.get(item.id),
+    };
+  });
+  const dStart = Math.max(delta.start, lowest);
+  const dRows = rhythm.rows.clampRowDelta
+    ? rhythm.rows.clampRowDelta(targets, delta.deltaRows)
+    : delta.deltaRows;
+  if (dStart === 0 && dRows === 0) {
+    return packet;
+  }
+  const shift = dStart === 0 ? null : rationalFromNumber(dStart);
+  return replaceItems(packet, (item) => {
+    if (!chosen.has(item.id)) {
+      return item;
+    }
+    const onset = shift
+      ? { quarterNotes: addRational(item.value.onset.quarterNotes, shift) }
+      : item.value.onset;
+    if (dRows === 0) {
+      return {
+        ...item,
+        value: { ...item.value, onset },
+        label: noteLabel(item.value.pitches, onset),
+      };
+    }
+    const { pitches, provenance } = rhythmVoiceTransition(item, dRows, rhythm);
+    return {
+      ...item,
+      value: { ...item.value, onset, pitches },
+      label: noteLabel(pitches, onset),
+      provenance,
+    };
+  });
+}
+
+/** Row-aware Ctrl/Cmd copy in Rhythm Roll mode. */
+export function copyNotesOnRhythmRows(
+  packet: DataPacket,
+  ids: readonly string[],
+  delta: { start: number; deltaRows: number },
+  rhythm: RhythmRollModel,
+  makeIds: () => string
+): { packet: DataPacket; copyIds: string[] } {
+  const newIds = collisionSafe(packet, makeIds);
+  const chosen = new Set(ids);
+  const copying = packet.items.filter(
+    (item): item is NoteItem => isNoteItem(item) && chosen.has(item.id)
+  );
+  if (!copying.length) {
+    return { packet, copyIds: [] };
+  }
+  let lowest = Number.NEGATIVE_INFINITY;
+  const targets = copying.map((item) => {
+    lowest = Math.max(lowest, -quarters(item.value.onset));
+    return {
+      pitchMidicents: item.value.pitches[0] ? pitchToMidicents(item.value.pitches[0]) : 6000,
+      rowId: rhythm.rowIdByItemId.get(item.id),
+    };
+  });
+  const dStart = Math.max(delta.start, lowest);
+  const dRows = rhythm.rows.clampRowDelta
+    ? rhythm.rows.clampRowDelta(targets, delta.deltaRows)
+    : delta.deltaRows;
+  if (dStart === 0 && dRows === 0) {
+    return { packet, copyIds: [] };
+  }
+  const shift = rationalFromNumber(dStart);
+  const copyIds: string[] = [];
+  const copies = copying.map((item): NoteItem => {
+    const id = newIds();
+    copyIds.push(id);
+    const onset = { quarterNotes: addRational(item.value.onset.quarterNotes, shift) };
+    if (dRows === 0) {
+      return {
+        ...item,
+        id,
+        value: { ...item.value, onset, pitches: [...item.value.pitches] },
+        label: noteLabel(item.value.pitches, onset),
+        provenance: [...item.provenance],
+      };
+    }
+    const { pitches, provenance } = rhythmVoiceTransition(item, dRows, rhythm);
+    return {
+      ...item,
+      id,
+      value: { ...item.value, onset, pitches },
+      label: noteLabel(pitches, onset),
+      provenance,
     };
   });
   return { packet: withItems(packet, [...packet.items, ...copies]), copyIds };

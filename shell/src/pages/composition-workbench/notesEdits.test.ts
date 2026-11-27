@@ -16,6 +16,7 @@ import {
   addNotes,
   changeVelocity,
   copyNotesOnRows,
+  copyNotesOnRhythmRows,
   setVelocities,
   notesExtent,
   notesRollDuration,
@@ -23,6 +24,7 @@ import {
   itemsSpan,
   moveNotes,
   moveNotesOnRows,
+  moveNotesOnRhythmRows,
   moveTimeRange,
   timeMoveResult,
   copyNotes,
@@ -32,6 +34,7 @@ import {
   resizeNotes,
   splitNote,
 } from './notesEdits';
+import { buildRhythmRollRows } from './rhythmRollModel';
 import { buildTuningRollRows, formatTuningPitchLabel, parseLabActiveField } from './tuningRows';
 
 function item(
@@ -806,5 +809,50 @@ describe('row-aware packetRollNotes, moveNotesOnRows, and copyNotesOnRows', () =
     const cpVal = copiedUp.packet.items[1].value as NoteEventValue;
     expect(cpVal.pitches[0].kind).toBe('edo');
     expect((cpVal.pitches[0] as ReturnType<typeof edoPitch>).edo).toBe(19);
+  });
+});
+
+describe('rhythm roll packetRollNotes, moveNotesOnRhythmRows, and copyNotesOnRhythmRows', () => {
+  it('attaches rowId via rowIdFor, preserves provenance on addNote, and moves/copies voices across rhythm rows', () => {
+    const startPacket = addNote(
+      dataBlock([]),
+      {
+        start: 0,
+        duration: 0.5,
+        pitchMidicents: 3600,
+        provenance: [
+          {
+            sourceNodeInstance: 'note-editor',
+            sourceItemIds: [],
+            transformation: 'rhythm-voice',
+            parameters: { voiceId: 'voice:1', label: '1', order: 1001 },
+          },
+        ],
+      },
+      'r1'
+    );
+    const rhythm = buildRhythmRollRows(startPacket);
+    expect(
+      packetRollNotes(startPacket, undefined, (entry) => rhythm.rowIdByItemId.get(entry.id))[0]
+        .rowId
+    ).toBe('voice:1');
+
+    const moved = moveNotesOnRhythmRows(startPacket, ['r1'], { start: 1, deltaRows: -1 }, rhythm);
+    const movedItem = moved.items[0];
+    expect((movedItem.value as NoteEventValue).pitches.map(pitchToMidicents)).toEqual([3800]);
+    expect(movedItem.provenance.at(-1)?.parameters?.voiceId).toBe('voice:2');
+
+    const copied = copyNotesOnRhythmRows(
+      startPacket,
+      ['r1'],
+      { start: 2, deltaRows: -2 },
+      rhythm,
+      () => 'r2'
+    );
+    expect(copied.copyIds).toEqual(['r2']);
+    expect((copied.packet.items[1].value as NoteEventValue).pitches.map(pitchToMidicents)).toEqual([
+      4200,
+    ]);
+    expect(copied.packet.items[1].provenance.at(-1)?.parameters?.voiceId).toBe('voice:3');
   });
 });

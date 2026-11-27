@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { MAX_VELOCITY_LANE_HEIGHT, MIN_VELOCITY_LANE_HEIGHT } from '../../components/PianoRoll';
+import { parseRatioGrid, type RhythmGridScope } from './rhythmRollModel';
 import { TUNING_ROW_SOURCES, type TuningRowSource } from './tuningRows';
 
 /**
@@ -64,6 +65,10 @@ export interface NoteEditorPreferences {
   tuningDeskBlockId: string | null;
   /** Render octave-shifted JI ratios as unfolded fractions (`3/1`) instead of `ratio (+/- octave)`. */
   unfoldedRatioLabels: boolean;
+  /** Polyrhythmic ratio grid override (`"3:4"`, `"5:4"`, etc.), or null when using standard `grid`. */
+  ratioGrid: string | null;
+  /** Whether a polyrhythmic ratio grid divides each bar or each beat. */
+  ratioGridScope: RhythmGridScope;
 }
 
 const defaults: NoteEditorPreferences = {
@@ -78,6 +83,8 @@ const defaults: NoteEditorPreferences = {
   tuningFolded: false,
   tuningDeskBlockId: null,
   unfoldedRatioLabels: false,
+  ratioGrid: null,
+  ratioGridScope: 'bar',
 };
 
 const listeners = new Set<() => void>();
@@ -148,6 +155,11 @@ export function readNoteEditorPreferences(): NoteEditorPreferences {
           ? parsed.tuningDeskBlockId
           : null,
       unfoldedRatioLabels: parsed.unfoldedRatioLabels === true,
+      ratioGrid:
+        typeof parsed.ratioGrid === 'string'
+          ? (parseRatioGrid(parsed.ratioGrid)?.label ?? null)
+          : null,
+      ratioGridScope: parsed.ratioGridScope === 'beat' ? 'beat' : 'bar',
     };
   } catch {
     // A damaged value reads as the defaults.
@@ -175,6 +187,9 @@ export function writeNoteEditorPreferences(patch: Partial<NoteEditorPreferences>
       : null;
   }
   next.actionSections = knownSections(next.actionSections);
+  next.ratioGrid =
+    typeof next.ratioGrid === 'string' ? (parseRatioGrid(next.ratioGrid)?.label ?? null) : null;
+  next.ratioGridScope = next.ratioGridScope === 'beat' ? 'beat' : 'bar';
   try {
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, JSON.stringify(next));
   } catch {

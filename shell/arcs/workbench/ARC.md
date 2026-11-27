@@ -12,7 +12,7 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 - **Confirmed arc decisions (human, 2026-11-27):**
   - M1 zoom drag defaults to Bitwig/Ableton (drag down on ruler = zoom X in, drag right on gutter = zoom Y in), with a per-viewer `invertZoomDrag` preference in `noteEditorPreferences.ts`.
   - M3 School A Field/Subset source lives in `noteEditorPreferences.ts` (`12-EDO` | `Project EDO & Pitch Set` | `Lab Active Field` read-only from `hrifa.harmonic-field-lab.tabs.v1` | `Desk Pitch Set block`) + Full Field / Folded toggle; log reading `hrifa.harmonic-field-lab.tabs.v1` read-only in `DECISIONS.md` as a deliberate exception to `shell/ARCHITECTURE.md`'s cross-page storage rule. Pre-build checkpoint refinements: (a) empty subset / missing or empty Lab or Desk source falls back cleanly (to Full Field or 12-EDO) with a quiet status note rather than 0 rows; (b) vertical drag off-row snaps to target row's exact `monzo`/`edo` while horizontal drag leaves off-row `Pitch` untouched; (c) octave-shifted JI labels default to `ratio (+/- octave)` with a per-viewer `unfoldedRatioLabels` toggle for unfolded fractions.
-  - M4 Rhythm Roll uses Rhythm / Voice Rows mode on existing `Notes` blocks (no new packet schema; `DataItem.provenance` tracks generator/interference origin) inside `NotesEditor`, smart-defaulting to `Rhythm` vs `Pitch` with a `Pitch | Rhythm` toggle.
+  - M4 Rhythm Roll uses Rhythm / Voice Rows mode on existing `Notes` blocks (no new packet schema; `DataItem.provenance` tracks generator/interference/`rhythm-voice` origin) inside `NotesEditor`, smart-defaulting to `Rhythm` vs `Pitch` with a `Pitch | Rhythm` toggle. Confirmed pre-build refinements (2026-11-27): (a) keep dedicated `Gen 1 + 2` coincidence rows for merged multi-generator `interference-resultant` hits (1:1 per `NoteItem`); (b) never fold empty voice rows away (always show present + default numbered slots `1..4` + `+ Voice`); (c) stamp `rhythm-voice` provenance independently of `Pitch` and assign distinct default pitches (`3600`, `3800`, `4200`, `4600`, ...) to unpitched rows with generic labels (pitch shown on key sublabel); (d) ratio grids `3:4`, `5:4`, `7:4`, `5:3` + custom `P:Q` with `Per bar | Per beat` scope toggle.
   - M5 Radial Ratio Menu uses unfolded pitch-space (`mulNotes` up/down, hub clock dot mod 1200c), stacks at clicked note's onset (`W-22`), and triggers via `R+pointerdown` + `Ratio` tool (`8`).
 
 ## Preconditions
@@ -31,18 +31,8 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 - C0 context scan: done, commit `0ff41a6`.
 - M1 PianoRoll DAW / Blender fluidity (`W-90`, no `Space+drag`, Bitwig ruler/gutter zoom + `invertZoomDrag`, `pitchZoomRange` `12..96` in `NotesEditor`, live `Shift` snap bypass): done, commits `273d3da` / `86c9617`, human approved 2026-11-27.
 - M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, commit `b4341d2`.
-- M3 School A tuning-aware Field/Subset roll (`W-92`, `tuningRows.ts`, `moveNotesOnRows`/`copyNotesOnRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, read-only `tabs.v1`, empty-subset fallback, `ratio (+/- octave)` + `unfoldedRatioLabels`): done.
-
-### M4: Bitwig-style Rhythm Roll
-- *Pre-build checkpoint:* Scenario table + static HTML mock (`arcs/workbench/MOCK.rhythm-roll.html`).
-- **M4a — Pure rhythm `RollRows` & polyrhythmic/ratio `PianoRollGridSource`** (`rhythmRollModel.ts`):
-  - Named voice/generator rows on Y using `RollRows` + `DataItem.provenance` voice mapping; ratio/polyrhythmic `PianoRollGridSource` grid lines on X.
-- **M4b — Rhythm Roll mode in `NotesEditor`** (`NotesEditor.tsx`):
-  - Smart default (`Rhythm` vs `Pitch` from block/object provenance) + `Pitch | Rhythm` toggle, named voice gutter, ratio grid selector, bottom `VelocityLane` integration, single-undo commits.
-- Acceptance:
-  - [ ] `check:workbench` passes; tests cover ratio grid density/snapping and multi-row rhythm/velocity edits.
-  - [ ] `DECISIONS.md` row recorded for Rhythm Roll mode & `Notes` voice-row convention.
-- Human checkpoint after: yes
+- M3 School A tuning-aware Field/Subset roll (`W-92`, `tuningRows.ts`, `moveNotesOnRows`/`copyNotesOnRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, read-only `tabs.v1`, empty-subset fallback, `ratio (+/- octave)` + `unfoldedRatioLabels`): done, commit `4cf6869`.
+- M4 Bitwig-style Rhythm Roll & ratio grid (`W-93`, `rhythmRollModel.ts`, `moveNotesOnRhythmRows`/`copyNotesOnRhythmRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, smart default + `Pitch | Rhythm`, `+ Voice`, `P:Q` `bar | beat` grid): done.
 
 ### M5: School B — Additive Radial Ratio Menu
 - *Pre-build checkpoint:* Scenario table + static HTML mock (`arcs/workbench/MOCK.radial-ratio.html`).

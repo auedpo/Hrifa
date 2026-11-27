@@ -25,6 +25,8 @@ describe('note editor preferences', () => {
       tuningFolded: false,
       tuningDeskBlockId: null,
       unfoldedRatioLabels: false,
+      ratioGrid: null,
+      ratioGridScope: 'bar',
     });
   });
 
@@ -42,6 +44,8 @@ describe('note editor preferences', () => {
       tuningFolded: false,
       tuningDeskBlockId: null,
       unfoldedRatioLabels: false,
+      ratioGrid: null,
+      ratioGridScope: 'bar',
     });
     expect(NOTE_EDITOR_PREFERENCES_KEY.startsWith('hrifa.composition-workbench.')).toBe(false);
     localStorage.setItem(
@@ -60,6 +64,8 @@ describe('note editor preferences', () => {
       tuningFolded: false,
       tuningDeskBlockId: null,
       unfoldedRatioLabels: false,
+      ratioGrid: null,
+      ratioGridScope: 'bar',
     });
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, '{nope');
     expect(readNoteEditorPreferences()).toEqual({
@@ -74,21 +80,27 @@ describe('note editor preferences', () => {
       tuningFolded: false,
       tuningDeskBlockId: null,
       unfoldedRatioLabels: false,
+      ratioGrid: null,
+      ratioGridScope: 'bar',
     });
   });
 
-  it('remembers tuningRowSource, tuningFolded, tuningDeskBlockId, and unfoldedRatioLabels with damaged fallbacks', () => {
+  it('remembers tuningRowSource, tuningFolded, tuningDeskBlockId, unfoldedRatioLabels, and ratioGrid/scope with damaged fallbacks', () => {
     writeNoteEditorPreferences({
       tuningRowSource: 'lab-field',
       tuningFolded: true,
       tuningDeskBlockId: 'block-ps-1',
       unfoldedRatioLabels: true,
+      ratioGrid: ' 5 : 4 ',
+      ratioGridScope: 'beat',
     });
     expect(readNoteEditorPreferences()).toMatchObject({
       tuningRowSource: 'lab-field',
       tuningFolded: true,
       tuningDeskBlockId: 'block-ps-1',
       unfoldedRatioLabels: true,
+      ratioGrid: '5:4',
+      ratioGridScope: 'beat',
     });
     localStorage.setItem(
       NOTE_EDITOR_PREFERENCES_KEY,
@@ -97,6 +109,8 @@ describe('note editor preferences', () => {
         tuningFolded: 'yes',
         tuningDeskBlockId: '',
         unfoldedRatioLabels: 1,
+        ratioGrid: '0:99',
+        ratioGridScope: 'invalid',
       })
     );
     expect(readNoteEditorPreferences()).toMatchObject({
@@ -104,6 +118,8 @@ describe('note editor preferences', () => {
       tuningFolded: false,
       tuningDeskBlockId: null,
       unfoldedRatioLabels: false,
+      ratioGrid: null,
+      ratioGridScope: 'bar',
     });
   });
 

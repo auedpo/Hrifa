@@ -78,3 +78,21 @@
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
+
+.ratioForm {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.ratioInput {
+  background: var(--panel-well);
+  border: var(--radius-hairline) solid var(--control-border);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  padding: 0.15rem 0.35rem;
+  width: 6rem;
+}

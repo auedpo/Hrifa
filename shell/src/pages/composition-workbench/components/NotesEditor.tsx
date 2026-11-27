@@ -24,7 +24,7 @@ import {
   type PianoRollViewState,
   type VelocityRamp,
 } from '../../../components/PianoRoll';
-import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
+import { pitchFromMidicents, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button } from '../../../ui';
 import type {
   ChordCell,
@@ -74,6 +74,7 @@ import {
   addNotes,
   changeVelocity,
   copyNotesOnRows,
+  copyNotesOnRhythmRows,
   notesExtent,
   notesRollDuration,
   deleteNotes,
@@ -81,6 +82,7 @@ import {
   mapMergedIds,
   moveNotes,
   moveNotesOnRows,
+  moveNotesOnRhythmRows,
   copyNotes,
   type NewNoteInput,
   newNoteItemId,
@@ -110,6 +112,15 @@ import {
 } from '../noteSelection';
 import { freezeNotesProperties, readNotesProperties } from '../notesProperties';
 import { barBeatText } from '../positionWording';
+import {
+  MAX_RHYTHM_VOICE_COUNT,
+  RATIO_GRID_PRESETS,
+  buildRhythmRollRows,
+  defaultEditorModeForPacket,
+  parseRatioGrid,
+  ratioGridSourceFor,
+  withRhythmVoiceProvenance,
+} from '../rhythmRollModel';
 import { selectionKeyOf, type RotationSessionCore } from '../rotationSession';
 import { pitchLabel } from '../routeTreatments';
 import { scaleDegreeColor } from '../scaleDegreeColor';
@@ -587,6 +598,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     }));
   }
 
+  const [modeOverride, setModeOverride] = useState<'pitch' | 'rhythm' | null>(null);
+  const [extraRhythmVoices, setExtraRhythmVoices] = useState(0);
+  const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
+  const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
+  const editorMode = modeOverride ?? smartDefaultMode;
+  const isRhythmMode = editorMode === 'rhythm';
+
   // Optionally coloured by scale degree (a setting); otherwise the roll's single note color.
   const { colorByScaleDegree, edo } = settings;
   const [labField, setLabField] = useState<LabActiveFieldSnapshot | null>(() =>
@@ -640,17 +658,25 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       selectedDeskPitchSet,
     ]
   );
-  const tuningRows = tuning.rows;
+  const rhythm = useMemo(
+    () => (isRhythmMode ? buildRhythmRollRows(packet, { extraVoices: extraRhythmVoices }) : null),
+    [isRhythmMode, packet, extraRhythmVoices]
+  );
+  const tuningRows = isRhythmMode ? undefined : tuning.rows;
+  const activeRows = rhythm ? rhythm.rows : tuningRows;
   const notes = useMemo(() => {
     const labelFormatter = tuningRows
       ? (pitch: Parameters<typeof formatTuningPitchLabel>[0]) =>
           formatTuningPitchLabel(pitch, { unfoldedRatio: preferences.unfoldedRatioLabels })
       : undefined;
-    const plain = packetRollNotes(packet, labelFormatter);
+    const rowIdFor = rhythm
+      ? (item: { id: string }) => rhythm.rowIdByItemId.get(item.id)
+      : undefined;
+    const plain = packetRollNotes(packet, labelFormatter, rowIdFor);
     return colorByScaleDegree
       ? plain.map((note) => ({ ...note, color: scaleDegreeColor(note.pitchMidicents, edo) }))
       : plain;
-  }, [packet, colorByScaleDegree, edo, tuningRows, preferences.unfoldedRatioLabels]);
+  }, [packet, colorByScaleDegree, edo, tuningRows, rhythm, preferences.unfoldedRatioLabels]);
   // Previews (entry, paint, ghosts) wear the color of the pitch under the pointer, same function.
   const pitchColor = useCallback(
     (pitchMidicents: number) =>
@@ -670,9 +696,24 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const barLength = (numerator * 4) / denominator;
   // The roll shows the data-block and any note past its end, plus a bar of room to draw into.
   const duration = useMemo(() => notesRollDuration(packet) + barLength, [packet, barLength]);
-  const gridUnit = gridOption.quarters ?? undefined;
+  const activeRatioGrid = useMemo(
+    () => parseRatioGrid(preferences.ratioGrid),
+    [preferences.ratioGrid]
+  );
+  const ratioGrid = useMemo(
+    () =>
+      activeRatioGrid
+        ? ratioGridSourceFor(blockMeter, activeRatioGrid, preferences.ratioGridScope)
+        : null,
+    [blockMeter, activeRatioGrid, preferences.ratioGridScope]
+  );
+  const gridUnit = ratioGrid ? ratioGrid.gridUnit : (gridOption.quarters ?? undefined);
   const snapUnit = gridUnit ?? adaptiveSubdivision(view.pixelsPerQuarter);
-  const gridLines = useMemo(() => gridSourceFor(blockMeter, gridUnit), [blockMeter, gridUnit]);
+  const gridLines = useMemo(
+    () =>
+      ratioGrid ? ratioGrid.gridLines : gridSourceFor(blockMeter, gridOption.quarters ?? undefined),
+    [ratioGrid, blockMeter, gridOption.quarters]
+  );
   // The inspector's actions panel reads the selection and grid from here when a button is pressed
   // (noteEditorChannel.ts), and hands back the selection a transform leaves (`adopt`).
   useEffect(() => {
@@ -790,18 +831,41 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     return { base, committed: result.dataBlock.payload.packet, selection: nextSelection };
   }
 
+  function enrichRhythmInput(note: PianoRollNewNote): NewNoteInput {
+    if (!rhythm) {
+      return note;
+    }
+    const voice =
+      (note.rowId ? rhythm.voiceByRowId.get(note.rowId) : undefined) ??
+      rhythm.voices.find(
+        (entry) => Math.abs(entry.defaultMidicents - note.pitchMidicents) <= 0.5
+      ) ??
+      rhythm.voices[0];
+    if (!voice) {
+      return note;
+    }
+    return {
+      ...note,
+      pitchMidicents: voice.defaultMidicents,
+      pitch: pitchFromMidicents(voice.defaultMidicents),
+      provenance: withRhythmVoiceProvenance([], voice),
+    };
+  }
+
   function draw(note: PianoRollNewNote) {
     const id = newNoteItemId(dataBlock.id);
+    const enriched = enrichRhythmInput(note);
     commit(
-      (current) => addNote(current, note, id, note.velocity),
+      (current) => addNote(current, enriched, id, enriched.velocity),
       (next) => selectIds(next, [id])
     );
   }
 
   function paint(painted: PianoRollNewNote[]) {
     const ids = painted.map(() => newNoteItemId(dataBlock.id));
+    const enriched = painted.map(enrichRhythmInput);
     commit(
-      (current) => addNotes(current, painted, ids),
+      (current) => addNotes(current, enriched, ids),
       (next) => selectIds(next, ids)
     );
   }
@@ -876,15 +940,23 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     commit(
       (base) => {
         const result =
-          tuningRows && delta.deltaRows !== undefined
-            ? copyNotesOnRows(
+          rhythm && delta.deltaRows !== undefined
+            ? copyNotesOnRhythmRows(
                 base,
                 ids,
                 { start: delta.start, deltaRows: delta.deltaRows },
-                tuningRows,
+                rhythm,
                 () => newNoteItemId(dataBlock.id)
               )
-            : copyNotes(base, ids, delta, () => newNoteItemId(dataBlock.id));
+            : tuningRows && delta.deltaRows !== undefined
+              ? copyNotesOnRows(
+                  base,
+                  ids,
+                  { start: delta.start, deltaRows: delta.deltaRows },
+                  tuningRows,
+                  () => newNoteItemId(dataBlock.id)
+                )
+              : copyNotes(base, ids, delta, () => newNoteItemId(dataBlock.id));
         copyIds = result.copyIds;
         return result.packet;
       },
@@ -993,7 +1065,10 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     if (edit.kind === 'move') {
       commit((current) => moveNotesInTime(current, ids, edit.quarters));
     } else if (edit.kind === 'pitch') {
-      if (tuningRows) {
+      if (rhythm) {
+        const deltaRows = Math.round(edit.midicents / 100) || Math.sign(edit.midicents);
+        commit((current) => moveNotesOnRhythmRows(current, ids, { start: 0, deltaRows }, rhythm));
+      } else if (tuningRows) {
         const deltaRows = Math.round(edit.midicents / 100) || Math.sign(edit.midicents);
         commit((current) => moveNotesOnRows(current, ids, { start: 0, deltaRows }, tuningRows));
       } else {
@@ -1259,7 +1334,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         fluidNavigation={{ invertZoomDrag: preferences.invertZoomDrag }}
         timeZoomRange={NOTE_EDITOR_TIME_ZOOM}
         pitchZoomRange={{ min: 12, max: 96 }}
-        rows={tuningRows}
+        rows={activeRows}
         gridUnit={gridUnit}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill
@@ -1360,14 +1435,21 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           options?.copy
             ? copySelection(ids, delta)
             : commit((current) =>
-                tuningRows && delta.deltaRows !== undefined
-                  ? moveNotesOnRows(
+                rhythm && delta.deltaRows !== undefined
+                  ? moveNotesOnRhythmRows(
                       current,
                       ids,
                       { start: delta.start, deltaRows: delta.deltaRows },
-                      tuningRows
+                      rhythm
                     )
-                  : moveNotes(current, ids, delta)
+                  : tuningRows && delta.deltaRows !== undefined
+                    ? moveNotesOnRows(
+                        current,
+                        ids,
+                        { start: delta.start, deltaRows: delta.deltaRows },
+                        tuningRows
+                      )
+                    : moveNotes(current, ids, delta)
               )
         }
         onResizeNotes={(ids, delta) => commit((current) => resizeNotes(current, ids, delta))}
@@ -1393,85 +1475,115 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         </VisuallyHidden>
         <Text c="dimmed" aria-live="polite">
           {notice ??
-            tuning.notice ??
+            (!isRhythmMode ? tuning.notice : null) ??
             (packet.items.length === 0
               ? 'Empty data-block. Enter notes on the grid with the Pencil tool.'
               : '')}
         </Text>
         <div className={classes.controls}>
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <Button variant="default">Rows: {tuning.summary}</Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item
-                leftSection={preferences.tuningRowSource === '12-edo' ? '✓' : undefined}
-                onClick={() => updatePreferences({ tuningRowSource: '12-edo' })}
-              >
-                12-EDO (default)
-              </Menu.Item>
-              <Menu.Item
-                leftSection={preferences.tuningRowSource === 'project-edo' ? '✓' : undefined}
-                onClick={() => updatePreferences({ tuningRowSource: 'project-edo' })}
-              >
-                Project EDO ({edo}-EDO)
-              </Menu.Item>
-              <Menu.Item
-                leftSection={preferences.tuningRowSource === 'lab-field' ? '✓' : undefined}
-                rightSection={labField ? labField.tabName : undefined}
-                onClick={() => {
-                  setLabField(readLabActiveField());
-                  updatePreferences({ tuningRowSource: 'lab-field' });
-                }}
-              >
-                Lab Active Field
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Label>Desk Pitch sets</Menu.Label>
-              {pitchSetBlocks.length === 0 ? (
-                <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>
-              ) : (
-                pitchSetBlocks.map((block) => (
+          <div className={classes.segmented} role="group" aria-label="Editor mode">
+            <button
+              type="button"
+              className={classes.segmentedButton}
+              aria-pressed={!isRhythmMode}
+              onClick={() => setModeOverride('pitch')}
+            >
+              Pitch
+            </button>
+            <button
+              type="button"
+              className={classes.segmentedButton}
+              aria-pressed={isRhythmMode}
+              onClick={() => setModeOverride('rhythm')}
+            >
+              Rhythm
+            </button>
+          </div>
+          {isRhythmMode ? (
+            <Button
+              variant="default"
+              disabled={(rhythm?.voices.length ?? 0) >= MAX_RHYTHM_VOICE_COUNT}
+              onClick={() => setExtraRhythmVoices((count) => count + 1)}
+            >
+              + Voice
+            </Button>
+          ) : (
+            <>
+              <Menu position="bottom-end" withinPortal>
+                <Menu.Target>
+                  <Button variant="default">Rows: {tuning.summary}</Button>
+                </Menu.Target>
+                <Menu.Dropdown>
                   <Menu.Item
-                    key={block.id}
-                    leftSection={
-                      preferences.tuningRowSource === 'desk-pitch-set' &&
-                      selectedDeskPitchSet?.id === block.id
-                        ? '✓'
-                        : undefined
-                    }
-                    onClick={() =>
-                      updatePreferences({
-                        tuningRowSource: 'desk-pitch-set',
-                        tuningDeskBlockId: block.id,
-                      })
-                    }
+                    leftSection={preferences.tuningRowSource === '12-edo' ? '✓' : undefined}
+                    onClick={() => updatePreferences({ tuningRowSource: '12-edo' })}
                   >
-                    {block.name}
+                    12-EDO (default)
                   </Menu.Item>
-                ))
+                  <Menu.Item
+                    leftSection={preferences.tuningRowSource === 'project-edo' ? '✓' : undefined}
+                    onClick={() => updatePreferences({ tuningRowSource: 'project-edo' })}
+                  >
+                    Project EDO ({edo}-EDO)
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={preferences.tuningRowSource === 'lab-field' ? '✓' : undefined}
+                    rightSection={labField ? labField.tabName : undefined}
+                    onClick={() => {
+                      setLabField(readLabActiveField());
+                      updatePreferences({ tuningRowSource: 'lab-field' });
+                    }}
+                  >
+                    Lab Active Field
+                  </Menu.Item>
+                  <Menu.Divider />
+                  <Menu.Label>Desk Pitch sets</Menu.Label>
+                  {pitchSetBlocks.length === 0 ? (
+                    <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>
+                  ) : (
+                    pitchSetBlocks.map((block) => (
+                      <Menu.Item
+                        key={block.id}
+                        leftSection={
+                          preferences.tuningRowSource === 'desk-pitch-set' &&
+                          selectedDeskPitchSet?.id === block.id
+                            ? '✓'
+                            : undefined
+                        }
+                        onClick={() =>
+                          updatePreferences({
+                            tuningRowSource: 'desk-pitch-set',
+                            tuningDeskBlockId: block.id,
+                          })
+                        }
+                      >
+                        {block.name}
+                      </Menu.Item>
+                    ))
+                  )}
+                </Menu.Dropdown>
+              </Menu>
+              {tuningRows !== undefined && (
+                <div className={classes.segmented} role="group" aria-label="Tuning row scope">
+                  <button
+                    type="button"
+                    className={classes.segmentedButton}
+                    aria-pressed={!tuning.effectiveFolded}
+                    onClick={() => updatePreferences({ tuningFolded: false })}
+                  >
+                    Full
+                  </button>
+                  <button
+                    type="button"
+                    className={classes.segmentedButton}
+                    aria-pressed={tuning.effectiveFolded}
+                    onClick={() => updatePreferences({ tuningFolded: true })}
+                  >
+                    Folded
+                  </button>
+                </div>
               )}
-            </Menu.Dropdown>
-          </Menu>
-          {tuningRows !== undefined && (
-            <div className={classes.segmented} role="group" aria-label="Tuning row scope">
-              <button
-                type="button"
-                className={classes.segmentedButton}
-                aria-pressed={!tuning.effectiveFolded}
-                onClick={() => updatePreferences({ tuningFolded: false })}
-              >
-                Full
-              </button>
-              <button
-                type="button"
-                className={classes.segmentedButton}
-                aria-pressed={tuning.effectiveFolded}
-                onClick={() => updatePreferences({ tuningFolded: true })}
-              >
-                Folded
-              </button>
-            </div>
+            </>
           )}
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
@@ -1494,20 +1606,77 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           </Menu>
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
-              <Button variant="default">Grid: {gridOption.label}</Button>
+              <Button variant="default">
+                Grid:{' '}
+                {activeRatioGrid
+                  ? `${activeRatioGrid.label} (${preferences.ratioGridScope})`
+                  : gridOption.label}
+              </Button>
             </Menu.Target>
             <Menu.Dropdown>
               {GRID_OPTIONS.map((option, index) => (
                 <Fragment key={option.id}>
                   {(index === 1 || option.id === '1/2T') && <Menu.Divider />}
                   <Menu.Item
-                    leftSection={option.id === gridOption.id ? '✓' : undefined}
-                    onClick={() => updatePreferences({ grid: option.id })}
+                    leftSection={!activeRatioGrid && option.id === gridOption.id ? '✓' : undefined}
+                    onClick={() => updatePreferences({ grid: option.id, ratioGrid: null })}
                   >
                     {option.label}
                   </Menu.Item>
                 </Fragment>
               ))}
+              <Menu.Divider />
+              <Menu.Label>Polyrhythm ratio</Menu.Label>
+              {RATIO_GRID_PRESETS.map((preset) => (
+                <Menu.Item
+                  key={preset.label}
+                  leftSection={activeRatioGrid?.label === preset.label ? '✓' : undefined}
+                  onClick={() => {
+                    setCustomRatioText(preset.label);
+                    updatePreferences({ ratioGrid: preset.label });
+                  }}
+                >
+                  Ratio {preset.label}
+                </Menu.Item>
+              ))}
+              <Menu.Item
+                closeMenuOnClick={false}
+                onClick={() =>
+                  updatePreferences({
+                    ratioGridScope: preferences.ratioGridScope === 'bar' ? 'beat' : 'bar',
+                  })
+                }
+              >
+                Ratio scope: {preferences.ratioGridScope === 'bar' ? 'Per bar' : 'Per beat'}
+              </Menu.Item>
+              <div
+                className={classes.ratioForm}
+                role="presentation"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                <input
+                  type="text"
+                  className={classes.ratioInput}
+                  aria-label="Custom ratio grid"
+                  placeholder="P:Q (e.g. 7:4)"
+                  value={customRatioText}
+                  onChange={(event) => setCustomRatioText(event.currentTarget.value)}
+                />
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={parseRatioGrid(customRatioText) === null}
+                  onClick={() => {
+                    const parsed = parseRatioGrid(customRatioText);
+                    if (parsed) {
+                      updatePreferences({ ratioGrid: parsed.label });
+                    }
+                  }}
+                >
+                  Apply
+                </Button>
+              </div>
             </Menu.Dropdown>
           </Menu>
           <Menu position="bottom-end" withinPortal>
