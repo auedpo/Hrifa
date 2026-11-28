@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,10 +9,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { Group, Text } from '@mantine/core';
-import { Terminator, listen } from '../../lib/core';
+import { listen } from '../../lib/core';
 import type { Pitch } from '../../lib/pitch-output/pitch';
-import { ActionIcon, Button, Switch } from '../../ui';
 import {
   actionEnabled,
   EditorContextMenu,
@@ -48,11 +45,10 @@ import {
   DRAG_PIXELS,
   isGhostingPreview,
   RESIZE_HANDLE_PIXELS,
-  ZOOM_DRAG_SENSITIVITY,
   type Gesture,
   type GesturePreview,
-  type NavDrag,
 } from './pianoRollController';
+import { PianoRollGutter } from './PianoRollGutter';
 import {
   KeyboardLayer,
   NotesLayer,
@@ -63,8 +59,9 @@ import {
   type NoteLayerHandlers,
   type RollLayerHandlers,
 } from './PianoRollLayers';
+import { PianoRollToolbar } from './PianoRollToolbar';
 import { DEFAULT_12EDO_ROWS, type RollRows } from './rollRows';
-import { clampScrollLeft, isWrittenEcho, recordWritten, scrollRange } from './scrollSync';
+import { isWrittenEcho } from './scrollSync';
 import {
   clickSelection,
   marqueeSelection,
@@ -74,13 +71,13 @@ import {
   selectionId,
   type PixelRect,
 } from './selection';
-import { layerSpan, SAFE_TIMELINE_WIDTH, timelineLayout } from './timelineLayout';
+import { layerSpan, timelineLayout } from './timelineLayout';
 import { toolCursorStyle, useModifierKeys } from './toolCursors';
+import { RULER_HEIGHT, usePianoRollNavigation } from './usePianoRollNavigation';
 import { velocityFillColor, velocityLevel } from './velocityFill';
 import classes from './PianoRoll.module.css';
 
 const KEYBOARD_WIDTH = PIANO_ROLL_KEYBOARD_WIDTH;
-const RULER_HEIGHT = 2 * 16;
 const DEFAULT_MIN_TIME_ZOOM = 16;
 const DEFAULT_MAX_TIME_ZOOM = 524_288;
 const MIN_PITCH_ZOOM = 12;
@@ -536,8 +533,6 @@ export function PianoRoll({
   const [pickHover, setPickHover] = useState<number | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<GesturePreview | null>(null);
-  const navDrag = useRef<NavDrag | null>(null);
-  const [navMode, setNavMode] = useState<NavDrag['kind'] | null>(null);
   // Cursor state (opt-in): hover, and the modifier keys read live (on their keydown and keyup, not
   // only at the next pointer move). The same keys also refresh a time-band drag, whose copy and merge
   // modes are read live, and fluid Shift snap bypass during active gestures.
@@ -600,6 +595,72 @@ export function PianoRoll({
   function snapTime(quarters: number, bypass?: boolean) {
     return bypass ? quarters : snapped(quarters, 'nearest');
   }
+
+  const {
+    scroller,
+    rootRef,
+    bodyRef,
+    gutterRef,
+    barRef,
+    viewport,
+    scrollbarWidth,
+    navDrag,
+    navMode,
+    writtenTops,
+    viewRef,
+    inset,
+    visibleQuarters,
+    timelineWidthAt,
+    timelineWidth,
+    clampLeft,
+    barRange,
+    isWindowedTimeline,
+    layout,
+    contentWidth,
+    atX,
+    spanOf,
+    quarters,
+    loopSpan,
+    pitchHeight,
+    playheadSpan,
+    laneMetrics,
+    changeView,
+    fitNotes,
+    centerPlayhead,
+    zoomTime,
+    zoomPitch,
+    cancelNavDrag,
+    beginPan,
+    beginRulerZoom,
+    beginGutterZoom,
+    beginRulerSeek,
+    beginLoopDrag,
+    moveNavDrag,
+    endNavDrag,
+  } = usePianoRollNavigation({
+    notes,
+    duration,
+    height,
+    view,
+    onViewChange,
+    axis,
+    gutterWidth,
+    detachedScroll,
+    fill,
+    wheelZoom,
+    invertZoomDrag,
+    minTimeZoom,
+    maxTimeZoom,
+    minPitchZoom,
+    maxPitchZoom,
+    snapUnit,
+    snapTime,
+    loopBand,
+    onLoopChange,
+    onSeek,
+    playhead,
+    reveal,
+  });
 
   function rollPointAt(event: { clientX: number; clientY: number }) {
     const box = rollRef.current?.getBoundingClientRect();
@@ -854,11 +915,6 @@ export function PianoRoll({
     setPreview(null);
   }
 
-  function cancelNavDrag() {
-    navDrag.current = null;
-    setNavMode(null);
-  }
-
   // A gesture left running (the window loses focus mid-sweep) must not commit later.
   const gestureActive = preview !== null;
   useEffect(() => {
@@ -868,22 +924,6 @@ export function PianoRoll({
     const sub = listen(window, 'blur', () => cancelGesture());
     return () => sub.terminate();
   }, [gestureActive]);
-
-  useEffect(() => {
-    if (!navMode) {
-      return undefined;
-    }
-    const life = new Terminator();
-    life.ownAll(
-      listen(window, 'blur', () => cancelNavDrag()),
-      listen(window, 'keydown', (event) => {
-        if ((event as KeyboardEvent).key === 'Escape') {
-          cancelNavDrag();
-        }
-      })
-    );
-    return () => life.terminate();
-  }, [navMode]);
 
   /** A ghost drag leaves the real notes alone and draws ghosts instead. */
   const ghosting = isGhostingPreview(preview, ghostDrag);
@@ -1081,190 +1121,6 @@ export function PianoRoll({
     rollRef.current?.setPointerCapture?.(event.pointerId);
   }
 
-  function beginPan(event: ReactPointerEvent<HTMLElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    navDrag.current = { kind: 'pan', lastX: event.clientX, lastY: event.clientY };
-    setNavMode('pan');
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }
-
-  function beginRulerZoom(event: ReactPointerEvent<HTMLElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    const element = scroller.current;
-    const box = element?.getBoundingClientRect();
-    const visibleWidth = Math.max(0, (element?.clientWidth || viewport.width) - inset);
-    const anchorPx = clamp(event.clientX - (box?.left ?? 0) - inset, 0, visibleWidth);
-    const latest = viewRef.current;
-    const currentLeft = detachedScroll
-      ? latest.scrollLeft
-      : (element?.scrollLeft ?? latest.scrollLeft);
-    navDrag.current = {
-      kind: 'zoomX',
-      startX: event.clientX,
-      startY: event.clientY,
-      startZoom: latest.pixelsPerQuarter,
-      anchorPx,
-      musicalAnchor: (currentLeft + anchorPx) / latest.pixelsPerQuarter,
-    };
-    setNavMode('zoomX');
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }
-
-  function beginGutterZoom(event: ReactPointerEvent<HTMLElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    const element = scroller.current;
-    const box = element?.getBoundingClientRect();
-    const viewHeight = element?.clientHeight || viewport.height;
-    const visibleHeight = Math.max(0, viewHeight - RULER_HEIGHT);
-    const anchorPx = clamp(event.clientY - (box?.top ?? 0) - RULER_HEIGHT, 0, visibleHeight);
-    const latest = viewRef.current;
-    const currentTop = detachedScroll ? latest.scrollTop : (element?.scrollTop ?? latest.scrollTop);
-    navDrag.current = {
-      kind: 'zoomY',
-      startX: event.clientX,
-      startY: event.clientY,
-      startZoom: latest.pixelsPerSemitone,
-      anchorPx,
-      anchorRow: (currentTop + anchorPx) / latest.pixelsPerSemitone,
-    };
-    setNavMode('zoomY');
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }
-
-  function beginRulerSeek(event: ReactPointerEvent<HTMLElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    navDrag.current = {
-      kind: 'seek',
-      startX: event.clientX,
-      startY: event.clientY,
-    };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }
-
-  function beginLoopDrag(event: ReactPointerEvent<HTMLElement>, widthPx: number) {
-    if (!loopBand || !onLoopChange) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    const box = event.currentTarget.getBoundingClientRect();
-    const localX = event.clientX - box.left;
-    const edgePx = Math.min(8, widthPx / 3);
-    const mode: 'start' | 'end' | 'body' =
-      localX <= edgePx ? 'start' : localX >= widthPx - edgePx ? 'end' : 'body';
-    navDrag.current = {
-      kind: 'loop',
-      mode,
-      startX: event.clientX,
-      startLoopStart: loopBand.start,
-      startLoopEnd: loopBand.end,
-    };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }
-
-  function moveNavDrag(event: ReactPointerEvent<HTMLElement>) {
-    const nav = navDrag.current;
-    if (!nav) {
-      return false;
-    }
-    if (nav.kind === 'seek') {
-      return true;
-    }
-    if (nav.kind === 'loop') {
-      if (!onLoopChange) {
-        return true;
-      }
-      const deltaQ = (event.clientX - nav.startX) / viewRef.current.pixelsPerQuarter;
-      const minLen = Math.min(0.25, snapUnit || 0.25);
-      if (nav.mode === 'start') {
-        const nextStart = Math.max(
-          0,
-          Math.min(nav.startLoopEnd - minLen, snapTime(nav.startLoopStart + deltaQ, event.shiftKey))
-        );
-        onLoopChange({ start: nextStart, end: nav.startLoopEnd });
-      } else if (nav.mode === 'end') {
-        const nextEnd = Math.max(
-          nav.startLoopStart + minLen,
-          snapTime(nav.startLoopEnd + deltaQ, event.shiftKey)
-        );
-        onLoopChange({ start: nav.startLoopStart, end: nextEnd });
-      } else {
-        const span = nav.startLoopEnd - nav.startLoopStart;
-        const nextStart = Math.max(0, snapTime(nav.startLoopStart + deltaQ, event.shiftKey));
-        onLoopChange({ start: nextStart, end: nextStart + span });
-      }
-      return true;
-    }
-    if (nav.kind === 'pan') {
-      const dx = event.clientX - nav.lastX;
-      const dy = event.clientY - nav.lastY;
-      nav.lastX = event.clientX;
-      nav.lastY = event.clientY;
-      scrollBy(-dx, -dy);
-      return true;
-    }
-    if (nav.kind === 'zoomX') {
-      const dy = event.clientY - nav.startY;
-      const dx = event.clientX - nav.startX;
-      const signed = invertZoomDrag ? -dy : dy;
-      const pixelsPerQuarter = clamp(
-        nav.startZoom * Math.exp(signed * ZOOM_DRAG_SENSITIVITY),
-        minTimeZoom,
-        maxTimeZoom
-      );
-      changeView({
-        pixelsPerQuarter,
-        scrollLeft: clampLeft(
-          nav.musicalAnchor * pixelsPerQuarter - (nav.anchorPx + dx),
-          pixelsPerQuarter
-        ),
-        framed: true,
-      });
-      return true;
-    }
-    const element = scroller.current;
-    const viewHeight = element?.clientHeight || viewport.height;
-    const dx = event.clientX - nav.startX;
-    const dy = event.clientY - nav.startY;
-    const signed = invertZoomDrag ? -dx : dx;
-    const pixelsPerSemitone = clamp(
-      nav.startZoom * Math.exp(signed * ZOOM_DRAG_SENSITIVITY),
-      minPitchZoom,
-      maxPitchZoom
-    );
-    const longest = viewHeight
-      ? Math.max(0, axis.rowCount * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
-      : Infinity;
-    changeView({
-      pixelsPerSemitone,
-      scrollTop: clamp(nav.anchorRow * pixelsPerSemitone - (nav.anchorPx + dy), 0, longest),
-      framed: true,
-    });
-    return true;
-  }
-
-  function endNavDrag(event?: ReactPointerEvent<HTMLElement>) {
-    const nav = navDrag.current;
-    if (!nav) {
-      return false;
-    }
-    if ((nav.kind === 'zoomX' || nav.kind === 'seek') && onSeek && event) {
-      const moved = Math.hypot(event.clientX - nav.startX, event.clientY - nav.startY);
-      if (moved < 4) {
-        const box = event.currentTarget.getBoundingClientRect();
-        const x = event.clientX - box.left + layout.origin;
-        const raw = Math.max(0, x / viewRef.current.pixelsPerQuarter);
-        onSeek(Math.max(0, snapTime(raw, event.shiftKey)));
-      }
-    }
-    cancelNavDrag();
-    return true;
-  }
-
   /** A pick press: reports the row and swallows the press (no gesture, no selection change). */
   function pickRow(rowIndex: number, timeStamp: number) {
     lastEmptyPress.current = null;
@@ -1455,69 +1311,6 @@ export function PianoRoll({
       onMarqueeRange?.(boxRange, timeOnly);
     }
   }
-  const scroller = useRef<HTMLDivElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const gutterRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const [viewport, setViewport] = useState({ width: 0, height });
-  const [panelHeight, setPanelHeight] = useState(0);
-  const [scrollbarWidth, setScrollbarWidth] = useState(0);
-  const inset = detachedScroll ? 0 : gutterWidth;
-  const safeDuration = Math.max(1, duration);
-  /** The timeline's width at a zoom: in fill mode it runs at least to the right edge of the view. */
-  function timelineWidthAt(pixelsPerQuarter: number) {
-    const quarters =
-      fill && viewport.width
-        ? Math.max(safeDuration, (viewport.width - inset) / pixelsPerQuarter)
-        : safeDuration;
-    return Math.max(1, quarters * pixelsPerQuarter);
-  }
-  const visibleQuarters =
-    fill && viewport.width
-      ? Math.max(safeDuration, (viewport.width - inset) / view.pixelsPerQuarter)
-      : safeDuration;
-  const timelineWidth = timelineWidthAt(view.pixelsPerQuarter);
-  /**
-   * In the unified panel the scroll position is kept inside the timeline's true range, the same
-   * range the bar scrolls, so nothing can ask for a position the other side cannot show. Elsewhere
-   * the native scroller clamps for itself.
-   */
-  function clampLeft(scrollLeft: number, pixelsPerQuarter: number) {
-    return detachedScroll
-      ? clampScrollLeft(scrollLeft, timelineWidthAt(pixelsPerQuarter), viewport.width)
-      : Math.max(0, scrollLeft);
-  }
-  const barRange = scrollRange(timelineWidth, viewport.width);
-  // A timeline too wide to lay out whole is windowed around the view (timelineLayout.ts): the
-  // content layer starts at `layout.origin` and holds only `layout.from..to`.
-  // Non-windowed timelines (`<= SAFE_TIMELINE_WIDTH`) keep `layoutScrollLeft = 0` so horizontal
-  // scrolling never invalidates `layout`, `RulerLayer`, `TimeGridLayer`, or `NotesLayer`.
-  const isWindowedTimeline = detachedScroll && timelineWidth > SAFE_TIMELINE_WIDTH;
-  const layoutScrollLeft = isWindowedTimeline ? view.scrollLeft : 0;
-  const layout = useMemo(
-    () => timelineLayout(layoutScrollLeft, viewport.width, detachedScroll ? timelineWidth : 0),
-    [layoutScrollLeft, viewport.width, detachedScroll, timelineWidth]
-  );
-  /** Where a timeline x position is drawn inside the content layer. */
-  const contentWidth = layout.windowed ? layout.width : timelineWidth;
-  /** Where a timeline x position is drawn inside the content layer. */
-  const atX = (x: number) => x - layout.origin;
-  /** An element spanning `left` to `left + width` (timeline pixels) as drawn, or null when it is out of the window. */
-  const spanOf = (left: number, width = 0) => layerSpan(layout, left, width);
-  const quarters = (start: number, end: number) =>
-    spanOf(start * view.pixelsPerQuarter, (end - start) * view.pixelsPerQuarter);
-  const loopSpan = useMemo(
-    () =>
-      loopBand && loopBand.end > loopBand.start
-        ? layerSpan(
-            layout,
-            loopBand.start * view.pixelsPerQuarter,
-            (loopBand.end - loopBand.start) * view.pixelsPerQuarter
-          )
-        : null,
-    [loopBand, layout, view.pixelsPerQuarter]
-  );
   const rangeSpan =
     selectedRange && selectedRange.end > selectedRange.start && preview?.kind !== 'timeMove'
       ? quarters(selectedRange.start, selectedRange.end)
@@ -1537,27 +1330,6 @@ export function PianoRoll({
     ? quarters(preview.timeRange.start, preview.timeRange.end)
     : null;
   const marqueeSpan = marquee ? spanOf(marquee.left, marquee.width) : null;
-  // The latest horizontal position asked for, so wheel events that arrive faster than renders add up.
-  // The latest view, updated synchronously by changeView and on every render, so event handlers that
-  // fire faster than React renders (scroll, wheel, pinch bursts) never compute from a stale view.
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const pitchHeight = axis.rowCount * view.pixelsPerSemitone;
-  const playheadX = playhead === undefined ? undefined : playhead * view.pixelsPerQuarter;
-  const playheadSpan = useMemo(
-    () => (playheadX !== undefined ? layerSpan(layout, playheadX) : null),
-    [layout, playheadX]
-  );
-  const laneMetrics = useMemo<PianoRollScrollMetrics>(
-    () => ({
-      contentWidth: timelineWidth,
-      viewWidth: viewport.width,
-      scrollbarWidth,
-      panelHeight,
-      gutterWidth,
-    }),
-    [timelineWidth, viewport.width, scrollbarWidth, panelHeight, gutterWidth]
-  );
   // A source is asked only for the time on screen (plus a margin) and decides its own density; an
   // array is drawn whole (Mixer scrolls natively with a fixed view.scrollLeft, so it is never windowed).
   const windowed = typeof gridLines === 'function';
@@ -1579,357 +1351,6 @@ export function PianoRoll({
       ),
     [gridLines, gridUnit, visibleQuarters, view.pixelsPerQuarter, windowed, gridFromQ, gridToQ]
   );
-
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element) {
-      return;
-    }
-    const observer = new ResizeObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.target === rootRef.current) {
-          setPanelHeight(entry.contentRect.height);
-        } else {
-          setViewport({ width: entry.contentRect.width, height: entry.contentRect.height });
-          setScrollbarWidth(Math.max(0, element.offsetWidth - element.clientWidth));
-        }
-      });
-    });
-    observer.observe(element);
-    if (rootRef.current) {
-      observer.observe(rootRef.current);
-    }
-    return () => observer.disconnect();
-  }, []);
-
-  // Vertical positions this roll wrote into the scroller, so a late scroll event echoing one of them
-  // is not taken for a user move. Cleared by a genuine user scroll.
-  const writtenTops = useRef<number[]>([]);
-  const writtenZoom = useRef(view.pixelsPerSemitone);
-
-  // The owner's view is the source of truth and is written one way, into the scroller. In the
-  // unified panel the scroller's own horizontal position is never read back (see onScroll).
-  // A layout effect: crossing an origin boundary moves the layer and the scroller together, so no
-  // frame is painted with the layer at the new origin and the scroller at the old position.
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (!element) {
-      return;
-    }
-    // The scroller's own position is relative to the window origin (0 unless the timeline is huge).
-    const nativeLeft = view.scrollLeft - layout.origin;
-    if (Math.abs(element.scrollLeft - nativeLeft) > 1) {
-      element.scrollLeft = nativeLeft;
-    }
-    // A zoom changes what a remembered position means: forget it.
-    if (writtenZoom.current !== view.pixelsPerSemitone) {
-      writtenZoom.current = view.pixelsPerSemitone;
-      writtenTops.current = [];
-    }
-    if (Math.abs(element.scrollTop - view.scrollTop) > 1) {
-      element.scrollTop = view.scrollTop;
-      writtenTops.current = recordWritten(writtenTops.current, view.scrollTop);
-    }
-  }, [
-    view.scrollLeft,
-    view.scrollTop,
-    view.pixelsPerQuarter,
-    view.pixelsPerSemitone,
-    layout.origin,
-    contentWidth,
-  ]);
-
-  // A shrunken timeline or a wider view can leave the position past the new end: bring it back.
-  useEffect(() => {
-    if (detachedScroll && viewport.width && view.scrollLeft > barRange + 1) {
-      changeView({ scrollLeft: barRange });
-    }
-  }, [detachedScroll, viewport.width, barRange, view.scrollLeft]);
-
-  function changeView(patch: Partial<PianoRollViewState>) {
-    viewRef.current = { ...viewRef.current, ...patch };
-    onViewChange(viewRef.current);
-  }
-
-  /**
-   * Scrolls by a wheel delta in one view change: sideways through the owner's view (kept in range;
-   * a move that changes nothing is dropped, so the end never echoes), and pitch through the
-   * scroller, written at once so the one-way sync below finds nothing to undo.
-   */
-  function scrollBy(sideways: number, vertical: number) {
-    const patch: Partial<PianoRollViewState> = {};
-    const latest = viewRef.current;
-    const element = scroller.current;
-    if (sideways !== 0) {
-      const next = clampLeft(latest.scrollLeft + sideways, latest.pixelsPerQuarter);
-      if (Math.abs(next - latest.scrollLeft) > 0.01) {
-        patch.scrollLeft = next;
-        if (element) {
-          const nextOrigin = isWindowedTimeline
-            ? timelineLayout(next, viewport.width, timelineWidthAt(latest.pixelsPerQuarter)).origin
-            : 0;
-          if (nextOrigin === layout.origin) {
-            element.scrollLeft = next - layout.origin;
-          }
-        }
-      }
-    }
-    if (vertical !== 0 && element) {
-      const viewHeight = element.clientHeight || viewport.height;
-      const longest = viewHeight ? Math.max(0, pitchHeight + RULER_HEIGHT - viewHeight) : Infinity;
-      const next = clamp(element.scrollTop + vertical, 0, longest);
-      element.scrollTop = next;
-      writtenTops.current = recordWritten(writtenTops.current, next);
-      if (Math.abs(next - latest.scrollTop) > 0.01) {
-        patch.scrollTop = next;
-      }
-    }
-    if (Object.keys(patch).length) {
-      changeView({ ...patch, framed: true });
-    }
-  }
-
-  // Keyboard selection moves ask for the note to be brought into view (nothing to do before layout).
-  const revealedToken = useRef<number | null>(null);
-  useEffect(() => {
-    if (!reveal || revealedToken.current === reveal.token) {
-      return;
-    }
-    const element = scroller.current;
-    if (!viewport.width || !viewport.height || !element) {
-      return;
-    }
-    revealedToken.current = reveal.token;
-    const rects: Array<{
-      start: number;
-      duration: number;
-      pitchMidicents: number;
-      pitchEndMidicents?: number;
-    }> =
-      'id' in reveal
-        ? notes.filter((note) => (note.sourceId ?? note.id) === reveal.id)
-        : [
-            {
-              start: reveal.start,
-              duration: Math.max(0, reveal.end - reveal.start),
-              pitchMidicents: Math.min(
-                reveal.pitchMidicents,
-                reveal.pitchEndMidicents ?? reveal.pitchMidicents
-              ),
-              pitchEndMidicents: Math.max(
-                reveal.pitchMidicents,
-                reveal.pitchEndMidicents ?? reveal.pitchMidicents
-              ),
-            },
-          ];
-    if (!rects.length) {
-      return;
-    }
-    const margin = 8;
-    const left = Math.min(...rects.map((note) => note.start)) * view.pixelsPerQuarter;
-    const right =
-      Math.max(...rects.map((note) => note.start + note.duration)) * view.pixelsPerQuarter;
-    let sideways = 0;
-    if (left - margin < view.scrollLeft) {
-      sideways = left - margin - view.scrollLeft;
-    } else if (right + margin > view.scrollLeft + viewport.width) {
-      sideways = Math.min(
-        right + margin - (view.scrollLeft + viewport.width),
-        left - margin - view.scrollLeft
-      );
-    }
-    const rows = rects.flatMap((note) => [
-      axis.rowIndexFor({ pitchMidicents: note.pitchMidicents }),
-      axis.rowIndexFor({ pitchMidicents: note.pitchEndMidicents ?? note.pitchMidicents }),
-    ]);
-    const top = Math.min(...rows) * view.pixelsPerSemitone;
-    const bottom = (Math.max(...rows) + 1) * view.pixelsPerSemitone;
-    const visibleHeight = viewport.height - RULER_HEIGHT;
-    let vertical = 0;
-    if (top - margin < element.scrollTop) {
-      vertical = top - margin - element.scrollTop;
-    } else if (bottom + margin > element.scrollTop + visibleHeight) {
-      vertical = Math.min(
-        bottom + margin - (element.scrollTop + visibleHeight),
-        top - margin - element.scrollTop
-      );
-    }
-    if (sideways !== 0 || vertical !== 0) {
-      scrollBy(sideways, vertical);
-    }
-  });
-
-  function fitNotes() {
-    if (!notes.length || !viewport.width || !viewport.height) {
-      return;
-    }
-    const rowIndices = notes.map((note) => axis.rowIndexFor(note));
-    const minRow = Math.min(...rowIndices);
-    const maxRow = Math.max(...rowIndices);
-    const pitchSpan = Math.max(5, maxRow - minRow + 3);
-    const pixelsPerSemitone = clamp(
-      (viewport.height - RULER_HEIGHT - 16) / pitchSpan,
-      minPitchZoom,
-      maxPitchZoom
-    );
-    const pixelsPerQuarter = clamp(
-      (viewport.width - inset - 24) / safeDuration,
-      minTimeZoom,
-      maxTimeZoom
-    );
-    const scrollTop = clamp(
-      (minRow - 1.5) * pixelsPerSemitone,
-      0,
-      Math.max(0, axis.rowCount * pixelsPerSemitone - viewport.height + RULER_HEIGHT)
-    );
-    changeView({ pixelsPerQuarter, pixelsPerSemitone, scrollLeft: 0, scrollTop, framed: true });
-  }
-
-  useEffect(() => {
-    if (!view.framed && notes.length && viewport.width) {
-      fitNotes();
-    }
-  });
-
-  function centerPlayhead() {
-    if (playheadX === undefined) {
-      return;
-    }
-    changeView({
-      scrollLeft: clamp(
-        playheadX - (viewport.width - inset) / 2,
-        0,
-        timelineWidth - viewport.width + inset
-      ),
-    });
-  }
-
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element || !view.followPlayback || playheadX === undefined) {
-      return;
-    }
-    const visibleStart = detachedScroll ? viewRef.current.scrollLeft : element.scrollLeft;
-    const visibleEnd = visibleStart + element.clientWidth - inset;
-    if (playheadX < visibleStart || playheadX > visibleEnd - 24) {
-      const next = detachedScroll
-        ? clampLeft(playheadX, view.pixelsPerQuarter)
-        : clamp(playheadX, 0, timelineWidth);
-      // Already there (the playhead is at the very end): nothing to change.
-      if (Math.abs(next - visibleStart) > 0.01) {
-        changeView({ scrollLeft: next });
-      }
-    }
-  }, [playheadX, timelineWidth, view.followPlayback]);
-
-  /**
-   * Zooms time. `anchor` is a pixel offset into the visible roll (default: its middle) that stays
-   * put; it is kept inside the visible roll, so a pointer over the keys, the palette or the lane's
-   * margin anchors at the nearest edge. In the unified panel the position comes from the latest
-   * view (the DOM may not have caught up with earlier wheel events of the same burst).
-   */
-  function zoomTime(factor: number, anchor?: number) {
-    const element = scroller.current;
-    const visibleWidth = Math.max(0, (element?.clientWidth || viewport.width) - inset);
-    const at = clamp(anchor ?? visibleWidth / 2, 0, visibleWidth);
-    const latest = viewRef.current;
-    const currentLeft = detachedScroll
-      ? latest.scrollLeft
-      : (element?.scrollLeft ?? latest.scrollLeft);
-    const musicalAnchor = (currentLeft + at) / latest.pixelsPerQuarter;
-    const pixelsPerQuarter = clamp(latest.pixelsPerQuarter * factor, minTimeZoom, maxTimeZoom);
-    changeView({
-      pixelsPerQuarter,
-      scrollLeft: clampLeft(musicalAnchor * pixelsPerQuarter - at, pixelsPerQuarter),
-      framed: true,
-    });
-  }
-
-  /**
-   * Zooms pitch. `anchor` is a pixel offset below the ruler (default: the middle) that stays put,
-   * kept inside the visible keys. The scroll position is the latest view's (the DOM's lags within a
-   * wheel burst) and the result stays inside the taller or shorter pitch range.
-   */
-  function zoomPitch(factor: number, anchor?: number) {
-    const element = scroller.current;
-    const viewHeight = element?.clientHeight || viewport.height;
-    const visibleHeight = Math.max(0, viewHeight - RULER_HEIGHT);
-    const at = clamp(anchor ?? visibleHeight / 2, 0, visibleHeight);
-    const latest = viewRef.current;
-    const anchorRow = (latest.scrollTop + at) / latest.pixelsPerSemitone;
-    const pixelsPerSemitone = clamp(latest.pixelsPerSemitone * factor, minPitchZoom, maxPitchZoom);
-    const longest = viewHeight
-      ? Math.max(0, axis.rowCount * pixelsPerSemitone + RULER_HEIGHT - viewHeight)
-      : Infinity;
-    changeView({
-      pixelsPerSemitone,
-      scrollTop: clamp(anchorRow * pixelsPerSemitone - at, 0, longest),
-      framed: true,
-    });
-  }
-
-  // The wheel needs a non-passive listener so Ctrl+wheel does not zoom the page. It reads the latest
-  // handler through a ref, so the listener is attached once.
-  const wheelHandler = useRef<(event: WheelEvent) => void>(() => undefined);
-  wheelHandler.current = (event) => {
-    const element = scroller.current;
-    if (!wheelZoom || !element) {
-      return;
-    }
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      // A sideways-only trackpad swipe has no zoom direction.
-      if (event.deltaY === 0) {
-        return;
-      }
-      const box = element.getBoundingClientRect();
-      const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
-      if (event.altKey) {
-        zoomPitch(factor, Math.max(0, event.clientY - box.top - RULER_HEIGHT));
-      } else {
-        zoomTime(factor, Math.max(0, event.clientX - box.left - inset));
-      }
-    } else if (detachedScroll) {
-      // The unified panel: the wheel works over the roll, the keys, the lane and the palette. The
-      // horizontal position is the owner's view, so sideways motion goes through it.
-      const target = event.target as Node | null;
-      if (target && barRef.current?.contains(target)) {
-        return; // the bar is a native scroller: it handles its own wheel and swipes
-      }
-      const pixels = (delta: number) => (event.deltaMode === 1 ? delta * 16 : delta);
-      const modified = event.shiftKey || event.altKey;
-      // Shift or Alt and the wheel scroll sideways; so does a trackpad swipe or tilt wheel (deltaX).
-      const sideways = pixels(modified ? event.deltaY || event.deltaX : event.deltaX);
-      const vertical = modified ? 0 : pixels(event.deltaY);
-      const overKeys = Boolean(target && gutterRef.current?.contains(target));
-      const overRoll = Boolean(target && element.contains(target));
-      if (sideways !== 0) {
-        event.preventDefault();
-        // Default is prevented, so a diagonal swipe's vertical part is applied here too.
-        scrollBy(sideways, overKeys || overRoll ? vertical : 0);
-      } else if (vertical !== 0 && overKeys) {
-        // Over the keys the plain wheel scrolls pitch, as over the roll (which is native there).
-        event.preventDefault();
-        scrollBy(0, vertical);
-      }
-    } else if (event.shiftKey || event.altKey) {
-      // Shift or Alt and the wheel scroll sideways (Ctrl, with or without Alt, zooms above).
-      event.preventDefault();
-      element.scrollLeft += event.deltaY || event.deltaX;
-    }
-  };
-  useEffect(() => {
-    // The unified panel listens on the whole body (keys, roll, lane, bar, palette), the plain roll
-    // on its scroller.
-    const element = detachedScroll ? bodyRef.current : scroller.current;
-    if (!element || !wheelZoom) {
-      return undefined;
-    }
-    const sub = listen(element, 'wheel', (event) => wheelHandler.current(event as WheelEvent), {
-      passive: false,
-    });
-    return () => sub.terminate();
-  }, [wheelZoom, detachedScroll]);
 
   /**
    * Keys, handled for the whole panel (roll, keys, lane, bar, palette) so a click anywhere in it
@@ -2056,74 +1477,17 @@ export function PianoRoll({
       data-fill={fill || undefined}
       data-label-size={labelSize}
     >
-      {pickPitch && (
-        <div className={classes.pickBanner} role="status" data-testid="roll-pick-banner">
-          {pickPitch.hint}
-        </div>
-      )}
-      {showToolbar && (
-        <Group justify="space-between" gap="xs" className={classes.toolbar}>
-          <Group gap={4} wrap="nowrap">
-            <Button size="compact-xs" variant="default" onClick={fitNotes}>
-              Fit notes
-            </Button>
-            <ActionIcon
-              size="xs"
-              variant="default"
-              aria-label="Zoom out in time"
-              onClick={() => zoomTime(0.8)}
-            >
-              −
-            </ActionIcon>
-            <Text size="xs" ff="monospace" className={classes.zoomReadout}>
-              Time
-            </Text>
-            <ActionIcon
-              size="xs"
-              variant="default"
-              aria-label="Zoom in in time"
-              onClick={() => zoomTime(1.25)}
-            >
-              +
-            </ActionIcon>
-            <ActionIcon
-              size="xs"
-              variant="default"
-              aria-label="Zoom out in pitch"
-              onClick={() => zoomPitch(0.8)}
-            >
-              −
-            </ActionIcon>
-            <Text size="xs" ff="monospace" className={classes.zoomReadout}>
-              Pitch
-            </Text>
-            <ActionIcon
-              size="xs"
-              variant="default"
-              aria-label="Zoom in in pitch"
-              onClick={() => zoomPitch(1.25)}
-            >
-              +
-            </ActionIcon>
-          </Group>
-          <Group gap="xs" wrap="nowrap">
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              disabled={playhead === undefined}
-              onClick={centerPlayhead}
-            >
-              Center playhead
-            </Button>
-            <Switch
-              size="xs"
-              label="Follow playback"
-              checked={view.followPlayback}
-              onChange={(event) => changeView({ followPlayback: event.currentTarget.checked })}
-            />
-          </Group>
-        </Group>
-      )}
+      <PianoRollToolbar
+        pickPitchHint={pickPitch?.hint}
+        showToolbar={showToolbar}
+        playheadDefined={playhead !== undefined}
+        followPlayback={view.followPlayback}
+        onFitNotes={fitNotes}
+        onZoomTime={zoomTime}
+        onZoomPitch={zoomPitch}
+        onCenterPlayhead={centerPlayhead}
+        onChangeView={changeView}
+      />
 
       <div
         ref={bodyRef}
@@ -2154,40 +1518,21 @@ export function PianoRoll({
         <div className={classes.column} data-panel={detachedScroll || undefined}>
           <div className={classes.rollRow} data-panel={detachedScroll || undefined}>
             {detachedScroll && (
-              <div
-                ref={gutterRef}
-                className={classes.gutter}
-                style={{ width: gutterWidth }}
-                aria-hidden="true"
-              >
-                <div className={classes.gutterCorner} style={{ height: RULER_HEIGHT }} />
-                <div
-                  className={classes.gutterKeys}
-                  data-fluid={fluid || undefined}
-                  onPointerDown={
-                    fluid
-                      ? (event) => {
-                          if (event.button === 1) {
-                            beginPan(event);
-                          } else if (event.button === 0 && !pickPitch) {
-                            beginGutterZoom(event);
-                          }
-                        }
-                      : undefined
-                  }
-                  onPointerMove={fluid ? (event) => moveNavDrag(event) : undefined}
-                  onPointerUp={fluid ? () => endNavDrag() : undefined}
-                  onPointerCancel={fluid ? () => cancelNavDrag() : undefined}
-                  onLostPointerCapture={fluid ? () => cancelNavDrag() : undefined}
-                >
-                  <div
-                    className={classes.gutterSlide}
-                    style={{ height: pitchHeight, transform: `translateY(${-view.scrollTop}px)` }}
-                  >
-                    {keyboard}
-                  </div>
-                </div>
-              </div>
+              <PianoRollGutter
+                gutterRef={gutterRef}
+                gutterWidth={gutterWidth}
+                rulerHeight={RULER_HEIGHT}
+                fluid={fluid}
+                pickPitchActive={Boolean(pickPitch)}
+                pitchHeight={pitchHeight}
+                scrollTop={view.scrollTop}
+                keyboard={keyboard}
+                onBeginPan={beginPan}
+                onBeginGutterZoom={beginGutterZoom}
+                onMoveNavDrag={moveNavDrag}
+                onEndNavDrag={endNavDrag}
+                onCancelNavDrag={cancelNavDrag}
+              />
             )}
             <div
               ref={scroller}
