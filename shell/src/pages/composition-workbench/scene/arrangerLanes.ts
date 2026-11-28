@@ -1,5 +1,6 @@
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { addRational, compareRational, type Rational } from '../musicalTime';
+import { computeSceneMixRouting } from './mixRouting';
 import {
   chainPlacement,
   collectionDataOf,
@@ -61,8 +62,12 @@ export interface ArrangerLane {
   depth: number;
   /** The Track's own mute flag. */
   mute: boolean;
-  /** Own or an enclosing Collection's mute. */
+  /** True when muted via ancestor or solo-out. */
+  inheritedMute: boolean;
+  /** Own or an enclosing Collection's mute or solo-out. */
   muted: boolean;
+  solo: boolean;
+  inheritedSolo: boolean;
   /** Resolved theme color hue (from explicit track color or default palette), or null for neutral. */
   color: TrackColor | null;
   /** How many sub-lanes the lane needs (at least 1, also when it is empty). */
@@ -79,7 +84,11 @@ export interface ArrangerBand {
   /** How many bands sit above it (0 for a top-level Collection). */
   depth: number;
   mute: boolean;
+  inheritedMute: boolean;
   muted: boolean;
+  solo: boolean;
+  inheritedSolo: boolean;
+  passThroughSolo: boolean;
 }
 
 /** Bands and lanes in drawing order. `ancestors` are the band ids above the entry (nearest last). */
@@ -107,6 +116,7 @@ export function arrangerEntries(
   }
   const entries: ArrangerEntry[] = [];
   const seen = new Set<string>([rootId]);
+  const routing = computeSceneMixRouting(blocks, sceneId);
   let trackIndex = 0;
 
   const laneOf = (
@@ -118,6 +128,9 @@ export function arrangerEntries(
   ): ArrangerLane => {
     const data = trackDataOf(track);
     const mute = data?.mute ?? false;
+    const busMix = routing.buses.get(track.id);
+    const trackInheritedMute = busMix ? busMix.inheritedMute : inherited;
+    const trackEffectiveMuted = busMix ? busMix.effectiveMuted : mute || inherited;
     const color =
       data?.color !== undefined
         ? data.color
@@ -133,7 +146,7 @@ export function arrangerEntries(
       placed.push({
         id: block.id,
         name: block.name,
-        muted: data.mute || mute || inherited,
+        muted: data.mute || trackEffectiveMuted,
         mute: data.mute,
         start,
         end: addRational(start, data.timeSpan.duration),
@@ -148,7 +161,10 @@ export function arrangerEntries(
       collectionName: collection.name,
       depth,
       mute,
-      muted: mute || inherited,
+      inheritedMute: trackInheritedMute,
+      muted: trackEffectiveMuted,
+      solo: busMix?.solo ?? data?.solo ?? false,
+      inheritedSolo: busMix?.inheritedSolo ?? false,
       color,
       subLanes: count,
       objects: placed.map((object) => ({ ...object, subLane: subLaneOf.get(object.id) ?? 0 })),
@@ -177,13 +193,25 @@ export function arrangerEntries(
       } else if (collectionDataOf(block)) {
         seen.add(block.id);
         const mute = collectionDataOf(block)?.mute ?? false;
-        const muted = mute || inherited;
+        const busMix = routing.buses.get(block.id);
+        const colInheritedMute = busMix ? busMix.inheritedMute : inherited;
+        const colMuted = busMix ? busMix.effectiveMuted : mute || inherited;
         entries.push({
           kind: 'band',
-          band: { id: block.id, name: block.name, depth, mute, muted },
+          band: {
+            id: block.id,
+            name: block.name,
+            depth,
+            mute,
+            inheritedMute: colInheritedMute,
+            muted: colMuted,
+            solo: busMix?.solo ?? collectionDataOf(block)?.solo ?? false,
+            inheritedSolo: busMix?.inheritedSolo ?? false,
+            passThroughSolo: busMix?.passThroughSolo ?? false,
+          },
           ancestors,
         });
-        listCollection(block, depth + 1, [...ancestors, block.id], muted);
+        listCollection(block, depth + 1, [...ancestors, block.id], mute || inherited);
       }
     }
   };

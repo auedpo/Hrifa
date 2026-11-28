@@ -105,4 +105,42 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     fireEvent.keyDown(scroller, { key: ' ', code: 'Space' });
     await waitFor(() => expect(mockEngineState.played).toHaveLength(1));
   });
+
+  it('toggles additive solo on click and exclusive solo on Ctrl+click', async () => {
+    await seedDesk([
+      claveBlock(),
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['t1', 't2']),
+      trackBlock('t1', false, 'Track 1'),
+      trackBlock('t2', false, 'Track 2'),
+      objectBlock(
+        'o1',
+        { start: 0, duration: 4, primaryDataRef: { id: 'clave' }, trackRef: { id: 't1' } },
+        'Clip 1'
+      ),
+      objectBlock(
+        'o2',
+        { start: 0, duration: 4, primaryDataRef: { id: 'clave' }, trackRef: { id: 't2' } },
+        'Clip 2'
+      ),
+    ]);
+    writeSceneSession({ activeSceneId: 'scene-1', selectedId: null });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <ArrangerPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    const solo1 = await screen.findByRole('button', { name: 'Solo Track 1' });
+    const solo2 = screen.getByRole('button', { name: 'Solo Track 2' });
+    fireEvent.click(solo1);
+    expect(solo1).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(solo2);
+    expect(solo1).toHaveAttribute('aria-pressed', 'true');
+    expect(solo2).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(solo1, { ctrlKey: true });
+    expect(solo1).toHaveAttribute('aria-pressed', 'true');
+    expect(solo2).toHaveAttribute('aria-pressed', 'false');
+  });
 });

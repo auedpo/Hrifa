@@ -22,6 +22,7 @@ import {
   type TransportSettings,
 } from '../transport';
 import { clampGain, PersistentAudioGraph } from './audioGraph';
+import type { InsertFxSlot, SynthPatch } from './audioSchema';
 import { eventFrequencyHz } from './eventFrequency';
 import {
   instrumentDefinition,
@@ -188,7 +189,17 @@ export class ToneAudioEngine implements AudioEngine {
   }
 
   configureChannel(busId: string, config: Partial<ChannelConfig>): void {
+    const prevPatch = this.graph.getChannelConfig(busId).synthPatch;
     this.graph.configureChannel(busId, config);
+    if (config.synthPatch !== undefined && config.synthPatch !== prevPatch) {
+      for (const [key, entry] of this.channelVoices.entries()) {
+        if (entry.busId === busId && key.includes('\0patch')) {
+          entry.voice.releaseAll();
+          entry.voice.dispose();
+          this.channelVoices.delete(key);
+        }
+      }
+    }
   }
 
   removeChannel(busId: string): void {
@@ -213,13 +224,42 @@ export class ToneAudioEngine implements AudioEngine {
     this.graph.removeGroupBus(groupId);
   }
 
+  setMasterGainDb(gainDb: number | null, rampSeconds?: number): void {
+    this.graph.setMasterGainDb(gainDb, rampSeconds);
+  }
+
+  setMasterMute(muted: boolean, rampSeconds?: number): void {
+    this.graph.setMasterMute(muted, rampSeconds);
+  }
+
+  setChannelInserts(busId: string, inserts: InsertFxSlot[]): void {
+    this.graph.setChannelInserts(busId, inserts);
+  }
+
+  setGroupInserts(groupId: string, inserts: InsertFxSlot[]): void {
+    this.graph.setGroupInserts(groupId, inserts);
+  }
+
+  setReverbPreset(preset: 'dry' | 'room' | 'hall', mix?: number): void {
+    this.graph.setReverbPreset(preset, mix);
+  }
+
+  getChannelMeterDb(busId: string): number {
+    return this.graph.getChannelMeterDb(busId);
+  }
+
+  getMasterMeterDb(): number {
+    return this.graph.getMasterMeterDb();
+  }
+
   setChannelParam(
     busId: string,
     paramPath: ChannelParamPath,
     value: number | boolean,
-    rampSeconds?: number
+    rampSeconds?: number,
+    atAudioTime?: number
   ): void {
-    this.graph.setParam(busId, paramPath, value, rampSeconds);
+    this.graph.setParam(busId, paramPath, value, rampSeconds, atAudioTime);
   }
 
   async noteOn(
@@ -359,21 +399,26 @@ export class ToneAudioEngine implements AudioEngine {
     if (!this.tone) {
       return;
     }
-    const instrumentId = event.instrumentId ?? this.graph.getChannelConfig(busId).instrumentId;
+    const config = this.graph.getChannelConfig(busId);
+    const instrumentId = event.instrumentId ?? config.instrumentId;
     const definition = instrumentDefinition(instrumentId);
     if (definition.kind === 'soundfont') {
       return;
     }
-    const voice = this.getOrCreateChannelVoice(this.tone, busId, instrumentId);
+    const voice =
+      event.instrumentId === undefined && config.synthPatch
+        ? this.getOrCreatePatchVoice(this.tone, busId, config.synthPatch)
+        : this.getOrCreateChannelVoice(this.tone, busId, instrumentId);
     if (!voice) {
       return;
     }
-    voice.triggerAttackRelease(
-      eventFrequencyHz({ pitch: event.pitch }),
-      event.durationSeconds,
-      audioTime,
-      clampGain(event.velocity)
-    );
+    const baseHz = eventFrequencyHz({ pitch: event.pitch });
+    const detuneCents = event.expression?.detuneCents;
+    const hz =
+      detuneCents !== undefined && Number.isFinite(detuneCents)
+        ? baseHz * 2 ** (detuneCents / 1200)
+        : baseHz;
+    voice.triggerAttackRelease(hz, event.durationSeconds, audioTime, clampGain(event.velocity));
   }
 
   releaseChannel(busId: string): void {
@@ -901,6 +946,116 @@ export class ToneAudioEngine implements AudioEngine {
             envelope: definition.envelope,
           })
     ).connect(destination) as PolySynth;
+  }
+
+  private createPatchVoice(tone: ToneModule, patch: SynthPatch, destination: Gain): Voice {
+    const t = tone as unknown as Record<string, (new (...args: unknown[]) => unknown) | undefined>;
+    try {
+      if (patch.kind === 'preset') {
+        const def = instrumentDefinition(patch.instrumentId);
+        if (def.kind === 'synth' || def.kind === 'membrane') {
+          return this.createPolyVoice(tone, def, destination);
+        }
+      }
+      if (patch.kind === 'fm' && t.FMSynth) {
+        return new tone.PolySynth(
+          t.FMSynth as never,
+          {
+            harmonicity: patch.harmonicity,
+            modulationIndex: patch.modulationIndex,
+            oscillator: { type: patch.carrierType },
+            modulation: { type: patch.modulatorType },
+            envelope: patch.envelope,
+          } as never
+        ).connect(destination) as PolySynth;
+      }
+      if (patch.kind === 'am' && t.AMSynth) {
+        return new tone.PolySynth(
+          t.AMSynth as never,
+          {
+            harmonicity: patch.harmonicity,
+            oscillator: { type: patch.carrierType },
+            modulation: { type: patch.modulatorType },
+            envelope: patch.envelope,
+          } as never
+        ).connect(destination) as PolySynth;
+      }
+      if (patch.kind === 'pluck' && t.PluckSynth) {
+        const pluck = new (t.PluckSynth as new (opts: unknown) => Voice & {
+          connect(dest: unknown): unknown;
+          triggerAttack(freq: number, time?: number): void;
+        })({
+          attackNoise: patch.attackNoise,
+          dampening: patch.dampeningHz,
+          resonance: patch.resonance,
+        });
+        pluck.connect(destination);
+        return {
+          triggerAttackRelease: (frequency, _duration, time) => {
+            if (typeof pluck.triggerAttack === 'function') {
+              pluck.triggerAttack(frequency, time);
+            }
+          },
+          releaseAll: () => undefined,
+          dispose: () => pluck.dispose(),
+        };
+      }
+      if (patch.kind === 'additive') {
+        return new tone.PolySynth(tone.Synth, {
+          oscillator: { type: 'custom', partials: patch.partials } as never,
+          envelope: patch.envelope,
+        }).connect(destination) as PolySynth;
+      }
+      if (patch.kind === 'subtractive') {
+        const filterCtor = t.Filter as
+          | (new (opts: unknown) => { connect(dest: unknown): unknown; dispose(): void })
+          | undefined;
+        const filterNode = filterCtor
+          ? new filterCtor({
+              frequency: patch.filterCutoffHz,
+              Q: patch.filterQ,
+              type: patch.filterType,
+            })
+          : undefined;
+        const poly = new tone.PolySynth(tone.Synth, {
+          oscillator: { type: patch.oscillator },
+          envelope: patch.envelope,
+        }) as unknown as PolySynth;
+        if (filterNode) {
+          poly.connect(filterNode as never);
+          filterNode.connect(destination);
+        } else {
+          poly.connect(destination);
+        }
+        return {
+          triggerAttackRelease: (freq, dur, time, vel) =>
+            poly.triggerAttackRelease(freq, dur, time, vel),
+          releaseAll: () => poly.releaseAll(),
+          dispose: () => {
+            poly.dispose();
+            filterNode?.dispose();
+          },
+        };
+      }
+    } catch {
+      // Fallback to default PolySynth when minimal test fakes omit specialized Tone synths.
+    }
+    return new tone.PolySynth(tone.Synth, {
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.008, decay: 0.01, sustain: 0.9, release: 0.01 },
+    }).connect(destination) as PolySynth;
+  }
+
+  private getOrCreatePatchVoice(tone: ToneModule, busId: string, patch: SynthPatch): Voice {
+    const key = `${busId}\0patch`;
+    const existing = this.channelVoices.get(key);
+    if (existing) {
+      return existing.voice;
+    }
+    const channelInput = this.graph.getChannelInput(busId);
+    const voice = this.createPatchVoice(tone, patch, channelInput);
+    this.channelVoices.set(key, { busId, voice });
+    return voice;
   }
 
   private getOrCreateChannelVoice(

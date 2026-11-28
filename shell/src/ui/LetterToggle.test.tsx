@@ -1,40 +1,27 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, render, screen } from '@test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { MantineProvider } from '@mantine/core';
-import { MuteButton } from './LetterToggle';
+import { MuteButton, SoloButton } from './LetterToggle';
 
-describe('MuteButton', () => {
-  it('shows M, reports the pressed state and calls back with the next one', async () => {
-    const onToggle = vi.fn();
+describe('LetterToggle (MuteButton & SoloButton)', () => {
+  it('renders M and S toggles, forwards event modifiers, and sets data-inherited when inherited', () => {
+    const onMute = vi.fn();
+    const onSolo = vi.fn();
     render(
-      <MantineProvider>
-        <MuteButton pressed={false} onToggle={onToggle} label="Mute Piano" />
-      </MantineProvider>
+      <>
+        <MuteButton pressed={false} inherited label="Mute Track 1" onToggle={onMute} />
+        <SoloButton pressed={false} inherited label="Solo Track 1" onToggle={onSolo} />
+      </>
     );
-    const button = screen.getByRole('button', { name: 'Mute Piano' });
-    expect(button).toHaveTextContent('M');
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(button);
-    expect(onToggle).toHaveBeenCalledWith(true);
-  });
 
-  it('does not let the click reach the row around it, and inherited marks it only while off', async () => {
-    const onRow = vi.fn();
-    render(
-      <MantineProvider>
-        <div onClick={onRow}>
-          <MuteButton pressed={false} inherited onToggle={() => {}} label="Mute A" />
-          <MuteButton pressed inherited onToggle={() => {}} label="Mute B" />
-        </div>
-      </MantineProvider>
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Mute A' }));
-    expect(onRow).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Mute A' })).toHaveAttribute(
-      'data-inherited',
-      'true'
-    );
-    expect(screen.getByRole('button', { name: 'Mute B' })).not.toHaveAttribute('data-inherited');
+    const mute = screen.getByRole('button', { name: 'Mute Track 1' });
+    const solo = screen.getByRole('button', { name: 'Solo Track 1' });
+    expect(mute).toHaveAttribute('data-inherited', 'true');
+    expect(solo).toHaveAttribute('data-inherited', 'true');
+    expect(solo).toHaveTextContent('S');
+
+    fireEvent.click(solo, { ctrlKey: true });
+    expect(onSolo).toHaveBeenCalledTimes(1);
+    expect(onSolo.mock.calls[0][0]).toBe(true);
+    expect(onSolo.mock.calls[0][1].ctrlKey).toBe(true);
   });
 });

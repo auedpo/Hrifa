@@ -3,6 +3,7 @@ import type { Provenance } from '../model';
 import type { MusicalDuration, MusicalPosition, MusicalTimeline } from '../musicalTime';
 import type { SoundSet } from '../sounds';
 import type { TransportSettings } from '../transport';
+import type { InsertFxSlot, SynthPatch } from './audioSchema';
 
 export const PREVIEW_BUS_ID = 'preview';
 
@@ -37,6 +38,7 @@ export type InstrumentId = StaticInstrumentId | SoundfontVoiceId;
 
 export interface ChannelConfig {
   instrumentId: InstrumentId;
+  synthPatch?: SynthPatch;
   groupId: string | null;
   gain: number;
   pan: number;
@@ -52,7 +54,19 @@ export interface GroupBusConfig {
   solo: boolean;
 }
 
-export type ChannelParamPath = 'gain' | 'pan' | 'mute' | 'solo' | `send:${string}`;
+export type ChannelParamPath =
+  | 'gain'
+  | 'pan'
+  | 'mute'
+  | 'solo'
+  | `send:${string}`
+  | `insert:${string}:${string}`;
+
+export interface NoteExpressionChannels {
+  pan?: number;
+  detuneCents?: number;
+  cutoffHz?: number;
+}
 
 export interface LiveNoteOptions {
   instrumentId?: InstrumentId;
@@ -64,6 +78,7 @@ export interface TriggerEvent {
   durationSeconds: number;
   velocity: number;
   instrumentId?: InstrumentId;
+  expression?: NoteExpressionChannels;
 }
 
 interface PerformanceEventBase {
@@ -74,6 +89,7 @@ interface PerformanceEventBase {
   instrumentId: InstrumentId;
   busId: string;
   provenance: Provenance[];
+  expression?: NoteExpressionChannels;
 }
 
 export interface SecondsPerformanceEvent extends PerformanceEventBase {
@@ -110,17 +126,7 @@ export type PerformancePlan = SecondsPerformancePlan | MusicalPerformancePlan;
 export interface PlaybackRequest {
   plan: PerformancePlan;
   busGains?: Record<string, number>;
-  /**
-   * Add the global transport's meter clicks and count-in (see transport.ts). For previews whose
-   * time grid is the transport's pulse; leave off for anything timed independently of it.
-   */
   followTransport?: boolean;
-  /**
-   * Repeat the plan seamlessly until stopped. Musical plans only: the plan's own `duration` is
-   * one pass, and a plan built to loop (the mixer's `loopable`) must be exactly one period of its
-   * pattern. The count-in, when on, sounds once before the first pass; the meter click restarts
-   * with each pass. `onComplete` never fires for a looping session.
-   */
   loop?: boolean;
   onComplete?(): void;
 }
@@ -146,6 +152,13 @@ export interface AudioEngine {
   removeChannel(busId: string): void;
   configureGroupBus(groupId: string, config: Partial<GroupBusConfig>): void;
   removeGroupBus(groupId: string): void;
+  setMasterGainDb(gainDb: number | null, rampSeconds?: number): void;
+  setMasterMute(muted: boolean, rampSeconds?: number): void;
+  setChannelInserts(busId: string, inserts: InsertFxSlot[]): void;
+  setGroupInserts(groupId: string, inserts: InsertFxSlot[]): void;
+  setReverbPreset(preset: 'dry' | 'room' | 'hall', mix?: number): void;
+  getChannelMeterDb(busId: string): number;
+  getMasterMeterDb(): number;
   noteOn(
     busId: string,
     voiceKey: string,
@@ -160,7 +173,8 @@ export interface AudioEngine {
     busId: string,
     paramPath: ChannelParamPath,
     value: number | boolean,
-    rampSeconds?: number
+    rampSeconds?: number,
+    atAudioTime?: number
   ): void;
   releaseChannel(busId: string): void;
   releaseAllChannels(): void;

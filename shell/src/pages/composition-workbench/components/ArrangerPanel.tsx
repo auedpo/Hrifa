@@ -23,7 +23,7 @@ import {
 import { HorizontalScrollbar } from '../../../components/PianoRoll/HorizontalScrollbar';
 import { clampScrollLeft, scrollRange } from '../../../components/PianoRoll/scrollSync';
 import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelineLayout';
-import { Button, MuteButton } from '../../../ui';
+import { Button, MuteButton, SoloButton } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
@@ -72,6 +72,7 @@ import {
   duplicateObjectLinked,
   resizeSharedEdge,
   setMute,
+  setSolo,
   setTimeSpan,
   type SceneOpResult,
 } from '../scene/sceneOps';
@@ -1001,6 +1002,13 @@ function ArrangerBody() {
     report(editor.commit((list) => setMute(list, id, mute)));
   }
 
+  function toggleSolo(id: string, solo: boolean, exclusive = false) {
+    if (!scene) {
+      return;
+    }
+    report(editor.commit((list) => setSolo(list, scene.id, id, solo, { exclusive })));
+  }
+
   function openMenu(event: MouseEvent<HTMLElement>, id: string) {
     event.preventDefault();
     updateSession({ selectedId: id });
@@ -1388,10 +1396,36 @@ function ArrangerBody() {
                           {folded ? '▸' : '▾'}
                         </button>
                         <span className={classes.nameText}>{band.name}</span>
+                        <SoloButton
+                          label={`${band.solo ? 'Unsolo' : 'Solo'} ${band.name}`}
+                          pressed={band.solo}
+                          inherited={band.inheritedSolo || band.passThroughSolo}
+                          info={
+                            band.inheritedSolo
+                              ? 'Soloed via enclosing collection'
+                              : band.passThroughSolo
+                                ? 'Passing through a soloed track'
+                                : band.solo
+                                  ? 'Unsolo this collection (Ctrl/Cmd+click for exclusive)'
+                                  : 'Solo this collection (Ctrl/Cmd+click for exclusive)'
+                          }
+                          disabled={!writable}
+                          onToggle={(_next, event) => {
+                            const exclusive = event.ctrlKey || event.metaKey;
+                            toggleSolo(band.id, exclusive ? true : !band.solo, exclusive);
+                          }}
+                        />
                         <MuteButton
                           label={`${band.mute ? 'Unmute' : 'Mute'} ${band.name}`}
                           pressed={band.mute}
-                          info={band.mute ? 'Unmute this collection' : 'Mute this collection'}
+                          inherited={band.inheritedMute}
+                          info={
+                            band.inheritedMute
+                              ? 'Muted via enclosing collection'
+                              : band.mute
+                                ? 'Unmute this collection'
+                                : 'Mute this collection'
+                          }
                           disabled={!writable}
                           onToggle={(next) => toggleMute(band.id, next)}
                         />
@@ -1518,10 +1552,34 @@ function ArrangerBody() {
                         </Popover.Dropdown>
                       </Popover>
                       <span className={classes.nameText}>{lane.name}</span>
+                      <SoloButton
+                        label={`${lane.solo ? 'Unsolo' : 'Solo'} ${lane.name}`}
+                        pressed={lane.solo}
+                        inherited={lane.inheritedSolo}
+                        info={
+                          lane.inheritedSolo
+                            ? 'Soloed via enclosing collection'
+                            : lane.solo
+                              ? 'Unsolo this track (Ctrl/Cmd+click for exclusive)'
+                              : 'Solo this track (Ctrl/Cmd+click for exclusive)'
+                        }
+                        disabled={!writable}
+                        onToggle={(_next, event) => {
+                          const exclusive = event.ctrlKey || event.metaKey;
+                          toggleSolo(lane.id, exclusive ? true : !lane.solo, exclusive);
+                        }}
+                      />
                       <MuteButton
                         label={`${lane.mute ? 'Unmute' : 'Mute'} ${lane.name}`}
                         pressed={lane.mute}
-                        info={lane.mute ? 'Unmute this track' : 'Mute this track'}
+                        inherited={lane.inheritedMute}
+                        info={
+                          lane.inheritedMute
+                            ? 'Muted via enclosing collection'
+                            : lane.mute
+                              ? 'Unmute this track'
+                              : 'Mute this track'
+                        }
                         disabled={!writable}
                         onToggle={(next) => toggleMute(lane.id, next)}
                       />

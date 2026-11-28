@@ -236,9 +236,9 @@ describe('PersistentAudioGraph & ToneAudioEngine live channels', () => {
 
     // Check that at least 2 group buses + 2 channels (preview + track-a) have their own panners
     expect(fake.panners).toHaveLength(4);
-    // Master receives preview, top group, and nothing cyclic
+    // Master receives preview, top group, and shared reverb return (and nothing cyclic)
     const masterFeeders = fake.gains.filter((g) => g.connectedTo.includes(masterGain));
-    expect(masterFeeders).toHaveLength(2); // preview + top
+    expect(masterFeeders).toHaveLength(3); // preview + top + shared reverb return
 
     // Removing 'sub' reparents 'track-a' to 'top' without disposing 'track-a'
     engine.removeGroupBus('sub');

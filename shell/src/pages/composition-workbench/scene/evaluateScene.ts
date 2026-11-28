@@ -21,6 +21,7 @@ import {
   type MusicalTimeline,
   type Rational,
 } from '../musicalTime';
+import { computeSceneMixRouting } from './mixRouting';
 import { runModifierStack, type StackProblem } from './modifiers';
 import {
   chainPlacement,
@@ -513,6 +514,7 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
     if (scene.rootCollectionRef !== null) {
       walk(scene.rootCollectionRef.id, false);
     }
+    const mixRouting = computeSceneMixRouting(blocks, sceneId);
 
     let formEnd = rational(0);
     const events: MusicalPerformanceEvent[] = [];
@@ -528,7 +530,10 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
       if (compareRational(ownEnd, formEnd) > 0) {
         formEnd = ownEnd;
       }
-      if ((!includeMuted && (muted || data.mute)) || data.primaryDataRef === null) {
+      const trackId = data.trackRef?.id;
+      const trackMix = trackId ? mixRouting.buses.get(trackId) : undefined;
+      const routedMuted = trackMix ? !trackMix.audible : mixRouting.masterMuted || muted;
+      if ((!includeMuted && (routedMuted || data.mute)) || data.primaryDataRef === null) {
         continue;
       }
       const primary = byId.get(data.primaryDataRef.id);
@@ -571,7 +576,11 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
         data.registerMapping
       );
       objects[block.id] = { ...registered.counts, range: pitchRange(built.plan.events) };
-      events.push(...registered.events);
+      if (trackId) {
+        events.push(...registered.events.map((event) => ({ ...event, busId: trackId })));
+      } else {
+        events.push(...registered.events);
+      }
     }
     events.sort((left, right) => compareRational(left.at.quarterNotes, right.at.quarterNotes));
     return {

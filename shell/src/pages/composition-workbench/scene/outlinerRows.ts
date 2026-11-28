@@ -1,5 +1,6 @@
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { compareRational, rational, type Rational } from '../musicalTime';
+import { computeSceneMixRouting } from './mixRouting';
 import {
   chainPlacement,
   collectionDataOf,
@@ -33,6 +34,9 @@ export interface OutlinerRow {
   inheritedMute: boolean;
   /** Own or inherited. */
   muted: boolean;
+  solo: boolean;
+  inheritedSolo: boolean;
+  passThroughSolo: boolean;
   hasChildren: boolean;
   /** The primary data-block's name, or '' (an Empty). Collections and Tracks: ''. */
   data: string;
@@ -49,6 +53,7 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
   }
   const rows: OutlinerRow[] = [];
   const shown = new Set<string>([rootId]);
+  const routing = computeSceneMixRouting(blocks, sceneId);
 
   // Objects per Track, from `trackRef` (the one truth), in start-time order.
   const worldStart = (block: StoredDataBlock): Rational => {
@@ -94,6 +99,9 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
       mute: object.mute,
       inheritedMute: inherited,
       muted: object.mute || inherited,
+      solo: false,
+      inheritedSolo: false,
+      passThroughSolo: false,
       hasChildren,
       data: object.primaryDataRef === null ? '' : (byId.get(object.primaryDataRef.id)?.name ?? ''),
       childOf:
@@ -160,6 +168,9 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
       if (track) {
         shown.add(block.id);
         const objects = (onTrack.get(block.id) ?? []).filter((object) => !shown.has(object.id));
+        const busMix = routing.buses.get(block.id);
+        const trackInheritedMute = busMix ? busMix.inheritedMute : inherited;
+        const trackEffectiveMuted = busMix ? busMix.effectiveMuted : track.mute || inherited;
         rows.push({
           id: block.id,
           kind: 'track',
@@ -167,16 +178,22 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
           name: block.name,
           parentRowId,
           mute: track.mute,
-          inheritedMute: inherited,
-          muted: track.mute || inherited,
+          inheritedMute: trackInheritedMute,
+          muted: trackEffectiveMuted,
+          solo: busMix?.solo ?? track.solo ?? false,
+          inheritedSolo: busMix?.inheritedSolo ?? false,
+          passThroughSolo: false,
           hasChildren: objects.length > 0,
           data: '',
           childOf: null,
           warnings: [],
         });
-        listObjects(objects, depth + 1, block.id, inherited || track.mute);
+        listObjects(objects, depth + 1, block.id, trackEffectiveMuted);
       } else if (group) {
         shown.add(block.id);
+        const busMix = routing.buses.get(block.id);
+        const colInheritedMute = busMix ? busMix.inheritedMute : inherited;
+        const colEffectiveMuted = busMix ? busMix.effectiveMuted : group.mute || inherited;
         rows.push({
           id: block.id,
           kind: 'collection',
@@ -184,8 +201,11 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
           name: block.name,
           parentRowId,
           mute: group.mute,
-          inheritedMute: inherited,
-          muted: group.mute || inherited,
+          inheritedMute: colInheritedMute,
+          muted: colEffectiveMuted,
+          solo: busMix?.solo ?? group.solo ?? false,
+          inheritedSolo: busMix?.inheritedSolo ?? false,
+          passThroughSolo: busMix?.passThroughSolo ?? false,
           hasChildren: group.memberRefs.some((entry) => byId.has(entry.id) && !shown.has(entry.id)),
           data: '',
           childOf: null,

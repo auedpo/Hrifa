@@ -1,6 +1,7 @@
 import { rationalToNumber, type TempoChange } from '../musicalTime';
+import { collectAutomationRamps, type AutomationLane } from './curveAutomation';
 import type { TransportStore } from './transportStore';
-import type { MusicalPerformancePlan, TriggerEvent } from './types';
+import type { ChannelParamPath, MusicalPerformancePlan, TriggerEvent } from './types';
 
 export const DEFAULT_SCHEDULER_TICK_MS = 25;
 export const DEFAULT_LOOKAHEAD_SECONDS = 0.15;
@@ -24,8 +25,16 @@ interface ActiveNote {
 export interface RollingSchedulerDeps {
   store: TransportStore;
   getPlan: () => MusicalPerformancePlan | null;
+  getAutomations?: () => readonly AutomationLane[];
   getAudioTime: () => number | undefined;
   triggerAt: (busId: string, event: TriggerEvent, audioTime: number) => void;
+  setChannelParam?: (
+    busId: string,
+    paramPath: ChannelParamPath,
+    value: number | boolean,
+    rampSeconds?: number,
+    atAudioTime?: number
+  ) => void;
   releaseAllChannels: () => void;
   releaseChannel?: (busId: string) => void;
   onComplete?: () => void;
@@ -315,6 +324,7 @@ export class RollingScheduler {
           durationSeconds,
           velocity: event.velocity,
           instrumentId: event.instrumentId,
+          ...(event.expression ? { expression: event.expression } : {}),
         },
         triggerTime
       );
@@ -323,6 +333,26 @@ export class RollingScheduler {
         busId: event.busId,
         endAudioTime: triggerTime + durationSeconds,
       });
+    }
+    const lanes = this.deps.getAutomations?.();
+    if (lanes && lanes.length > 0 && this.deps.setChannelParam) {
+      const ramps = collectAutomationRamps(
+        lanes,
+        windowStartQ,
+        windowEndQ,
+        windowAudioStart,
+        windowStartSec,
+        tempoMap
+      );
+      for (const ramp of ramps) {
+        this.deps.setChannelParam(
+          ramp.busId,
+          ramp.paramPath,
+          ramp.value,
+          ramp.rampSeconds,
+          ramp.atAudioTime
+        );
+      }
     }
   }
 

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Collapse, Menu, Popover, Text, UnstyledButton } from "@mantine/core";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Collapse, Menu, Popover, Text, UnstyledButton } from '@mantine/core';
 import {
   KitScope,
   Section,
@@ -7,27 +7,28 @@ import {
   SegmentedControl,
   Select,
   MuteButton,
+  SoloButton,
   Switch,
   TextInput,
   Button,
-} from "../../../ui";
-import { useCompositionSettings } from "../compositionSettings";
-import { EnsureDataBlockOps, useDataBlockOps } from "../dataBlockOps";
-import { dataBlockUsers } from "../dataBlocks/dataBlockRefs";
+} from '../../../ui';
+import { useCompositionSettings } from '../compositionSettings';
+import { EnsureDataBlockOps, useDataBlockOps } from '../dataBlockOps';
+import { dataBlockUsers } from '../dataBlocks/dataBlockRefs';
 import {
   auditionRefusal,
   dataBlockTypes,
   type AuditionContext,
   type StoredDataBlock,
-} from "../dataBlocks/registry";
-import { newDataBlockId, useDesk } from "../desk";
-import { recordGroup } from "../history";
-import { rational } from "../musicalTime";
-import { formatMidicents } from "../pitch";
-import { transportRhythmContext } from "../rhythmRealization";
-import { modifierProblems } from "../scene/evaluateScene";
-import { HARMONIZE_ID, MELODICIZE_ID, getModifierDef, modifierDefs } from "../scene/modifiers";
-import { outlinerRows, type OutlinerRow } from "../scene/outlinerRows";
+} from '../dataBlocks/registry';
+import { newDataBlockId, useDesk } from '../desk';
+import { recordGroup } from '../history';
+import { rational } from '../musicalTime';
+import { formatMidicents } from '../pitch';
+import { transportRhythmContext } from '../rhythmRealization';
+import { modifierProblems } from '../scene/evaluateScene';
+import { HARMONIZE_ID, MELODICIZE_ID, getModifierDef, modifierDefs } from '../scene/modifiers';
+import { outlinerRows, type OutlinerRow } from '../scene/outlinerRows';
 import {
   addChildEmpty,
   addCollection,
@@ -54,15 +55,16 @@ import {
   setPrimaryData,
   setRegisterMapping,
   setRegisterSpan,
+  setSolo,
   setTimeSpan,
   type SceneOpResult,
-} from "../scene/sceneOps";
+} from '../scene/sceneOps';
 import {
   resolvePropertiesTab,
   useSceneSession,
   type PropertiesKind,
   type PropertiesTab,
-} from "../scene/sceneSession";
+} from '../scene/sceneSession';
 import {
   collectionDataOf,
   objectDataOf,
@@ -71,15 +73,15 @@ import {
   type ModifierInstance,
   type ObjectMapping,
   type RegisterMapping,
-} from "../scene/sceneTypes";
-import { sharedUsersTable } from "../scene/sharedUsersTable";
-import { addTrack, moveObjectToTrack, moveTrackToCollection } from "../scene/trackOps";
-import { useSceneEvaluation, useScenePlayback } from "../scene/useScenePlayback";
-import { layerSound } from "../sounds";
-import { CompositionSettingsSections } from "./CompositionSettingsPanel";
-import { DataBlockMenu } from "./DataBlockMenu";
-import { useOpenDataBlock } from "./OpenDataBlockContext";
-import { PositionScrub } from "./PositionScrub";
+} from '../scene/sceneTypes';
+import { sharedUsersTable } from '../scene/sharedUsersTable';
+import { addTrack, moveObjectToTrack, moveTrackToCollection } from '../scene/trackOps';
+import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback';
+import { layerSound } from '../sounds';
+import { CompositionSettingsSections } from './CompositionSettingsPanel';
+import { DataBlockMenu } from './DataBlockMenu';
+import { useOpenDataBlock } from './OpenDataBlockContext';
+import { PositionScrub } from './PositionScrub';
 import {
   IdRow,
   PathLine,
@@ -89,10 +91,10 @@ import {
   TrackIcon,
   tabColor,
   type PathKind,
-} from "./PropertiesTabs";
-import { UsersTable } from "./UsersTable";
-import tabsClasses from "./PropertiesTabs.module.css";
-import classes from "./ScenePanels.module.css";
+} from './PropertiesTabs';
+import { UsersTable } from './UsersTable';
+import tabsClasses from './PropertiesTabs.module.css';
+import classes from './ScenePanels.module.css';
 
 /**
  * The Outliner and Properties panels (workbench O2a, a thin slice). Both read the desk's data-blocks
@@ -101,7 +103,7 @@ import classes from "./ScenePanels.module.css";
  * undo-grouped desk write.
  */
 
-const NO_DESK = "The desk is not accepting changes right now.";
+const NO_DESK = 'The desk is not accepting changes right now.';
 
 /** The shared state of both panels: the scene, its rows, the selection and the one apply. */
 export function useSceneEditor() {
@@ -120,7 +122,7 @@ export function useSceneEditor() {
   /** Runs an op on the LATEST list and applies the result as one undo step. */
   function commit(
     run: (list: readonly StoredDataBlock[]) => SceneOpResult,
-    coalesceKey?: string,
+    coalesceKey?: string
   ): SceneOpResult {
     const result = run(latestDataBlockList());
     if (!result.ok) {
@@ -131,7 +133,7 @@ export function useSceneEditor() {
       () => {
         accepted = applyDataBlockList(result.blocks);
       },
-      coalesceKey === undefined ? undefined : { coalesceKey },
+      coalesceKey === undefined ? undefined : { coalesceKey }
     );
     return accepted ? result : { ok: false, error: NO_DESK };
   }
@@ -181,7 +183,7 @@ function OutlinerBody() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState('');
   // The row being dragged and the row it is over (a Track onto a Collection, an object onto a Track).
   const dragRef = useRef<string | null>(null);
   const [dropId, setDropId] = useState<string | null>(null);
@@ -194,7 +196,7 @@ function OutlinerBody() {
   const togglePlay = playback.toggle;
 
   function report(result: SceneOpResult) {
-    setMessage(result.ok ? "" : result.error);
+    setMessage(result.ok ? '' : result.error);
     return result;
   }
 
@@ -220,10 +222,10 @@ function OutlinerBody() {
     }
   }
 
-  const selectedCollection = selectedRow?.kind === "collection" ? selectedRow.id : null;
+  const selectedCollection = selectedRow?.kind === 'collection' ? selectedRow.id : null;
   // A new Track goes into the selected Collection, or the Collection of the selected Track.
   const trackTarget =
-    selectedRow?.kind === "track"
+    selectedRow?.kind === 'track'
       ? (collectionOf(blocks, selectedRow.id)?.id ?? null)
       : selectedCollection;
 
@@ -233,22 +235,22 @@ function OutlinerBody() {
     if (!dragged || !writable) {
       return null;
     }
-    if (dragged.kind === "object" && target.kind === "track") {
+    if (dragged.kind === 'object' && target.kind === 'track') {
       return (list: readonly StoredDataBlock[]) => moveObjectToTrack(list, dragged.id, target.id);
     }
-    if (dragged.kind === "track" && target.kind === "collection") {
+    if (dragged.kind === 'track' && target.kind === 'collection') {
       return (list: readonly StoredDataBlock[]) =>
         moveTrackToCollection(list, dragged.id, target.id);
     }
     return null;
   }
-  const noScene = "Create or choose a scene first.";
+  const noScene = 'Create or choose a scene first.';
   const deskReason = writable ? null : NO_DESK;
   const addReason = scene === null ? noScene : deskReason;
   const childReason =
-    addReason ?? (selectedRow?.kind === "object" ? null : "Select an object to add a child to.");
+    addReason ?? (selectedRow?.kind === 'object' ? null : 'Select an object to add a child to.');
   const deleteReason =
-    deskReason ?? (selectedRow ? null : "Select an object, a track or a collection first.");
+    deskReason ?? (selectedRow ? null : 'Select an object, a track or a collection first.');
   const summary = selectedRow && confirming ? deleteSummary(blocks, selectedRow.id) : null;
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -256,17 +258,17 @@ function OutlinerBody() {
       return;
     }
     const index = visible.findIndex((row) => row.id === session.selectedId);
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const next = event.key === "ArrowDown" ? index + 1 : index - 1;
+      const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
       const target = visible[Math.max(0, Math.min(visible.length - 1, index < 0 ? 0 : next))];
       if (target) {
         select(target.id);
       }
-    } else if (event.key === "F2" && selectedRow && writable) {
+    } else if (event.key === 'F2' && selectedRow && writable) {
       event.preventDefault();
       setRenamingId(selectedRow.id);
-    } else if (event.key === "Delete" && selectedRow && deleteReason === null) {
+    } else if (event.key === 'Delete' && selectedRow && deleteReason === null) {
       event.preventDefault();
       setConfirming(true);
     }
@@ -292,7 +294,7 @@ function OutlinerBody() {
         <Button
           variant="default"
           disabled={!writable}
-          data-info={deskReason ?? "Create a scene with an empty root collection and open it."}
+          data-info={deskReason ?? 'Create a scene with an empty root collection and open it.'}
           onClick={() => {
             const result = report(editor.commit((list) => createScene(list, newEnv())));
             if (result.ok) {
@@ -307,12 +309,12 @@ function OutlinerBody() {
           disabled={!playback.playing && playRefusal !== null}
           data-info={
             playback.playing
-              ? "Stop the scene"
-              : (playRefusal ?? "Play the scene once through on the transport")
+              ? 'Stop the scene'
+              : (playRefusal ?? 'Play the scene once through on the transport')
           }
           onClick={togglePlay}
         >
-          {playback.playing ? "■ Stop" : "▶ Play"}
+          {playback.playing ? '■ Stop' : '▶ Play'}
         </Button>
       </div>
       <div className={classes.bar}>
@@ -321,12 +323,12 @@ function OutlinerBody() {
           disabled={addReason !== null}
           data-info={
             addReason ??
-            "Add an empty object to the selected track, or to the first track of the selected collection or the scene."
+            'Add an empty object to the selected track, or to the first track of the selected collection or the scene.'
           }
           onClick={() =>
             scene &&
             addAndSelect(
-              editor.commit((list) => addEmpty(list, newEnv(), scene.id, selectedRow?.id ?? null)),
+              editor.commit((list) => addEmpty(list, newEnv(), scene.id, selectedRow?.id ?? null))
             )
           }
         >
@@ -335,12 +337,12 @@ function OutlinerBody() {
         <Button
           variant="default"
           disabled={childReason !== null}
-          data-info={childReason ?? "Add an empty object placed under the selected object."}
+          data-info={childReason ?? 'Add an empty object placed under the selected object.'}
           onClick={() =>
             scene &&
             selectedRow &&
             addAndSelect(
-              editor.commit((list) => addChildEmpty(list, newEnv(), scene.id, selectedRow.id)),
+              editor.commit((list) => addChildEmpty(list, newEnv(), scene.id, selectedRow.id))
             )
           }
         >
@@ -349,11 +351,11 @@ function OutlinerBody() {
         <Button
           variant="default"
           disabled={addReason !== null}
-          data-info={addReason ?? "Add a collection inside the selected collection, or the scene."}
+          data-info={addReason ?? 'Add a collection inside the selected collection, or the scene.'}
           onClick={() =>
             scene &&
             addAndSelect(
-              editor.commit((list) => addCollection(list, newEnv(), scene.id, selectedCollection)),
+              editor.commit((list) => addCollection(list, newEnv(), scene.id, selectedCollection))
             )
           }
         >
@@ -362,7 +364,7 @@ function OutlinerBody() {
         <Button
           variant="default"
           disabled={addReason !== null}
-          data-info={addReason ?? "Add a track inside the selected collection, or the scene."}
+          data-info={addReason ?? 'Add a track inside the selected collection, or the scene.'}
           onClick={() =>
             scene &&
             addAndSelect(editor.commit((list) => addTrack(list, newEnv(), scene.id, trackTarget)))
@@ -383,7 +385,7 @@ function OutlinerBody() {
               disabled={deleteReason !== null}
               data-info={
                 deleteReason ??
-                "Delete the selected item. Objects placed under it keep their place."
+                'Delete the selected item. Objects placed under it keep their place.'
               }
               onClick={() => setConfirming((current) => !current)}
             >
@@ -413,10 +415,10 @@ function OutlinerBody() {
       </div>
       <div
         className={classes.line}
-        title={message || evaluation?.warnings.join(" ") || playback.status}
+        title={message || evaluation?.warnings.join(' ') || playback.status}
         role="status"
       >
-        {message || evaluation?.warnings.join(" ") || playback.status}
+        {message || evaluation?.warnings.join(' ') || playback.status}
       </div>
       <div
         ref={treeRef}
@@ -428,7 +430,7 @@ function OutlinerBody() {
       >
         {scene === null ? (
           <Text className={classes.empty}>
-            {scenes.length === 0 ? "No scene yet." : "Choose a scene."}
+            {scenes.length === 0 ? 'No scene yet.' : 'Choose a scene.'}
           </Text>
         ) : rows.length === 0 ? (
           <Text className={classes.empty}>Nothing in this scene yet.</Text>
@@ -441,7 +443,7 @@ function OutlinerBody() {
               collapsed={collapsed.has(row.id)}
               renaming={renamingId === row.id}
               writable={writable}
-              draggable={writable && (row.kind === "object" || row.kind === "track")}
+              draggable={writable && (row.kind === 'object' || row.kind === 'track')}
               dropActive={dropId === row.id}
               onDragStart={() => {
                 dragRef.current = row.id;
@@ -489,6 +491,14 @@ function OutlinerBody() {
                 treeRef.current?.focus();
               }}
               onMute={() => report(editor.commit((list) => setMute(list, row.id, !row.mute)))}
+              onSolo={(exclusive) =>
+                scene &&
+                report(
+                  editor.commit((list) =>
+                    setSolo(list, scene.id, row.id, exclusive ? true : !row.solo, { exclusive })
+                  )
+                )
+              }
             />
           ))
         )}
@@ -502,24 +512,24 @@ function newEnv() {
 }
 
 function deleteLine(summary: NonNullable<ReturnType<typeof deleteSummary>>) {
-  if (summary.kind === "track") {
+  if (summary.kind === 'track') {
     const count = summary.objects ?? 0;
-    return `Delete Track ${summary.name} and its ${count} ${count === 1 ? "object" : "objects"}?`;
+    return `Delete Track ${summary.name} and its ${count} ${count === 1 ? 'object' : 'objects'}?`;
   }
   const placed =
     summary.children === 0
-      ? ""
-      : ` ${summary.children} ${summary.children === 1 ? "object" : "objects"} placed under it keep their place.`;
-  if (summary.kind === "collection") {
+      ? ''
+      : ` ${summary.children} ${summary.children === 1 ? 'object' : 'objects'} placed under it keep their place.`;
+  if (summary.kind === 'collection') {
     const moved =
       summary.members === 0
-        ? ""
+        ? ''
         : summary.movesTo
-          ? ` Its ${summary.members} ${summary.members === 1 ? "item moves" : "items move"} up to ${summary.movesTo}.`
-          : "";
+          ? ` Its ${summary.members} ${summary.members === 1 ? 'item moves' : 'items move'} up to ${summary.movesTo}.`
+          : '';
     return `Delete ${summary.name}?${moved}`;
   }
-  return `Delete ${summary.name}?${placed || " Data-blocks stay on the desk."}`;
+  return `Delete ${summary.name}?${placed || ' Data-blocks stay on the desk.'}`;
 }
 
 function OutlinerRowView({
@@ -540,6 +550,7 @@ function OutlinerRowView({
   onStartRename,
   onRename,
   onMute,
+  onSolo,
 }: {
   row: OutlinerRow;
   selected: boolean;
@@ -559,6 +570,7 @@ function OutlinerRowView({
   onStartRename(): void;
   onRename(name: string | null): void;
   onMute(): void;
+  onSolo(exclusive: boolean): void;
 }) {
   // Enter, Escape and blur all end a rename; only the first counts (focusing the tree on Enter blurs
   // the input, which used to commit a second time and made Escape commit).
@@ -576,8 +588,8 @@ function OutlinerRowView({
   };
   return (
     <div
-      className={`${classes.row} ${row.muted ? classes.rowMuted : ""} ${
-        dropActive ? classes.rowDrop : ""
+      className={`${classes.row} ${row.muted ? classes.rowMuted : ''} ${
+        dropActive ? classes.rowDrop : ''
       }`}
       role="treeitem"
       aria-level={row.depth + 1}
@@ -589,7 +601,7 @@ function OutlinerRowView({
       onDoubleClick={onStartRename}
       draggable={draggable}
       onDragStart={(event) => {
-        event.dataTransfer?.setData("text/plain", row.id);
+        event.dataTransfer?.setData('text/plain', row.id);
         onDragStart();
       }}
       onDragOver={(event) => {
@@ -608,12 +620,12 @@ function OutlinerRowView({
         className={classes.toggle}
         tabIndex={-1}
         disabled={!row.hasChildren}
-        aria-label={`${collapsed ? "Expand" : "Collapse"} ${row.name}`}
+        aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${row.name}`}
         data-info={
           row.hasChildren
             ? collapsed
-              ? "Show what is inside."
-              : "Hide what is inside."
+              ? 'Show what is inside.'
+              : 'Hide what is inside.'
             : undefined
         }
         onClick={(event) => {
@@ -621,19 +633,19 @@ function OutlinerRowView({
           onToggle();
         }}
       >
-        {row.hasChildren ? (collapsed ? "▸" : "▾") : ""}
+        {row.hasChildren ? (collapsed ? '▸' : '▾') : ''}
       </button>
-      {row.kind === "track" ? (
+      {row.kind === 'track' ? (
         <span className={classes.glyphIcon} style={TRACK_COLOR} aria-hidden>
           <TrackIcon />
         </span>
       ) : (
         <span
           className={classes.glyphIcon}
-          style={tabColor(row.kind === "collection" ? "collection" : "object")}
+          style={tabColor(row.kind === 'collection' ? 'collection' : 'object')}
           aria-hidden
         >
-          <TabIcon tab={row.kind === "collection" ? "collection" : "object"} />
+          <TabIcon tab={row.kind === 'collection' ? 'collection' : 'object'} />
         </span>
       )}
       {renaming ? (
@@ -649,9 +661,9 @@ function OutlinerRowView({
           onBlur={(event) => finishRename(event.currentTarget.value)}
           onKeyDown={(event) => {
             event.stopPropagation();
-            if (event.key === "Enter") {
+            if (event.key === 'Enter') {
               finishRename(event.currentTarget.value);
-            } else if (event.key === "Escape") {
+            } else if (event.key === 'Escape') {
               finishRename(null);
             }
           }}
@@ -686,6 +698,25 @@ function OutlinerRowView({
         </button>
       )}
       <span className={classes.rowData}>{row.data}</span>
+      {(row.kind === 'track' || row.kind === 'collection') && (
+        <SoloButton
+          tabIndex={-1}
+          disabled={!writable}
+          pressed={row.solo}
+          inherited={row.inheritedSolo || row.passThroughSolo}
+          label={`Solo ${row.name}`}
+          info={
+            row.inheritedSolo
+              ? 'Soloed because a collection around it is soloed.'
+              : row.passThroughSolo
+                ? 'Passing through a soloed child.'
+                : row.solo
+                  ? 'Unsolo (Ctrl/Cmd+click for exclusive)'
+                  : 'Solo (Ctrl/Cmd+click for exclusive)'
+          }
+          onToggle={(_next, event) => onSolo(event.ctrlKey || event.metaKey)}
+        />
+      )}
       <MuteButton
         tabIndex={-1}
         disabled={!writable}
@@ -694,10 +725,10 @@ function OutlinerRowView({
         label={`Mute ${row.name}`}
         info={
           row.inheritedMute
-            ? "Silent because a collection around it is muted."
+            ? 'Silent because a collection around it is muted.'
             : row.mute
-              ? "Unmute"
-              : "Mute"
+              ? 'Unmute'
+              : 'Mute'
         }
         onToggle={onMute}
       />
@@ -709,25 +740,25 @@ function OutlinerRowView({
 
 const PACKET_TYPE_IDS = () =>
   dataBlockTypes()
-    .filter((type) => type.payload === "packet")
+    .filter((type) => type.payload === 'packet')
     .map((type) => type.id);
 
 const MAPPING_OPTIONS: { value: ObjectMapping; label: string }[] = [
-  { value: "loop", label: "Loop" },
-  { value: "stretch", label: "Stretch" },
-  { value: "one-shot", label: "One-shot" },
+  { value: 'loop', label: 'Loop' },
+  { value: 'stretch', label: 'Stretch' },
+  { value: 'one-shot', label: 'One-shot' },
 ];
 
 /** The top of the stored register span (midicents), the Object default. */
 const REGISTER_MAX_MC = 12700;
 
 const REGISTER_OPTIONS: { value: RegisterMapping; label: string }[] = [
-  { value: "show", label: "Show" },
-  { value: "filter", label: "Filter" },
-  { value: "fold", label: "Fold" },
+  { value: 'show', label: 'Show' },
+  { value: 'filter', label: 'Filter' },
+  { value: 'fold', label: 'Fold' },
 ];
 
-const NONE = "__none__";
+const NONE = '__none__';
 
 /** A text field that commits on Enter or blur; the reason for a refusal goes to the panel's line. */
 function CommitField({
@@ -774,9 +805,9 @@ function CommitField({
       onChange={(event) => setDraft(event.currentTarget.value)}
       onBlur={commit}
       onKeyDown={(event) => {
-        if (event.key === "Enter") {
+        if (event.key === 'Enter') {
           commit();
-        } else if (event.key === "Escape") {
+        } else if (event.key === 'Escape') {
           setDraft(value);
           setBad(false);
         }
@@ -807,12 +838,12 @@ function PropertiesBody() {
   const { selectedRow, selected, rows, blocks, writable, project, scene } = editor;
   const { settings } = useCompositionSettings();
   const ops = useDataBlockOps();
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState('');
   const evaluation = useSceneEvaluation(blocks, scene?.id ?? null);
   const meter = settings.transport.meter;
   const selectedId = selected?.id;
   useEffect(() => {
-    setMessage("");
+    setMessage('');
   }, [selectedId]);
 
   const object = objectDataOf(selected);
@@ -822,21 +853,21 @@ function PropertiesBody() {
   const hasSelection =
     !!selected && !!selectedRow && (object !== null || collection !== null || track !== null);
   const kind: PropertiesKind = !hasSelection
-    ? "none"
+    ? 'none'
     : isObject
-      ? "object"
+      ? 'object'
       : track
-        ? "track"
-        : "collection";
+        ? 'track'
+        : 'collection';
   const { session, updateSession } = editor;
   const tab = resolvePropertiesTab(session, kind);
 
   function selectTab(next: PropertiesTab) {
     updateSession({
       propertiesTab: next,
-      ...(kind === "object"
+      ...(kind === 'object'
         ? { lastObjectTab: next }
-        : kind === "collection" || kind === "track"
+        : kind === 'collection' || kind === 'track'
           ? { lastCollectionTab: next }
           : {}),
     });
@@ -845,17 +876,17 @@ function PropertiesBody() {
   /** `coalesceKey`: repeated scrub steps with the same key are ONE undo step (until the pointer is released). */
   function apply(
     run: (list: readonly StoredDataBlock[]) => SceneOpResult,
-    coalesceKey?: string,
+    coalesceKey?: string
   ): string | null {
     const result = editor.commit(run, coalesceKey);
-    setMessage(result.ok ? "" : result.error);
+    setMessage(result.ok ? '' : result.error);
     return result.ok ? null : result.error;
   }
 
-  const id = selected?.id ?? "";
+  const id = selected?.id ?? '';
   const deskReason = writable ? null : NO_DESK;
   const objectOnly = (what: string) =>
-    isObject ? null : `${track ? "A track" : "A collection"} has no ${what}.`;
+    isObject ? null : `${track ? 'A track' : 'A collection'} has no ${what}.`;
   const lock = (what: string) => deskReason ?? objectOnly(what);
   const openDataBlock = useOpenDataBlock();
 
@@ -863,22 +894,22 @@ function PropertiesBody() {
     ? blocks.find((b) => b.id === object.primaryDataRef?.id)
     : undefined;
   const users = primary ? dataBlockUsers(project, primary.id) : [];
-  const mine = users.find((user) => user.ownerId === id && user.slot === "data");
+  const mine = users.find((user) => user.ownerId === id && user.slot === 'data');
   const heardRefusal = primary ? auditionRefusal(primary) : null;
   const userRows =
     primary && editor.scene ? sharedUsersTable(project, primary.id, editor.scene.id) : [];
 
   const parentOptions = [
-    { value: NONE, label: "None" },
+    { value: NONE, label: 'None' },
     ...rows
-      .filter((row) => row.kind === "object" && row.id !== id)
+      .filter((row) => row.kind === 'object' && row.id !== id)
       .map((row) => ({ value: row.id, label: row.name })),
   ];
 
   /** Scene, then the rows the selection is listed under, then the selection itself. */
   const pathSteps: { tab: PathKind; name: string }[] = [];
   if (scene) {
-    pathSteps.push({ tab: "scene", name: scene.name });
+    pathSteps.push({ tab: 'scene', name: scene.name });
   }
   if (selectedRow) {
     const chain: OutlinerRow[] = [];
@@ -897,7 +928,7 @@ function PropertiesBody() {
   const renameField = (target: StoredDataBlock | undefined, disabled: string | null) => (
     <CommitField
       ariaLabel="Name"
-      value={target?.name ?? ""}
+      value={target?.name ?? ''}
       disabled={disabled !== null || !target}
       onCommit={(text) => (target ? apply((list) => renameBlock(list, target.id, text)) : null)}
     />
@@ -920,7 +951,7 @@ function PropertiesBody() {
     return (
       <>
         <PathLine steps={pathSteps} />
-        <IdRow tab={track ? "track" : "collection"}>{renameField(selected, deskReason)}</IdRow>
+        <IdRow tab={track ? 'track' : 'collection'}>{renameField(selected, deskReason)}</IdRow>
         {track && (
           <Section heading="Track">
             <Field label="Objects">
@@ -948,22 +979,22 @@ function PropertiesBody() {
    * Midicents on a ScrubNumber (UI-RULES: numeric fields are scrub boxes). Each end is clamped by the
    * other, so Low can never pass High and no edit is refused.
    */
-  const registerField = (label: string, key: "lowMc" | "highMc", info: string) => {
+  const registerField = (label: string, key: 'lowMc' | 'highMc', info: string) => {
     const span = object?.registerSpan ?? { lowMc: 0, highMc: REGISTER_MAX_MC };
     return (
-      <div className={classes.grow} data-info={lock("register") ?? info}>
+      <div className={classes.grow} data-info={lock('register') ?? info}>
         <ScrubNumber
           aria-label={label}
           value={span[key]}
           step={100}
-          clamp={key === "lowMc" ? [0, span.highMc] : [span.lowMc, REGISTER_MAX_MC]}
-          defaultValue={key === "lowMc" ? 0 : REGISTER_MAX_MC}
-          disabled={lock("register") !== null}
+          clamp={key === 'lowMc' ? [0, span.highMc] : [span.lowMc, REGISTER_MAX_MC]}
+          defaultValue={key === 'lowMc' ? 0 : REGISTER_MAX_MC}
+          disabled={lock('register') !== null}
           onChange={(value) => {
             const next = { ...span, [key]: Math.round(value) };
             apply(
               (list) => setRegisterSpan(list, id, next.lowMc, next.highMc),
-              `${id}:register:${key}`,
+              `${id}:register:${key}`
             );
           }}
         />
@@ -983,7 +1014,7 @@ function PropertiesBody() {
               data-info="The track this object sits on. Drag it onto another track to move it."
             >
               {(object?.trackRef && blocks.find((b) => b.id === object.trackRef?.id)?.name) ||
-                "None"}
+                'None'}
             </Text>
           </Field>
           <Field label="Parent">
@@ -991,10 +1022,10 @@ function PropertiesBody() {
               className={classes.grow}
               aria-label="Parent"
               allowDeselect={false}
-              disabled={lock("parent") !== null}
+              disabled={lock('parent') !== null}
               data-info={
-                lock("parent") ??
-                "Place this object relative to another object. Its start is then counted from the parent start."
+                lock('parent') ??
+                'Place this object relative to another object. Its start is then counted from the parent start.'
               }
               data={parentOptions}
               value={
@@ -1004,7 +1035,7 @@ function PropertiesBody() {
               }
               onChange={(value) =>
                 apply((list) =>
-                  setParent(list, id, value === null || value === NONE ? null : value),
+                  setParent(list, id, value === null || value === NONE ? null : value)
                 )
               }
               comboboxProps={{ transitionProps: { duration: 0 } }}
@@ -1018,9 +1049,9 @@ function PropertiesBody() {
               meter={meter}
               value={object?.timeSpan.start ?? rational(0)}
               defaultValue={rational(0)}
-              disabled={lock("start") !== null}
+              disabled={lock('start') !== null}
               info={
-                lock("start") ??
+                lock('start') ??
                 `Start as bar.beat.tick.% in ${meter}, counted from the parent start (or the scene start). Drag a part, or type 2, 1.3.5 or 1/4n.`
               }
               onError={setMessage}
@@ -1035,9 +1066,9 @@ function PropertiesBody() {
               meter={meter}
               value={object?.timeSpan.duration ?? rational(4)}
               defaultValue={rational(4)}
-              disabled={lock("duration") !== null}
+              disabled={lock('duration') !== null}
               info={
-                lock("duration") ??
+                lock('duration') ??
                 `Length as bars.beats.ticks.% in ${meter}. Drag a part, or type 2, 0.1.2 or 1/4b.`
               }
               onError={setMessage}
@@ -1050,11 +1081,11 @@ function PropertiesBody() {
             <SegmentedControl
               aria-label="Mapping"
               data={MAPPING_OPTIONS}
-              value={object?.mapping ?? "loop"}
-              disabled={lock("mapping") !== null}
+              value={object?.mapping ?? 'loop'}
+              disabled={lock('mapping') !== null}
               data-info={
-                lock("mapping") ??
-                "Loop repeats the data across the span. Stretch fits one cycle to it. One-shot plays it once."
+                lock('mapping') ??
+                'Loop repeats the data across the span. Stretch fits one cycle to it. One-shot plays it once.'
               }
               onChange={(value) => apply((list) => setMapping(list, id, value as ObjectMapping))}
             />
@@ -1063,27 +1094,27 @@ function PropertiesBody() {
         <Section heading="Register">
           <Field label="Low">
             {registerField(
-              "Low",
-              "lowMc",
-              "The lowest pitch of the span, in midicents (6000 is middle C).",
+              'Low',
+              'lowMc',
+              'The lowest pitch of the span, in midicents (6000 is middle C).'
             )}
           </Field>
           <Field label="High">
             {registerField(
-              "High",
-              "highMc",
-              "The highest pitch of the span, in midicents (6000 is middle C).",
+              'High',
+              'highMc',
+              'The highest pitch of the span, in midicents (6000 is middle C).'
             )}
           </Field>
           <Field label="Mapping">
             <SegmentedControl
               aria-label="Register mapping"
               data={REGISTER_OPTIONS}
-              value={object?.registerMapping ?? "show"}
-              disabled={lock("register") !== null}
+              value={object?.registerMapping ?? 'show'}
+              disabled={lock('register') !== null}
               data-info={
-                lock("register") ??
-                "Show leaves the notes alone. Filter drops notes outside the span. Fold moves them in by octaves; a note with no octave inside the span is dropped."
+                lock('register') ??
+                'Show leaves the notes alone. Filter drops notes outside the span. Fold moves them in by octaves; a note with no octave inside the span is dropped.'
               }
               onChange={(value) =>
                 apply((list) => setRegisterMapping(list, id, value as RegisterMapping))
@@ -1095,14 +1126,14 @@ function PropertiesBody() {
               <Text size="sm">
                 {range
                   ? `${formatMidicents(range.lowMc)} to ${formatMidicents(range.highMc)}`
-                  : "none"}
+                  : 'none'}
               </Text>
               <Text size="xs" c="dimmed">
-                {object?.registerMapping === "filter"
+                {object?.registerMapping === 'filter'
                   ? `${realization?.dropped ?? 0} dropped`
-                  : object?.registerMapping === "fold"
+                  : object?.registerMapping === 'fold'
                     ? `${realization?.moved ?? 0} moved, ${realization?.dropped ?? 0} dropped`
-                    : " "}
+                    : ' '}
               </Text>
             </div>
           </Field>
@@ -1127,8 +1158,8 @@ function PropertiesBody() {
       <>
         <PathLine
           steps={[
-            { tab: "object", name: selected?.name ?? "" },
-            { tab: "modifiers", name: "Modifiers" },
+            { tab: 'object', name: selected?.name ?? '' },
+            { tab: 'modifiers', name: 'Modifiers' },
           ]}
         />
         {object && (
@@ -1145,20 +1176,20 @@ function PropertiesBody() {
   }
 
   function dataTab() {
-    const unlinkReason = lock("data") ?? (object?.primaryDataRef ? null : "Already an Empty.");
+    const unlinkReason = lock('data') ?? (object?.primaryDataRef ? null : 'Already an Empty.');
     const editDataReason =
       deskReason ??
       (!primary
-        ? "There is no data to edit: this object is an Empty."
+        ? 'There is no data to edit: this object is an Empty.'
         : !openDataBlock
-          ? "The Data-block editor is not available here."
+          ? 'The Data-block editor is not available here.'
           : null);
     return (
       <>
         <PathLine
           steps={[
-            { tab: "object", name: selected?.name ?? "" },
-            { tab: "data", name: primary?.name ?? "None" },
+            { tab: 'object', name: selected?.name ?? '' },
+            { tab: 'data', name: primary?.name ?? 'None' },
           ]}
         />
         <IdRow
@@ -1170,7 +1201,7 @@ function PropertiesBody() {
               ariaLabel="Data"
               info="Browse data to be linked. None is an Empty: silent."
               selectedId={primary?.id ?? null}
-              disabledReason={lock("data")}
+              disabledReason={lock('data')}
               onPick={(row) => apply((list) => setPrimaryData(list, id, row.block.id))}
             />
           }
@@ -1182,13 +1213,13 @@ function PropertiesBody() {
             disabled={!primary || !mine || deskReason !== null || users.length < 2}
             data-info={
               users.length < 2
-                ? "Only one place uses this data-block, so it is already single user."
-                : "Make single user: give this object its own copy, named as a variation. The other places keep the original."
+                ? 'Only one place uses this data-block, so it is already single user.'
+                : 'Make single user: give this object its own copy, named as a variation. The other places keep the original.'
             }
             onClick={() => {
               if (primary && mine) {
                 const result = ops.makeSingleUser(primary.id, mine);
-                setMessage(result.ok ? "" : result.error);
+                setMessage(result.ok ? '' : result.error);
               }
             }}
           >
@@ -1200,13 +1231,13 @@ function PropertiesBody() {
             disabled={!primary || !mine || deskReason !== null}
             data-info={
               !primary
-                ? "There is no data to copy."
-                : "Duplicate this data-block and use the copy here. The other places keep the original."
+                ? 'There is no data to copy.'
+                : 'Duplicate this data-block and use the copy here. The other places keep the original.'
             }
             onClick={() => {
               if (primary && mine) {
                 const result = ops.makeSingleUser(primary.id, mine);
-                setMessage(result.ok ? "" : result.error);
+                setMessage(result.ok ? '' : result.error);
               }
             }}
           >
@@ -1216,7 +1247,7 @@ function PropertiesBody() {
             variant="default"
             aria-label="Unlink"
             disabled={unlinkReason !== null}
-            data-info={unlinkReason ?? "Unlink: the object becomes an Empty."}
+            data-info={unlinkReason ?? 'Unlink: the object becomes an Empty.'}
             onClick={() => apply((list) => setPrimaryData(list, id, null))}
           >
             ×
@@ -1226,7 +1257,7 @@ function PropertiesBody() {
           variant="default"
           aria-label="Edit data"
           disabled={editDataReason !== null}
-          data-info={editDataReason ?? "Edit data: open this data-block in the Data-block editor."}
+          data-info={editDataReason ?? 'Edit data: open this data-block in the Data-block editor.'}
           onClick={() => {
             if (primary && openDataBlock) {
               openDataBlock(primary.id);
@@ -1244,13 +1275,13 @@ function PropertiesBody() {
                 aria-controls="users-table"
                 data-info={
                   session.usersOpen
-                    ? "Hide the list of what uses this data-block."
-                    : "Show the list of what uses this data-block."
+                    ? 'Hide the list of what uses this data-block.'
+                    : 'Show the list of what uses this data-block.'
                 }
                 onClick={() => updateSession({ usersOpen: !session.usersOpen })}
               >
                 <span className={classes.usersCaret} aria-hidden>
-                  {session.usersOpen ? "▾" : "▸"}
+                  {session.usersOpen ? '▾' : '▸'}
                 </span>
                 {`Used by ${users.length}`}
               </UnstyledButton>
@@ -1281,13 +1312,13 @@ function PropertiesBody() {
       <section className={tabsClasses.tabs} aria-label="Properties">
         <PropertiesRail kind={kind} active={tab} onSelect={selectTab} />
         <div className={tabsClasses.body} role="tabpanel" aria-label={`${tab} properties`}>
-          {tab === "scene" && sceneTab()}
-          {tab === "collection" && collectionTab()}
-          {tab === "object" && objectTab()}
-          {tab === "modifiers" && modifiersTab()}
-          {tab === "data" && dataTab()}
-          <div className={classes.line} title={message || heardRefusal || ""} role="status">
-            {message || heardRefusal || ""}
+          {tab === 'scene' && sceneTab()}
+          {tab === 'collection' && collectionTab()}
+          {tab === 'object' && objectTab()}
+          {tab === 'modifiers' && modifiersTab()}
+          {tab === 'data' && dataTab()}
+          <div className={classes.line} title={message || heardRefusal || ''} role="status">
+            {message || heardRefusal || ''}
           </div>
         </div>
       </section>
@@ -1312,10 +1343,10 @@ function DuplicateSection({
           className={tabsClasses.foldToggle}
           aria-expanded={open}
           aria-label="Duplicate section"
-          data-info={open ? "Hide the duplicate buttons." : "Show the duplicate buttons."}
+          data-info={open ? 'Hide the duplicate buttons.' : 'Show the duplicate buttons.'}
           onClick={() => setOpen(!open)}
         >
-          {open ? "▾" : "▸"}
+          {open ? '▾' : '▸'}
         </UnstyledButton>
       }
     >
@@ -1332,17 +1363,17 @@ function DuplicateSection({
 function parseNumber(text: string): number | null {
   const trimmed = text.trim();
   const value = Number(trimmed);
-  return trimmed === "" || !Number.isFinite(value) ? null : value;
+  return trimmed === '' || !Number.isFinite(value) ? null : value;
 }
 
 const ALLOCATION_OPTIONS = [
-  { value: "cycle", label: "Cycle" },
-  { value: "cycle-rhythm", label: "Cycle Rhythm" },
-  { value: "zip", label: "Zip" },
-  { value: "cartesian", label: "Cartesian" },
+  { value: 'cycle', label: 'Cycle' },
+  { value: 'cycle-rhythm', label: 'Cycle Rhythm' },
+  { value: 'zip', label: 'Zip' },
+  { value: 'cartesian', label: 'Cartesian' },
 ];
 
-const APPLY_BELOW = "Apply the modifiers above it first.";
+const APPLY_BELOW = 'Apply the modifiers above it first.';
 
 /**
  * The modifier stack of the selected object (O3-ii, a thin slice): Add Modifier and Apply All on top,
@@ -1368,11 +1399,11 @@ function ModifiersSection({
   const rhythm = settings.sounds.rhythm;
   const context = useMemo(
     () => ({ pulseUnit, rhythmSound: layerSound(rhythm, 0) }),
-    [pulseUnit, rhythm],
+    [pulseUnit, rhythm]
   );
   const problems = useMemo(
     () => modifierProblems(blocks, objectId, context),
-    [blocks, objectId, context],
+    [blocks, objectId, context]
   );
 
   return (
@@ -1384,7 +1415,7 @@ function ModifiersSection({
             <Button
               variant="default"
               disabled={deskReason !== null}
-              data-info={deskReason ?? "Add a modifier at the bottom of the stack. It runs last."}
+              data-info={deskReason ?? 'Add a modifier at the bottom of the stack. It runs last.'}
             >
               Add Modifier <span aria-hidden>▾</span>
             </Button>
@@ -1406,8 +1437,8 @@ function ModifiersSection({
           data-info={
             deskReason ??
             (modifiers.length === 0
-              ? "There are no modifiers to apply."
-              : "Bake the whole stack into a new Notes data-block and clear the stack.")
+              ? 'There are no modifiers to apply.'
+              : 'Bake the whole stack into a new Notes data-block and clear the stack.')
           }
           onClick={() => apply((list) => applyAll(list, newEnv(), objectId, context))}
         >
@@ -1423,7 +1454,7 @@ function ModifiersSection({
             index={index}
             last={index === modifiers.length - 1}
             deskReason={deskReason}
-            problem={problems.find((entry) => entry.modifierId === modifier.id)?.text ?? ""}
+            problem={problems.find((entry) => entry.modifierId === modifier.id)?.text ?? ''}
             context={context}
             blocks={blocks}
             apply={apply}
@@ -1472,19 +1503,19 @@ function ModifierCard({
         info={deskReason ?? info}
         onCommit={(text) => {
           const value = parseNumber(text);
-          return value === null ? "Enter a number." : setParam(key, value);
+          return value === null ? 'Enter a number.' : setParam(key, value);
         }}
       />
     </Field>
   );
   const applyReason =
-    index > 0 ? APPLY_BELOW : modifier.mute ? "Turn the modifier on to apply it." : null;
-  const upReason = index === 0 ? "It is already at the top." : null;
-  const downReason = last ? "It is already at the bottom." : null;
-  const hasPeriod = "period" in params;
+    index > 0 ? APPLY_BELOW : modifier.mute ? 'Turn the modifier on to apply it.' : null;
+  const upReason = index === 0 ? 'It is already at the top.' : null;
+  const downReason = last ? 'It is already at the bottom.' : null;
+  const hasPeriod = 'period' in params;
 
   return (
-    <div className={`${classes.card} ${modifier.mute ? classes.cardMuted : ""}`}>
+    <div className={`${classes.card} ${modifier.mute ? classes.cardMuted : ''}`}>
       <div className={classes.cardHead}>
         <span className={classes.cardName} title={def.label}>
           {def.label}
@@ -1493,15 +1524,15 @@ function ModifierCard({
           label={`Mute ${def.label}`}
           pressed={modifier.mute}
           disabled={deskReason !== null}
-          info={deskReason ?? "Skip this modifier. Muted skips it."}
+          info={deskReason ?? 'Skip this modifier. Muted skips it.'}
           onToggle={(next) => apply((list) => setModifierMute(list, objectId, id, next))}
         />
         <Button
           variant="default"
           aria-label={`Move ${def.label} Up`}
           disabled={deskReason !== null || upReason !== null}
-          data-info={deskReason ?? upReason ?? "Move this modifier up. It runs earlier."}
-          onClick={() => apply((list) => moveModifier(list, objectId, id, "up"))}
+          data-info={deskReason ?? upReason ?? 'Move this modifier up. It runs earlier.'}
+          onClick={() => apply((list) => moveModifier(list, objectId, id, 'up'))}
         >
           ▲
         </Button>
@@ -1509,8 +1540,8 @@ function ModifierCard({
           variant="default"
           aria-label={`Move ${def.label} Down`}
           disabled={deskReason !== null || downReason !== null}
-          data-info={deskReason ?? downReason ?? "Move this modifier down. It runs later."}
-          onClick={() => apply((list) => moveModifier(list, objectId, id, "down"))}
+          data-info={deskReason ?? downReason ?? 'Move this modifier down. It runs later.'}
+          onClick={() => apply((list) => moveModifier(list, objectId, id, 'down'))}
         >
           ▼
         </Button>
@@ -1521,7 +1552,7 @@ function ModifierCard({
           data-info={
             deskReason ??
             applyReason ??
-            "Bake this modifier into a new Notes data-block and remove it from the stack."
+            'Bake this modifier into a new Notes data-block and remove it from the stack.'
           }
           onClick={() => apply((list) => applyModifier(list, newEnv(), objectId, id, context))}
         >
@@ -1531,7 +1562,7 @@ function ModifierCard({
           variant="default"
           aria-label={`Remove ${def.label}`}
           disabled={deskReason !== null}
-          data-info={deskReason ?? "Remove this modifier from the stack."}
+          data-info={deskReason ?? 'Remove this modifier from the stack.'}
           onClick={() => apply((list) => removeModifier(list, objectId, id))}
         >
           ✕
@@ -1545,7 +1576,7 @@ function ModifierCard({
           <Field key={slot.slot} label={slot.label}>
             <DataBlockMenu
               spec={{ accepts: [...slot.accepts] }}
-              label={target?.name ?? "None"}
+              label={target?.name ?? 'None'}
               ariaLabel={`${slot.label} of ${def.label}`}
               info="The pitches this modifier works with. A Pitch set gives exact cents."
               selectedId={target?.id ?? null}
@@ -1558,7 +1589,7 @@ function ModifierCard({
               variant="default"
               disabled={deskReason !== null || !modifier.refs[slot.slot]}
               data-info={
-                deskReason ?? "Clear the pitch set. The object is silent until one is chosen."
+                deskReason ?? 'Clear the pitch set. The object is silent until one is chosen.'
               }
               onClick={() => apply((list) => setModifierRef(list, objectId, id, slot.slot, null))}
             >
@@ -1575,24 +1606,24 @@ function ModifierCard({
               aria-label={`Allocation of ${def.label}`}
               allowDeselect={false}
               disabled={deskReason !== null}
-              data-info={deskReason ?? "How the pitches are given to the rhythm attacks."}
+              data-info={deskReason ?? 'How the pitches are given to the rhythm attacks.'}
               data={ALLOCATION_OPTIONS}
               value={String(params.allocation)}
-              onChange={(value) => value !== null && setParam("allocation", value)}
+              onChange={(value) => value !== null && setParam('allocation', value)}
               comboboxProps={{ transitionProps: { duration: 0 } }}
             />
           </Field>
           {numberField(
-            "articulationPercent",
-            "Length %",
-            "Note length as a percent of the time to the next attack, from 1 to 200.",
+            'articulationPercent',
+            'Length %',
+            'Note length as a percent of the time to the next attack, from 1 to 200.'
           )}
         </>
       )}
       {modifier.type === HARMONIZE_ID && (
         <>
-          {numberField("voices", "Voices", "Pitches per note, from 2 to 8.")}
-          {numberField("step", "Step", "Members skipped between added pitches, from 1 to 4.")}
+          {numberField('voices', 'Voices', 'Pitches per note, from 2 to 8.')}
+          {numberField('step', 'Step', 'Members skipped between added pitches, from 1 to 4.')}
         </>
       )}
       {hasPeriod && (
@@ -1604,15 +1635,15 @@ function ModifierCard({
               disabled={deskReason !== null}
               data-info={
                 deskReason ??
-                "Repeat the pitch set every period. Off keeps only the listed pitches."
+                'Repeat the pitch set every period. Off keeps only the listed pitches.'
               }
-              onChange={(event) => setParam("repeat", event.currentTarget.checked)}
+              onChange={(event) => setParam('repeat', event.currentTarget.checked)}
             />
           </Field>
           {numberField(
-            "period",
-            "Period",
-            "Cents after which the pitch set repeats. Applies to a Pitch set only: a Pitch classes input always repeats at 1200.",
+            'period',
+            'Period',
+            'Cents after which the pitch set repeats. Applies to a Pitch set only: a Pitch classes input always repeats at 1200.'
           )}
         </>
       )}
@@ -1641,7 +1672,7 @@ function DuplicateButtons({
     const result = editor.commit((list) =>
       linked
         ? duplicateObjectLinked(list, newEnv(), objectId)
-        : duplicateObject(list, newEnv(), objectId),
+        : duplicateObject(list, newEnv(), objectId)
     );
     if (result.ok && result.created[0]) {
       updateSession({ selectedId: result.created[0] });
@@ -1653,7 +1684,7 @@ function DuplicateButtons({
         variant="default"
         disabled={deskReason !== null}
         data-info={
-          deskReason ?? "Copy this object with its own copy of the data. It lands right after it."
+          deskReason ?? 'Copy this object with its own copy of the data. It lands right after it.'
         }
         onClick={() => duplicate(false)}
       >
@@ -1663,7 +1694,7 @@ function DuplicateButtons({
         variant="default"
         disabled={deskReason !== null}
         data-info={
-          deskReason ?? "Copy this object but share its data: an edit to the data shows in both."
+          deskReason ?? 'Copy this object but share its data: an edit to the data shows in both.'
         }
         onClick={() => duplicate(true)}
       >

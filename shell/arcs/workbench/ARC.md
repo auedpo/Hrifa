@@ -50,11 +50,11 @@ Replace per-session disposable synths and frozen tick-0 `PerformancePlan` schedu
 | `deskStore.ts` / `projects.ts` | Serialized JSON blocks (`null` = `-∞ dB`) | Preserves all new fields in IndexedDB/JSON project saves; rejects malformed values via `validate*`. |
 | `ToneAudioEngine.ts` / `audioGraph.ts` | Configured channels, groups, `SynthPatch`, `InsertFxSlot[]`, `SendConfig[]`, `gainDb`/`pan`/`mute`/`solo` | Updates persistent `ChannelStrip`/`GroupBus`/`Master` live, routes `insert:<slotId>:<paramKey>`, and pulls `Tone.Meter` levels for `rAF`. |
 | `ScaleExplorer` (`scale-explorer/*`) | `AudioEngine.play(PlaybackRequest)`, `InstrumentId` | Unaffected; legacy `play()` path preserved. |
-- **M3a — Schema, validation & migration:** Add `SynthPatch`, `InsertFx`, and `Send` fields on `TrackData` and Group Bus fields on `CollectionData`; update `sceneMigration.ts`; log `W-` decision row refining `W-82`.
-- **M3b — Synths, FX, Reverb & Curves:** Expand `instrumentRegistry` (Subtractive, `FMSynth` with JI ratios, `AMSynth`, `PluckSynth`, `PeriodicWave` additive, `Sampler`), per-track/group insert FX, shared `Convolver` reverb (promoting Lab's pure `reverb.ts` to `src/lib/audio/reverb.ts`), open note expression channels (`W-95`), and `Curve` automation in the lookahead window.
-- **M3c — Channel Strip & Group Bus UI:** Inspector/Properties controls (`ScrubNumber`, `MuteButton` + `SoloButton` per `UI-RULES.md`) for live knob tweaking stopped or playing.
+- **M3a — Schema, validation & migration:** Done (`3147445`). Added `SynthPatch`, backend-agnostic `InsertFxSlot`, `SendConfig`, `gainDb` (`-60..+6`, `null` = `-∞`), `pan`, `mute`, `solo` on `TrackData` and `CollectionData`, plus Master `masterGainDb`/`masterMute` on `SceneData`; updated `sceneMigration.ts`, `sceneOps.ts`.
+- **M3b — Synths, FX, Reverb, Metering, Solo & Curves:** Done. Expanded synth registry (`subtractive`, `fm`, `am`, `pluck`, `additive`, `sampler`), async-ready `insertFxFactory.ts` spliced between `input` and `panner` via `insert:<slotId>:<paramKey>`, promoted `src/lib/audio/reverb.ts`, added pull-based `Tone.Meter` readers + `+6 dB` boost behind Master `Limiter`, `curveAutomation.ts`, `mixRouting.ts` nested solo/mute, and `SoloButton` (`S`) beside `MuteButton` (`M`) in `src/ui/LetterToggle.tsx`, Outliner, and Arranger (`W-99`).
+- **M3c — Channel Strip, Arranger VU Header & Mixer Dock UI:** Pending pre-build visual approval of `MOCK.arranger-header.html` and `MOCK.mixer.html`.
 - Acceptance:
-  - [ ] `check:workbench` passes; scenario tests verify schema migration, group bus summing, reverb send, open note channels, and `Curve` ramps.
+  - [x] M3a/M3b verified (`tsc`, `oxfmt`, `oxlint`, 24 test suites); M3c UI + final full `check:workbench` pending mock approval.
 - Human checkpoint after: yes (UI + ear)
 
 ### M4: Docs & Closeout
