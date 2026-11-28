@@ -4,8 +4,8 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 
 ## Status
 - Arc: Rolling Playback, Persistent Channels & Tone.js Synthesis (`arcs/workbench`)
-- Current milestone: M3c pre-build static HTML mocks
-- State: M3b complete & verified; locks held on `src/lib/audio/` and `src/ui/` until M3b commit, then released before M3c mocks.
+- Current milestone: M3c pre-build static HTML mocks (awaiting morning review)
+- State: M3c mocks ready (`MOCK.arranger-header.html`, `MOCK.mixer.html`); 0 active locks in `arcs/LOCKS.md`. PAUSED for human visual review before M3c React/CSS/tests.
 
 ## C0 context scan (2026-11-28)
 - **Other arcs:** `affine-focus` (M3+M4 awaiting human), `interval-placement` (M3 layout question), `pitch-output` (paused, 0 locks), `ratio-rhythm` (M3 not started), `stage` & `structure` (done), `harmonic-field-lab` (no active arc). None edit `composition-workbench/` or `src/components/PianoRoll/`.
@@ -30,4 +30,4 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 - None.
 
 ## Next action
-Create `arcs/workbench/MOCK.arranger-header.html` and `arcs/workbench/MOCK.mixer.html` and stop for morning visual review.
+Human visual review of `arcs/workbench/MOCK.arranger-header.html` and `arcs/workbench/MOCK.mixer.html` before M3c React/CSS implementation.

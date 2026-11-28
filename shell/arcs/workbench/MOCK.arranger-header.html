@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOCK — Arranger DAW Track &amp; Collection Headers (M3c)</title>
+  <style>
+    /* Theme roles mirrored verbatim from shell/src/theme/{tokens.ts,semantic.ts,radix.ts} */
+    :root {
+      --mantine-color-white: #fbf9f5;
+      --mantine-color-black: #1b1814;
+      --mantine-color-gray-0: #f3f0ea;
+      --mantine-color-gray-1: #ece8e0;
+      --mantine-color-gray-2: #ddd7cc;
+      --mantine-color-gray-3: #b8b0a3;
+      --mantine-color-gray-4: #8c8478;
+      --mantine-color-gray-5: #6f685e;
+      --mantine-color-gray-6: #554f47;
+      --mantine-color-gray-7: #3a352f;
+      --mantine-color-gray-8: #27231f;
+      --mantine-color-gray-9: #1b1814;
+
+      --mantine-color-dark-0: #ece9e4;
+      --mantine-color-dark-1: #d2cfca;
+      --mantine-color-dark-2: #b9b5af;
+      --mantine-color-dark-3: #a4a09c;
+      --mantine-color-dark-4: #8a8682;
+      --mantine-color-dark-5: #514e49;
+      --mantine-color-dark-6: #44413c;
+      --mantine-color-dark-7: #363430;
+      --mantine-color-dark-8: #2a2825;
+      --mantine-color-dark-9: #1e1c1a;
+
+      --mantine-primary-0: #eef3fb;
+      --mantine-primary-5: #5680c2;
+      --mantine-primary-6: #4772b3;
+      --mantine-primary-9: #1f3557;
+
+      --accent: var(--mantine-primary-6);
+      --focus-ring: var(--mantine-primary-6);
+      --radius-panel: 6px;
+      --radius-control: 4px;
+      --radius-hairline: 2px;
+      --cursor-scrub: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 32 32'%3E%3Cpath d='M5 3v17l4.3-4 3 6.8 2.6-1.2-3-6.6H18z' fill='%23111' stroke='%23fff' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M24 5l-3.2 4h2.4v8h-2.4l3.2 4 3.2-4h-2.4V9h2.4z' fill='%23111' stroke='%23fff' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, ns-resize;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    :root[data-scheme="dark"] {
+      color-scheme: dark;
+      --surface: var(--mantine-color-dark-8);
+      --panel: var(--mantine-color-dark-7);
+      --panel-raised: var(--mantine-color-dark-6);
+      --panel-inset: var(--mantine-color-dark-9);
+      --panel-well: var(--mantine-color-dark-9);
+      --panel-slot: var(--mantine-color-dark-6);
+      --panel-body: var(--mantine-color-dark-5);
+      --panel-header: color-mix(in srgb, var(--mantine-color-dark-4) 10%, var(--mantine-color-dark-5));
+      --grid: color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5));
+      --chrome: color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5));
+      --row-alt: color-mix(in srgb, var(--mantine-color-black) 10%, transparent);
+      --control-border: var(--mantine-color-dark-4);
+      --border: var(--mantine-color-dark-5);
+      --text: var(--mantine-color-dark-0);
+      --text-muted: var(--mantine-color-dark-2);
+      --text-subtle: var(--mantine-color-dark-3);
+      --accent-tint: color-mix(in srgb, var(--mantine-primary-5) 38%, var(--panel-slot));
+      --accent-tint-text: var(--mantine-primary-0);
+
+      --mark-red: #ff9592;
+      --mark-orange: #ffa057;
+      --mark-yellow: #f5e147;
+      --mark-green: #3dd68c;
+      --mark-cyan: #4ccce6;
+      --mark-blue: #70b8ff;
+      --mark-violet: #baa7ff;
+      --mark-pink: #ff8dcc;
+
+      --tint-red-bg: color-mix(in srgb, #e5484d 30%, var(--panel));
+      --tint-red-text: #ffd1d9;
+      --tint-orange-bg: color-mix(in srgb, #f76b15 30%, var(--panel));
+      --tint-orange-text: #ffe0c2;
+      --tint-yellow-bg: color-mix(in srgb, #ffe629 28%, var(--panel));
+      --tint-yellow-text: #f6eeb4;
+      --tint-green-bg: color-mix(in srgb, #30a46c 30%, var(--panel));
+      --tint-green-text: #b1f1cb;
+      --tint-cyan-bg: color-mix(in srgb, #00a2c7 30%, var(--panel));
+      --tint-cyan-text: #b6ecf7;
+      --tint-blue-bg: color-mix(in srgb, #0090ff 30%, var(--panel));
+      --tint-blue-text: #c2e6ff;
+      --tint-violet-bg: color-mix(in srgb, #6e56cf 30%, var(--panel));
+      --tint-violet-text: #e2ddfe;
+      --text-on-solid: var(--mantine-color-dark-9);
+    }
+
+    :root[data-scheme="light"] {
+      color-scheme: light;
+      --surface: var(--mantine-color-gray-0);
+      --panel: color-mix(in srgb, var(--mantine-color-gray-0) 40%, var(--mantine-color-white));
+      --panel-raised: var(--mantine-color-white);
+      --panel-inset: var(--mantine-color-gray-2);
+      --panel-well: var(--mantine-color-gray-2);
+      --panel-slot: var(--mantine-color-gray-1);
+      --panel-body: var(--mantine-color-white);
+      --panel-header: var(--mantine-color-gray-1);
+      --grid: color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2));
+      --chrome: var(--mantine-color-white);
+      --row-alt: color-mix(in srgb, var(--mantine-color-black) 3.5%, transparent);
+      --control-border: var(--mantine-color-gray-4);
+      --border: var(--mantine-color-gray-2);
+      --text: var(--mantine-color-black);
+      --text-muted: var(--mantine-color-gray-6);
+      --text-subtle: var(--mantine-color-gray-5);
+      --accent-tint: color-mix(in srgb, var(--accent) 26%, transparent);
+      --accent-tint-text: var(--mantine-primary-9);
+
+      --mark-red: #ce2c31;
+      --mark-orange: #cc4e00;
+      --mark-yellow: #9e6c00;
+      --mark-green: #218358;
+      --mark-cyan: #107d98;
+      --mark-blue: #0d74ce;
+      --mark-violet: #6550b9;
+      --mark-pink: #c2298a;
+
+      --tint-red-bg: color-mix(in srgb, #fdbdbe 28%, var(--mantine-color-white));
+      --tint-red-text: #641723;
+      --tint-orange-bg: color-mix(in srgb, #ffc182 28%, var(--mantine-color-white));
+      --tint-orange-text: #582d1d;
+      --tint-yellow-bg: color-mix(in srgb, #f3d768 28%, var(--mantine-color-white));
+      --tint-yellow-text: #473b1f;
+      --tint-green-bg: color-mix(in srgb, #5bb98b 28%, var(--mantine-color-white));
+      --tint-green-text: #193b2d;
+      --tint-cyan-bg: color-mix(in srgb, #7dcedc 28%, var(--mantine-color-white));
+      --tint-cyan-text: #0d3c48;
+      --tint-blue-bg: color-mix(in srgb, #8ec8f6 28%, var(--mantine-color-white));
+      --tint-blue-text: #113264;
+      --tint-violet-bg: color-mix(in srgb, #c2b5f5 28%, var(--mantine-color-white));
+      --tint-violet-text: #2f265f;
+      --text-on-solid: var(--mantine-color-white);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.35;
+      user-select: none;
+    }
+
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--chrome);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+    }
+
+    .titleWrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      height: 22px;
+      padding: 0 9px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--control-border);
+      background: var(--panel-slot);
+      color: var(--text);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { background: var(--panel-raised); }
+    .btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--text-on-solid);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      font-size: 11px;
+      color: var(--text-muted);
+      align-items: center;
+    }
+    .legendItem {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: var(--radius-hairline);
+      background: var(--panel-slot);
+      border: 1px solid var(--grid);
+      color: var(--text);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    /* Arranger Frame */
+    .arranger {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      background: var(--panel-well);
+      overflow: hidden;
+    }
+
+    .rulerRow {
+      display: grid;
+      grid-template-columns: 268px 1fr;
+      background: var(--panel-header);
+      border-bottom: 1px solid var(--border);
+      height: 24px;
+      align-items: center;
+    }
+    .cornerHeader {
+      height: 100%;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-right: 1px solid var(--border);
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-subtle);
+    }
+    .rulerBar {
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          transparent 0,
+          transparent 63px,
+          var(--grid) 63px,
+          var(--grid) 64px
+        );
+      padding-left: 8px;
+      font-variant-numeric: tabular-nums;
+      font-size: 10px;
+      color: var(--text-subtle);
+      gap: 50px;
+    }
+
+    .rows {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 268px 1fr;
+      border-bottom: 1px solid var(--grid);
+      background: var(--panel-body);
+      transition: opacity 120ms ease;
+    }
+    .row:last-child { border-bottom: none; }
+    .row[data-kind="collection"] {
+      background: var(--panel-header);
+    }
+    .row[data-audible="false"] {
+      opacity: 0.66;
+    }
+    .row[data-selected="true"] .headerCell {
+      background: color-mix(in srgb, var(--accent) 11%, var(--panel));
+    }
+
+    /* Sticky DAW Header Column */
+    .headerCell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 4px 8px 4px 0;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+    }
+    .row[data-kind="collection"] .headerCell {
+      min-height: 28px;
+      background: var(--panel-header);
+    }
+
+    /* Left color bar + nested hierarchy guide lines */
+    .colorStripe {
+      align-self: stretch;
+      width: 4px;
+      flex: 0 0 4px;
+      background: var(--row-color, var(--control-border));
+    }
+    .indentGuides {
+      display: flex;
+      align-self: stretch;
+      flex: 0 0 auto;
+    }
+    .indentGuide {
+      width: 12px;
+      border-left: 1px solid var(--grid);
+      margin-left: 4px;
+    }
+
+    .foldBtn {
+      width: 14px;
+      height: 18px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-hairline);
+    }
+    .foldBtn:hover {
+      background: var(--panel-slot);
+      color: var(--text);
+    }
+
+    .nameArea {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1px;
+    }
+    .nameTop {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .nameText {
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row[data-kind="collection"] .nameText {
+      font-size: 11px;
+      letter-spacing: 0.02em;
+    }
+    .row[data-audible="false"] .nameText {
+      color: var(--text-muted);
+    }
+
+    .statePill {
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 0 4px;
+      border-radius: var(--radius-hairline);
+      line-height: 14px;
+      flex: 0 0 auto;
+      letter-spacing: 0.02em;
+    }
+    .statePill[data-tone="signal"] { background: var(--tint-green-bg); color: var(--tint-green-text); }
+    .statePill[data-tone="solo"] { background: var(--tint-yellow-bg); color: var(--tint-yellow-text); }
+    .statePill[data-tone="mute"] { background: var(--tint-orange-bg); color: var(--tint-orange-text); }
+    .statePill[data-tone="inh"] { background: var(--panel-slot); color: var(--text-muted); border: 1px dashed var(--control-border); }
+    .statePill[data-tone="normal"] { background: var(--panel-slot); color: var(--text-subtle); }
+
+    .subMeta {
+      font-size: 10px;
+      color: var(--text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* LetterToggle S & M (matching src/ui/LetterToggle + UI-RULES.md) */
+    .smGroup {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex: 0 0 auto;
+    }
+    .letterBtn {
+      width: 19px;
+      height: 19px;
+      padding: 0;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--control-border);
+      background: var(--panel-slot);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .letterBtn:hover {
+      border-color: var(--text-muted);
+      color: var(--text);
+    }
+    .letterBtn[data-kind="M"][data-pressed="true"] {
+      background: var(--mark-orange);
+      border-color: var(--mark-orange);
+      color: var(--text-on-solid);
+    }
+    .letterBtn[data-kind="M"][data-inherited="true"][data-pressed="false"] {
+      background: transparent;
+      border-color: var(--mark-orange);
+      color: var(--mark-orange);
+    }
+    .letterBtn[data-kind="S"][data-pressed="true"] {
+      background: var(--mark-yellow);
+      border-color: var(--mark-yellow);
+      color: var(--text-on-solid);
+    }
+    .letterBtn[data-kind="S"][data-inherited="true"][data-pressed="false"] {
+      background: transparent;
+      border-color: var(--mark-yellow);
+      color: var(--mark-yellow);
+    }
+
+    /* Compact Bitwig-style combined VU Meter + Draggable -x.xx dB control */
+    .vuGainPill {
+      position: relative;
+      width: 78px;
+      height: 22px;
+      flex: 0 0 78px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--control-border);
+      background: var(--panel-well);
+      overflow: hidden;
+      cursor: var(--cursor-scrub);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 5px;
+    }
+    .row[data-kind="collection"] .vuGainPill {
+      height: 20px;
+    }
+    .vuGainPill[data-dragging="true"] {
+      border-color: var(--accent);
+      outline: 1px solid var(--accent);
+      cursor: none;
+    }
+
+    /* Gain scrub fill (matches ScrubNumber semantics) */
+    .gainFill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      pointer-events: none;
+    }
+
+    /* Dual slim horizontal live VU bars tucked under/through the pill */
+    .vuMeters {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      padding: 0 1px 1px 1px;
+      pointer-events: none;
+    }
+    .vuTrack {
+      position: relative;
+      height: 2px;
+      background: color-mix(in srgb, var(--grid) 55%, transparent);
+      overflow: hidden;
+    }
+    .vuBar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(
+        90deg,
+        var(--mark-green) 0%,
+        var(--mark-green) 72%,
+        var(--mark-yellow) 88%,
+        var(--mark-red) 100%
+      );
+      transition: width 40ms linear;
+    }
+    .vuPeak {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: var(--text);
+      opacity: 0;
+      pointer-events: none;
+    }
+    /* Subtle 0 dB unity tick at 90.9% width (-60..+6 -> 60/66 = 90.9%) */
+    .unityTick {
+      position: absolute;
+      left: 90.9%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: color-mix(in srgb, var(--text-subtle) 45%, transparent);
+      pointer-events: none;
+    }
+
+    .gainReadout {
+      position: relative;
+      z-index: 1;
+      font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      text-shadow: 0 1px 1px color-mix(in srgb, var(--panel-well) 70%, transparent);
+      pointer-events: none;
+      margin-bottom: 2px;
+    }
+    .vuGainPill[data-boost="true"] .gainReadout {
+      color: var(--mark-orange);
+    }
+    .vuGainPill[data-inf="true"] .gainReadout {
+      color: var(--text-subtle);
+    }
+
+    /* Timeline Lane Preview (right of sticky header) */
+    .lane {
+      position: relative;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          transparent 0,
+          transparent 63px,
+          color-mix(in srgb, var(--grid) 45%, transparent) 63px,
+          color-mix(in srgb, var(--grid) 45%, transparent) 64px
+        );
+      display: flex;
+      align-items: center;
+      padding: 4px 10px;
+      gap: 12px;
+    }
+    .row[data-kind="collection"] .lane {
+      background: color-mix(in srgb, var(--row-color, var(--panel-header)) 8%, var(--panel-header));
+    }
+
+    .clip {
+      height: 24px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid color-mix(in srgb, var(--row-color, var(--accent)) 65%, var(--border));
+      background: color-mix(in srgb, var(--row-color, var(--accent)) 22%, var(--panel));
+      display: flex;
+      align-items: center;
+      padding: 0 7px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text);
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .row[data-kind="collection"] .clipSpan {
+      height: 8px;
+      border-radius: var(--radius-hairline);
+      background: color-mix(in srgb, var(--row-color, var(--text-subtle)) 32%, transparent);
+      border-top: 2px solid var(--row-color, var(--control-border));
+    }
+
+    .note {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="toolbar">
+      <div class="titleWrap">
+        <span class="title">MOCK — Arranger DAW Track &amp; Collection Headers</span>
+        <span class="subtitle">Bitwig/Ableton compact header + VU/dB drag control · nested Collection S/M routing</span>
+      </div>
+      <div class="controls">
+        <button class="btn" id="playToggle" aria-pressed="true">Pause Signal</button>
+        <button class="btn" id="clearSoloBtn">Clear Solos</button>
+        <button class="btn" id="schemeToggle">Switch to Light</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><strong>Try:</strong></span>
+      <span class="legendItem"><span class="dot" style="background: var(--mark-green)"></span>Drag any dB/VU pill up/down (-60 to +6 dB, &lt;-60 = -∞; double-click = 0.00 dB)</span>
+      <span class="legendItem"><span class="dot" style="background: var(--mark-yellow)"></span>Click <strong>S</strong> = additive solo · <strong>Ctrl/Cmd+Click S</strong> = exclusive solo</span>
+      <span class="legendItem"><span class="dot" style="background: var(--mark-orange)"></span>Solid <strong>M/S</strong> = explicit · Dashed/outline <strong>M/S</strong> = inherited or pass-through</span>
+    </div>
+
+    <div class="arranger">
+      <div class="rulerRow">
+        <div class="cornerHeader">
+          <span>Tracks &amp; Collections</span>
+          <span>S · M · Gain/VU</span>
+        </div>
+        <div class="rulerBar">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>
+        </div>
+      </div>
+      <div class="rows" id="arrangerRows"></div>
+    </div>
+
+    <div class="note">
+      Design tokens: strictly CSS variables from <code>shell/src/theme/{tokens,semantic,radix}.ts</code> · zero raw hex in component rules. Hover/drag cursors match <code>--cursor-scrub</code>.
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_BUSES = [
+      { id: 'c-drums', kind: 'collection', parentId: null, name: 'Drums', color: 'var(--mark-orange)', gainDb: -1.25, mute: false, solo: false, folded: false, baseSignal: 0.72, tag: 'active-signal' },
+      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'Kick', color: 'var(--mark-orange)', gainDb: 0.0, mute: false, solo: false, baseSignal: 0.86, patch: 'Sub Punch', clips: [{ left: 0, width: 220, label: 'Four-on-Floor' }, { left: 20, width: 220, label: 'Kick Var' }] },
+      { id: 'c-perc', kind: 'collection', parentId: 'c-drums', name: 'Percussion (Sub)', color: 'var(--mark-orange)', gainDb: -3.5, mute: false, solo: false, folded: false, baseSignal: 0.56 },
+      { id: 't-hats', kind: 'track', parentId: 'c-perc', name: 'Closed Hats', color: 'var(--mark-cyan)', gainDb: -4.2, mute: false, solo: false, baseSignal: 0.61, patch: 'Noise Hat', clips: [{ left: 32, width: 320, label: '5:4 Polyrhythm Hats' }] },
+      { id: 't-pad', kind: 'track', parentId: null, name: 'JI Pad (Soloed)', color: 'var(--mark-violet)', gainDb: 1.85, mute: false, solo: true, baseSignal: 0.68, patch: 'FM 7-Limit', clips: [{ left: 0, width: 390, label: 'Septimal Tetrad' }] },
+      { id: 't-bass', kind: 'track', parentId: null, name: 'Sub Bass (Muted)', color: 'var(--mark-blue)', gainDb: -2.0, mute: true, solo: false, baseSignal: 0.78, patch: 'Subtractive', clips: [{ left: 0, width: 260, label: 'Root Pedal' }] },
+      { id: 'c-brass', kind: 'collection', parentId: null, name: 'Brass (Muted Bus)', color: 'var(--mark-green)', gainDb: 0.0, mute: true, solo: false, folded: false, baseSignal: 0.64 },
+      { id: 't-horn1', kind: 'track', parentId: 'c-brass', name: 'Horn 1 (Inherited Mute)', color: 'var(--mark-green)', gainDb: -1.0, mute: false, solo: false, baseSignal: 0.7, patch: 'Additive', clips: [{ left: 64, width: 190, label: 'Harmonic Counter' }] },
+      { id: 't-lead', kind: 'track', parentId: null, name: 'Pluck Lead (Normal)', color: 'var(--mark-cyan)', gainDb: -6.0, mute: false, solo: false, baseSignal: 0.58, patch: 'Pluck', clips: [{ left: 128, width: 210, label: 'Arp 11/8' }] },
+    ];
+
+    let buses = INITIAL_BUSES.map((b) => ({ ...b, vuL: 0, vuR: 0, peak: 0 }));
+    let playing = true;
+    let selectedId = 't-pad';
+
+    const byId = (id) => buses.find((b) => b.id === id);
+
+    function depthOf(bus) {
+      let d = 0, cur = bus.parentId;
+      while (cur) { d++; cur = byId(cur)?.parentId ?? null; }
+      return d;
+    }
+
+    function isHiddenByFold(bus) {
+      let cur = bus.parentId;
+      while (cur) {
+        const parent = byId(cur);
+        if (!parent) break;
+        if (parent.folded) return true;
+        cur = parent.parentId;
+      }
+      return false;
+    }
+
+    function computeRouting() {
+      const anySolo = buses.some((b) => b.solo);
+      const map = new Map();
+
+      function hasMutedAncestor(b) {
+        let cur = b.parentId;
+        while (cur) {
+          const p = byId(cur);
+          if (!p) break;
+          if (p.mute) return true;
+          cur = p.parentId;
+        }
+        return false;
+      }
+
+      function hasSoloAncestor(b) {
+        let cur = b.parentId;
+        while (cur) {
+          const p = byId(cur);
+          if (!p) break;
+          if (p.solo) return true;
+          cur = p.parentId;
+        }
+        return false;
+      }
+
+      function hasSoloDescendant(id) {
+        return buses.some((cand) => {
+          let cur = cand.parentId;
+          while (cur) {
+            if (cur === id && cand.solo) return true;
+            cur = byId(cur)?.parentId ?? null;
+          }
+          return false;
+        });
+      }
+
+      for (const b of buses) {
+        const inheritedMute = hasMutedAncestor(b);
+        const muted = b.mute || inheritedMute;
+        const inheritedSolo = !b.solo && hasSoloAncestor(b);
+        const passThroughSolo = b.kind === 'collection' && !b.solo && !inheritedSolo && hasSoloDescendant(b.id);
+        const soloAudible = !anySolo || b.solo || inheritedSolo || passThroughSolo;
+        const audible = !muted && soloAudible;
+        map.set(b.id, { inheritedMute, muted, inheritedSolo, passThroughSolo, audible, anySolo });
+      }
+      return map;
+    }
+
+    function formatDb(db) {
+      if (db === null || db <= -60.05) return '-∞ dB';
+      const sign = db > 0.005 ? '+' : '';
+      return `${sign}${db.toFixed(2)} dB`;
+    }
+
+    function gainFillPct(db) {
+      if (db === null || db <= -60) return 0;
+      return Math.max(0, Math.min(100, ((db + 60) / 66) * 100));
+    }
+
+    function dbToMeterPct(db) {
+      if (db <= -60) return 0;
+      return Math.max(0, Math.min(100, ((db + 60) / 66) * 100));
+    }
+
+    function stateInfo(b, r) {
+      if (b.mute) return { text: 'MUTED', tone: 'mute' };
+      if (r.inheritedMute) return { text: 'INH MUTE', tone: 'inh' };
+      if (b.solo) return { text: 'SOLOED', tone: 'solo' };
+      if (r.inheritedSolo) return { text: 'INH SOLO', tone: 'solo' };
+      if (r.passThroughSolo) return { text: 'PASS SOLO', tone: 'inh' };
+      if (!r.audible) return { text: 'DIMMED', tone: 'inh' };
+      if (playing && b.baseSignal > 0.5) return { text: 'SIGNAL', tone: 'signal' };
+      return { text: 'NORMAL', tone: 'normal' };
+    }
+
+    const container = document.getElementById('arrangerRows');
+
+    function render() {
+      const routing = computeRouting();
+      container.innerHTML = '';
+      for (const b of buses) {
+        if (isHiddenByFold(b)) continue;
+        const r = routing.get(b.id);
+        const depth = depthOf(b);
+        const state = stateInfo(b, r);
+
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.dataset.id = b.id;
+        row.dataset.kind = b.kind;
+        row.dataset.audible = String(r.audible);
+        row.dataset.selected = String(selectedId === b.id);
+        row.style.setProperty('--row-color', b.color);
+
+        const header = document.createElement('div');
+        header.className = 'headerCell';
+        header.onclick = (e) => {
+          if (e.target.closest('button, .vuGainPill')) return;
+          selectedId = b.id;
+          render();
+        };
+
+        const stripe = document.createElement('div');
+        stripe.className = 'colorStripe';
+        header.appendChild(stripe);
+
+        if (depth > 0) {
+          const guides = document.createElement('div');
+          guides.className = 'indentGuides';
+          for (let i = 0; i < depth; i++) {
+            const g = document.createElement('div');
+            g.className = 'indentGuide';
+            guides.appendChild(g);
+          }
+          header.appendChild(guides);
+        }
+
+        if (b.kind === 'collection') {
+          const fold = document.createElement('button');
+          fold.className = 'foldBtn';
+          fold.textContent = b.folded ? '▸' : '▾';
+          fold.title = b.folded ? 'Unfold collection' : 'Fold collection';
+          fold.onclick = () => {
+            b.folded = !b.folded;
+            render();
+          };
+          header.appendChild(fold);
+        }
+
+        const nameArea = document.createElement('div');
+        nameArea.className = 'nameArea';
+        const nameTop = document.createElement('div');
+        nameTop.className = 'nameTop';
+        const nameText = document.createElement('span');
+        nameText.className = 'nameText';
+        nameText.textContent = b.name;
+        const pill = document.createElement('span');
+        pill.className = 'statePill';
+        pill.dataset.tone = state.tone;
+        pill.textContent = state.text;
+        nameTop.append(nameText, pill);
+        nameArea.appendChild(nameTop);
+
+        if (b.kind === 'track') {
+          const sub = document.createElement('div');
+          sub.className = 'subMeta';
+          sub.textContent = b.patch;
+          nameArea.appendChild(sub);
+        }
+        header.appendChild(nameArea);
+
+        const sm = document.createElement('div');
+        sm.className = 'smGroup';
+
+        const soloBtn = document.createElement('button');
+        soloBtn.className = 'letterBtn';
+        soloBtn.dataset.kind = 'S';
+        soloBtn.dataset.pressed = String(b.solo);
+        soloBtn.dataset.inherited = String(r.inheritedSolo || r.passThroughSolo);
+        soloBtn.textContent = 'S';
+        soloBtn.title = 'Solo (Ctrl/Cmd+click for exclusive)';
+        soloBtn.onclick = (e) => {
+          const exclusive = e.ctrlKey || e.metaKey;
+          if (exclusive) {
+            buses.forEach((other) => { other.solo = other.id === b.id; });
+          } else {
+            b.solo = !b.solo;
+          }
+          render();
+        };
+
+        const muteBtn = document.createElement('button');
+        muteBtn.className = 'letterBtn';
+        muteBtn.dataset.kind = 'M';
+        muteBtn.dataset.pressed = String(b.mute);
+        muteBtn.dataset.inherited = String(r.inheritedMute);
+        muteBtn.textContent = 'M';
+        muteBtn.title = 'Mute';
+        muteBtn.onclick = () => {
+          b.mute = !b.mute;
+          render();
+        };
+
+        sm.append(soloBtn, muteBtn);
+        header.appendChild(sm);
+
+        // Bitwig-style combined VU + Scrub -x.xx dB pill
+        const vuPill = document.createElement('div');
+        vuPill.className = 'vuGainPill';
+        vuPill.dataset.boost = String(b.gainDb !== null && b.gainDb > 0.005);
+        vuPill.dataset.inf = String(b.gainDb === null);
+        vuPill.title = 'Drag vertically to adjust gain (-60..+6 dB, <-60 = -∞). Double-click for 0.00 dB.';
+
+        const gainFill = document.createElement('div');
+        gainFill.className = 'gainFill';
+        gainFill.style.width = `${gainFillPct(b.gainDb)}%`;
+
+        const unityTick = document.createElement('div');
+        unityTick.className = 'unityTick';
+
+        const vuMeters = document.createElement('div');
+        vuMeters.className = 'vuMeters';
+        const trackL = document.createElement('div');
+        trackL.className = 'vuTrack';
+        const barL = document.createElement('div');
+        barL.className = 'vuBar';
+        barL.dataset.bar = `${b.id}-L`;
+        const peakL = document.createElement('div');
+        peakL.className = 'vuPeak';
+        peakL.dataset.peak = `${b.id}-L`;
+        trackL.append(barL, peakL);
+
+        const trackR = document.createElement('div');
+        trackR.className = 'vuTrack';
+        const barR = document.createElement('div');
+        barR.className = 'vuBar';
+        barR.dataset.bar = `${b.id}-R`;
+        trackR.append(barR);
+        vuMeters.append(trackL, trackR);
+
+        const readout = document.createElement('span');
+        readout.className = 'gainReadout';
+        readout.textContent = formatDb(b.gainDb);
+
+        vuPill.append(gainFill, unityTick, vuMeters, readout);
+        attachGainDrag(vuPill, b, gainFill, readout);
+        header.appendChild(vuPill);
+
+        // Timeline preview lane
+        const lane = document.createElement('div');
+        lane.className = 'lane';
+        if (b.kind === 'collection') {
+          const span = document.createElement('div');
+          span.className = 'clipSpan';
+          span.style.width = '420px';
+          lane.appendChild(span);
+        } else {
+          for (const c of b.clips) {
+            const clip = document.createElement('div');
+            clip.className = 'clip';
+            clip.style.marginLeft = `${c.left}px`;
+            clip.style.width = `${c.width}px`;
+            clip.textContent = c.label;
+            lane.appendChild(clip);
+          }
+        }
+
+        row.append(header, lane);
+        container.appendChild(row);
+      }
+    }
+
+    function attachGainDrag(el, bus, fillEl, readoutEl) {
+      el.ondblclick = () => {
+        bus.gainDb = 0.0;
+        fillEl.style.width = `${gainFillPct(0)}%`;
+        readoutEl.textContent = formatDb(0);
+        el.dataset.boost = 'false';
+        el.dataset.inf = 'false';
+      };
+
+      el.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        el.dataset.dragging = 'true';
+        const startY = e.clientY;
+        const startDb = bus.gainDb === null ? -60.5 : bus.gainDb;
+
+        const onMove = (ev) => {
+          const dy = startY - ev.clientY;
+          const rate = ev.shiftKey ? 0.06 : 0.28;
+          const next = startDb + dy * rate;
+          if (next < -60) {
+            bus.gainDb = null;
+          } else {
+            bus.gainDb = Math.max(-60, Math.min(6, Math.round(next * 20) / 20));
+          }
+          fillEl.style.width = `${gainFillPct(bus.gainDb)}%`;
+          readoutEl.textContent = formatDb(bus.gainDb);
+          el.dataset.boost = String(bus.gainDb !== null && bus.gainDb > 0.005);
+          el.dataset.inf = String(bus.gainDb === null);
+        };
+
+        const onUp = () => {
+          delete el.dataset.dragging;
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
+        };
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
+      };
+    }
+
+    // Pull-based requestAnimationFrame metering loop (matches M3b getChannelMeterDb contract)
+    let phase = 0;
+    function tickMeters() {
+      phase += 0.08;
+      const routing = computeRouting();
+
+      // Compute track raw signal first, then sum into parent collections
+      const levelById = new Map();
+      for (const b of buses) {
+        if (b.kind !== 'track') continue;
+        const r = routing.get(b.id);
+        if (!playing || !r.audible || b.gainDb === null) {
+          levelById.set(b.id, -90);
+          continue;
+        }
+        const pulse = 0.55 + 0.45 * Math.sin(phase * (1.2 + b.baseSignal) + b.name.length);
+        const rawDb = -34 + b.baseSignal * 26 + pulse * 7 + b.gainDb;
+        levelById.set(b.id, Math.min(5.5, rawDb));
+      }
+
+      // Sum children into collections bottom-up
+      for (let pass = 0; pass < 3; pass++) {
+        for (const b of buses) {
+          if (b.kind !== 'collection') continue;
+          const r = routing.get(b.id);
+          if (!playing || !r.audible || b.gainDb === null) {
+            levelById.set(b.id, -90);
+            continue;
+          }
+          const kids = buses.filter((k) => k.parentId === b.id);
+          let sumLin = 0;
+          for (const k of kids) {
+            const kd = levelById.get(k.id) ?? -90;
+            if (kd > -80) sumLin += 10 ** (kd / 20);
+          }
+          if (sumLin <= 0.0001) {
+            levelById.set(b.id, -90);
+          } else {
+            const busDb = 20 * Math.log10(sumLin * 0.72) + b.gainDb;
+            levelById.set(b.id, Math.min(5.5, busDb));
+          }
+        }
+      }
+
+      for (const b of buses) {
+        const db = levelById.get(b.id) ?? -90;
+        const pct = dbToMeterPct(db);
+        b.vuL = pct > b.vuL ? pct : Math.max(0, b.vuL * 0.88);
+        const jitterR = Math.max(0, pct * (0.94 + 0.08 * Math.cos(phase * 1.7 + b.name.length)));
+        b.vuR = jitterR > b.vuR ? jitterR : Math.max(0, b.vuR * 0.88);
+        b.peak = b.vuL > b.peak ? b.vuL : Math.max(0, b.peak - 0.18);
+
+        const barL = document.querySelector(`[data-bar="${b.id}-L"]`);
+        const barR = document.querySelector(`[data-bar="${b.id}-R"]`);
+        const peakL = document.querySelector(`[data-peak="${b.id}-L"]`);
+        if (barL) barL.style.width = `${b.vuL.toFixed(1)}%`;
+        if (barR) barR.style.width = `${b.vuR.toFixed(1)}%`;
+        if (peakL) {
+          peakL.style.left = `${b.peak.toFixed(1)}%`;
+          peakL.style.opacity = b.peak > 2 ? '0.85' : '0';
+        }
+      }
+      requestAnimationFrame(tickMeters);
+    }
+
+    document.getElementById('playToggle').onclick = (e) => {
+      playing = !playing;
+      e.target.textContent = playing ? 'Pause Signal' : 'Play Signal';
+      e.target.setAttribute('aria-pressed', String(playing));
+      render();
+    };
+
+    document.getElementById('clearSoloBtn').onclick = () => {
+      buses.forEach((b) => { b.solo = false; });
+      render();
+    };
+
+    document.getElementById('schemeToggle').onclick = (e) => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-scheme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-scheme', next);
+      e.target.textContent = next === 'dark' ? 'Switch to Light' : 'Switch to Dark';
+    };
+
+    render();
+    requestAnimationFrame(tickMeters);
+  </script>
+</body>
+</html>

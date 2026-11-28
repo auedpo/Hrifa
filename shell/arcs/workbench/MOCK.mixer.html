@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOCK — DockStage Mixer Panel (M3c)</title>
+  <style>
+    /* Theme roles mirrored verbatim from shell/src/theme/{tokens.ts,semantic.ts,radix.ts} */
+    :root {
+      --mantine-color-white: #fbf9f5;
+      --mantine-color-black: #1b1814;
+      --mantine-color-gray-0: #f3f0ea;
+      --mantine-color-gray-1: #ece8e0;
+      --mantine-color-gray-2: #ddd7cc;
+      --mantine-color-gray-3: #b8b0a3;
+      --mantine-color-gray-4: #8c8478;
+      --mantine-color-gray-5: #6f685e;
+      --mantine-color-gray-6: #554f47;
+      --mantine-color-gray-7: #3a352f;
+      --mantine-color-gray-8: #27231f;
+      --mantine-color-gray-9: #1b1814;
+
+      --mantine-color-dark-0: #ece9e4;
+      --mantine-color-dark-1: #d2cfca;
+      --mantine-color-dark-2: #b9b5af;
+      --mantine-color-dark-3: #a4a09c;
+      --mantine-color-dark-4: #8a8682;
+      --mantine-color-dark-5: #514e49;
+      --mantine-color-dark-6: #44413c;
+      --mantine-color-dark-7: #363430;
+      --mantine-color-dark-8: #2a2825;
+      --mantine-color-dark-9: #1e1c1a;
+
+      --mantine-primary-0: #eef3fb;
+      --mantine-primary-5: #5680c2;
+      --mantine-primary-6: #4772b3;
+      --mantine-primary-9: #1f3557;
+
+      --accent: var(--mantine-primary-6);
+      --focus-ring: var(--mantine-primary-6);
+      --radius-panel: 6px;
+      --radius-control: 4px;
+      --radius-hairline: 2px;
+      --cursor-scrub: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 32 32'%3E%3Cpath d='M5 3v17l4.3-4 3 6.8 2.6-1.2-3-6.6H18z' fill='%23111' stroke='%23fff' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M24 5l-3.2 4h2.4v8h-2.4l3.2 4 3.2-4h-2.4V9h2.4z' fill='%23111' stroke='%23fff' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, ns-resize;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    :root[data-scheme="dark"] {
+      color-scheme: dark;
+      --surface: var(--mantine-color-dark-8);
+      --panel: var(--mantine-color-dark-7);
+      --panel-raised: var(--mantine-color-dark-6);
+      --panel-inset: var(--mantine-color-dark-9);
+      --panel-well: var(--mantine-color-dark-9);
+      --panel-slot: var(--mantine-color-dark-6);
+      --panel-body: var(--mantine-color-dark-5);
+      --panel-header: color-mix(in srgb, var(--mantine-color-dark-4) 10%, var(--mantine-color-dark-5));
+      --grid: color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5));
+      --chrome: color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5));
+      --row-alt: color-mix(in srgb, var(--mantine-color-black) 10%, transparent);
+      --control-border: var(--mantine-color-dark-4);
+      --border: var(--mantine-color-dark-5);
+      --text: var(--mantine-color-dark-0);
+      --text-muted: var(--mantine-color-dark-2);
+      --text-subtle: var(--mantine-color-dark-3);
+      --accent-tint: color-mix(in srgb, var(--mantine-primary-5) 38%, var(--panel-slot));
+      --accent-tint-text: var(--mantine-primary-0);
+
+      --mark-red: #ff9592;
+      --mark-orange: #ffa057;
+      --mark-yellow: #f5e147;
+      --mark-green: #3dd68c;
+      --mark-cyan: #4ccce6;
+      --mark-blue: #70b8ff;
+      --mark-violet: #baa7ff;
+      --mark-pink: #ff8dcc;
+
+      --tint-red-bg: color-mix(in srgb, #e5484d 30%, var(--panel));
+      --tint-red-text: #ffd1d9;
+      --tint-orange-bg: color-mix(in srgb, #f76b15 30%, var(--panel));
+      --tint-orange-text: #ffe0c2;
+      --tint-yellow-bg: color-mix(in srgb, #ffe629 28%, var(--panel));
+      --tint-yellow-text: #f6eeb4;
+      --tint-green-bg: color-mix(in srgb, #30a46c 30%, var(--panel));
+      --tint-green-text: #b1f1cb;
+      --tint-cyan-bg: color-mix(in srgb, #00a2c7 30%, var(--panel));
+      --tint-cyan-text: #b6ecf7;
+      --tint-blue-bg: color-mix(in srgb, #0090ff 30%, var(--panel));
+      --tint-blue-text: #c2e6ff;
+      --tint-violet-bg: color-mix(in srgb, #6e56cf 30%, var(--panel));
+      --tint-violet-text: #e2ddfe;
+      --text-on-solid: var(--mantine-color-dark-9);
+    }
+
+    :root[data-scheme="light"] {
+      color-scheme: light;
+      --surface: var(--mantine-color-gray-0);
+      --panel: color-mix(in srgb, var(--mantine-color-gray-0) 40%, var(--mantine-color-white));
+      --panel-raised: var(--mantine-color-white);
+      --panel-inset: var(--mantine-color-gray-2);
+      --panel-well: var(--mantine-color-gray-2);
+      --panel-slot: var(--mantine-color-gray-1);
+      --panel-body: var(--mantine-color-white);
+      --panel-header: var(--mantine-color-gray-1);
+      --grid: color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2));
+      --chrome: var(--mantine-color-white);
+      --row-alt: color-mix(in srgb, var(--mantine-color-black) 3.5%, transparent);
+      --control-border: var(--mantine-color-gray-4);
+      --border: var(--mantine-color-gray-2);
+      --text: var(--mantine-color-black);
+      --text-muted: var(--mantine-color-gray-6);
+      --text-subtle: var(--mantine-color-gray-5);
+      --accent-tint: color-mix(in srgb, var(--accent) 26%, transparent);
+      --accent-tint-text: var(--mantine-primary-9);
+
+      --mark-red: #ce2c31;
+      --mark-orange: #cc4e00;
+      --mark-yellow: #9e6c00;
+      --mark-green: #218358;
+      --mark-cyan: #107d98;
+      --mark-blue: #0d74ce;
+      --mark-violet: #6550b9;
+      --mark-pink: #c2298a;
+
+      --tint-red-bg: color-mix(in srgb, #fdbdbe 28%, var(--mantine-color-white));
+      --tint-red-text: #641723;
+      --tint-orange-bg: color-mix(in srgb, #ffc182 28%, var(--mantine-color-white));
+      --tint-orange-text: #582d1d;
+      --tint-yellow-bg: color-mix(in srgb, #f3d768 28%, var(--mantine-color-white));
+      --tint-yellow-text: #473b1f;
+      --tint-green-bg: color-mix(in srgb, #5bb98b 28%, var(--mantine-color-white));
+      --tint-green-text: #193b2d;
+      --tint-cyan-bg: color-mix(in srgb, #7dcedc 28%, var(--mantine-color-white));
+      --tint-cyan-text: #0d3c48;
+      --tint-blue-bg: color-mix(in srgb, #8ec8f6 28%, var(--mantine-color-white));
+      --tint-blue-text: #113264;
+      --tint-violet-bg: color-mix(in srgb, #c2b5f5 28%, var(--mantine-color-white));
+      --tint-violet-text: #2f265f;
+      --text-on-solid: var(--mantine-color-white);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 11.5px;
+      line-height: 1.3;
+      user-select: none;
+    }
+
+    .frame {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Simulated DockStage Bottom Panel Chrome */
+    .dockPanel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      background: var(--panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dockHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 10px 0 6px;
+      height: 30px;
+      background: var(--panel-header);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dockTabs {
+      display: flex;
+      align-items: stretch;
+      height: 100%;
+      gap: 2px;
+    }
+    .dockTab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-right: 1px solid var(--grid);
+    }
+    .dockTab[data-active="true"] {
+      background: var(--panel);
+      color: var(--text);
+      border-top: 2px solid var(--accent);
+    }
+    .dockMeta {
+      font-size: 10px;
+      color: var(--text-subtle);
+      font-weight: 400;
+    }
+
+    .dockTools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      height: 21px;
+      padding: 0 8px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--control-border);
+      background: var(--panel-slot);
+      color: var(--text);
+      font: inherit;
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover { background: var(--panel-raised); }
+    .btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--text-on-solid);
+    }
+
+    .limiterBadge {
+      height: 21px;
+      padding: 0 7px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--grid);
+      background: var(--panel-well);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .limiterLed {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--mark-green);
+    }
+    .limiterBadge[data-limiting="true"] .limiterLed {
+      background: var(--mark-orange);
+    }
+
+    /* Mixer Rack: Scrollable channel tracks on left, Sticky Master pinned on right */
+    .mixerViewport {
+      display: flex;
+      align-items: stretch;
+      background: var(--panel-well);
+      overflow-x: auto;
+      min-height: 446px;
+    }
+
+    .channelsArea {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      padding: 6px 8px 6px 8px;
+      gap: 4px;
+      min-width: max-content;
+    }
+
+    /* Bitwig-style nested Collection brackets row above the strips */
+    .groupBracketRow {
+      display: flex;
+      gap: 4px;
+      min-height: 22px;
+      align-items: stretch;
+    }
+    .groupBracket {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-radius: var(--radius-hairline);
+    }
+    .bracketCap {
+      height: 20px;
+      padding: 0 6px;
+      border-radius: var(--radius-hairline);
+      background: color-mix(in srgb, var(--group-color, var(--panel-raised)) 22%, var(--panel));
+      border: 1px solid color-mix(in srgb, var(--group-color, var(--control-border)) 55%, var(--border));
+      border-top: 2.5px solid var(--group-color, var(--control-border));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .bracketCapLeft {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .bracketCapLeft span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .foldChip {
+      height: 15px;
+      padding: 0 4px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--control-border);
+      background: var(--panel-slot);
+      color: var(--text);
+      font-size: 9.5px;
+      cursor: pointer;
+    }
+    .foldChip:hover { background: var(--panel-raised); }
+
+    /* Strips row */
+    .stripsRow {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      flex: 1 1 auto;
+    }
+
+    /* Subtle REAPER-style nested Collection enclosure */
+    .groupShell {
+      display: flex;
+      align-items: stretch;
+      gap: 3px;
+      padding: 3px;
+      border-radius: var(--radius-control);
+      background: color-mix(in srgb, var(--group-color, var(--panel-header)) 7%, var(--panel-inset));
+      border: 1px solid color-mix(in srgb, var(--group-color, var(--border)) 30%, var(--border));
+    }
+
+    /* Channel Strip Card (Track / Group Bus / Master) */
+    .strip {
+      width: 90px;
+      flex: 0 0 90px;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      overflow: hidden;
+      transition: opacity 120ms ease;
+    }
+    .strip[data-kind="group"] {
+      width: 94px;
+      flex: 0 0 94px;
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 10%, var(--panel-header));
+      border-color: color-mix(in srgb, var(--strip-color, var(--border)) 42%, var(--border));
+    }
+    .strip[data-audible="false"] {
+      opacity: 0.64;
+    }
+    .strip[data-selected="true"] {
+      outline: 1.5px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    /* Master Pinned Right */
+    .masterDock {
+      position: sticky;
+      right: 0;
+      z-index: 4;
+      display: flex;
+      padding: 6px 8px 6px 6px;
+      background: var(--panel-header);
+      border-left: 2px solid var(--border);
+      box-shadow: -6px 0 12px color-mix(in srgb, var(--panel-well) 55%, transparent);
+    }
+    .strip[data-kind="master"] {
+      width: 108px;
+      flex: 0 0 108px;
+      background: var(--chrome);
+      border-color: var(--control-border);
+    }
+
+    /* Strip 1: Top Header */
+    .stripHead {
+      padding: 4px 5px;
+      border-top: 3px solid var(--strip-color, var(--control-border));
+      border-bottom: 1px solid var(--grid);
+      background: var(--panel-header);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stripTitleRow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+    }
+    .stripTitle {
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kindTag {
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 0 3px;
+      border-radius: var(--radius-hairline);
+      background: var(--panel-slot);
+      color: var(--text-subtle);
+      border: 1px solid var(--grid);
+      flex: 0 0 auto;
+    }
+    .routeTag {
+      font-size: 9.5px;
+      color: var(--text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Strip 2: Insert FX Slots (REAPER / Bitwig compact rack) */
+    .insertsBox {
+      padding: 4px;
+      border-bottom: 1px solid var(--grid);
+      background: var(--panel-inset);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 62px;
+    }
+    .fxSlot {
+      height: 16px;
+      padding: 0 4px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--grid);
+      background: var(--panel-slot);
+      color: var(--text);
+      font-size: 9.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .fxSlot:hover { border-color: var(--control-border); }
+    .fxSlot[data-enabled="false"] {
+      color: var(--text-subtle);
+      background: transparent;
+      border-style: dashed;
+    }
+    .fxSlotName {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fxDot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      flex: 0 0 5px;
+      background: var(--mark-cyan);
+    }
+    .fxSlot[data-enabled="false"] .fxDot {
+      background: var(--control-border);
+    }
+    .fxAdd {
+      height: 14px;
+      border: 1px dashed var(--grid);
+      border-radius: var(--radius-hairline);
+      background: transparent;
+      color: var(--text-subtle);
+      font-size: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fxAdd:hover { color: var(--text); border-color: var(--control-border); }
+
+    /* Strip 3: Send Control */
+    .sendRow {
+      padding: 3px 5px;
+      border-bottom: 1px solid var(--grid);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      background: var(--panel);
+    }
+    .sendLabel {
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+    .sendPill {
+      position: relative;
+      width: 42px;
+      height: 14px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--control-border);
+      background: var(--panel-well);
+      overflow: hidden;
+      cursor: var(--cursor-scrub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sendFill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: color-mix(in srgb, var(--mark-violet) 36%, transparent);
+    }
+    .sendVal {
+      position: relative;
+      font-size: 9px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    /* Strip 4: Pan Slider (Bitwig/REAPER compact center bar) */
+    .panRow {
+      padding: 4px 5px;
+      border-bottom: 1px solid var(--grid);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .panTrack {
+      position: relative;
+      height: 12px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--control-border);
+      background: var(--panel-well);
+      cursor: ew-resize;
+      overflow: hidden;
+    }
+    .panCenter {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: var(--grid);
+    }
+    .panBar {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      background: color-mix(in srgb, var(--mark-orange) 70%, var(--accent));
+      border-radius: 1px;
+    }
+    .panLabel {
+      text-align: center;
+      font-size: 9.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+
+    /* Strip 5: Tall Stereo VU Meter + Fader Well */
+    .meterSection {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: 20px 1fr 22px;
+      gap: 3px;
+      padding: 6px 5px;
+      background: var(--panel-well);
+      min-height: 170px;
+      align-items: stretch;
+    }
+    .dbScale {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 8.5px;
+      color: var(--text-subtle);
+      padding: 1px 0;
+    }
+    .dbScale .unity { color: var(--text-muted); font-weight: 700; }
+
+    .vuPair {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      padding: 2px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--grid);
+      background: var(--panel-inset);
+    }
+    .unityRule {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 9.1%; /* +6 down to -60: 6/66 = 9.09% from top */
+      height: 1px;
+      background: color-mix(in srgb, var(--text-subtle) 55%, transparent);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .meterCol {
+      position: relative;
+      background: color-mix(in srgb, var(--grid) 35%, transparent);
+      border-radius: 1px;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+    .meterFill {
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(
+        0deg,
+        var(--mark-green) 0%,
+        var(--mark-green) 76%,
+        var(--mark-yellow) 90%,
+        var(--mark-red) 100%
+      );
+      transition: height 45ms linear;
+    }
+    .meterPeak {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--text);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Vertical Fader Rail beside stereo meter */
+    .faderRail {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      cursor: var(--cursor-scrub);
+    }
+    .faderSlot {
+      width: 4px;
+      height: 100%;
+      border-radius: 2px;
+      background: var(--panel-inset);
+      border: 1px solid var(--grid);
+      position: relative;
+    }
+    .faderUnity {
+      position: absolute;
+      left: -4px;
+      right: -4px;
+      top: 9.1%;
+      height: 1px;
+      background: var(--control-border);
+    }
+    .faderThumb {
+      position: absolute;
+      left: 50%;
+      width: 16px;
+      height: 10px;
+      transform: translate(-50%, 50%);
+      border-radius: 2px;
+      border: 1px solid var(--control-border);
+      background: var(--chrome);
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--mantine-color-black) 35%, transparent);
+    }
+    .faderThumb::after {
+      content: "";
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      top: 50%;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    /* Strip 6: S / M + Draggable Bitwig-style -x.xx dB Fader Box */
+    .stripActions {
+      padding: 4px 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border-top: 1px solid var(--grid);
+      background: var(--panel);
+    }
+    .smRow {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+    }
+    .letterBtn {
+      flex: 1 1 0;
+      height: 19px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--control-border);
+      background: var(--panel-slot);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .letterBtn:hover { border-color: var(--text-muted); color: var(--text); }
+    .letterBtn[data-kind="M"][data-pressed="true"] {
+      background: var(--mark-orange);
+      border-color: var(--mark-orange);
+      color: var(--text-on-solid);
+    }
+    .letterBtn[data-kind="M"][data-inherited="true"][data-pressed="false"] {
+      background: transparent;
+      border-color: var(--mark-orange);
+      color: var(--mark-orange);
+    }
+    .letterBtn[data-kind="S"][data-pressed="true"] {
+      background: var(--mark-yellow);
+      border-color: var(--mark-yellow);
+      color: var(--text-on-solid);
+    }
+    .letterBtn[data-kind="S"][data-inherited="true"][data-pressed="false"] {
+      background: transparent;
+      border-color: var(--mark-yellow);
+      color: var(--mark-yellow);
+    }
+
+    /* Bottom Bitwig-style gain fill block */
+    .dbBlock {
+      position: relative;
+      height: 24px;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--control-border);
+      background: var(--panel-well);
+      overflow: hidden;
+      cursor: var(--cursor-scrub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dbBlock[data-dragging="true"] {
+      border-color: var(--accent);
+      cursor: none;
+    }
+    .dbBlockFill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: color-mix(in srgb, var(--mark-orange) 30%, var(--accent-tint));
+      border-top: 1.5px solid var(--mark-orange);
+    }
+    .dbReadout {
+      position: relative;
+      z-index: 1;
+      font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .dbBlock[data-boost="true"] .dbReadout { color: var(--mark-orange); }
+    .dbBlock[data-inf="true"] .dbReadout { color: var(--text-subtle); }
+
+    /* Strip 7: Bottom Colored Label Strip (REAPER footer cue) */
+    .stripFooter {
+      height: 18px;
+      padding: 0 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 28%, var(--panel-header));
+      border-top: 1px solid color-mix(in srgb, var(--strip-color, var(--border)) 45%, var(--border));
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hintRow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="dockPanel">
+      <div class="dockHeader">
+        <div class="dockTabs">
+          <div class="dockTab" data-active="true">
+            <span>Mixer</span>
+            <span class="dockMeta">DockStage · panel id: <code>mixer</code> · default home: Bottom</span>
+          </div>
+          <div class="dockTab">Arranger</div>
+          <div class="dockTab">Piano Roll</div>
+        </div>
+        <div class="dockTools">
+          <span class="limiterBadge" id="limiterBadge" data-limiting="false">
+            <span class="limiterLed"></span>
+            <span>Master Limiter -1.0 dB</span>
+          </span>
+          <button class="btn" id="playBtn" aria-pressed="true">Pause Meters</button>
+          <button class="btn" id="unfoldAllBtn">Unfold All</button>
+          <button class="btn" id="clearSoloBtn">Clear Solos</button>
+          <button class="btn" id="schemeBtn">Switch to Light</button>
+        </div>
+      </div>
+
+      <div class="mixerViewport">
+        <div class="channelsArea" id="channelsArea"></div>
+        <div class="masterDock" id="masterDock"></div>
+      </div>
+    </div>
+
+    <div class="hintRow">
+      <span><strong>Try:</strong> Drag fader thumb or bottom <code>-x.xx dB</code> readout up/down (-60 to +6 dB, &lt;-60 = -∞; dbl-click = 0.00 dB)</span>
+      <span>·</span>
+      <span>Drag Pan horizontally (dbl-click = center)</span>
+      <span>·</span>
+      <span>Click insert FX slot to toggle bypass</span>
+      <span>·</span>
+      <span>Click Group <code>▾/▸</code> to fold REAPER-style</span>
+      <span>·</span>
+      <span>Click <code>S</code> (additive) or <code>Ctrl/Cmd+Click S</code> (exclusive)</span>
+    </div>
+  </div>
+
+  <script>
+    const TRACKS = [
+      { id: 'c-drums', kind: 'group', parentId: null, name: 'Group 1 · Drums', short: 'Drums', route: '-> Master', color: 'var(--mark-orange)', gainDb: -1.0, pan: 0, mute: false, solo: false, folded: false, send: 12, inserts: [{ name: 'Limiter', enabled: true }, { name: 'Reverb', enabled: false }], base: 0.72 },
+      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'Kick', short: 'Kick', route: '-> Drums', color: 'var(--mark-orange)', gainDb: 0.0, pan: 0, mute: false, solo: false, send: 4, inserts: [{ name: 'EQ High', enabled: true }, { name: 'AirDist*', enabled: true }], base: 0.88 },
+      { id: 'c-perc', kind: 'group', parentId: 'c-drums', name: 'Sub Perc', short: 'Perc', route: '-> Drums', color: 'var(--mark-yellow)', gainDb: -3.2, pan: 0, mute: false, solo: false, folded: false, send: 28, inserts: [{ name: 'Chorus', enabled: true }], base: 0.52 },
+      { id: 't-snare', kind: 'track', parentId: 'c-perc', name: 'Snare', short: 'Snare', route: '-> Perc', color: 'var(--mark-yellow)', gainDb: -2.4, pan: -0.18, mute: false, solo: false, send: 45, inserts: [{ name: 'Comp', enabled: true }], base: 0.74 },
+      { id: 't-hats', kind: 'track', parentId: 'c-perc', name: 'Hats 5:4', short: 'Hats', route: '-> Perc', color: 'var(--mark-cyan)', gainDb: -5.5, pan: 0.34, mute: false, solo: false, send: 22, inserts: [{ name: 'Delay', enabled: true }], base: 0.62 },
+      { id: 'c-synths', kind: 'group', parentId: null, name: 'Group 2 · Synths', short: 'Synths', route: '-> Master', color: 'var(--mark-violet)', gainDb: -1.5, pan: 0, mute: false, solo: false, folded: false, send: 36, inserts: [{ name: 'Chorus', enabled: true }], base: 0.68 },
+      { id: 't-pad', kind: 'track', parentId: 'c-synths', name: '7-Limit Pad', short: 'Pad', route: '-> Synths', color: 'var(--mark-violet)', gainDb: 2.1, pan: -0.28, mute: false, solo: false, send: 58, inserts: [{ name: 'Phaser', enabled: true }, { name: 'Stereo', enabled: true }], base: 0.71 },
+      { id: 't-pluck', kind: 'track', parentId: 'c-synths', name: 'JI Pluck', short: 'Pluck', route: '-> Synths', color: 'var(--mark-cyan)', gainDb: -3.8, pan: 0.28, mute: false, solo: false, send: 40, inserts: [{ name: 'PingPong', enabled: true }], base: 0.65 },
+      { id: 't-bass', kind: 'track', parentId: null, name: 'Sub Bass', short: 'Bass', route: '-> Master', color: 'var(--mark-blue)', gainDb: -0.8, pan: 0, mute: true, solo: false, send: 0, inserts: [{ name: 'SubEQ', enabled: true }], base: 0.8 },
+    ];
+
+    const MASTER = { id: 'master', kind: 'master', name: 'Master', short: 'Master', route: 'Out 1/2', color: 'var(--accent)', gainDb: 0.0, mute: false };
+
+    let buses = TRACKS.map((b) => ({ ...b, vuL: 0, vuR: 0, peakL: 0, peakR: 0 }));
+    let masterState = { ...MASTER, vuL: 0, vuR: 0, peakL: 0, peakR: 0 };
+    let playing = true;
+    let selectedId = 't-pad';
+
+    const byId = (id) => buses.find((b) => b.id === id);
+
+    function computeRouting() {
+      const anySolo = buses.some((b) => b.solo);
+      const map = new Map();
+
+      function hasMutedAncestor(b) {
+        let cur = b.parentId;
+        while (cur) {
+          const p = byId(cur);
+          if (!p) break;
+          if (p.mute) return true;
+          cur = p.parentId;
+        }
+        return false;
+      }
+
+      function hasSoloAncestor(b) {
+        let cur = b.parentId;
+        while (cur) {
+          const p = byId(cur);
+          if (!p) break;
+          if (p.solo) return true;
+          cur = p.parentId;
+        }
+        return false;
+      }
+
+      function hasSoloDescendant(id) {
+        return buses.some((cand) => {
+          let cur = cand.parentId;
+          while (cur) {
+            if (cur === id && cand.solo) return true;
+            cur = byId(cur)?.parentId ?? null;
+          }
+          return false;
+        });
+      }
+
+      for (const b of buses) {
+        const inheritedMute = hasMutedAncestor(b);
+        const muted = b.mute || inheritedMute;
+        const inheritedSolo = !b.solo && hasSoloAncestor(b);
+        const passThroughSolo = b.kind === 'group' && !b.solo && !inheritedSolo && hasSoloDescendant(b.id);
+        const soloAudible = !anySolo || b.solo || inheritedSolo || passThroughSolo;
+        const audible = !muted && soloAudible && !masterState.mute;
+        map.set(b.id, { inheritedMute, muted, inheritedSolo, passThroughSolo, audible, anySolo });
+      }
+      return map;
+    }
+
+    function formatDb(db) {
+      if (db === null || db <= -60.05) return '-∞ dB';
+      const sign = db > 0.005 ? '+' : '';
+      return `${sign}${db.toFixed(2)} dB`;
+    }
+
+    function formatPan(pan) {
+      if (Math.abs(pan) < 0.02) return 'center';
+      const pct = Math.round(Math.abs(pan) * 100);
+      return pan < 0 ? `${pct}% L` : `${pct}% R`;
+    }
+
+    function gainPct(db) {
+      if (db === null || db <= -60) return 0;
+      return Math.max(0, Math.min(100, ((db + 60) / 66) * 100));
+    }
+
+    function childrenOf(groupId) {
+      return buses.filter((b) => b.parentId === groupId);
+    }
+
+    function visibleStripIdsForGroup(groupId) {
+      const g = byId(groupId);
+      if (!g) return [];
+      const ids = [groupId];
+      if (!g.folded) {
+        for (const kid of childrenOf(groupId)) {
+          if (kid.kind === 'group') ids.push(...visibleStripIdsForGroup(kid.id));
+          else ids.push(kid.id);
+        }
+      }
+      return ids;
+    }
+
+    function buildStrip(b, routing, isMaster = false) {
+      const r = isMaster ? { inheritedMute: false, inheritedSolo: false, passThroughSolo: false, audible: !b.mute } : routing.get(b.id);
+      const strip = document.createElement('div');
+      strip.className = 'strip';
+      strip.dataset.kind = b.kind;
+      strip.dataset.audible = String(r.audible);
+      strip.dataset.selected = String(selectedId === b.id);
+      strip.style.setProperty('--strip-color', b.color);
+      strip.onclick = (e) => {
+        if (e.target.closest('button, .dbBlock, .faderRail, .panTrack, .sendPill, .fxSlot')) return;
+        selectedId = b.id;
+        render();
+      };
+
+      // 1. Head
+      const head = document.createElement('div');
+      head.className = 'stripHead';
+      const titleRow = document.createElement('div');
+      titleRow.className = 'stripTitleRow';
+      const title = document.createElement('span');
+      title.className = 'stripTitle';
+      title.textContent = b.short;
+      const tag = document.createElement('span');
+      tag.className = 'kindTag';
+      tag.textContent = isMaster ? 'MST' : b.kind === 'group' ? 'BUS' : 'TRK';
+      titleRow.append(title, tag);
+      const route = document.createElement('div');
+      route.className = 'routeTag';
+      route.textContent = b.route;
+      head.append(titleRow, route);
+      strip.appendChild(head);
+
+      // 2. Inserts (or Master Limiter summary)
+      const ins = document.createElement('div');
+      ins.className = 'insertsBox';
+      if (isMaster) {
+        const slot = document.createElement('div');
+        slot.className = 'fxSlot';
+        slot.dataset.enabled = 'true';
+        slot.innerHTML = `<span class="fxSlotName">Safety Limiter</span><span class="fxDot"></span>`;
+        ins.appendChild(slot);
+        const info = document.createElement('div');
+        info.className = 'fxSlot';
+        info.dataset.enabled = 'true';
+        info.innerHTML = `<span class="fxSlotName">Reverb Return</span><span class="fxDot"></span>`;
+        ins.appendChild(info);
+      } else {
+        for (const fx of b.inserts) {
+          const slot = document.createElement('button');
+          slot.className = 'fxSlot';
+          slot.dataset.enabled = String(fx.enabled);
+          slot.title = fx.name.endsWith('*') ? 'Backend-agnostic slot (future AudioWorklet ready)' : 'Click to bypass/enable insert';
+          slot.innerHTML = `<span class="fxSlotName">${fx.name}</span><span class="fxDot"></span>`;
+          slot.onclick = () => { fx.enabled = !fx.enabled; render(); };
+          ins.appendChild(slot);
+        }
+        const add = document.createElement('button');
+        add.className = 'fxAdd';
+        add.textContent = '+ Insert';
+        add.onclick = () => {
+          b.inserts.push({ name: ['EQ', 'Delay', 'Comp', 'Phaser'][b.inserts.length % 4], enabled: true });
+          render();
+        };
+        ins.appendChild(add);
+      }
+      strip.appendChild(ins);
+
+      // 3. Reverb Send
+      const sendRow = document.createElement('div');
+      sendRow.className = 'sendRow';
+      if (isMaster) {
+        sendRow.innerHTML = `<span class="sendLabel">Reverb</span><span class="sendVal">Hall 22%</span>`;
+      } else {
+        const lbl = document.createElement('span');
+        lbl.className = 'sendLabel';
+        lbl.textContent = 'Rev';
+        const pill = document.createElement('div');
+        pill.className = 'sendPill';
+        const fill = document.createElement('div');
+        fill.className = 'sendFill';
+        fill.style.width = `${b.send}%`;
+        const val = document.createElement('span');
+        val.className = 'sendVal';
+        val.textContent = `${b.send}%`;
+        pill.append(fill, val);
+        attachHorizontalScrub(pill, 0, 100, b.send, (v) => {
+          b.send = Math.round(v);
+          fill.style.width = `${b.send}%`;
+          val.textContent = `${b.send}%`;
+        }, 0);
+        sendRow.append(lbl, pill);
+      }
+      strip.appendChild(sendRow);
+
+      // 4. Pan
+      const panRow = document.createElement('div');
+      panRow.className = 'panRow';
+      if (!isMaster) {
+        const panTrack = document.createElement('div');
+        panTrack.className = 'panTrack';
+        const panCenter = document.createElement('div');
+        panCenter.className = 'panCenter';
+        const panBar = document.createElement('div');
+        panBar.className = 'panBar';
+        const panLabel = document.createElement('div');
+        panLabel.className = 'panLabel';
+        const updatePanVisual = () => {
+          const pct = b.pan * 50;
+          if (pct >= 0) {
+            panBar.style.left = '50%';
+            panBar.style.width = `${pct}%`;
+          } else {
+            panBar.style.left = `${50 + pct}%`;
+            panBar.style.width = `${-pct}%`;
+          }
+          panLabel.textContent = formatPan(b.pan);
+        };
+        updatePanVisual();
+        panTrack.append(panCenter, panBar);
+        attachHorizontalScrub(panTrack, -1, 1, b.pan, (v) => {
+          b.pan = Math.abs(v) < 0.03 ? 0 : Math.round(v * 100) / 100;
+          updatePanVisual();
+        }, 0);
+        panRow.append(panTrack, panLabel);
+      } else {
+        panRow.innerHTML = `<div class="panLabel">Stereo Bus</div>`;
+      }
+      strip.appendChild(panRow);
+
+      // 5. Tall VU + Fader Well
+      const meterSection = document.createElement('div');
+      meterSection.className = 'meterSection';
+
+      const scale = document.createElement('div');
+      scale.className = 'dbScale';
+      scale.innerHTML = `<span>+6</span><span class="unity">0</span><span>-10</span><span>-24</span><span>-40</span><span>-∞</span>`;
+
+      const vuPair = document.createElement('div');
+      vuPair.className = 'vuPair';
+      const unityRule = document.createElement('div');
+      unityRule.className = 'unityRule';
+      vuPair.appendChild(unityRule);
+
+      for (const ch of ['L', 'R']) {
+        const col = document.createElement('div');
+        col.className = 'meterCol';
+        const fill = document.createElement('div');
+        fill.className = 'meterFill';
+        fill.dataset.mfill = `${b.id}-${ch}`;
+        const peak = document.createElement('div');
+        peak.className = 'meterPeak';
+        peak.dataset.mpeak = `${b.id}-${ch}`;
+        col.append(fill, peak);
+        vuPair.appendChild(col);
+      }
+
+      const faderRail = document.createElement('div');
+      faderRail.className = 'faderRail';
+      const slot = document.createElement('div');
+      slot.className = 'faderSlot';
+      const unity = document.createElement('div');
+      unity.className = 'faderUnity';
+      const thumb = document.createElement('div');
+      thumb.className = 'faderThumb';
+      thumb.style.bottom = `${gainPct(b.gainDb)}%`;
+      slot.append(unity, thumb);
+      faderRail.appendChild(slot);
+
+      meterSection.append(scale, vuPair, faderRail);
+      strip.appendChild(meterSection);
+
+      // 6. S / M + Bitwig -x.xx dB Fader Box
+      const actions = document.createElement('div');
+      actions.className = 'stripActions';
+      const smRow = document.createElement('div');
+      smRow.className = 'smRow';
+
+      if (!isMaster) {
+        const soloBtn = document.createElement('button');
+        soloBtn.className = 'letterBtn';
+        soloBtn.dataset.kind = 'S';
+        soloBtn.dataset.pressed = String(b.solo);
+        soloBtn.dataset.inherited = String(r.inheritedSolo || r.passThroughSolo);
+        soloBtn.textContent = 'S';
+        soloBtn.onclick = (e) => {
+          const exclusive = e.ctrlKey || e.metaKey;
+          if (exclusive) buses.forEach((o) => { o.solo = o.id === b.id; });
+          else b.solo = !b.solo;
+          render();
+        };
+        smRow.appendChild(soloBtn);
+      }
+
+      const muteBtn = document.createElement('button');
+      muteBtn.className = 'letterBtn';
+      muteBtn.dataset.kind = 'M';
+      muteBtn.dataset.pressed = String(b.mute);
+      muteBtn.dataset.inherited = String(r.inheritedMute);
+      muteBtn.textContent = 'M';
+      muteBtn.onclick = () => {
+        b.mute = !b.mute;
+        render();
+      };
+      smRow.appendChild(muteBtn);
+
+      const dbBlock = document.createElement('div');
+      dbBlock.className = 'dbBlock';
+      dbBlock.dataset.boost = String(b.gainDb !== null && b.gainDb > 0.005);
+      dbBlock.dataset.inf = String(b.gainDb === null);
+
+      const dbFill = document.createElement('div');
+      dbFill.className = 'dbBlockFill';
+      dbFill.style.height = `${gainPct(b.gainDb)}%`;
+
+      const dbReadout = document.createElement('span');
+      dbReadout.className = 'dbReadout';
+      dbReadout.textContent = formatDb(b.gainDb);
+
+      dbBlock.append(dbFill, dbReadout);
+      const syncGainDom = () => {
+        const pct = gainPct(b.gainDb);
+        thumb.style.bottom = `${pct}%`;
+        dbFill.style.height = `${pct}%`;
+        dbReadout.textContent = formatDb(b.gainDb);
+        dbBlock.dataset.boost = String(b.gainDb !== null && b.gainDb > 0.005);
+        dbBlock.dataset.inf = String(b.gainDb === null);
+      };
+      attachVerticalGainScrub(dbBlock, b, syncGainDom);
+      attachVerticalGainScrub(faderRail, b, syncGainDom);
+
+      actions.append(smRow, dbBlock);
+      strip.appendChild(actions);
+
+      // 7. Footer
+      const footer = document.createElement('div');
+      footer.className = 'stripFooter';
+      footer.textContent = b.name;
+      strip.appendChild(footer);
+
+      return strip;
+    }
+
+    function renderGroupBracket(group) {
+      const el = document.createElement('div');
+      el.className = 'groupBracket';
+      el.style.setProperty('--group-color', group.color);
+      const count = visibleStripIdsForGroup(group.id).length;
+      el.style.minWidth = `${count * 94 + (count - 1) * 3}px`;
+
+      const cap = document.createElement('div');
+      cap.className = 'bracketCap';
+      const left = document.createElement('div');
+      left.className = 'bracketCapLeft';
+      const fold = document.createElement('button');
+      fold.className = 'foldChip';
+      fold.textContent = group.folded ? '▸' : '▾';
+      fold.title = group.folded ? 'Unfold group' : 'Fold group';
+      fold.onclick = () => { group.folded = !group.folded; render(); };
+      const lbl = document.createElement('span');
+      lbl.textContent = group.name;
+      left.append(fold, lbl);
+      const countTxt = document.createElement('span');
+      countTxt.style.fontSize = '9.5px';
+      countTxt.style.color = 'var(--text-subtle)';
+      countTxt.textContent = group.folded ? 'folded' : `${childrenOf(group.id).length}`;
+      cap.append(left, countTxt);
+      el.appendChild(cap);
+      return el;
+    }
+
+    function renderGroupShell(group, routing) {
+      const shell = document.createElement('div');
+      shell.className = 'groupShell';
+      shell.style.setProperty('--group-color', group.color);
+      shell.appendChild(buildStrip(group, routing));
+      if (!group.folded) {
+        for (const kid of childrenOf(group.id)) {
+          if (kid.kind === 'group') shell.appendChild(renderGroupShell(kid, routing));
+          else shell.appendChild(buildStrip(kid, routing));
+        }
+      }
+      return shell;
+    }
+
+    function render() {
+      const routing = computeRouting();
+      const channelsArea = document.getElementById('channelsArea');
+      channelsArea.innerHTML = '';
+
+      const roots = buses.filter((b) => b.parentId === null);
+
+      // Bitwig top group brackets row
+      const bracketRow = document.createElement('div');
+      bracketRow.className = 'groupBracketRow';
+      for (const node of roots) {
+        if (node.kind === 'group') {
+          bracketRow.appendChild(renderGroupBracket(node));
+        } else {
+          const spacer = document.createElement('div');
+          spacer.style.width = '90px';
+          spacer.style.flex = '0 0 90px';
+          bracketRow.appendChild(spacer);
+        }
+      }
+      channelsArea.appendChild(bracketRow);
+
+      // REAPER-style subtle nested strips row
+      const stripsRow = document.createElement('div');
+      stripsRow.className = 'stripsRow';
+      for (const node of roots) {
+        if (node.kind === 'group') stripsRow.appendChild(renderGroupShell(node, routing));
+        else stripsRow.appendChild(buildStrip(node, routing));
+      }
+      channelsArea.appendChild(stripsRow);
+
+      // Pinned Master on right
+      const masterDock = document.getElementById('masterDock');
+      masterDock.innerHTML = '';
+      masterDock.appendChild(buildStrip(masterState, routing, true));
+    }
+
+    function attachVerticalGainScrub(el, bus, syncDom) {
+      el.ondblclick = () => { bus.gainDb = 0.0; syncDom(); };
+      el.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        el.dataset.dragging = 'true';
+        const startY = e.clientY;
+        const startDb = bus.gainDb === null ? -60.5 : bus.gainDb;
+        const onMove = (ev) => {
+          const dy = startY - ev.clientY;
+          const rate = ev.shiftKey ? 0.08 : 0.32;
+          const next = startDb + dy * rate;
+          bus.gainDb = next < -60 ? null : Math.max(-60, Math.min(6, Math.round(next * 20) / 20));
+          syncDom();
+        };
+        const onUp = () => {
+          delete el.dataset.dragging;
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
+        };
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
+      };
+    }
+
+    function attachHorizontalScrub(el, min, max, initial, onChange, dblVal) {
+      el.ondblclick = () => onChange(dblVal);
+      el.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        const startX = e.clientX;
+        const startVal = initial;
+        const span = max - min;
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const next = Math.max(min, Math.min(max, startVal + (dx / 70) * span));
+          initial = next;
+          onChange(next);
+        };
+        const onUp = () => {
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
+        };
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
+      };
+    }
+
+    // Real-time rAF meter physics (summing tracks -> nested groups -> Master behind -1 dB limiter)
+    let phase = 0;
+    function tick() {
+      phase += 0.085;
+      const routing = computeRouting();
+      const levelById = new Map();
+
+      for (const b of buses) {
+        if (b.kind !== 'track') continue;
+        const r = routing.get(b.id);
+        if (!playing || !r.audible || b.gainDb === null) {
+          levelById.set(b.id, -90);
+          continue;
+        }
+        const osc = 0.52 + 0.48 * Math.sin(phase * (1.1 + b.base) + b.name.length);
+        levelById.set(b.id, Math.min(5.8, -32 + b.base * 26 + osc * 6.5 + b.gainDb));
+      }
+
+      for (let pass = 0; pass < 3; pass++) {
+        for (const b of buses) {
+          if (b.kind !== 'group') continue;
+          const r = routing.get(b.id);
+          if (!playing || !r.audible || b.gainDb === null) {
+            levelById.set(b.id, -90);
+            continue;
+          }
+          let sum = 0;
+          for (const kid of childrenOf(b.id)) {
+            const kd = levelById.get(kid.id) ?? -90;
+            if (kd > -80) sum += 10 ** (kd / 20);
+          }
+          levelById.set(b.id, sum <= 0.0001 ? -90 : Math.min(5.8, 20 * Math.log10(sum * 0.72) + b.gainDb));
+        }
+      }
+
+      let masterSum = 0;
+      if (playing && !masterState.mute && masterState.gainDb !== null) {
+        for (const root of buses.filter((b) => b.parentId === null)) {
+          const rd = levelById.get(root.id) ?? -90;
+          if (rd > -80) masterSum += 10 ** (rd / 20);
+        }
+      }
+      const rawMasterDb = masterSum <= 0.0001 ? -90 : 20 * Math.log10(masterSum * 0.65) + (masterState.gainDb ?? -90);
+      const limiting = rawMasterDb > -1.0;
+      const masterDb = Math.min(-1.0, rawMasterDb);
+      document.getElementById('limiterBadge').dataset.limiting = String(limiting);
+
+      const updateMeter = (id, stateObj, db, pan = 0) => {
+        const basePct = db <= -60 ? 0 : Math.max(0, Math.min(100, ((db + 60) / 66) * 100));
+        const pL = Math.min(100, basePct * (1 - Math.max(0, pan) * 0.35));
+        const pR = Math.min(100, basePct * (1 - Math.max(0, -pan) * 0.35));
+        stateObj.vuL = pL > stateObj.vuL ? pL : Math.max(0, stateObj.vuL * 0.87);
+        stateObj.vuR = pR > stateObj.vuR ? pR : Math.max(0, stateObj.vuR * 0.87);
+        stateObj.peakL = stateObj.vuL > stateObj.peakL ? stateObj.vuL : Math.max(0, stateObj.peakL - 0.16);
+        stateObj.peakR = stateObj.vuR > stateObj.peakR ? stateObj.vuR : Math.max(0, stateObj.peakR - 0.16);
+
+        const fL = document.querySelector(`[data-mfill="${id}-L"]`);
+        const fR = document.querySelector(`[data-mfill="${id}-R"]`);
+        const kL = document.querySelector(`[data-mpeak="${id}-L"]`);
+        const kR = document.querySelector(`[data-mpeak="${id}-R"]`);
+        if (fL) fL.style.height = `${stateObj.vuL.toFixed(1)}%`;
+        if (fR) fR.style.height = `${stateObj.vuR.toFixed(1)}%`;
+        if (kL) { kL.style.bottom = `${stateObj.peakL.toFixed(1)}%`; kL.style.opacity = stateObj.peakL > 2 ? '0.85' : '0'; }
+        if (kR) { kR.style.bottom = `${stateObj.peakR.toFixed(1)}%`; kR.style.opacity = stateObj.peakR > 2 ? '0.85' : '0'; }
+      };
+
+      for (const b of buses) updateMeter(b.id, b, levelById.get(b.id) ?? -90, b.pan);
+      updateMeter(masterState.id, masterState, masterDb, 0);
+
+      requestAnimationFrame(tick);
+    }
+
+    document.getElementById('playBtn').onclick = (e) => {
+      playing = !playing;
+      e.target.textContent = playing ? 'Pause Meters' : 'Play Meters';
+      e.target.setAttribute('aria-pressed', String(playing));
+    };
+    document.getElementById('unfoldAllBtn').onclick = () => {
+      buses.forEach((b) => { if (b.kind === 'group') b.folded = false; });
+      render();
+    };
+    document.getElementById('clearSoloBtn').onclick = () => {
+      buses.forEach((b) => { b.solo = false; });
+      render();
+    };
+    document.getElementById('schemeBtn').onclick = (e) => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-scheme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-scheme', next);
+      e.target.textContent = next === 'dark' ? 'Switch to Light' : 'Switch to Dark';
+    };
+
+    render();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
