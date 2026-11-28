@@ -1,5 +1,6 @@
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -544,12 +545,15 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   // The rotation session is live while the notes and the selection are exactly what the last press
   // left; anything else (another edit, a selection change, an undo or redo) ends it for good.
   const currentSelectionKey = selectionKeyOf(selection);
-  const rotation =
-    rotationState &&
-    rotationState.selectionKey === currentSelectionKey &&
-    (rotationState.items === packet.items || jsonEqual(rotationState.items, packet.items))
-      ? rotationState.core
-      : null;
+  const rotation = useMemo(
+    () =>
+      rotationState &&
+      rotationState.selectionKey === currentSelectionKey &&
+      (rotationState.items === packet.items || jsonEqual(rotationState.items, packet.items))
+        ? rotationState.core
+        : null,
+    [rotationState, currentSelectionKey, packet.items]
+  );
   const rotationEnded = rotationState !== null && rotation === null;
   useEffect(() => {
     if (rotationEnded) {
@@ -587,7 +591,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   // One band at a time: the cyan time band for a time selection, otherwise the faint neutral band
   // over the span the selected notes occupy.
   const timeBand = selection.kind === 'time' ? selection.range : null;
-  const notesBand = itemsBand(selection);
+  const notesBand = useMemo(() => itemsBand(selection), [selection]);
 
   // Functional, because one roll event can change the selection twice (a marquee sets the ids, then
   // widens the range).
@@ -694,13 +698,17 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     [colorByScaleDegree, edo]
   );
   const notesProperties = useMemo(() => readNotesProperties(packet), [packet]);
-  const extent = notesExtent(packet);
-  const loopBand = notesProperties.loopOn
-    ? {
-        start: rationalToNumber(notesProperties.loopStart),
-        end: rationalToNumber(notesProperties.loopEnd),
-      }
-    : undefined;
+  const extent = useMemo(() => notesExtent(packet), [packet]);
+  const loopBand = useMemo(
+    () =>
+      notesProperties.loopOn
+        ? {
+            start: rationalToNumber(notesProperties.loopStart),
+            end: rationalToNumber(notesProperties.loopEnd),
+          }
+        : undefined,
+    [notesProperties]
+  );
   const blockMeter = notesProperties.timeSignature;
   const { numerator, denominator } = parseMeter(blockMeter);
   const barLength = (numerator * 4) / denominator;
@@ -719,6 +727,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   );
   const gridUnit = ratioGrid ? ratioGrid.gridUnit : (gridOption.quarters ?? undefined);
   const snapUnit = gridUnit ?? adaptiveSubdivision(view.pixelsPerQuarter);
+  const snapUnitRef = useRef(snapUnit);
+  snapUnitRef.current = snapUnit;
   const gridLines = useMemo(
     () =>
       ratioGrid ? ratioGrid.gridLines : gridSourceFor(blockMeter, gridOption.quarters ?? undefined),
@@ -726,11 +736,15 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   );
   // The inspector's actions panel reads the selection and grid from here when a button is pressed
   // (noteEditorChannel.ts), and hands back the selection a transform leaves (`adopt`).
+  // `snapUnit` is exposed via a getter backed by `snapUnitRef` so zooming across subdivision thresholds
+  // never triggers a channel broadcast to unrelated panels mid-zoom.
   useEffect(() => {
     publishNoteEditor(dataBlock.id, {
       selection,
       gridUnit,
-      snapUnit,
+      get snapUnit() {
+        return snapUnitRef.current;
+      },
       rotation,
       picking: pick?.actionId ?? null,
       beginPick: setPick,
@@ -774,7 +788,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         );
       },
     });
-  }, [dataBlock.id, selection, gridUnit, snapUnit, pick?.actionId, rotation]);
+  }, [dataBlock.id, selection, gridUnit, pick?.actionId, rotation]);
   useEffect(() => () => withdrawNoteEditor(dataBlock.id), [dataBlock.id]);
   const refusal = loading
     ? 'The desk is still loading, so the data-block cannot be edited yet.'
@@ -1090,28 +1104,130 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     return true;
   }
 
-  const actions: EditorAction[] = [
-    {
-      id: 'delete',
-      label: 'Delete',
-      shortcut: 'Delete',
-      run: ({ selectedIds }) => remove(selectedIds),
-    },
-    {
-      id: 'louder',
-      label: 'Louder',
-      shortcut: ']',
-      run: ({ selectedIds }) =>
-        commit((current) => changeVelocity(current, selectedIds, VELOCITY_STEP)),
-    },
-    {
-      id: 'softer',
-      label: 'Softer',
-      shortcut: '[',
-      run: ({ selectedIds }) =>
-        commit((current) => changeVelocity(current, selectedIds, -VELOCITY_STEP)),
-    },
-  ];
+  const actionsRef = useRef({
+    remove,
+    commit,
+    updatePreferences,
+    changeSelectionVelocity,
+    marqueeRange,
+    moveTime,
+    drawVelocities,
+    applyRamp,
+    selectIdsByList: (ids: string[]) => setSelection(() => selectIds(packet, ids)),
+    clearRamp: () => setRampState(null),
+  });
+  actionsRef.current = {
+    remove,
+    commit,
+    updatePreferences,
+    changeSelectionVelocity,
+    marqueeRange,
+    moveTime,
+    drawVelocities,
+    applyRamp,
+    selectIdsByList: (ids: string[]) => setSelection(() => selectIds(packet, ids)),
+    clearRamp: () => setRampState(null),
+  };
+
+  const actions = useMemo<EditorAction[]>(
+    () => [
+      {
+        id: 'delete',
+        label: 'Delete',
+        shortcut: 'Delete',
+        run: ({ selectedIds }) => actionsRef.current.remove(selectedIds),
+      },
+      {
+        id: 'louder',
+        label: 'Louder',
+        shortcut: ']',
+        run: ({ selectedIds }) =>
+          actionsRef.current.commit((current) =>
+            changeVelocity(current, selectedIds, VELOCITY_STEP)
+          ),
+      },
+      {
+        id: 'softer',
+        label: 'Softer',
+        shortcut: '[',
+        run: ({ selectedIds }) =>
+          actionsRef.current.commit((current) =>
+            changeVelocity(current, selectedIds, -VELOCITY_STEP)
+          ),
+      },
+    ],
+    []
+  );
+
+  const keyActions = useMemo(
+    () => [
+      {
+        shortcut: 'v',
+        run: () =>
+          actionsRef.current.updatePreferences({
+            velocityLaneCollapsed: !preferences.velocityLaneCollapsed,
+          }),
+      },
+    ],
+    [preferences.velocityLaneCollapsed]
+  );
+
+  const fluidNavigationOption = useMemo(
+    () => ({ invertZoomDrag: preferences.invertZoomDrag }),
+    [preferences.invertZoomDrag]
+  );
+
+  const parsedSettingsMeter = useMemo(
+    () => parseMeter(settings.transport.meter),
+    [settings.transport.meter]
+  );
+  const gridGuide = useMemo(
+    () =>
+      activeRatioGrid
+        ? `Ratio ${activeRatioGrid.label}`
+        : formatGridLevel(
+            gridLevel(parsedSettingsMeter, gridOption.quarters ?? undefined, view.pixelsPerQuarter)
+          ),
+    [activeRatioGrid, parsedSettingsMeter, gridOption.quarters, view.pixelsPerQuarter]
+  );
+
+  const onLaneCollapsedChange = useCallback(
+    (velocityLaneCollapsed: boolean) =>
+      actionsRef.current.updatePreferences({ velocityLaneCollapsed }),
+    []
+  );
+  const onLaneVelocityChange = useCallback(
+    (ids: string[], delta: number) => actionsRef.current.changeSelectionVelocity(ids, delta),
+    []
+  );
+  const onLaneSelectionChange = useCallback(
+    (ids: string[]) => actionsRef.current.selectIdsByList(ids),
+    []
+  );
+  const onLaneMarqueeRange = useCallback(
+    (range: PianoRollRange, timeOnly: boolean, additive?: boolean) =>
+      actionsRef.current.marqueeRange(range, timeOnly, additive),
+    []
+  );
+  const onLaneMoveTimeRange = useCallback(
+    (range: { start: number; end: number }, delta: number, options?: TimeMoveOptions) =>
+      actionsRef.current.moveTime(range, delta, options),
+    []
+  );
+  const onLaneSetVelocities = useCallback(
+    (values: Record<string, number>) => actionsRef.current.drawVelocities(values),
+    []
+  );
+  const onLaneRamp = useCallback(
+    (ramp: VelocityRamp, values: Record<string, number>) =>
+      actionsRef.current.applyRamp(ramp, values),
+    []
+  );
+  const onLaneRampStart = useCallback(() => actionsRef.current.clearRamp(), []);
+  const onLaneHeightChange = useCallback(
+    (laneHeight: number | null) => actionsRef.current.updatePreferences({ laneHeight }),
+    []
+  );
 
   const chordsActive = tool === 'chords';
   const chordGhosts = useChordGhosts(chordsActive, edo, preferences.entryLength);
@@ -1341,22 +1457,12 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         ghostDrag
         toolCursors
         wheelZoom
-        fluidNavigation={{ invertZoomDrag: preferences.invertZoomDrag }}
+        fluidNavigation={fluidNavigationOption}
         timeZoomRange={NOTE_EDITOR_TIME_ZOOM}
         pitchZoomRange={{ min: 12, max: 96 }}
         rows={activeRows}
         gridUnit={gridUnit}
-        gridGuide={
-          activeRatioGrid
-            ? `Ratio ${activeRatioGrid.label}`
-            : formatGridLevel(
-                gridLevel(
-                  parseMeter(settings.transport.meter),
-                  gridOption.quarters ?? undefined,
-                  view.pixelsPerQuarter
-                )
-              )
-        }
+        gridGuide={gridGuide}
         snapQuarters={ratioGrid?.snapQuarters}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill
@@ -1371,20 +1477,18 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
               duration={duration}
               selectedIds={selection.ids}
               selectedRange={timeBand}
-              onCollapsedChange={(velocityLaneCollapsed) =>
-                updatePreferences({ velocityLaneCollapsed })
-              }
-              onVelocityChange={changeSelectionVelocity}
+              onCollapsedChange={onLaneCollapsedChange}
+              onVelocityChange={onLaneVelocityChange}
               tool={tool}
-              onSelectionChange={(ids) => setSelection(() => selectIds(packet, ids))}
-              onMarqueeRange={marqueeRange}
-              onMoveTimeRange={moveTime}
-              onSetVelocities={drawVelocities}
+              onSelectionChange={onLaneSelectionChange}
+              onMarqueeRange={onLaneMarqueeRange}
+              onMoveTimeRange={onLaneMoveTimeRange}
+              onSetVelocities={onLaneSetVelocities}
               ramp={activeRamp}
-              onRamp={applyRamp}
-              onRampStart={() => setRampState(null)}
+              onRamp={onLaneRamp}
+              onRampStart={onLaneRampStart}
               height={preferences.laneHeight ?? undefined}
-              onHeightChange={(laneHeight) => updatePreferences({ laneHeight })}
+              onHeightChange={onLaneHeightChange}
               availableHeight={metrics.panelHeight}
               gutterWidth={metrics.gutterWidth}
               gridLines={gridLines}
@@ -1397,12 +1501,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         }
         barGutter={
           preferences.velocityLaneCollapsed ? (
-            <VelocityLaneToggle
-              collapsed
-              onCollapsedChange={(velocityLaneCollapsed) =>
-                updatePreferences({ velocityLaneCollapsed })
-              }
-            />
+            <VelocityLaneToggle collapsed onCollapsedChange={onLaneCollapsedChange} />
           ) : null
         }
         pickPitch={
@@ -1423,13 +1522,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           // A plain click opens the stored mode; Ctrl (Cmd) opens common-tone mode for this click only.
           session.anchorFromRoll(anchor);
         }}
-        keyActions={[
-          {
-            shortcut: 'v',
-            run: () =>
-              updatePreferences({ velocityLaneCollapsed: !preferences.velocityLaneCollapsed }),
-          },
-        ]}
+        keyActions={keyActions}
         onEntryLengthChange={(length) => updatePreferences({ entryLength: length })}
         entryVelocity={preferences.entryVelocity ?? undefined}
         onEntryVelocityChange={(velocity) => updatePreferences({ entryVelocity: velocity })}
@@ -1441,7 +1534,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         view={view}
         onViewChange={setView}
         selectedIds={selection.ids}
-        onSelectionChange={(ids) => setSelection(() => selectIds(packet, ids))}
+        onSelectionChange={onLaneSelectionChange}
         onMarqueeRange={marqueeRange}
         onMoveTimeRange={moveTime}
         selectedRange={timeBand}
@@ -1485,249 +1578,336 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   );
   return (
     <div className={classes.editor} ref={editorRoot} data-note-editor-scope="">
-      <div className={classes.header}>
-        <div className={classes.title}>
-          <Title order={2} size="xs">
-            {dataBlock.name}
-          </Title>
-          <span className={classes.count}>{packet.items.length} notes</span>
-        </div>
-        <VisuallyHidden role="status" aria-live="polite" data-testid="note-announcement">
-          {announcement}
-        </VisuallyHidden>
-        <Text className={classes.notice} c="dimmed" aria-live="polite">
-          {notice ??
-            (!isRhythmMode ? tuning.notice : null) ??
-            (packet.items.length === 0
-              ? 'Empty data-block. Enter notes on the grid with the Pencil tool.'
-              : '')}
-        </Text>
-        <div className={classes.controls}>
-          <div className={classes.segmented} role="group" aria-label="Editor mode">
-            <button
-              type="button"
-              className={classes.segmentedButton}
-              aria-pressed={!isRhythmMode}
-              onClick={() => setModeOverride('pitch')}
-            >
-              Pitch
-            </button>
-            <button
-              type="button"
-              className={classes.segmentedButton}
-              aria-pressed={isRhythmMode}
-              onClick={() => setModeOverride('rhythm')}
-            >
-              Rhythm
-            </button>
-          </div>
-          {isRhythmMode ? (
-            <Button
-              variant="default"
-              disabled={(rhythm?.voices.length ?? 0) >= MAX_RHYTHM_VOICE_COUNT}
-              onClick={() => setExtraRhythmVoices((count) => count + 1)}
-            >
-              + Voice
-            </Button>
-          ) : (
-            <>
-              <Menu position="bottom-end" withinPortal>
-                <Menu.Target>
-                  <Button variant="default">Rows: {tuning.summary}</Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item
-                    leftSection={preferences.tuningRowSource === '12-edo' ? '✓' : undefined}
-                    onClick={() => updatePreferences({ tuningRowSource: '12-edo' })}
-                  >
-                    12-EDO (default)
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={preferences.tuningRowSource === 'project-edo' ? '✓' : undefined}
-                    onClick={() => updatePreferences({ tuningRowSource: 'project-edo' })}
-                  >
-                    Project EDO ({edo}-EDO)
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={preferences.tuningRowSource === 'lab-field' ? '✓' : undefined}
-                    rightSection={labField ? labField.tabName : undefined}
-                    onClick={() => {
-                      setLabField(readLabActiveField());
-                      updatePreferences({ tuningRowSource: 'lab-field' });
-                    }}
-                  >
-                    Lab Active Field
-                  </Menu.Item>
-                  <Menu.Divider />
-                  <Menu.Label>Desk Pitch sets</Menu.Label>
-                  {pitchSetBlocks.length === 0 ? (
-                    <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>
-                  ) : (
-                    pitchSetBlocks.map((block) => (
-                      <Menu.Item
-                        key={block.id}
-                        leftSection={
-                          preferences.tuningRowSource === 'desk-pitch-set' &&
-                          selectedDeskPitchSet?.id === block.id
-                            ? '✓'
-                            : undefined
-                        }
-                        onClick={() =>
-                          updatePreferences({
-                            tuningRowSource: 'desk-pitch-set',
-                            tuningDeskBlockId: block.id,
-                          })
-                        }
-                      >
-                        {block.name}
-                      </Menu.Item>
-                    ))
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-              {tuningRows !== undefined && (
-                <div className={classes.segmented} role="group" aria-label="Tuning row scope">
-                  <button
-                    type="button"
-                    className={classes.segmentedButton}
-                    aria-pressed={!tuning.effectiveFolded}
-                    onClick={() => updatePreferences({ tuningFolded: false })}
-                  >
-                    Full
-                  </button>
-                  <button
-                    type="button"
-                    className={classes.segmentedButton}
-                    aria-pressed={tuning.effectiveFolded}
-                    onClick={() => updatePreferences({ tuningFolded: true })}
-                  >
-                    Folded
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <Button variant="default">
-                Tool: {tools.find((entry) => entry.id === tool)?.label}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {tools.map((entry) => (
-                <Menu.Item
-                  key={entry.id}
-                  leftSection={entry.id === tool ? '✓' : undefined}
-                  rightSection={entry.shortcut}
-                  onClick={() => setTool(entry.id)}
-                >
-                  {entry.label}
-                </Menu.Item>
-              ))}
-            </Menu.Dropdown>
-          </Menu>
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <Button variant="default">
-                Grid:{' '}
-                {activeRatioGrid
-                  ? `${activeRatioGrid.label} (${preferences.ratioGridScope})`
-                  : gridOption.label}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {GRID_OPTIONS.map((option, index) => (
-                <Fragment key={option.id}>
-                  {(index === 1 || option.id === '1/2T') && <Menu.Divider />}
-                  <Menu.Item
-                    leftSection={!activeRatioGrid && option.id === gridOption.id ? '✓' : undefined}
-                    onClick={() => updatePreferences({ grid: option.id, ratioGrid: null })}
-                  >
-                    {option.label}
-                  </Menu.Item>
-                </Fragment>
-              ))}
-              <Menu.Divider />
-              <Menu.Label>Polyrhythm ratio</Menu.Label>
-              {RATIO_GRID_PRESETS.map((preset) => (
-                <Menu.Item
-                  key={preset.label}
-                  leftSection={activeRatioGrid?.label === preset.label ? '✓' : undefined}
-                  onClick={() => {
-                    setCustomRatioText(preset.label);
-                    updatePreferences({ ratioGrid: preset.label });
-                  }}
-                >
-                  Ratio {preset.label}
-                </Menu.Item>
-              ))}
-              <Menu.Item
-                closeMenuOnClick={false}
-                onClick={() =>
-                  updatePreferences({
-                    ratioGridScope: preferences.ratioGridScope === 'bar' ? 'beat' : 'bar',
-                  })
-                }
-              >
-                Ratio scope: {preferences.ratioGridScope === 'bar' ? 'Per bar' : 'Per beat'}
-              </Menu.Item>
-              <div
-                className={classes.ratioForm}
-                role="presentation"
-                onClick={(event) => event.stopPropagation()}
-                onKeyDown={(event) => event.stopPropagation()}
-              >
-                <input
-                  type="text"
-                  className={classes.ratioInput}
-                  aria-label="Custom ratio grid"
-                  placeholder="P:Q (e.g. 7:4)"
-                  value={customRatioText}
-                  onChange={(event) => setCustomRatioText(event.currentTarget.value)}
-                />
-                <Button
-                  size="xs"
-                  variant="default"
-                  disabled={parseRatioGrid(customRatioText) === null}
-                  onClick={() => {
-                    const parsed = parseRatioGrid(customRatioText);
-                    if (parsed) {
-                      updatePreferences({ ratioGrid: parsed.label });
-                    }
-                  }}
-                >
-                  Apply
-                </Button>
-              </div>
-            </Menu.Dropdown>
-          </Menu>
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <Button variant="default">View</Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item
-                leftSection={preferences.invertZoomDrag ? '✓' : undefined}
-                onClick={() => updatePreferences({ invertZoomDrag: !preferences.invertZoomDrag })}
-              >
-                Invert zoom drag
-              </Menu.Item>
-              <Menu.Item
-                leftSection={preferences.unfoldedRatioLabels ? '✓' : undefined}
-                onClick={() =>
-                  updatePreferences({ unfoldedRatioLabels: !preferences.unfoldedRatioLabels })
-                }
-              >
-                Unfolded ratio labels
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-        </div>
-      </div>
+      <NotesEditorHeader
+        name={dataBlock.name}
+        itemCount={packet.items.length}
+        announcement={announcement}
+        notice={
+          notice ??
+          (!isRhythmMode ? tuning.notice : null) ??
+          (packet.items.length === 0
+            ? 'Empty data-block. Enter notes on the grid with the Pencil tool.'
+            : '')
+        }
+        isRhythmMode={isRhythmMode}
+        rhythmVoiceCount={rhythm?.voices.length ?? 0}
+        tuningSummary={tuning.summary}
+        tuningEffectiveFolded={tuning.effectiveFolded}
+        hasTuningRows={tuningRows !== undefined}
+        edo={edo}
+        preferences={preferences}
+        labField={labField}
+        pitchSetBlocks={pitchSetBlocks}
+        selectedDeskPitchSetId={selectedDeskPitchSet?.id ?? null}
+        activeRatioGridLabel={activeRatioGrid?.label ?? null}
+        gridOption={gridOption}
+        customRatioText={customRatioText}
+        tool={tool}
+        onModeChange={setModeOverride}
+        onAddRhythmVoice={() => setExtraRhythmVoices((count) => count + 1)}
+        onRefreshLabField={() => setLabField(readLabActiveField())}
+        onCustomRatioTextChange={setCustomRatioText}
+        onUpdatePreferences={updatePreferences}
+        onToolChange={setTool}
+      />
       <div className={classes.work}>{rollNode}</div>
     </div>
   );
 }
+
+interface NotesEditorHeaderProps {
+  name: string;
+  itemCount: number;
+  announcement: string;
+  notice: string;
+  isRhythmMode: boolean;
+  rhythmVoiceCount: number;
+  tuningSummary: string;
+  tuningEffectiveFolded: boolean;
+  hasTuningRows: boolean;
+  edo: number;
+  preferences: ReturnType<typeof useNoteEditorPreferences>[0];
+  labField: LabActiveFieldSnapshot | null;
+  pitchSetBlocks: ReturnType<typeof useDesk>['dataBlocks'];
+  selectedDeskPitchSetId: string | null;
+  activeRatioGridLabel: string | null;
+  gridOption: (typeof GRID_OPTIONS)[number];
+  customRatioText: string;
+  tool: string;
+  onModeChange: (mode: 'pitch' | 'rhythm') => void;
+  onAddRhythmVoice: () => void;
+  onRefreshLabField: () => void;
+  onCustomRatioTextChange: (text: string) => void;
+  onUpdatePreferences: ReturnType<typeof useNoteEditorPreferences>[1];
+  onToolChange: (id: string) => void;
+}
+
+const NotesEditorHeader = memo(function NotesEditorHeader({
+  name,
+  itemCount,
+  announcement,
+  notice,
+  isRhythmMode,
+  rhythmVoiceCount,
+  tuningSummary,
+  tuningEffectiveFolded,
+  hasTuningRows,
+  edo,
+  preferences,
+  labField,
+  pitchSetBlocks,
+  selectedDeskPitchSetId,
+  activeRatioGridLabel,
+  gridOption,
+  customRatioText,
+  tool,
+  onModeChange,
+  onAddRhythmVoice,
+  onRefreshLabField,
+  onCustomRatioTextChange,
+  onUpdatePreferences,
+  onToolChange,
+}: NotesEditorHeaderProps) {
+  return (
+    <div className={classes.header}>
+      <div className={classes.title}>
+        <Title order={2} size="xs">
+          {name}
+        </Title>
+        <span className={classes.count}>{itemCount} notes</span>
+      </div>
+      <VisuallyHidden role="status" aria-live="polite" data-testid="note-announcement">
+        {announcement}
+      </VisuallyHidden>
+      <Text className={classes.notice} c="dimmed" aria-live="polite">
+        {notice}
+      </Text>
+      <div className={classes.controls}>
+        <div className={classes.segmented} role="group" aria-label="Editor mode">
+          <button
+            type="button"
+            className={classes.segmentedButton}
+            aria-pressed={!isRhythmMode}
+            onClick={() => onModeChange('pitch')}
+          >
+            Pitch
+          </button>
+          <button
+            type="button"
+            className={classes.segmentedButton}
+            aria-pressed={isRhythmMode}
+            onClick={() => onModeChange('rhythm')}
+          >
+            Rhythm
+          </button>
+        </div>
+        {isRhythmMode ? (
+          <Button
+            variant="default"
+            disabled={rhythmVoiceCount >= MAX_RHYTHM_VOICE_COUNT}
+            onClick={onAddRhythmVoice}
+          >
+            + Voice
+          </Button>
+        ) : (
+          <>
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <Button variant="default">Rows: {tuningSummary}</Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={preferences.tuningRowSource === '12-edo' ? '✓' : undefined}
+                  onClick={() => onUpdatePreferences({ tuningRowSource: '12-edo' })}
+                >
+                  12-EDO (default)
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={preferences.tuningRowSource === 'project-edo' ? '✓' : undefined}
+                  onClick={() => onUpdatePreferences({ tuningRowSource: 'project-edo' })}
+                >
+                  Project EDO ({edo}-EDO)
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={preferences.tuningRowSource === 'lab-field' ? '✓' : undefined}
+                  rightSection={labField ? labField.tabName : undefined}
+                  onClick={() => {
+                    onRefreshLabField();
+                    onUpdatePreferences({ tuningRowSource: 'lab-field' });
+                  }}
+                >
+                  Lab Active Field
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Label>Desk Pitch sets</Menu.Label>
+                {pitchSetBlocks.length === 0 ? (
+                  <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>
+                ) : (
+                  pitchSetBlocks.map((block) => (
+                    <Menu.Item
+                      key={block.id}
+                      leftSection={
+                        preferences.tuningRowSource === 'desk-pitch-set' &&
+                        selectedDeskPitchSetId === block.id
+                          ? '✓'
+                          : undefined
+                      }
+                      onClick={() =>
+                        onUpdatePreferences({
+                          tuningRowSource: 'desk-pitch-set',
+                          tuningDeskBlockId: block.id,
+                        })
+                      }
+                    >
+                      {block.name}
+                    </Menu.Item>
+                  ))
+                )}
+              </Menu.Dropdown>
+            </Menu>
+            {hasTuningRows && (
+              <div className={classes.segmented} role="group" aria-label="Tuning row scope">
+                <button
+                  type="button"
+                  className={classes.segmentedButton}
+                  aria-pressed={!tuningEffectiveFolded}
+                  onClick={() => onUpdatePreferences({ tuningFolded: false })}
+                >
+                  Full
+                </button>
+                <button
+                  type="button"
+                  className={classes.segmentedButton}
+                  aria-pressed={tuningEffectiveFolded}
+                  onClick={() => onUpdatePreferences({ tuningFolded: true })}
+                >
+                  Folded
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target>
+            <Button variant="default">
+              Tool: {tools.find((entry) => entry.id === tool)?.label}
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {tools.map((entry) => (
+              <Menu.Item
+                key={entry.id}
+                leftSection={entry.id === tool ? '✓' : undefined}
+                rightSection={entry.shortcut}
+                onClick={() => onToolChange(entry.id)}
+              >
+                {entry.label}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target>
+            <Button variant="default">
+              Grid:{' '}
+              {activeRatioGridLabel
+                ? `${activeRatioGridLabel} (${preferences.ratioGridScope})`
+                : gridOption.label}
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {GRID_OPTIONS.map((option, index) => (
+              <Fragment key={option.id}>
+                {(index === 1 || option.id === '1/2T') && <Menu.Divider />}
+                <Menu.Item
+                  leftSection={
+                    !activeRatioGridLabel && option.id === gridOption.id ? '✓' : undefined
+                  }
+                  onClick={() => onUpdatePreferences({ grid: option.id, ratioGrid: null })}
+                >
+                  {option.label}
+                </Menu.Item>
+              </Fragment>
+            ))}
+            <Menu.Divider />
+            <Menu.Label>Polyrhythm ratio</Menu.Label>
+            {RATIO_GRID_PRESETS.map((preset) => (
+              <Menu.Item
+                key={preset.label}
+                leftSection={activeRatioGridLabel === preset.label ? '✓' : undefined}
+                onClick={() => {
+                  onCustomRatioTextChange(preset.label);
+                  onUpdatePreferences({ ratioGrid: preset.label });
+                }}
+              >
+                Ratio {preset.label}
+              </Menu.Item>
+            ))}
+            <Menu.Item
+              closeMenuOnClick={false}
+              onClick={() =>
+                onUpdatePreferences({
+                  ratioGridScope: preferences.ratioGridScope === 'bar' ? 'beat' : 'bar',
+                })
+              }
+            >
+              Ratio scope: {preferences.ratioGridScope === 'bar' ? 'Per bar' : 'Per beat'}
+            </Menu.Item>
+            <div
+              className={classes.ratioForm}
+              role="presentation"
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <input
+                type="text"
+                className={classes.ratioInput}
+                aria-label="Custom ratio grid"
+                placeholder="P:Q (e.g. 7:4)"
+                value={customRatioText}
+                onChange={(event) => onCustomRatioTextChange(event.currentTarget.value)}
+              />
+              <Button
+                size="xs"
+                variant="default"
+                disabled={parseRatioGrid(customRatioText) === null}
+                onClick={() => {
+                  const parsed = parseRatioGrid(customRatioText);
+                  if (parsed) {
+                    onUpdatePreferences({ ratioGrid: parsed.label });
+                  }
+                }}
+              >
+                Apply
+              </Button>
+            </div>
+          </Menu.Dropdown>
+        </Menu>
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target>
+            <Button variant="default">View</Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item
+              leftSection={preferences.invertZoomDrag ? '✓' : undefined}
+              onClick={() => onUpdatePreferences({ invertZoomDrag: !preferences.invertZoomDrag })}
+            >
+              Invert zoom drag
+            </Menu.Item>
+            <Menu.Item
+              leftSection={preferences.unfoldedRatioLabels ? '✓' : undefined}
+              onClick={() =>
+                onUpdatePreferences({ unfoldedRatioLabels: !preferences.unfoldedRatioLabels })
+              }
+            >
+              Unfolded ratio labels
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+      </div>
+    </div>
+  );
+});
 
 /** The piano-roll editor for notes data-blocks. Keyed by data-block, so switching data-blocks resets the view state. */
 export function NotesEditor({ dataBlock, onChordAnchor }: DataBlockEditorProps) {

@@ -115,14 +115,6 @@ function inletsFor(nodeId: CompositionNodeId, routeState: NodeRouteStates[string
   return nodePorts[nodeId]?.map((port) => ({ id: port.id, ...portLabels[port.id] }));
 }
 
-function outputFor(outputs: PublishedCompositionOutput[], ref: CompositionOutputRef | undefined) {
-  return ref
-    ? outputs.find(
-        (output) => output.ref.instanceId === ref.instanceId && output.ref.port === ref.port
-      )
-    : undefined;
-}
-
 function outputShortLabel(output: PublishedCompositionOutput, index: number) {
   if (output.ref.port === 'resultant') {
     return 'R';
@@ -185,7 +177,7 @@ interface RouteEdgeData extends Record<string, unknown> {
 }
 type RouteEdge = Edge<RouteEdgeData, 'route'>;
 
-function RouteEdgeView({
+const RouteEdgeView = memo(function RouteEdgeView({
   sourceX,
   sourceY,
   targetX,
@@ -246,7 +238,7 @@ function RouteEdgeView({
       )}
     </>
   );
-}
+});
 
 const nodeTypes = { node: NodeCardView };
 const edgeTypes = { route: RouteEdgeView };
@@ -310,57 +302,93 @@ function CanvasBody({
   } | null>(null);
   // A node placed at a chosen point must stay where it was put, so the re-frame is skipped.
   const keepView = useRef(false);
-  const instanceById = new Map(instances.map((instance) => [instance.id, instance]));
-  const descriptors: RouteDescriptor[] = instances.flatMap((instance) => {
-    const routeState = routes[instance.id];
-    const ports = inletsFor(instance.nodeId, routeState);
-    if (!ports || !routeState) {
-      return [];
+  const callbacksRef = useRef({ onSelectNode, onSelectRoute });
+  callbacksRef.current = { onSelectNode, onSelectRoute };
+
+  const outputsByKey = useMemo(() => {
+    const map = new Map<string, PublishedCompositionOutput>();
+    for (const output of outputs) {
+      map.set(outputRefKey(output.ref), output);
     }
-    return ports.flatMap(({ id: port }) => {
-      const binding = routeState[port];
-      if (!binding?.source) {
+    return map;
+  }, [outputs]);
+
+  const descriptors = useMemo<RouteDescriptor[]>(() => {
+    const instanceById = new Map(instances.map((instance) => [instance.id, instance]));
+    return instances.flatMap((instance) => {
+      const routeState = routes[instance.id];
+      const ports = inletsFor(instance.nodeId, routeState);
+      if (!ports || !routeState) {
         return [];
       }
-      const output = outputFor(outputs, binding.source);
-      const definition = signalTypeRegistry[binding.signalType];
-      return [
-        {
-          id: `${instance.id}:${port}`,
-          receiver: instance,
-          port,
-          binding: binding.source,
-          output,
-          source: instanceById.get(binding.source.instanceId),
-          bypassed: Boolean((binding.treatment as { bypassed?: boolean } | undefined)?.bypassed),
-          summary: definition.summary(binding.treatment, output?.packet),
-          identity: definition.isIdentity(binding.treatment, output?.packet),
-        },
-      ];
+      return ports.flatMap(({ id: port }) => {
+        const binding = routeState[port];
+        if (!binding?.source) {
+          return [];
+        }
+        const output = outputsByKey.get(outputRefKey(binding.source));
+        const definition = signalTypeRegistry[binding.signalType];
+        return [
+          {
+            id: `${instance.id}:${port}`,
+            receiver: instance,
+            port,
+            binding: binding.source,
+            output,
+            source: instanceById.get(binding.source.instanceId),
+            bypassed: Boolean((binding.treatment as { bypassed?: boolean } | undefined)?.bypassed),
+            summary: definition.summary(binding.treatment, output?.packet),
+            identity: definition.isIdentity(binding.treatment, output?.packet),
+          },
+        ];
+      });
     });
-  });
-  const selectedRoute =
-    selected.kind === 'route'
-      ? descriptors.find(
-          (descriptor) =>
-            descriptor.receiver.id === selected.instanceId && descriptor.port === selected.port
-        )
-      : undefined;
+  }, [instances, routes, outputsByKey]);
+
+  const selectedRoute = useMemo(
+    () =>
+      selected.kind === 'route'
+        ? descriptors.find(
+            (descriptor) =>
+              descriptor.receiver.id === selected.instanceId && descriptor.port === selected.port
+          )
+        : undefined,
+    [selected, descriptors]
+  );
   const flowOfSelectedNode = useMemo(
     () => (selected.kind === 'node' ? connectedFlow(selected.instanceId, descriptors) : undefined),
-    // `descriptors` is rebuilt every render; its content only changes with these inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selected, instances, routes, outputs]
+    [selected, descriptors]
   );
 
   // Cards: everything FlowCell needs, derived from the same routing state as before.
   const derivedNodes = useMemo<NodeCard[]>(() => {
+    const outputsByInstance = new Map<string, PublishedCompositionOutput[]>();
+    for (const output of outputs) {
+      const list = outputsByInstance.get(output.ref.instanceId);
+      if (list) {
+        list.push(output);
+      } else {
+        outputsByInstance.set(output.ref.instanceId, [output]);
+      }
+    }
+    const useCountBySource = new Map<string, number>();
+    const incomingByReceiver = new Map<string, RouteDescriptor[]>();
+    for (const descriptor of descriptors) {
+      useCountBySource.set(
+        descriptor.binding.instanceId,
+        (useCountBySource.get(descriptor.binding.instanceId) ?? 0) + 1
+      );
+      const list = incomingByReceiver.get(descriptor.receiver.id);
+      if (list) {
+        list.push(descriptor);
+      } else {
+        incomingByReceiver.set(descriptor.receiver.id, [descriptor]);
+      }
+    }
     return instances.map((instance) => {
       const label = compositionInstanceLabel(instance, instances);
       const selectedNode = selected.kind === 'node' && selected.instanceId === instance.id;
-      const instanceOutputs = outputs.filter(
-        (candidate) => candidate.ref.instanceId === instance.id
-      );
+      const instanceOutputs = outputsByInstance.get(instance.id) ?? [];
       const primaryOutput =
         instance.nodeId === 'interference'
           ? instanceOutputs.find((candidate) => candidate.ref.port === 'resultant')
@@ -378,13 +406,11 @@ function CanvasBody({
               : instance.nodeId === 'arithmetic'
                 ? 'list | integer'
                 : 'list | duration';
-      const useCount = descriptors.filter(
-        (descriptor) => descriptor.binding.instanceId === instance.id
-      ).length;
+      const useCount = useCountBySource.get(instance.id) ?? 0;
       const participatesInSelectedFlow =
         selectedRoute?.receiver.id === instance.id ||
         selectedRoute?.binding.instanceId === instance.id;
-      const incoming = descriptors.filter((descriptor) => descriptor.receiver.id === instance.id);
+      const incoming = incomingByReceiver.get(instance.id) ?? [];
       // A node producing no output at all is a real problem (red footer bar). A node
       // that produced output but has soft notices — e.g. Zip trimming trailing items — is
       // expected/informational, not an error: it gets a small flag on the card's edge
@@ -418,8 +444,6 @@ function CanvasBody({
                   : instance.nodeId === 'data-block-source'
                     ? `${primaryOutput.packet.kind} | ${primaryOutput.packet.items.length}`
                     : `Notes | ${primaryOutput.packet.items.length}`;
-      const selectRoute = (descriptor: RouteDescriptor) =>
-        onSelectRoute(descriptor.receiver.id, descriptor.port);
       const inlets: FlowCellPort[] = (inletsFor(instance.nodeId, routes[instance.id]) ?? []).map(
         ({ id: port, label: portName, shortLabel }) => {
           const descriptor = incoming.find((candidate) => candidate.port === port);
@@ -450,7 +474,8 @@ function CanvasBody({
             bypassed: descriptor.bypassed,
             unavailable: !descriptor.output,
             category: categoryOfInlet(instance.nodeId, port),
-            onClick: () => selectRoute(descriptor),
+            onClick: () =>
+              callbacksRef.current.onSelectRoute(descriptor.receiver.id, descriptor.port),
           };
         }
       );
@@ -465,7 +490,7 @@ function CanvasBody({
         selected:
           selectedRoute?.binding.instanceId === instance.id &&
           selectedRoute.binding.port === candidate.ref.port,
-        onClick: () => onSelectNode(instance.id),
+        onClick: () => callbacksRef.current.onSelectNode(instance.id),
       }));
 
       return {
@@ -490,14 +515,12 @@ function CanvasBody({
             active: activeInstanceId === instance.id,
             selected: selectedNode,
             flowActive: participatesInSelectedFlow,
-            onSelect: () => onSelectNode(instance.id),
+            onSelect: () => callbacksRef.current.onSelectNode(instance.id),
           },
         },
       };
     });
-    // `descriptors` and `selectedRoute` derive from these inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instances, routes, outputs, selected, activeInstanceId, onSelectNode, onSelectRoute]);
+  }, [instances, routes, outputs, selected, activeInstanceId, descriptors, selectedRoute]);
 
   // React Flow needs to own each node's measured size and drag state between renders, so the nodes
   // live in local state and are re-synced from the derived cards whenever routing state changes.
@@ -527,15 +550,19 @@ function CanvasBody({
   }, [derivedNodes]);
 
   const onNodesChange = useCallback((changes: NodeChange<NodeCard>[]) => {
-    setNodes((current) =>
-      applyNodeChanges(changes, current).map((node) => {
+    setNodes((current) => {
+      const updated = applyNodeChanges(changes, current);
+      if (!updated.some((node) => node.measured?.width && node.handles)) {
+        return updated;
+      }
+      return updated.map((node) => {
         if (node.measured?.width && node.handles) {
           const { handles: _estimates, ...rest } = node;
           return rest;
         }
         return node;
-      })
-    );
+      });
+    });
   }, []);
 
   const edges = useMemo<RouteEdge[]>(
@@ -573,14 +600,13 @@ function CanvasBody({
               ),
               badge: descriptor.identity ? null : descriptor.summary,
               category: categoryOfPacket(descriptor.output.packet),
-              onSelect: () => onSelectRoute(descriptor.receiver.id, descriptor.port),
+              onSelect: () =>
+                callbacksRef.current.onSelectRoute(descriptor.receiver.id, descriptor.port),
             },
           },
         ];
       }),
-    // `descriptors` derives from these inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [instances, routes, outputs, selected, flowOfSelectedNode, onSelectRoute]
+    [instances, routes, selected, flowOfSelectedNode, descriptors]
   );
 
   // Frame the node tree whenever nodes are added or removed, so a new card is never off-screen.

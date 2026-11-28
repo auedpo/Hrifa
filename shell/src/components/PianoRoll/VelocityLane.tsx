@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -230,7 +231,7 @@ const percentText = (value: number) => `${Math.round(value * 100)}%`;
  * tool: Pointer box-selects pins, Time selects and moves a span, Pencil draws velocities and Paint
  * ramps them (see the tool props).
  */
-export function VelocityLane({
+export const VelocityLane = memo(function VelocityLane({
   notes,
   pixelsPerQuarter,
   scrollLeft,
@@ -300,10 +301,11 @@ export function VelocityLane({
   const drag = useRef<Drag | null>(null);
   const [preview, setPreview] = useState<{ ids: ReadonlySet<string>; delta: number } | null>(null);
   const [readout, setReadout] = useState<{ id: string; text: string } | null>(null);
-  const selected = new Set(selectedIds);
+  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
   const activeTool = tool ?? 'pointer';
   const trackRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const dragRects = useRef<{ contentLeft: number; trackTop: number } | null>(null);
   const gesture = useRef<LaneGesture | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   // The browser's context menu, held back around a ramp-curve gesture (guardMenu). A window listener
@@ -314,13 +316,27 @@ export function VelocityLane({
   /** Every head (one per note id), in timeline pixels. */
   const heads = useMemo(() => laneHeads(notes, pixelsPerQuarter), [notes, pixelsPerQuarter]);
 
-  /** A pointer in lane coordinates: timeline x (the window origin added, as the roll does) and y from the track's top. */
-  function laneAt(event: { clientX: number; clientY: number }): LanePoint {
+  function snapshotDragRects() {
     const content = contentRef.current?.getBoundingClientRect();
     const track = trackRef.current?.getBoundingClientRect();
+    dragRects.current = {
+      contentLeft: content?.left ?? 0,
+      trackTop: track?.top ?? 0,
+    };
+  }
+
+  /** A pointer in lane coordinates: timeline x (the window origin added, as the roll does) and y from the track's top. */
+  function laneAt(event: { clientX: number; clientY: number }): LanePoint {
+    const cached = dragRects.current;
+    const contentLeft = cached
+      ? cached.contentLeft
+      : (contentRef.current?.getBoundingClientRect().left ?? 0);
+    const trackTop = cached
+      ? cached.trackTop
+      : (trackRef.current?.getBoundingClientRect().top ?? 0);
     return {
-      x: event.clientX - (content?.left ?? 0) + layout.origin,
-      y: event.clientY - (track?.top ?? 0),
+      x: event.clientX - contentLeft + layout.origin,
+      y: event.clientY - trackTop,
     };
   }
 
@@ -353,6 +369,7 @@ export function VelocityLane({
 
   function endGesture() {
     gesture.current = null;
+    dragRects.current = null;
     setLive(null);
   }
 
@@ -418,6 +435,7 @@ export function VelocityLane({
     if (event.button !== 0) {
       return;
     }
+    snapshotDragRects();
     const point = laneAt(event);
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     if (activeTool === 'pointer' && onSelectionChange) {
@@ -578,6 +596,7 @@ export function VelocityLane({
     }
     event.preventDefault();
     event.stopPropagation();
+    snapshotDragRects();
     gesture.current = {
       kind: 'curve',
       startY: event.clientY,
@@ -924,10 +943,24 @@ export function VelocityLane({
     }
   }
 
-  const shownSelection = live?.marqueeIds ? new Set(live.marqueeIds) : selected;
+  const shownSelection = useMemo(
+    () => (live?.marqueeIds ? new Set(live.marqueeIds) : selected),
+    [live?.marqueeIds, selected]
+  );
   // The ramp's dashed line: live while a gesture shapes it, otherwise the kept ramp.
-  const linePoints =
-    live?.line ?? (ramp && activeTool === 'paint' ? rampPoints(ramp, ramp.curve) : null);
+  const keptLinePoints = useMemo(
+    () =>
+      ramp && activeTool === 'paint'
+        ? rampValues(
+            ramp.heads.map((head) => ({ ...head, x: head.x * pixelsPerQuarter })),
+            ramp.start,
+            ramp.end,
+            ramp.curve
+          )
+        : null,
+    [ramp, activeTool, pixelsPerQuarter]
+  );
+  const linePoints = live?.line ?? keptLinePoints;
   const marqueeSpan = live?.marquee
     ? layerSpan(layout, live.marquee.left, live.marquee.width)
     : null;
@@ -1029,11 +1062,19 @@ export function VelocityLane({
                 />
               )}
               {notes.map((note) => {
-                const stemSpan = layerSpan(layout, note.start * pixelsPerQuarter);
+                const stemX = note.start * pixelsPerQuarter;
+                const id = selectionId(note);
+                if (
+                  viewWidth > 0 &&
+                  !shownSelection.has(id) &&
+                  (stemX < scrollLeft - 64 || stemX > scrollLeft + viewWidth + 64)
+                ) {
+                  return null;
+                }
+                const stemSpan = layerSpan(layout, stemX);
                 if (!stemSpan) {
                   return null;
                 }
-                const id = selectionId(note);
                 const shifted = preview?.ids.has(id) ? preview.delta : 0;
                 const drawn = live?.values?.get(id);
                 const velocity =
@@ -1141,4 +1182,4 @@ export function VelocityLane({
       </div>
     </div>
   );
-}
+});

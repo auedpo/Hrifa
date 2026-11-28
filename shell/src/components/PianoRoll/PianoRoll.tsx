@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -9,6 +10,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Group, Text } from '@mantine/core';
 import type { Pitch } from '../../lib/pitch-output/pitch';
@@ -500,6 +502,271 @@ function startEdgeShift(note: PianoRollNote, preview: { kind: string; dStart: nu
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));
 }
+
+interface RollLayerHandlers {
+  beginPan(event: ReactPointerEvent<HTMLElement>): void;
+  beginGutterZoom(event: ReactPointerEvent<HTMLElement>): void;
+  beginRulerZoom(event: ReactPointerEvent<HTMLElement>): void;
+  moveNavDrag(event: ReactPointerEvent<HTMLElement>): boolean;
+  endNavDrag(): boolean;
+  cancelNavDrag(): void;
+  pickRow(rowIndex: number, timeStamp: number): void;
+  setPickHover(rowIndex: number | null): void;
+}
+
+const KeyboardLayer = memo(function KeyboardLayer({
+  axis,
+  pixelsPerSemitone,
+  pickPitchActive,
+  pickHover,
+  fluidNotDetached,
+  handlersRef,
+}: {
+  axis: RollRows;
+  pixelsPerSemitone: number;
+  pickPitchActive: boolean;
+  pickHover: number | null;
+  fluidNotDetached: boolean;
+  handlersRef: RefObject<RollLayerHandlers>;
+}) {
+  const isDefault = axis.kind === 'piano-12edo';
+  const rows = useMemo(
+    () => Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)),
+    [axis]
+  );
+  return (
+    <div
+      className={classes.keyboard}
+      data-picking={pickPitchActive ? '' : undefined}
+      data-row-kind={isDefault ? undefined : axis.kind}
+      data-fluid={fluidNotDetached ? '' : undefined}
+      onPointerDown={
+        fluidNotDetached
+          ? (event) => {
+              if (event.button === 1) {
+                handlersRef.current.beginPan(event);
+              } else if (event.button === 0 && !pickPitchActive) {
+                handlersRef.current.beginGutterZoom(event);
+              }
+            }
+          : undefined
+      }
+      onPointerMove={
+        fluidNotDetached ? (event) => handlersRef.current.moveNavDrag(event) : undefined
+      }
+      onPointerUp={fluidNotDetached ? () => handlersRef.current.endNavDrag() : undefined}
+      onPointerCancel={fluidNotDetached ? () => handlersRef.current.cancelNavDrag() : undefined}
+      onLostPointerCapture={
+        fluidNotDetached ? () => handlersRef.current.cancelNavDrag() : undefined
+      }
+      aria-hidden="true"
+    >
+      {rows.map((row) => (
+        <div
+          key={row.id}
+          className={classes.key}
+          data-midi={row.midi}
+          data-row-id={isDefault ? undefined : row.id}
+          data-black={isDefault && row.tone === 'black' ? true : undefined}
+          data-tone={isDefault ? undefined : row.tone}
+          data-c={isDefault && row.emphasized ? true : undefined}
+          data-f={isDefault && row.midi !== undefined && row.midi % 12 === 5 ? true : undefined}
+          data-emphasized={!isDefault && row.emphasized ? true : undefined}
+          data-pick-hover={(pickPitchActive && pickHover === row.index) || undefined}
+          onPointerDown={
+            pickPitchActive
+              ? (event) => {
+                  if (event.button === 0) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    handlersRef.current.pickRow(row.index, event.timeStamp);
+                  }
+                }
+              : undefined
+          }
+          onPointerEnter={
+            pickPitchActive ? () => handlersRef.current.setPickHover(row.index) : undefined
+          }
+          onPointerLeave={
+            pickPitchActive ? () => handlersRef.current.setPickHover(null) : undefined
+          }
+          style={{
+            height: pixelsPerSemitone,
+            top: row.index * pixelsPerSemitone,
+          }}
+        >
+          {isDefault ? (
+            row.label
+          ) : (
+            <>
+              {row.marker && row.marker !== 'none' && (
+                <span className={classes.rowMarker} data-marker={row.marker} />
+              )}
+              <span className={classes.rowLabel}>{row.label}</span>
+              {row.sublabel && <span className={classes.rowSublabel}>{row.sublabel}</span>}
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+});
+
+const PitchGridLayer = memo(function PitchGridLayer({
+  axis,
+  customRows,
+  pixelsPerSemitone,
+}: {
+  axis: RollRows;
+  customRows: boolean;
+  pixelsPerSemitone: number;
+}) {
+  const bandRows = useMemo(
+    () =>
+      Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)).filter((row) =>
+        customRows ? row.tone === 'root' || row.tone === 'field' : row.tone === 'black'
+      ),
+    [axis, customRows]
+  );
+  const lineIndices = useMemo(
+    () => Array.from({ length: axis.rowCount + 1 }, (_, index) => index),
+    [axis]
+  );
+  return (
+    <>
+      {bandRows.map((row) => (
+        <span
+          key={`row-band:${row.id}`}
+          className={classes.rowBand}
+          data-tone={row.tone}
+          style={{
+            top: row.index * pixelsPerSemitone,
+            height: pixelsPerSemitone,
+          }}
+        />
+      ))}
+      {lineIndices.map((index) => (
+        <span
+          key={`pitch-line:${index}`}
+          className={classes.pitchLine}
+          data-c={index > 0 && axis.rowAt(index - 1).emphasized ? true : undefined}
+          style={{ top: index * pixelsPerSemitone }}
+        />
+      ))}
+    </>
+  );
+});
+
+const TimeGridLayer = memo(function TimeGridLayer({
+  grid,
+  pixelsPerQuarter,
+  origin,
+}: {
+  grid: PianoRollGridLine[];
+  pixelsPerQuarter: number;
+  origin: number;
+}) {
+  return (
+    <>
+      {grid.map((line) => (
+        <span
+          key={`grid:${line.at}:${line.kind}`}
+          className={classes.timeLine}
+          data-kind={line.kind}
+          data-subdivision={line.subdivision || undefined}
+          style={{ left: line.at * pixelsPerQuarter - origin }}
+        />
+      ))}
+    </>
+  );
+});
+
+const RulerLayer = memo(function RulerLayer({
+  grid,
+  pixelsPerQuarter,
+  origin,
+  loopSpan,
+  endSpan,
+  playheadSpan,
+  fluid,
+  pickPitchActive,
+  handlersRef,
+}: {
+  grid: PianoRollGridLine[];
+  pixelsPerQuarter: number;
+  origin: number;
+  loopSpan: { left: number; width: number } | null;
+  endSpan: { left: number; width: number } | null;
+  playheadSpan: { left: number; width: number } | null;
+  fluid: boolean;
+  pickPitchActive: boolean;
+  handlersRef: RefObject<RollLayerHandlers>;
+}) {
+  return (
+    <div
+      className={classes.ruler}
+      data-testid="roll-ruler"
+      data-band-press
+      data-fluid={fluid || undefined}
+      onPointerDown={
+        fluid
+          ? (event) => {
+              if (event.button === 1) {
+                handlersRef.current.beginPan(event);
+              } else if (event.button === 0 && !pickPitchActive) {
+                handlersRef.current.beginRulerZoom(event);
+              }
+            }
+          : undefined
+      }
+      onPointerMove={fluid ? (event) => handlersRef.current.moveNavDrag(event) : undefined}
+      onPointerUp={fluid ? () => handlersRef.current.endNavDrag() : undefined}
+      onPointerCancel={fluid ? () => handlersRef.current.cancelNavDrag() : undefined}
+      onLostPointerCapture={fluid ? () => handlersRef.current.cancelNavDrag() : undefined}
+      aria-hidden="true"
+    >
+      {grid
+        .filter((line) => !line.subdivision)
+        .map((line) => (
+          <i
+            key={`ruler-tick:${line.at}:${line.kind}`}
+            className={classes.rulerTick}
+            data-tick-kind={line.kind}
+            aria-hidden="true"
+            style={{ left: line.at * pixelsPerQuarter - origin }}
+          />
+        ))}
+      {grid
+        .filter((line) => line.label !== undefined)
+        .map((line) => (
+          <span
+            key={`ruler:${line.at}:${line.kind}`}
+            data-tick-kind={line.kind}
+            style={{ left: line.at * pixelsPerQuarter - origin }}
+          >
+            {line.label}
+          </span>
+        ))}
+      {loopSpan && (
+        <span
+          className={classes.loopRuler}
+          data-testid="roll-loop-band"
+          style={{ left: loopSpan.left, width: loopSpan.width }}
+        />
+      )}
+      {endSpan && (
+        <span
+          className={classes.endBracket}
+          data-testid="roll-end-bracket"
+          style={{ left: endSpan.left }}
+        />
+      )}
+      {playheadSpan && (
+        <i className={classes.playheadCap} aria-hidden="true" style={{ left: playheadSpan.left }} />
+      )}
+    </div>
+  );
+});
 
 export function PianoRoll({
   notes,
@@ -1801,10 +2068,14 @@ export function PianoRoll({
   const barRange = scrollRange(timelineWidth, viewport.width);
   // A timeline too wide to lay out whole is windowed around the view (timelineLayout.ts): the
   // content layer starts at `layout.origin` and holds only `layout.from..to`.
-  const layout = timelineLayout(
-    detachedScroll ? view.scrollLeft : 0,
-    viewport.width,
-    detachedScroll ? timelineWidth : 0
+  const layout = useMemo(
+    () =>
+      timelineLayout(
+        detachedScroll ? view.scrollLeft : 0,
+        viewport.width,
+        detachedScroll ? timelineWidth : 0
+      ),
+    [detachedScroll, view.scrollLeft, viewport.width, timelineWidth]
   );
   /** Where a timeline x position is drawn inside the content layer. */
   const contentWidth = layout.windowed ? layout.width : timelineWidth;
@@ -1814,8 +2085,17 @@ export function PianoRoll({
   const spanOf = (left: number, width = 0) => layerSpan(layout, left, width);
   const quarters = (start: number, end: number) =>
     spanOf(start * view.pixelsPerQuarter, (end - start) * view.pixelsPerQuarter);
-  const loopSpan =
-    loopBand && loopBand.end > loopBand.start ? quarters(loopBand.start, loopBand.end) : null;
+  const loopSpan = useMemo(
+    () =>
+      loopBand && loopBand.end > loopBand.start
+        ? layerSpan(
+            layout,
+            loopBand.start * view.pixelsPerQuarter,
+            (loopBand.end - loopBand.start) * view.pixelsPerQuarter
+          )
+        : null,
+    [loopBand, layout, view.pixelsPerQuarter]
+  );
   const rangeSpan =
     selectedRange && selectedRange.end > selectedRange.start && preview?.kind !== 'timeMove'
       ? quarters(selectedRange.start, selectedRange.end)
@@ -1824,8 +2104,13 @@ export function PianoRoll({
     !selectedRange && selectedItemsRange && selectedItemsRange.end > selectedItemsRange.start
       ? quarters(selectedItemsRange.start, selectedItemsRange.end)
       : null;
-  const endSpan =
-    endMarker !== undefined && endMarker > 0 ? spanOf(endMarker * view.pixelsPerQuarter) : null;
+  const endSpan = useMemo(
+    () =>
+      endMarker !== undefined && endMarker > 0
+        ? layerSpan(layout, endMarker * view.pixelsPerQuarter)
+        : null,
+    [endMarker, layout, view.pixelsPerQuarter]
+  );
   const timePreviewSpan = preview?.timeRange
     ? quarters(preview.timeRange.start, preview.timeRange.end)
     : null;
@@ -1837,7 +2122,20 @@ export function PianoRoll({
   viewRef.current = view;
   const pitchHeight = axis.rowCount * view.pixelsPerSemitone;
   const playheadX = playhead === undefined ? undefined : playhead * view.pixelsPerQuarter;
-  const playheadSpan = playheadX !== undefined ? spanOf(playheadX) : null;
+  const playheadSpan = useMemo(
+    () => (playheadX !== undefined ? layerSpan(layout, playheadX) : null),
+    [layout, playheadX]
+  );
+  const laneMetrics = useMemo<PianoRollScrollMetrics>(
+    () => ({
+      contentWidth: timelineWidth,
+      viewWidth: viewport.width,
+      scrollbarWidth,
+      panelHeight,
+      gutterWidth,
+    }),
+    [timelineWidth, viewport.width, scrollbarWidth, panelHeight, gutterWidth]
+  );
   // A source is asked only for the time on screen (plus a margin) and decides its own density; an
   // array is drawn whole (Mixer scrolls natively with a fixed view.scrollLeft, so it is never windowed).
   const windowed = typeof gridLines === 'function';
@@ -2252,76 +2550,36 @@ export function PianoRoll({
     }
   }
 
+  const layerHandlersRef = useRef<RollLayerHandlers>({
+    beginPan,
+    beginGutterZoom,
+    beginRulerZoom,
+    moveNavDrag,
+    endNavDrag,
+    cancelNavDrag,
+    pickRow,
+    setPickHover,
+  });
+  layerHandlersRef.current = {
+    beginPan,
+    beginGutterZoom,
+    beginRulerZoom,
+    moveNavDrag,
+    endNavDrag,
+    cancelNavDrag,
+    pickRow,
+    setPickHover,
+  };
+  const pickPitchActive = Boolean(pickPitch);
   const keyboard = (
-    <div
-      className={classes.keyboard}
-      data-picking={pickPitch ? '' : undefined}
-      data-row-kind={axis.kind === 'piano-12edo' ? undefined : axis.kind}
-      data-fluid={fluid && !detachedScroll ? '' : undefined}
-      onPointerDown={
-        fluid && !detachedScroll
-          ? (event) => {
-              if (event.button === 1) {
-                beginPan(event);
-              } else if (event.button === 0 && !pickPitch) {
-                beginGutterZoom(event);
-              }
-            }
-          : undefined
-      }
-      onPointerMove={fluid && !detachedScroll ? (event) => moveNavDrag(event) : undefined}
-      onPointerUp={fluid && !detachedScroll ? () => endNavDrag() : undefined}
-      onPointerCancel={fluid && !detachedScroll ? () => cancelNavDrag() : undefined}
-      onLostPointerCapture={fluid && !detachedScroll ? () => cancelNavDrag() : undefined}
-      aria-hidden="true"
-    >
-      {Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)).map((row) => {
-        const isDefault = axis.kind === 'piano-12edo';
-        return (
-          <div
-            key={row.id}
-            className={classes.key}
-            data-midi={row.midi}
-            data-row-id={isDefault ? undefined : row.id}
-            data-black={isDefault && row.tone === 'black' ? true : undefined}
-            data-tone={isDefault ? undefined : row.tone}
-            data-c={isDefault && row.emphasized ? true : undefined}
-            data-f={isDefault && row.midi !== undefined && row.midi % 12 === 5 ? true : undefined}
-            data-emphasized={!isDefault && row.emphasized ? true : undefined}
-            data-pick-hover={(pickPitch && pickHover === row.index) || undefined}
-            onPointerDown={
-              pickPitch
-                ? (event) => {
-                    if (event.button === 0) {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      pickRow(row.index, event.timeStamp);
-                    }
-                  }
-                : undefined
-            }
-            onPointerEnter={pickPitch ? () => setPickHover(row.index) : undefined}
-            onPointerLeave={pickPitch ? () => setPickHover(null) : undefined}
-            style={{
-              height: view.pixelsPerSemitone,
-              top: row.index * view.pixelsPerSemitone,
-            }}
-          >
-            {isDefault ? (
-              row.label
-            ) : (
-              <>
-                {row.marker && row.marker !== 'none' && (
-                  <span className={classes.rowMarker} data-marker={row.marker} />
-                )}
-                <span className={classes.rowLabel}>{row.label}</span>
-                {row.sublabel && <span className={classes.rowSublabel}>{row.sublabel}</span>}
-              </>
-            )}
-          </div>
-        );
-      })}
-    </div>
+    <KeyboardLayer
+      axis={axis}
+      pixelsPerSemitone={view.pixelsPerSemitone}
+      pickPitchActive={pickPitchActive}
+      pickHover={pickPitchActive ? pickHover : null}
+      fluidNotDetached={fluid && !detachedScroll}
+      handlersRef={layerHandlersRef}
+    />
   );
 
   return (
@@ -2511,72 +2769,17 @@ export function PianoRoll({
                 }}
               >
                 {!detachedScroll && <div className={classes.corner} aria-hidden="true" />}
-                <div
-                  className={classes.ruler}
-                  data-testid="roll-ruler"
-                  data-band-press
-                  data-fluid={fluid || undefined}
-                  onPointerDown={
-                    fluid
-                      ? (event) => {
-                          if (event.button === 1) {
-                            beginPan(event);
-                          } else if (event.button === 0 && !pickPitch) {
-                            beginRulerZoom(event);
-                          }
-                        }
-                      : undefined
-                  }
-                  onPointerMove={fluid ? (event) => moveNavDrag(event) : undefined}
-                  onPointerUp={fluid ? () => endNavDrag() : undefined}
-                  onPointerCancel={fluid ? () => cancelNavDrag() : undefined}
-                  onLostPointerCapture={fluid ? () => cancelNavDrag() : undefined}
-                  aria-hidden="true"
-                >
-                  {grid
-                    .filter((line) => !line.subdivision)
-                    .map((line) => (
-                      <i
-                        key={`ruler-tick:${line.at}:${line.kind}`}
-                        className={classes.rulerTick}
-                        data-tick-kind={line.kind}
-                        aria-hidden="true"
-                        style={{ left: atX(line.at * view.pixelsPerQuarter) }}
-                      />
-                    ))}
-                  {grid
-                    .filter((line) => line.label !== undefined)
-                    .map((line) => (
-                      <span
-                        key={`ruler:${line.at}:${line.kind}`}
-                        data-tick-kind={line.kind}
-                        style={{ left: atX(line.at * view.pixelsPerQuarter) }}
-                      >
-                        {line.label}
-                      </span>
-                    ))}
-                  {loopSpan && (
-                    <span
-                      className={classes.loopRuler}
-                      data-testid="roll-loop-band"
-                      style={{ left: loopSpan.left, width: loopSpan.width }}
-                    />
-                  )}
-                  {endSpan && (
-                    <span
-                      className={classes.endBracket}
-                      data-testid="roll-end-bracket"
-                      style={{ left: endSpan.left }}
-                    />
-                  )}
-                  {playheadSpan && (
-                    <i
-                      className={classes.playheadCap}
-                      aria-hidden="true"
-                      style={{ left: playheadSpan.left }}
-                    />
-                  )}
-                </div>
+                <RulerLayer
+                  grid={grid}
+                  pixelsPerQuarter={view.pixelsPerQuarter}
+                  origin={layout.origin}
+                  loopSpan={loopSpan}
+                  endSpan={endSpan}
+                  playheadSpan={playheadSpan}
+                  fluid={fluid}
+                  pickPitchActive={pickPitchActive}
+                  handlersRef={layerHandlersRef}
+                />
                 {!detachedScroll && keyboard}
                 <div
                   ref={rollRef}
@@ -2684,40 +2887,16 @@ export function PianoRoll({
                       }}
                     />
                   )}
-                  {Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index))
-                    .filter((row) =>
-                      customRows
-                        ? row.tone === 'root' || row.tone === 'field'
-                        : row.tone === 'black'
-                    )
-                    .map((row) => (
-                      <span
-                        key={`row-band:${row.id}`}
-                        className={classes.rowBand}
-                        data-tone={row.tone}
-                        style={{
-                          top: row.index * view.pixelsPerSemitone,
-                          height: view.pixelsPerSemitone,
-                        }}
-                      />
-                    ))}
-                  {Array.from({ length: axis.rowCount + 1 }, (_, index) => (
-                    <span
-                      key={`pitch-line:${index}`}
-                      className={classes.pitchLine}
-                      data-c={index > 0 && axis.rowAt(index - 1).emphasized ? true : undefined}
-                      style={{ top: index * view.pixelsPerSemitone }}
-                    />
-                  ))}
-                  {grid.map((line) => (
-                    <span
-                      key={`grid:${line.at}:${line.kind}`}
-                      className={classes.timeLine}
-                      data-kind={line.kind}
-                      data-subdivision={line.subdivision || undefined}
-                      style={{ left: atX(line.at * view.pixelsPerQuarter) }}
-                    />
-                  ))}
+                  <PitchGridLayer
+                    axis={axis}
+                    customRows={customRows}
+                    pixelsPerSemitone={view.pixelsPerSemitone}
+                  />
+                  <TimeGridLayer
+                    grid={grid}
+                    pixelsPerQuarter={view.pixelsPerQuarter}
+                    origin={layout.origin}
+                  />
                   {endSpan && (
                     <>
                       <span className={classes.afterEnd} style={{ left: endSpan.left }} />
@@ -2955,13 +3134,7 @@ export function PianoRoll({
           {detachedScroll ? (
             <>
               <div className={classes.laneSlot} style={{ paddingRight: scrollbarWidth }}>
-                {lane?.({
-                  contentWidth: timelineWidth,
-                  viewWidth: viewport.width,
-                  scrollbarWidth,
-                  panelHeight,
-                  gutterWidth,
-                })}
+                {lane?.(laneMetrics)}
               </div>
               <div className={classes.barRow} style={{ paddingRight: scrollbarWidth }}>
                 <div className={classes.barGutter} style={{ width: gutterWidth }}>

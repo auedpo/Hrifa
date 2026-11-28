@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu, Text, Title } from '@mantine/core';
 import type { EditorTool } from '../../../components/EditorPalette';
 import {
@@ -91,12 +91,16 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   setSelectedRef.current = setSelectedIds;
   const gridUnitForChannel = ratioGridUnit(preferences.ratioGrid, gridOption.quarters ?? undefined);
   const snapUnit = gridUnitForChannel ?? adaptiveSubdivision(view.pixelsPerQuarter);
+  const snapUnitRef = useRef(snapUnit);
+  snapUnitRef.current = snapUnit;
 
   useEffect(() => {
     publishEditorChannel(dataBlock.id, {
       selection: { ids: selectedIds, range: null },
       gridUnit: gridUnitForChannel,
-      snapUnit,
+      get snapUnit() {
+        return snapUnitRef.current;
+      },
       itemLabel: { singular: 'attack', plural: 'attacks' },
       adopt(result, committed) {
         const valid = new Set(committed.items.map((item) => item.id));
@@ -104,7 +108,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
         setSelectedRef.current(candidate.filter((id) => valid.has(id)));
       },
     });
-  }, [dataBlock.id, selectedIds, gridUnitForChannel, snapUnit]);
+  }, [dataBlock.id, selectedIds, gridUnitForChannel]);
 
   useEffect(() => () => withdrawEditorChannel(dataBlock.id), [dataBlock.id]);
 
@@ -230,118 +234,40 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     setNotice(`Created Notes block "${createdName}" on the desk.`);
   }
 
+  const parsedMeter = useMemo(
+    () => parseMeter(settings.transport.meter),
+    [settings.transport.meter]
+  );
+  const gridGuide = useMemo(
+    () =>
+      activeRatioGrid
+        ? `Ratio ${activeRatioGrid.label}`
+        : formatGridLevel(
+            gridLevel(parsedMeter, gridOption.quarters ?? undefined, view.pixelsPerQuarter)
+          ),
+    [activeRatioGrid, parsedMeter, gridOption.quarters, view.pixelsPerQuarter]
+  );
+  const fluidNavigationOption = useMemo(
+    () => ({ invertZoomDrag: preferences.invertZoomDrag }),
+    [preferences.invertZoomDrag]
+  );
+
   return (
     <div className={classes.editor} data-note-editor-scope="">
-      <div className={classes.header}>
-        <div className={classes.title}>
-          <Title order={2} size="xs">
-            {dataBlock.name}
-          </Title>
-          <span className={classes.count}>{rolled.entries.length} hits</span>
-        </div>
-        <Text className={classes.notice} c="dimmed" aria-live="polite">
-          {notice ?? 'Rhythm data-block (inter-onset durations).'}
-        </Text>
-        <div className={classes.controls}>
-          <Button variant="default" onClick={handleConvertToNotes}>
-            Convert to Notes
-          </Button>
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <Button variant="default">
-                Tool: {RHYTHM_TOOLS.find((entry) => entry.id === tool)?.label}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {RHYTHM_TOOLS.map((entry) => (
-                <Menu.Item
-                  key={entry.id}
-                  leftSection={entry.id === tool ? '✓' : undefined}
-                  rightSection={entry.shortcut}
-                  onClick={() => setTool(entry.id)}
-                >
-                  {entry.label}
-                </Menu.Item>
-              ))}
-            </Menu.Dropdown>
-          </Menu>
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <Button variant="default">
-                Grid:{' '}
-                {activeRatioGrid
-                  ? `${activeRatioGrid.label} (${preferences.ratioGridScope})`
-                  : gridOption.label}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {GRID_OPTIONS.map((option, index) => (
-                <Fragment key={option.id}>
-                  {(index === 1 || option.id === '1/2T') && <Menu.Divider />}
-                  <Menu.Item
-                    leftSection={!activeRatioGrid && option.id === gridOption.id ? '✓' : undefined}
-                    onClick={() => updatePreferences({ grid: option.id, ratioGrid: null })}
-                  >
-                    {option.label}
-                  </Menu.Item>
-                </Fragment>
-              ))}
-              <Menu.Divider />
-              <Menu.Label>Polyrhythm ratio</Menu.Label>
-              {RATIO_GRID_PRESETS.map((preset) => (
-                <Menu.Item
-                  key={preset.label}
-                  leftSection={activeRatioGrid?.label === preset.label ? '✓' : undefined}
-                  onClick={() => {
-                    setCustomRatioText(preset.label);
-                    updatePreferences({ ratioGrid: preset.label });
-                  }}
-                >
-                  Ratio {preset.label}
-                </Menu.Item>
-              ))}
-              <Menu.Item
-                closeMenuOnClick={false}
-                onClick={() =>
-                  updatePreferences({
-                    ratioGridScope: preferences.ratioGridScope === 'bar' ? 'beat' : 'bar',
-                  })
-                }
-              >
-                Ratio scope: {preferences.ratioGridScope === 'bar' ? 'Per bar' : 'Per beat'}
-              </Menu.Item>
-              <div
-                className={classes.ratioForm}
-                role="presentation"
-                onClick={(event) => event.stopPropagation()}
-                onKeyDown={(event) => event.stopPropagation()}
-              >
-                <input
-                  type="text"
-                  className={classes.ratioInput}
-                  aria-label="Custom ratio grid"
-                  placeholder="P:Q (e.g. 7:4)"
-                  value={customRatioText}
-                  onChange={(event) => setCustomRatioText(event.currentTarget.value)}
-                />
-                <Button
-                  size="xs"
-                  variant="default"
-                  disabled={parseRatioGrid(customRatioText) === null}
-                  onClick={() => {
-                    const parsed = parseRatioGrid(customRatioText);
-                    if (parsed) {
-                      updatePreferences({ ratioGrid: parsed.label });
-                    }
-                  }}
-                >
-                  Apply
-                </Button>
-              </div>
-            </Menu.Dropdown>
-          </Menu>
-        </div>
-      </div>
+      <RhythmRollHeader
+        name={dataBlock.name}
+        entryCount={rolled.entries.length}
+        notice={notice}
+        tool={tool}
+        activeRatioGridLabel={activeRatioGrid?.label ?? null}
+        ratioGridScope={preferences.ratioGridScope}
+        gridOption={gridOption}
+        customRatioText={customRatioText}
+        onConvertToNotes={handleConvertToNotes}
+        onToolChange={setTool}
+        onCustomRatioTextChange={setCustomRatioText}
+        onUpdatePreferences={updatePreferences}
+      />
       <div className={classes.work}>
         <PianoRoll
           ariaLabel="Rhythm block roll"
@@ -349,22 +275,12 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
           ghostDrag
           toolCursors
           wheelZoom
-          fluidNavigation={{ invertZoomDrag: preferences.invertZoomDrag }}
+          fluidNavigation={fluidNavigationOption}
           timeZoomRange={NOTE_EDITOR_TIME_ZOOM}
           pitchZoomRange={{ min: 16, max: 64 }}
           rows={rolled.rows}
           gridUnit={gridUnit}
-          gridGuide={
-            activeRatioGrid
-              ? `Ratio ${activeRatioGrid.label}`
-              : formatGridLevel(
-                  gridLevel(
-                    parseMeter(settings.transport.meter),
-                    gridOption.quarters ?? undefined,
-                    view.pixelsPerQuarter
-                  )
-                )
-          }
+          gridGuide={gridGuide}
           snapQuarters={ratioGrid?.snapQuarters}
           notes={rolled.notes}
           duration={rolled.durationQuarters}
@@ -384,6 +300,151 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     </div>
   );
 }
+
+interface RhythmRollHeaderProps {
+  name: string;
+  entryCount: number;
+  notice: string | null;
+  tool: string;
+  activeRatioGridLabel: string | null;
+  ratioGridScope: 'bar' | 'beat';
+  gridOption: (typeof GRID_OPTIONS)[number];
+  customRatioText: string;
+  onConvertToNotes: () => void;
+  onToolChange: (id: string) => void;
+  onCustomRatioTextChange: (text: string) => void;
+  onUpdatePreferences: ReturnType<typeof useNoteEditorPreferences>[1];
+}
+
+const RhythmRollHeader = memo(function RhythmRollHeader({
+  name,
+  entryCount,
+  notice,
+  tool,
+  activeRatioGridLabel,
+  ratioGridScope,
+  gridOption,
+  customRatioText,
+  onConvertToNotes,
+  onToolChange,
+  onCustomRatioTextChange,
+  onUpdatePreferences,
+}: RhythmRollHeaderProps) {
+  return (
+    <div className={classes.header}>
+      <div className={classes.title}>
+        <Title order={2} size="xs">
+          {name}
+        </Title>
+        <span className={classes.count}>{entryCount} hits</span>
+      </div>
+      <Text className={classes.notice} c="dimmed" aria-live="polite">
+        {notice ?? 'Rhythm data-block (inter-onset durations).'}
+      </Text>
+      <div className={classes.controls}>
+        <Button variant="default" onClick={onConvertToNotes}>
+          Convert to Notes
+        </Button>
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target>
+            <Button variant="default">
+              Tool: {RHYTHM_TOOLS.find((entry) => entry.id === tool)?.label}
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {RHYTHM_TOOLS.map((entry) => (
+              <Menu.Item
+                key={entry.id}
+                leftSection={entry.id === tool ? '✓' : undefined}
+                rightSection={entry.shortcut}
+                onClick={() => onToolChange(entry.id)}
+              >
+                {entry.label}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target>
+            <Button variant="default">
+              Grid:{' '}
+              {activeRatioGridLabel
+                ? `${activeRatioGridLabel} (${ratioGridScope})`
+                : gridOption.label}
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {GRID_OPTIONS.map((option, index) => (
+              <Fragment key={option.id}>
+                {(index === 1 || option.id === '1/2T') && <Menu.Divider />}
+                <Menu.Item
+                  leftSection={
+                    !activeRatioGridLabel && option.id === gridOption.id ? '✓' : undefined
+                  }
+                  onClick={() => onUpdatePreferences({ grid: option.id, ratioGrid: null })}
+                >
+                  {option.label}
+                </Menu.Item>
+              </Fragment>
+            ))}
+            <Menu.Divider />
+            <Menu.Label>Polyrhythm ratio</Menu.Label>
+            {RATIO_GRID_PRESETS.map((preset) => (
+              <Menu.Item
+                key={preset.label}
+                leftSection={activeRatioGridLabel === preset.label ? '✓' : undefined}
+                onClick={() => {
+                  onCustomRatioTextChange(preset.label);
+                  onUpdatePreferences({ ratioGrid: preset.label });
+                }}
+              >
+                Ratio {preset.label}
+              </Menu.Item>
+            ))}
+            <Menu.Item
+              closeMenuOnClick={false}
+              onClick={() =>
+                onUpdatePreferences({
+                  ratioGridScope: ratioGridScope === 'bar' ? 'beat' : 'bar',
+                })
+              }
+            >
+              Ratio scope: {ratioGridScope === 'bar' ? 'Per bar' : 'Per beat'}
+            </Menu.Item>
+            <div
+              className={classes.ratioForm}
+              role="presentation"
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <input
+                type="text"
+                className={classes.ratioInput}
+                aria-label="Custom ratio grid"
+                placeholder="P:Q (e.g. 7:4)"
+                value={customRatioText}
+                onChange={(event) => onCustomRatioTextChange(event.currentTarget.value)}
+              />
+              <Button
+                size="xs"
+                variant="default"
+                disabled={parseRatioGrid(customRatioText) === null}
+                onClick={() => {
+                  const parsed = parseRatioGrid(customRatioText);
+                  if (parsed) {
+                    onUpdatePreferences({ ratioGrid: parsed.label });
+                  }
+                }}
+              >
+                Apply
+              </Button>
+            </div>
+          </Menu.Dropdown>
+        </Menu>
+      </div>
+    </div>
+  );
+});
 
 /** Editor for `rhythm` data-blocks; binds a private session when mounted outside `WorkbenchSessions`. */
 export function RhythmRollEditor({ dataBlock }: DataBlockEditorProps) {

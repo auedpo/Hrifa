@@ -102,6 +102,7 @@
 .ruler {
   background: var(--panel-header);
   border-bottom: 1px solid var(--grid);
+  contain: layout style;
   grid-column: 2;
   grid-row: 1;
   overflow: hidden;
@@ -156,6 +157,7 @@
 .keyboard {
   background: var(--piano-key-white);
   border-right: 1px solid var(--grid);
+  contain: layout style;
   grid-column: 1;
   grid-row: 2;
   left: 0;
@@ -212,6 +214,7 @@
 
 .roll {
   background: var(--roll-bg);
+  contain: layout style;
   grid-column: 2;
   grid-row: 2;
   overflow: hidden;
@@ -645,6 +648,7 @@
   position: absolute;
   top: 0;
   width: 100%;
+  will-change: transform;
 }
 
 .gutterSlide .keyboard {

@@ -117,6 +117,9 @@ const BAND_REM = 1.5;
 /** Sensitivity for vertical ruler drag-zoom (matching PianoRoll). */
 const ZOOM_DRAG_SENSITIVITY = 0.008;
 const ZOOM_WHEEL_SENSITIVITY = 0.002;
+/** Fixed SVG coordinate scale for block previews (viewBox scales vectors on zoom without recomputing paths). */
+const PREVIEW_PX_PER_QUARTER = 128;
+const WHEEL_ZOOM_COMMIT_MS = 150;
 
 /** One object's placement: world start and duration, plus the objects from itself up its parents. */
 interface PlacedRowObject {
@@ -198,8 +201,37 @@ function ArrangerBody() {
     musicalAnchor: number;
   } | null>(null);
   const laneEls = useRef(new Map<string, HTMLElement>());
+  const laneRectsRef = useRef<Array<{ id: string; top: number; bottom: number }> | null>(null);
+  const wheelZoomCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pxPerQuarter = liveZoom ?? session.arrangerZoom;
-  const previewPxPerQuarter = Math.min(pxPerQuarter, 256);
+  const latestZoomRef = useRef(pxPerQuarter);
+  latestZoomRef.current = pxPerQuarter;
+
+  const [rem, setRem] = useState<number>(() =>
+    typeof document !== 'undefined' && typeof getComputedStyle === 'function'
+      ? Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      : 16
+  );
+
+  useEffect(() => {
+    const readRem = () => {
+      const next = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setRem((current) => (current === next ? current : next));
+    };
+    readRem();
+    globalThis.addEventListener('resize', readRem);
+    return () => globalThis.removeEventListener('resize', readRem);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (wheelZoomCommitRef.current !== null) {
+        globalThis.clearTimeout(wheelZoomCommitRef.current);
+        wheelZoomCommitRef.current = null;
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const element = scrollerRef.current;
@@ -269,7 +301,7 @@ function ArrangerBody() {
   /**
    * Each object's note preview as one SVG path, from the committed placement. It reads the evaluation
    * that includes muted objects (they are drawn ghosted, not left empty), and depends on that and the
-   * placement only (a live drag is local state), so dragging never recomputes it.
+   * placement only (a live drag or zoom never recomputes it; SVG viewBox scales vectors smoothly).
    */
   const previews = useMemo(() => {
     const out = new Map<string, string>();
@@ -284,14 +316,22 @@ function ArrangerBody() {
       }
       const notes = toPreviewNotes(events, rationalToNumber(item.world));
       const path = rectsToPath(
-        previewRects(notes, rationalToNumber(item.duration), previewPxPerQuarter)
+        previewRects(notes, rationalToNumber(item.duration), PREVIEW_PX_PER_QUARTER)
       );
       if (path !== '') {
         out.set(item.key, path);
       }
     }
     return out;
-  }, [previewEvaluation, placed, previewPxPerQuarter]);
+  }, [previewEvaluation, placed]);
+
+  const touchingByLane = useMemo(() => {
+    const out = new Map<string, ReturnType<typeof touchingPairs>>();
+    for (const lane of lanes) {
+      out.set(lane.id, touchingPairs(lane));
+    }
+    return out;
+  }, [lanes]);
 
   /** Parent display: every parent to child link between blocks, and the ones the selection touches. */
   const links = useMemo(() => {
@@ -424,14 +464,16 @@ function ArrangerBody() {
     return base;
   }
 
-  const remPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const rem = remPx();
-
-  let liveEnd = 0;
-  for (const item of placed.values()) {
-    const g = geometryOf(item);
-    liveEnd = Math.max(liveEnd, g.left + g.width);
-  }
+  const liveEnd = useMemo(() => {
+    let maxEnd = 0;
+    for (const item of placed.values()) {
+      const g = geometryOf(item);
+      maxEnd = Math.max(maxEnd, g.left + g.width);
+    }
+    return maxEnd;
+    // `geometryOf` reads `placed`, `pxPerQuarter`, `drag`, `moveExtra`, `shared`, `sharedEdge`, `live`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placed, pxPerQuarter, drag, moveExtra, shared, sharedEdge, live]);
   const lengthQuarters = sceneLengthQuarters(planQuarters, meter);
   const visibleLaneWidth = Math.max(0, viewportWidth - NAME_REM * rem);
   const lanePx = Math.max(
@@ -499,10 +541,12 @@ function ArrangerBody() {
     if (Math.abs(y - extra.startY) < DRAG_THRESHOLD_PX && from !== undefined) {
       return from;
     }
-    const rects = [...laneEls.current].map(([id, element]) => {
-      const rect = element.getBoundingClientRect();
-      return { id, top: rect.top, bottom: rect.bottom };
-    });
+    const rects =
+      laneRectsRef.current ??
+      [...laneEls.current].map(([id, element]) => {
+        const rect = element.getBoundingClientRect();
+        return { id, top: rect.top, bottom: rect.bottom };
+      });
     return laneAtY(y, rects);
   }
 
@@ -521,6 +565,13 @@ function ArrangerBody() {
       return;
     }
     event.currentTarget.setPointerCapture?.(event.pointerId);
+    laneRectsRef.current =
+      kind === 'move'
+        ? [...laneEls.current].map(([id, element]) => {
+            const rect = element.getBoundingClientRect();
+            return { id, top: rect.top, bottom: rect.bottom };
+          })
+        : null;
     setDrag(
       dragStart(
         item.key,
@@ -564,6 +615,11 @@ function ArrangerBody() {
     }
     const current = drag;
     const extra = moveExtra;
+    const under =
+      current.kind === 'move' && extra
+        ? overLane(event.clientY, extra, laneOf.get(current.id))
+        : null;
+    laneRectsRef.current = null;
     setDrag(dragCancel());
     setMoveExtra(null);
     const { id, kind } = current;
@@ -576,7 +632,6 @@ function ArrangerBody() {
       if (!extra || from === undefined) {
         return;
       }
-      const under = overLane(event.clientY, extra, from);
       const target = under;
       const travelled = final.moved || Math.abs(event.clientY - extra.startY) >= DRAG_THRESHOLD_PX;
       if (!travelled || target === null) {
@@ -620,6 +675,7 @@ function ArrangerBody() {
   }
 
   function cancel() {
+    laneRectsRef.current = null;
     setDrag(dragCancel());
     setMoveExtra(null);
   }
@@ -754,6 +810,10 @@ function ArrangerBody() {
       nextLanePx,
       visibleLaneWidth
     );
+    if (wheelZoomCommitRef.current !== null) {
+      globalThis.clearTimeout(wheelZoomCommitRef.current);
+      wheelZoomCommitRef.current = null;
+    }
     setLiveZoom(null);
     setLogicalScrollLeft(nextScroll);
     if (next !== session.arrangerZoom) {
@@ -780,9 +840,10 @@ function ArrangerBody() {
         visibleWidth,
         Math.max(0, event.clientX - (box?.left ?? 0) - inset)
       );
-      const musicalAnchor = (clampedScrollLeft + anchorPx) / pxPerQuarter;
+      const currentZoom = latestZoomRef.current;
+      const musicalAnchor = (clampedScrollLeft + anchorPx) / currentZoom;
       const next = clampArrangerZoom(
-        pxPerQuarter * Math.exp(-event.deltaY * ZOOM_WHEEL_SENSITIVITY)
+        currentZoom * Math.exp(-event.deltaY * ZOOM_WHEEL_SENSITIVITY)
       );
       const nextLanePx = Math.max(
         lengthQuarters * next,
@@ -794,8 +855,17 @@ function ArrangerBody() {
         nextLanePx,
         visibleLaneWidth
       );
+      latestZoomRef.current = next;
+      setLiveZoom(next);
       setLogicalScrollLeft(nextScroll);
-      updateSession({ arrangerZoom: next });
+      if (wheelZoomCommitRef.current !== null) {
+        globalThis.clearTimeout(wheelZoomCommitRef.current);
+      }
+      wheelZoomCommitRef.current = globalThis.setTimeout(() => {
+        wheelZoomCommitRef.current = null;
+        setLiveZoom(null);
+        updateSession({ arrangerZoom: next });
+      }, WHEEL_ZOOM_COMMIT_MS);
       return;
     }
     if (layout.windowed && (event.deltaX !== 0 || event.shiftKey)) {
@@ -817,10 +887,10 @@ function ArrangerBody() {
   function moveRow(event: PointerEvent<HTMLElement>) {
     if (rowDrag) {
       // The lane's bottom edge follows the pointer: the change is shared by its sub-lanes.
-      const rem = rowDrag.startRem + (event.clientY - rowDrag.startY) / remPx() / rowDrag.count;
+      const nextRem = rowDrag.startRem + (event.clientY - rowDrag.startY) / rem / rowDrag.count;
       setRowDrag({
         ...rowDrag,
-        rem: Math.min(ROW_HEIGHT_MAX_REM, Math.max(ROW_HEIGHT_MIN_REM, rem)),
+        rem: Math.min(ROW_HEIGHT_MAX_REM, Math.max(ROW_HEIGHT_MIN_REM, nextRem)),
       });
     }
   }
@@ -880,38 +950,60 @@ function ArrangerBody() {
     return item === undefined ? undefined : geometryOf(item).left;
   };
   // The dashed connectors of the selection, in pixels from the lanes' top left (drawn over the lanes).
-  const boxes = laneBoxes(
-    shownEntries.map((entry) =>
-      entry.kind === 'band'
-        ? { id: entry.band.id, subLanes: 0, fixedRem: BAND_REM }
-        : { id: entry.lane.id, subLanes: entry.lane.subLanes }
-    ),
-    (laneId) => (rowDrag && rowDrag.id === laneId ? rowDrag.rem : rowHeightRem(session, laneId))
-  );
-  const connectors = shownLinks.flatMap((link) => {
-    const parentBox = boxes.get(link.parentLane);
-    const childBox = boxes.get(link.childLane);
-    const x = startPx(link.childId);
-    const span = x === undefined ? null : layerSpan(layout, x, 0);
-    if (!parentBox || !childBox || !span) {
-      return [];
-    }
-    // From the tick at the child's start on the parent's bottom edge to the child's start corner (its top
-    // edge when it is below the parent, its bottom edge when above).
-    const fromY = subLaneBottom(parentBox, link.parentSubLane);
-    const toTop = subLaneTop(childBox, link.childSubLane);
-    const toY = toTop >= fromY ? toTop : subLaneBottom(childBox, link.childSubLane);
-    return [
-      {
-        key: `${link.parentId}|${link.childId}`,
-        // +0.5: a 1 px stroke is centered on its x, so this puts it on the child's first pixel column.
-        d: connectorPath(
-          { x: span.left + 0.5, y: fromY * rem },
-          { x: span.left + 0.5, y: toY * rem }
+  const boxes = useMemo(
+    () =>
+      laneBoxes(
+        shownEntries.map((entry) =>
+          entry.kind === 'band'
+            ? { id: entry.band.id, subLanes: 0, fixedRem: BAND_REM }
+            : { id: entry.lane.id, subLanes: entry.lane.subLanes }
         ),
-      },
-    ];
-  });
+        (laneId) => (rowDrag && rowDrag.id === laneId ? rowDrag.rem : rowHeightRem(session, laneId))
+      ),
+    [shownEntries, rowDrag, session]
+  );
+  const connectors = useMemo(
+    () =>
+      shownLinks.flatMap((link) => {
+        const parentBox = boxes.get(link.parentLane);
+        const childBox = boxes.get(link.childLane);
+        const item = placed.get(link.childId);
+        const x = item === undefined ? undefined : geometryOf(item).left;
+        const span = x === undefined ? null : layerSpan(layout, x, 0);
+        if (!parentBox || !childBox || !span) {
+          return [];
+        }
+        // From the tick at the child's start on the parent's bottom edge to the child's start corner (its top
+        // edge when it is below the parent, its bottom edge when above).
+        const fromY = subLaneBottom(parentBox, link.parentSubLane);
+        const toTop = subLaneTop(childBox, link.childSubLane);
+        const toY = toTop >= fromY ? toTop : subLaneBottom(childBox, link.childSubLane);
+        return [
+          {
+            key: `${link.parentId}|${link.childId}`,
+            // +0.5: a 1 px stroke is centered on its x, so this puts it on the child's first pixel column.
+            d: connectorPath(
+              { x: span.left + 0.5, y: fromY * rem },
+              { x: span.left + 0.5, y: toY * rem }
+            ),
+          },
+        ];
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      shownLinks,
+      boxes,
+      placed,
+      layout,
+      drag,
+      moveExtra,
+      shared,
+      sharedEdge,
+      live,
+      pxPerQuarter,
+      rem,
+    ]
+  );
 
   // The faint outline of where a body drag will land on ANOTHER Track, and the lane it is over.
   let landing: { laneId: string; left: number; width: number } | null = null;
@@ -969,6 +1061,10 @@ function ArrangerBody() {
           aria-label="Reset timeline zoom"
           data-info="Drag ruler vertically to zoom, horizontally to pan, or Ctrl+wheel. Click to reset to 100%."
           onClick={() => {
+            if (wheelZoomCommitRef.current !== null) {
+              globalThis.clearTimeout(wheelZoomCommitRef.current);
+              wheelZoomCommitRef.current = null;
+            }
             setLiveZoom(null);
             setLogicalScrollLeft(0);
             updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
@@ -1022,6 +1118,10 @@ function ArrangerBody() {
                   onPointerCancel={cancelRulerZoom}
                   onLostPointerCapture={cancelRulerZoom}
                   onDoubleClick={() => {
+                    if (wheelZoomCommitRef.current !== null) {
+                      globalThis.clearTimeout(wheelZoomCommitRef.current);
+                      wheelZoomCommitRef.current = null;
+                    }
                     setLiveZoom(null);
                     setLogicalScrollLeft(0);
                     updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
@@ -1144,7 +1244,7 @@ function ArrangerBody() {
                   rowDrag && rowDrag.id === lane.id ? rowDrag.rem : rowHeightRem(session, lane.id);
                 const subTop = (sub: number) => `${sub * subRem + BLOCK_GAP_REM}rem`;
                 const subHeight = `${subRem - 2 * BLOCK_GAP_REM}rem`;
-                const touching = touchingPairs(lane);
+                const touching = touchingByLane.get(lane.id) ?? [];
                 const rightTouched = new Set(touching.map((pair) => pair.leftId));
                 const leftTouched = new Set(touching.map((pair) => pair.rightId));
                 return (
@@ -1205,44 +1305,50 @@ function ArrangerBody() {
                           />
                         </Popover.Target>
                         <Popover.Dropdown p={6}>
-                          <div
-                            className={classes.colorGrid}
-                            role="group"
-                            aria-label={`Colors for ${lane.name}`}
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            {TRACK_COLORS.map((hue) => (
+                          {colorTrackId === lane.id && (
+                            <div
+                              className={classes.colorGrid}
+                              role="group"
+                              aria-label={`Colors for ${lane.name}`}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              {TRACK_COLORS.map((hue) => (
+                                <button
+                                  key={hue}
+                                  type="button"
+                                  className={`${classes.colorSwatch} ${
+                                    lane.color === hue ? classes.colorSwatchActive : ''
+                                  }`}
+                                  aria-label={hue}
+                                  aria-pressed={lane.color === hue}
+                                  style={
+                                    { '--swatch-color': `var(--mark-${hue})` } as CSSProperties
+                                  }
+                                  onClick={() => {
+                                    report(
+                                      editor.commit((list) => setTrackColor(list, lane.id, hue))
+                                    );
+                                    setColorTrackId(null);
+                                  }}
+                                />
+                              ))}
                               <button
-                                key={hue}
                                 type="button"
-                                className={`${classes.colorSwatch} ${
-                                  lane.color === hue ? classes.colorSwatchActive : ''
+                                className={`${classes.colorSwatch} ${classes.colorNeutral} ${
+                                  lane.color === null ? classes.colorSwatchActive : ''
                                 }`}
-                                aria-label={hue}
-                                aria-pressed={lane.color === hue}
-                                style={{ '--swatch-color': `var(--mark-${hue})` } as CSSProperties}
+                                aria-label="neutral"
+                                aria-pressed={lane.color === null}
+                                title="Neutral"
                                 onClick={() => {
                                   report(
-                                    editor.commit((list) => setTrackColor(list, lane.id, hue))
+                                    editor.commit((list) => setTrackColor(list, lane.id, null))
                                   );
                                   setColorTrackId(null);
                                 }}
                               />
-                            ))}
-                            <button
-                              type="button"
-                              className={`${classes.colorSwatch} ${classes.colorNeutral} ${
-                                lane.color === null ? classes.colorSwatchActive : ''
-                              }`}
-                              aria-label="neutral"
-                              aria-pressed={lane.color === null}
-                              title="Neutral"
-                              onClick={() => {
-                                report(editor.commit((list) => setTrackColor(list, lane.id, null)));
-                                setColorTrackId(null);
-                              }}
-                            />
-                          </div>
+                            </div>
+                          )}
                         </Popover.Dropdown>
                       </Popover>
                       <span className={classes.nameText}>{lane.name}</span>
@@ -1292,10 +1398,10 @@ function ArrangerBody() {
                           drag.kind === 'resize-left' &&
                           live;
                         const viewX =
-                          clipStartQ * previewPxPerQuarter -
+                          clipStartQ * PREVIEW_PX_PER_QUARTER -
                           (resizingLeft
                             ? (rationalToNumber(item.relative) - rationalToNumber(live.start)) *
-                              previewPxPerQuarter
+                              PREVIEW_PX_PER_QUARTER
                             : 0);
                         return (
                           <div
@@ -1386,7 +1492,7 @@ function ArrangerBody() {
                                 aria-hidden
                                 width={blockSpan.width}
                                 height="100%"
-                                viewBox={`${viewX} 0 ${Math.max(1, clipDurQ * previewPxPerQuarter)} ${PREVIEW_HEIGHT}`}
+                                viewBox={`${viewX} 0 ${Math.max(1, clipDurQ * PREVIEW_PX_PER_QUARTER)} ${PREVIEW_HEIGHT}`}
                                 preserveAspectRatio="none"
                               >
                                 <path d={path} />
