@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { RollingScheduler } from '../audio/rollingScheduler';
+import { transportStore, type LoopRegion } from '../audio/transportStore';
+import type { MusicalPerformancePlan } from '../audio/types';
 import { useAuditionSettings } from '../auditionPreferences';
 import { useCompositionSettings } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
@@ -10,11 +13,9 @@ import { transportTimeline } from '../transport';
 import { createSceneEvaluator } from './evaluateScene';
 
 /**
- * The scene's evaluation and ONE play controller (workbench O2b), shared by the Outliner's and the
- * Arranger's Play buttons and the Arranger's playhead. Whether the scene is playing is read from the
- * audio engine (a session whose source id is the SCENE'S block id, because the evaluator stamps the plan
- * with `sourceId: sceneId`), so whichever button started it, every panel sees the same state, and a
- * Stop from either ends the one session.
+ * The scene's evaluation and ONE play controller (workbench O2b / M2b), shared by the Outliner's and the
+ * Arranger's Play buttons and the Arranger's playhead. Drives `transportStore` + `RollingScheduler` on the
+ * persistent `ToneAudioEngine` (falling back to `engine.play` when mocked engines omit `triggerAt`).
  */
 
 /** The scene's compiled plan. One evaluator per settings change, never per render. */
@@ -64,12 +65,13 @@ const SCENE_VOLUME = 30;
 
 /**
  * Scenes whose start is pending (the engine's async start: Tone start, sample loading), by scene id,
- * with the request that is pending. ONE store shared by every panel using the controller, so both Play
- * buttons show Stop during the wait and a second click cancels the start instead of doubling it.
+ * with the request that is pending. ONE store shared by every panel using the controller.
  */
 const startingRequests = new Map<string, number>();
 const startingListeners = new Set<() => void>();
 let requestCounter = 0;
+let activeScheduler: RollingScheduler | null = null;
+let livePlan: MusicalPerformancePlan | null = null;
 const notifyStarting = () => startingListeners.forEach((listener) => listener());
 const subscribeStarting = (listener: () => void) => {
   startingListeners.add(listener);
@@ -80,9 +82,18 @@ const subscribeStarting = (listener: () => void) => {
 
 export function useScenePlayback(sceneId: string | null, evaluation: Evaluation) {
   const engine = useAudioEngine();
-  // Only a note that is not derivable (a refusal, the end of the run) is stored; "Playing the scene."
-  // is derived from `playing`, so it can never disagree with the engine.
   const [note, setNote] = useState('');
+  const supportsRolling =
+    typeof engine.triggerAt === 'function' && typeof engine.ensureReady === 'function';
+
+  const transport = useSyncExternalStore(transportStore.subscribe, transportStore.getSnapshot);
+  if (
+    sceneId !== null &&
+    (transport.activeSceneId === null || transport.activeSceneId === sceneId)
+  ) {
+    livePlan = evaluation?.plan ?? null;
+  }
+
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
   const sessionLive = useSyncExternalStore(
     subscribe,
@@ -92,7 +103,9 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     subscribeStarting,
     () => sceneId !== null && startingRequests.has(sceneId)
   );
-  const playing = sessionLive || starting;
+  const rollingPlaying =
+    supportsRolling && sceneId !== null && transport.playing && transport.activeSceneId === sceneId;
+  const playing = supportsRolling ? rollingPlaying || starting : sessionLive || starting;
 
   // Switching the active scene ends the old scene's play (closing a panel does not: no cleanup here).
   const previousScene = useRef(sceneId);
@@ -102,6 +115,9 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     if (previous !== null && previous !== sceneId) {
       if (startingRequests.delete(previous)) {
         notifyStarting();
+      }
+      if (activeScheduler && transportStore.getSnapshot().activeSceneId === previous) {
+        activeScheduler.stop();
       }
       engine.stopSource(previous);
     }
@@ -123,11 +139,15 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
       return;
     }
     if (playing) {
-      // Stop, also while the start is pending: cancel it so it never sounds.
       if (startingRequests.delete(sceneId)) {
         notifyStarting();
       }
-      engine.stopSource(sceneId);
+      if (supportsRolling) {
+        activeScheduler?.stop();
+        engine.releaseAllChannels?.();
+      } else {
+        engine.stopSource(sceneId);
+      }
       setNote('');
       return;
     }
@@ -146,6 +166,28 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
       }
     };
     try {
+      if (supportsRolling) {
+        await engine.ensureReady();
+        if (startingRequests.get(sceneId) !== request) {
+          return;
+        }
+        settle();
+        livePlan = evaluation.plan;
+        transportStore.setActiveSceneId(sceneId);
+        activeScheduler?.dispose();
+        activeScheduler = new RollingScheduler({
+          store: transportStore,
+          getPlan: () => livePlan,
+          getAudioTime: () => engine.getAudioTime(),
+          triggerAt: (busId, event, audioTime) => engine.triggerAt(busId, event, audioTime),
+          releaseAllChannels: () => engine.releaseAllChannels(),
+          releaseChannel: (busId) => engine.releaseChannel(busId),
+          onComplete: () => setNote('Preview complete.'),
+        });
+        activeScheduler.start();
+        return;
+      }
+
       const session = await engine.play({
         plan: evaluation.plan,
         busGains: { preview: volumePercentToGain(SCENE_VOLUME) },
@@ -154,7 +196,6 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
         onComplete: () => setNote('Preview complete.'),
       });
       if (startingRequests.get(sceneId) !== request) {
-        // Cancelled or replaced while starting: it must not keep sounding.
         session.stop();
         return;
       }
@@ -165,5 +206,39 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     }
   }
 
-  return { playing, starting, refusal, status: playing ? 'Playing the scene.' : note, toggle };
+  const seek = useCallback(
+    (quarters: number) => {
+      if (
+        supportsRolling &&
+        activeScheduler &&
+        transportStore.getSnapshot().activeSceneId === sceneId
+      ) {
+        activeScheduler.seek(quarters);
+      } else {
+        transportStore.setPlayheadQuarters(quarters);
+      }
+    },
+    [sceneId, supportsRolling]
+  );
+
+  const setLoop = useCallback((patch: Partial<LoopRegion>) => {
+    transportStore.setLoop(patch);
+  }, []);
+
+  const toggleLoop = useCallback(() => {
+    transportStore.toggleLoop();
+  }, []);
+
+  return {
+    playing,
+    starting,
+    refusal,
+    status: playing ? 'Playing the scene.' : note,
+    toggle,
+    playheadQuarters: transport.playheadQuarters,
+    loop: transport.loop,
+    seek,
+    setLoop,
+    toggleLoop,
+  };
 }

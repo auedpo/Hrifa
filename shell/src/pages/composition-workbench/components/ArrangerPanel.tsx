@@ -200,6 +200,12 @@ function ArrangerBody() {
     anchorPx: number;
     musicalAnchor: number;
   } | null>(null);
+  const loopDragRef = useRef<{
+    mode: 'start' | 'end' | 'body';
+    startX: number;
+    startStart: number;
+    startEnd: number;
+  } | null>(null);
   const laneEls = useRef(new Map<string, HTMLElement>());
   const laneRectsRef = useRef<Array<{ id: string; top: number; bottom: number }> | null>(null);
   const wheelZoomCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -809,7 +815,22 @@ function ArrangerBody() {
     if (!active) {
       return;
     }
+    const moved = Math.hypot(event.clientX - active.startX, event.clientY - active.startY);
     zoomDragRef.current = null;
+    if (moved < 4) {
+      const scroller = scrollerRef.current;
+      const box = scroller?.getBoundingClientRect();
+      const inset = NAME_REM * rem;
+      const visibleWidth = Math.max(0, (scroller?.clientWidth || viewportWidth) - inset);
+      const clickPx = Math.min(visibleWidth, Math.max(0, event.clientX - (box?.left ?? 0) - inset));
+      const currentScroll = clampScrollLeft(liveScrollLeftRef.current, lanePx, visibleLaneWidth);
+      const rawQuarters = Math.max(0, (currentScroll + clickPx) / pxPerQuarter);
+      const stepQ = rationalToNumber(step);
+      const seekQuarters = event.shiftKey ? rawQuarters : Math.round(rawQuarters / stepQ) * stepQ;
+      playback.seek(Math.max(0, seekQuarters));
+      setLiveZoom(null);
+      return;
+    }
     const next = clampArrangerZoom(
       active.startZoom * Math.exp((event.clientY - active.startY) * ZOOM_DRAG_SENSITIVITY)
     );
@@ -833,6 +854,55 @@ function ArrangerBody() {
     if (next !== session.arrangerZoom) {
       updateSession({ arrangerZoom: next });
     }
+  }
+
+  function beginLoopDrag(event: PointerEvent<HTMLElement>, widthPx: number) {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const box = event.currentTarget.getBoundingClientRect();
+    const localX = event.clientX - box.left;
+    const edgePx = Math.min(8, widthPx / 3);
+    const mode: 'start' | 'end' | 'body' =
+      localX <= edgePx ? 'start' : localX >= widthPx - edgePx ? 'end' : 'body';
+    loopDragRef.current = {
+      mode,
+      startX: event.clientX,
+      startStart: playback.loop.startQuarters,
+      startEnd: playback.loop.endQuarters,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function moveLoopDrag(event: PointerEvent<HTMLElement>) {
+    const active = loopDragRef.current;
+    if (!active) {
+      return;
+    }
+    const deltaQ = (event.clientX - active.startX) / pxPerQuarter;
+    const stepQ = rationalToNumber(step);
+    const snapQ = (q: number) => (event.shiftKey ? q : Math.round(q / stepQ) * stepQ);
+    const minLen = Math.min(0.25, stepQ || 0.25);
+    if (active.mode === 'start') {
+      const nextStart = Math.max(
+        0,
+        Math.min(active.startEnd - minLen, snapQ(active.startStart + deltaQ))
+      );
+      playback.setLoop({ startQuarters: nextStart, endQuarters: active.startEnd });
+    } else if (active.mode === 'end') {
+      const nextEnd = Math.max(active.startStart + minLen, snapQ(active.startEnd + deltaQ));
+      playback.setLoop({ startQuarters: active.startStart, endQuarters: nextEnd });
+    } else {
+      const span = active.startEnd - active.startStart;
+      const nextStart = Math.max(0, snapQ(active.startStart + deltaQ));
+      playback.setLoop({ startQuarters: nextStart, endQuarters: nextStart + span });
+    }
+  }
+
+  function endLoopDrag() {
+    loopDragRef.current = null;
   }
 
   function cancelRulerZoom() {
@@ -949,6 +1019,23 @@ function ArrangerBody() {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (
+      (event.key === ' ' || event.code === 'Space') &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      const target = event.target as HTMLElement | null;
+      if (
+        !target ||
+        (!target.isContentEditable &&
+          !['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
+      ) {
+        event.preventDefault();
+        void playback.toggle();
+        return;
+      }
+    }
     // Delete removes the selected object through the Outliner's path (children keep their place).
     if (
       event.key === 'Delete' &&
@@ -1062,11 +1149,21 @@ function ArrangerBody() {
           data-info={
             playback.playing
               ? 'Stop the scene'
-              : (playback.refusal ?? 'Play the scene once through on the transport')
+              : (playback.refusal ?? 'Play the scene from the playhead')
           }
           onClick={playback.toggle}
         >
           {playback.playing ? '■ Stop' : '▶ Play'}
+        </Button>
+        <Button
+          className={classes.loopButton}
+          size="xs"
+          variant={playback.loop.enabled ? 'filled' : 'default'}
+          aria-pressed={playback.loop.enabled}
+          data-info="Toggle transport loop region"
+          onClick={playback.toggleLoop}
+        >
+          Loop
         </Button>
         <span className={classes.status} role="status" title={message}>
           {message}
@@ -1175,6 +1272,29 @@ function ArrangerBody() {
                       </span>
                     );
                   })}
+                  {playback.loop.enabled &&
+                    (() => {
+                      const loopSpan = layerSpan(
+                        layout,
+                        playback.loop.startQuarters * pxPerQuarter,
+                        (playback.loop.endQuarters - playback.loop.startQuarters) * pxPerQuarter
+                      );
+                      if (!loopSpan) {
+                        return null;
+                      }
+                      return (
+                        <span
+                          className={classes.loopRuler}
+                          data-testid="arranger-loop-band"
+                          style={{ left: loopSpan.left, width: loopSpan.width }}
+                          onPointerDown={(event) => beginLoopDrag(event, loopSpan.width)}
+                          onPointerMove={moveLoopDrag}
+                          onPointerUp={endLoopDrag}
+                          onPointerCancel={endLoopDrag}
+                          onLostPointerCapture={endLoopDrag}
+                        />
+                      );
+                    })()}
                 </div>
               </div>
               <div
@@ -1183,6 +1303,24 @@ function ArrangerBody() {
                 aria-hidden
                 style={{ left: `${NAME_REM}rem`, width: layout.width }}
               >
+                {playback.loop.enabled &&
+                  (() => {
+                    const loopSpan = layerSpan(
+                      layout,
+                      playback.loop.startQuarters * pxPerQuarter,
+                      (playback.loop.endQuarters - playback.loop.startQuarters) * pxPerQuarter
+                    );
+                    if (!loopSpan) {
+                      return null;
+                    }
+                    return (
+                      <span
+                        className={classes.loopTint}
+                        data-testid="arranger-loop-tint"
+                        style={{ left: loopSpan.left, width: loopSpan.width }}
+                      />
+                    );
+                  })()}
                 {barBands.map((band) => {
                   const span = layerSpan(
                     layout,
@@ -1671,6 +1809,8 @@ function ArrangerBody() {
                 pxPerQuarter={pxPerQuarter}
                 origin={layout.origin}
                 timelineWidth={layout.width}
+                playheadQuartersValue={playback.playheadQuarters}
+                isPlaying={playback.playing}
               />
             </div>
           )}
@@ -1750,12 +1890,16 @@ function ArrangerPlayhead({
   pxPerQuarter,
   origin,
   timelineWidth,
+  playheadQuartersValue,
+  isPlaying,
 }: {
   sceneId: string;
   tempo: number;
   pxPerQuarter: number;
   origin: number;
   timelineWidth: number;
+  playheadQuartersValue: number;
+  isPlaying: boolean;
 }) {
   const engine = useAudioEngine();
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
@@ -1799,6 +1943,25 @@ function ArrangerPlayhead({
       element.style.visibility = 'hidden';
     };
   }, [startedAt]);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || startedAt !== undefined) {
+      return;
+    }
+    if (!isPlaying && playheadQuartersValue <= 0) {
+      element.style.visibility = 'hidden';
+      return;
+    }
+    const x = playheadQuartersValue * pxPerQuarter - origin;
+    if (x < 0 || x > timelineWidth) {
+      element.style.visibility = 'hidden';
+    } else {
+      element.style.visibility = 'visible';
+      element.style.transform = `translateX(${x}px)`;
+    }
+  }, [startedAt, isPlaying, playheadQuartersValue, pxPerQuarter, origin, timelineWidth]);
+
   return (
     <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden>
       <span className={classes.playheadCap} />

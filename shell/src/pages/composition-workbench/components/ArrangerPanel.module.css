@@ -30,6 +30,10 @@
   min-width: 4.5rem;
 }
 
+.loopButton {
+  flex: 0 0 auto;
+}
+
 .viewport {
   display: flex;
   flex: 1 1 0;
@@ -318,6 +322,24 @@
 
 .rulerTick[data-kind="beat"] .markLabel {
   color: var(--text-subtle);
+}
+
+.loopRuler {
+  background: color-mix(in srgb, var(--accent) 55%, var(--text-muted));
+  cursor: grab;
+  height: 5px;
+  opacity: 0.9;
+  position: absolute;
+  top: 0;
+  z-index: 3;
+}
+
+.loopTint {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  bottom: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
 }
 
 .gridLayer {

@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { Menu, Text, Title, VisuallyHidden } from '@mantine/core';
@@ -32,6 +33,7 @@ import type { Note as HarmonicNote } from '../../../lib/harmonic-field';
 import { pitchFromMidicents, pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { Button } from '../../../ui';
 import { useLiveAudition } from '../audio/liveAudition';
+import { transportStore } from '../audio/transportStore';
 import { PREVIEW_BUS_ID } from '../audio/types';
 import type {
   ChordCell,
@@ -661,6 +663,10 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const rHeldRef = useRef(false);
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
   const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
+  const transportSnapshot = useSyncExternalStore(
+    transportStore.subscribe,
+    transportStore.getSnapshot
+  );
   const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
   const editorMode = modeOverride ?? smartDefaultMode;
   const isRhythmMode = editorMode === 'rhythm';
@@ -1895,6 +1901,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         onEntryVelocityChange={(velocity) => updatePreferences({ entryVelocity: velocity })}
         endMarker={extent > 0 ? extent : undefined}
         loopBand={loopBand}
+        playhead={
+          transportSnapshot.playing || transportSnapshot.playheadQuarters > 0
+            ? transportSnapshot.playheadQuarters
+            : undefined
+        }
+        isPlaying={transportSnapshot.playing}
+        onSeek={(quarters) => transportStore.setPlayheadQuarters(quarters)}
         notes={notes}
         duration={duration}
         gridLines={gridLines}

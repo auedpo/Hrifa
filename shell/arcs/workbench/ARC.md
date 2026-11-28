@@ -33,18 +33,23 @@ Replace per-session disposable synths and frozen tick-0 `PerformancePlan` schedu
 
 ### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
 - C0 Context scan: done (2026-11-28; `PROGRESS.md` records other arcs, locks, and `ScaleExplorer` touchpoints).
-- M1 Persistent Channel Graph & Live Audition (`W-97`, `audioGraph.ts`, `ToneAudioEngine.ts`, `liveAudition.ts`, `ChordAudition.tsx`, `NotesEditor.tsx`): done, commit `14e5874` + M1b.
-
-### M2: Seekable Playhead & Rolling Lookahead Scheduler
-- **M2a — Pure transport store & rolling lookahead:** External transport store (`playing`, `playheadQuarters`, `loop: { enabled, startQuarters, endQuarters }`) outside undo history (`W-7`); 25–40 ms scheduler with 120–200 ms lookahead querying live `evaluateScene`; active-note tracking for instant stop/seek/mute/edit cleanup.
-- **M2b — Transport, Arranger & PianoRoll UI:** Wire `useScenePlayback`, `ArrangerPanel` ruler click-to-seek + draggable loop range + playhead, opt-in `PianoRoll` seek/loop ruler props (`src/components/PianoRoll/` lock + `check:stage`), and Spacebar play/pause from cursor. Live note edits, mutes, and modifier tweaks update mid-playback.
-- Acceptance:
-  - [ ] `check:workbench` and `check:stage` pass; scenario tests verify seek, loop wrap, and live edit/mute/modifier pickup mid-playback.
-  - [ ] `DECISIONS.md` `W-` row recorded for transport store & opt-in `PianoRoll` cursor props.
-- Human checkpoint after: yes (UI + ear)
+- M1 Persistent Channel Graph & Live Audition (`W-97`, `audioGraph.ts`, `ToneAudioEngine.ts`, `liveAudition.ts`, `ChordAudition.tsx`, `NotesEditor.tsx`): done, commits `14e5874`, `7b27df1`.
+- M2 Seekable Playhead & Rolling Lookahead (`W-98`, `transportStore.ts`, `rollingScheduler.ts`, `useScenePlayback.ts`, `ArrangerPanel.tsx`, opt-in `PianoRoll` `onSeek`/`onLoopChange`, `NotesEditor.tsx`): done, commit `5bfeb24` + M2b.
 
 ### M3: Tone.js Synths, Bus FX, Group Routing & Curve Automation
-- *Pre-build checkpoint:* Scenario table + **Consumer check** table for stored `TrackData` / `CollectionData` audio fields (Outliner, Properties, Arranger, `evaluateScene`, `sceneOps`, `sceneMigration`, `projects.ts`) + static HTML mock (`arcs/workbench/MOCK.channel-strip.html`) before UI work.
+- *Pre-build checkpoint:* **Consumer check** (below) + static HTML mocks (`arcs/workbench/MOCK.arranger-header.html`, `MOCK.mixer.html`) before M3c UI work.
+
+| Panel or op | Reads | Shows or does |
+| --- | --- | --- |
+| Outliner (`outlinerRows.ts`, `ScenePanels.tsx`) | `TrackData.mute`, `TrackData.solo`, `CollectionData.mute`, `CollectionData.solo` | Shows `SoloButton` (`S`) beside `MuteButton` (`M`) on Track and nested Collection rows with `inherited` solo/mute states; additive click, Ctrl/Cmd exclusive. |
+| Properties (`ScenePanels.tsx`) | `SceneData.{masterGainDb, masterMute}`, `CollectionData.{gainDb, pan, mute, solo, inserts, sends}`, `TrackData.{gainDb, pan, mute, solo, synthPatch, inserts, sends}` | Scene tab shows Master gain/mute; Collection/Track tabs will show channel strip controls (`ScrubNumber`, `S`/`M`, generic `InsertFxParamSpec[]` UI in M3c). |
+| Arranger (`ArrangerPanel.tsx`, `arrangerLanes.ts`) | `TrackData.{mute, solo, gainDb}`, `CollectionData.{mute, solo, gainDb}` | Shows `S`/`M` on Collection bands and Track headers (M3b); M3c adds combined VU meter + draggable `-x.xx dB` widget per approved mock. |
+| `evaluateScene.ts` & `mixRouting.ts` | `SceneData`, `CollectionData`, `TrackData` (nested tree, `mute`, `solo`) | Computes nested Collection/Track audibility (solo subtree + ancestor pass-through; explicit mute overrides solo) and emits `busId: trackId`. |
+| `sceneOps.ts` | `SceneData`, `CollectionData`, `TrackData` | Pure ops `setSolo` (additive/exclusive), `setGainDb`, `setPan`, `setMasterGainDb`, `setMasterMute`, `setTrackSynthPatch`, `setBusInserts`, `setBusSends` (1 undo step each). |
+| `sceneMigration.ts` | Raw stored `SceneData`, `CollectionData`, `TrackData` | Idempotently backfills `solo: false`, `gainDb: 0`, `pan: 0` on Tracks/Collections and `masterGainDb: 0`, `masterMute: false` on Scenes without breaking old saves. |
+| `deskStore.ts` / `projects.ts` | Serialized JSON blocks (`null` = `-∞ dB`) | Preserves all new fields in IndexedDB/JSON project saves; rejects malformed values via `validate*`. |
+| `ToneAudioEngine.ts` / `audioGraph.ts` | Configured channels, groups, `SynthPatch`, `InsertFxSlot[]`, `SendConfig[]`, `gainDb`/`pan`/`mute`/`solo` | Updates persistent `ChannelStrip`/`GroupBus`/`Master` live, routes `insert:<slotId>:<paramKey>`, and pulls `Tone.Meter` levels for `rAF`. |
+| `ScaleExplorer` (`scale-explorer/*`) | `AudioEngine.play(PlaybackRequest)`, `InstrumentId` | Unaffected; legacy `play()` path preserved. |
 - **M3a — Schema, validation & migration:** Add `SynthPatch`, `InsertFx`, and `Send` fields on `TrackData` and Group Bus fields on `CollectionData`; update `sceneMigration.ts`; log `W-` decision row refining `W-82`.
 - **M3b — Synths, FX, Reverb & Curves:** Expand `instrumentRegistry` (Subtractive, `FMSynth` with JI ratios, `AMSynth`, `PluckSynth`, `PeriodicWave` additive, `Sampler`), per-track/group insert FX, shared `Convolver` reverb (promoting Lab's pure `reverb.ts` to `src/lib/audio/reverb.ts`), open note expression channels (`W-95`), and `Curve` automation in the lookahead window.
 - **M3c — Channel Strip & Group Bus UI:** Inspector/Properties controls (`ScrubNumber`, `MuteButton` + `SoloButton` per `UI-RULES.md`) for live knob tweaking stopped or playing.

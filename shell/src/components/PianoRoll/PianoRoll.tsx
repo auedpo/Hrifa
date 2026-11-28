@@ -185,9 +185,19 @@ export interface PianoRollProps {
   endMarker?: number;
   /**
    * A loop span, in quarter notes (opt-in): a band along the top of the ruler and a faint tint
-   * through the roll. Display only.
+   * through the roll. Display only unless `onLoopChange` is provided.
    */
   loopBand?: { start: number; end: number };
+  /**
+   * Opt-in ruler seek callback: clicking on the ruler seeks to that quarter-note position
+   * (snapped to grid unless Shift is held).
+   */
+  onSeek?(quarters: number): void;
+  /**
+   * Opt-in loop band drag callback: dragging the loop band's start edge, end edge, or body
+   * updates the loop span in quarter notes.
+   */
+  onLoopChange?(loop: { start: number; end: number }): void;
   /**
    * Fill mode (opt-in): the roll takes the full width and height its parent gives it (the parent
    * must have a definite height) instead of a fixed `height`, so it resizes with its panel, and the
@@ -451,6 +461,18 @@ type NavDrag =
       startZoom: number;
       anchorPx: number;
       anchorRow: number;
+    }
+  | {
+      kind: 'seek';
+      startX: number;
+      startY: number;
+    }
+  | {
+      kind: 'loop';
+      mode: 'start' | 'end' | 'body';
+      startX: number;
+      startLoopStart: number;
+      startLoopEnd: number;
     };
 
 const ZOOM_DRAG_SENSITIVITY = 0.01;
@@ -512,8 +534,10 @@ interface RollLayerHandlers {
   beginPan(event: ReactPointerEvent<HTMLElement>): void;
   beginGutterZoom(event: ReactPointerEvent<HTMLElement>): void;
   beginRulerZoom(event: ReactPointerEvent<HTMLElement>): void;
+  beginRulerSeek(event: ReactPointerEvent<HTMLElement>): void;
+  beginLoopDrag(event: ReactPointerEvent<HTMLElement>, widthPx: number): void;
   moveNavDrag(event: ReactPointerEvent<HTMLElement>): boolean;
-  endNavDrag(): boolean;
+  endNavDrag(event?: ReactPointerEvent<HTMLElement>): boolean;
   cancelNavDrag(): void;
   pickRow(rowIndex: number, timeStamp: number): void;
   setPickHover(rowIndex: number | null): void;
@@ -824,6 +848,8 @@ const RulerLayer = memo(function RulerLayer({
   endSpan,
   playheadSpan,
   fluid,
+  canSeek,
+  canDragLoop,
   pickPitchActive,
   handlersRef,
 }: {
@@ -834,9 +860,12 @@ const RulerLayer = memo(function RulerLayer({
   endSpan: { left: number; width: number } | null;
   playheadSpan: { left: number; width: number } | null;
   fluid: boolean;
+  canSeek: boolean;
+  canDragLoop: boolean;
   pickPitchActive: boolean;
   handlersRef: RefObject<RollLayerHandlers>;
 }) {
+  const interactiveRuler = fluid || canSeek;
   return (
     <div
       className={classes.ruler}
@@ -844,20 +873,36 @@ const RulerLayer = memo(function RulerLayer({
       data-band-press
       data-fluid={fluid || undefined}
       onPointerDown={
-        fluid
+        interactiveRuler
           ? (event) => {
-              if (event.button === 1) {
+              if (event.button === 1 && fluid) {
                 handlersRef.current.beginPan(event);
               } else if (event.button === 0 && !pickPitchActive) {
-                handlersRef.current.beginRulerZoom(event);
+                if (fluid) {
+                  handlersRef.current.beginRulerZoom(event);
+                } else if (canSeek) {
+                  handlersRef.current.beginRulerSeek(event);
+                }
               }
             }
           : undefined
       }
-      onPointerMove={fluid ? (event) => handlersRef.current.moveNavDrag(event) : undefined}
-      onPointerUp={fluid ? () => handlersRef.current.endNavDrag() : undefined}
-      onPointerCancel={fluid ? () => handlersRef.current.cancelNavDrag() : undefined}
-      onLostPointerCapture={fluid ? () => handlersRef.current.cancelNavDrag() : undefined}
+      onPointerMove={
+        interactiveRuler || canDragLoop
+          ? (event) => handlersRef.current.moveNavDrag(event)
+          : undefined
+      }
+      onPointerUp={
+        interactiveRuler || canDragLoop
+          ? (event) => handlersRef.current.endNavDrag(event)
+          : undefined
+      }
+      onPointerCancel={
+        interactiveRuler || canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined
+      }
+      onLostPointerCapture={
+        interactiveRuler || canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined
+      }
       aria-hidden="true"
     >
       {grid
@@ -886,7 +931,23 @@ const RulerLayer = memo(function RulerLayer({
         <span
           className={classes.loopRuler}
           data-testid="roll-loop-band"
+          data-interactive={canDragLoop || undefined}
           style={{ left: loopSpan.left, width: loopSpan.width }}
+          onPointerDown={
+            canDragLoop
+              ? (event) => {
+                  if (event.button === 0) {
+                    handlersRef.current.beginLoopDrag(event, loopSpan.width);
+                  }
+                }
+              : undefined
+          }
+          onPointerMove={
+            canDragLoop ? (event) => handlersRef.current.moveNavDrag(event) : undefined
+          }
+          onPointerUp={canDragLoop ? (event) => handlersRef.current.endNavDrag(event) : undefined}
+          onPointerCancel={canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined}
+          onLostPointerCapture={canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined}
         />
       )}
       {endSpan && (
@@ -933,6 +994,8 @@ export function PianoRoll({
   ghostDrag = false,
   endMarker,
   loopBand,
+  onSeek,
+  onLoopChange,
   fill = false,
   wheelZoom = false,
   timeZoomRange,
@@ -1916,10 +1979,70 @@ export function PianoRoll({
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
+  function beginRulerSeek(event: ReactPointerEvent<HTMLElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    navDrag.current = {
+      kind: 'seek',
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function beginLoopDrag(event: ReactPointerEvent<HTMLElement>, widthPx: number) {
+    if (!loopBand || !onLoopChange) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const box = event.currentTarget.getBoundingClientRect();
+    const localX = event.clientX - box.left;
+    const edgePx = Math.min(8, widthPx / 3);
+    const mode: 'start' | 'end' | 'body' =
+      localX <= edgePx ? 'start' : localX >= widthPx - edgePx ? 'end' : 'body';
+    navDrag.current = {
+      kind: 'loop',
+      mode,
+      startX: event.clientX,
+      startLoopStart: loopBand.start,
+      startLoopEnd: loopBand.end,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
   function moveNavDrag(event: ReactPointerEvent<HTMLElement>) {
     const nav = navDrag.current;
     if (!nav) {
       return false;
+    }
+    if (nav.kind === 'seek') {
+      return true;
+    }
+    if (nav.kind === 'loop') {
+      if (!onLoopChange) {
+        return true;
+      }
+      const deltaQ = (event.clientX - nav.startX) / viewRef.current.pixelsPerQuarter;
+      const minLen = Math.min(0.25, snapUnit || 0.25);
+      if (nav.mode === 'start') {
+        const nextStart = Math.max(
+          0,
+          Math.min(nav.startLoopEnd - minLen, snapTime(nav.startLoopStart + deltaQ, event.shiftKey))
+        );
+        onLoopChange({ start: nextStart, end: nav.startLoopEnd });
+      } else if (nav.mode === 'end') {
+        const nextEnd = Math.max(
+          nav.startLoopStart + minLen,
+          snapTime(nav.startLoopEnd + deltaQ, event.shiftKey)
+        );
+        onLoopChange({ start: nav.startLoopStart, end: nextEnd });
+      } else {
+        const span = nav.startLoopEnd - nav.startLoopStart;
+        const nextStart = Math.max(0, snapTime(nav.startLoopStart + deltaQ, event.shiftKey));
+        onLoopChange({ start: nextStart, end: nextStart + span });
+      }
+      return true;
     }
     if (nav.kind === 'pan') {
       const dx = event.clientX - nav.lastX;
@@ -1969,9 +2092,19 @@ export function PianoRoll({
     return true;
   }
 
-  function endNavDrag() {
-    if (!navDrag.current) {
+  function endNavDrag(event?: ReactPointerEvent<HTMLElement>) {
+    const nav = navDrag.current;
+    if (!nav) {
       return false;
+    }
+    if ((nav.kind === 'zoomX' || nav.kind === 'seek') && onSeek && event) {
+      const moved = Math.hypot(event.clientX - nav.startX, event.clientY - nav.startY);
+      if (moved < 4) {
+        const box = event.currentTarget.getBoundingClientRect();
+        const x = event.clientX - box.left + layout.origin;
+        const raw = Math.max(0, x / viewRef.current.pixelsPerQuarter);
+        onSeek(Math.max(0, snapTime(raw, event.shiftKey)));
+      }
     }
     cancelNavDrag();
     return true;
@@ -2699,6 +2832,8 @@ export function PianoRoll({
     beginPan,
     beginGutterZoom,
     beginRulerZoom,
+    beginRulerSeek,
+    beginLoopDrag,
     moveNavDrag,
     endNavDrag,
     cancelNavDrag,
@@ -2709,6 +2844,8 @@ export function PianoRoll({
     beginPan,
     beginGutterZoom,
     beginRulerZoom,
+    beginRulerSeek,
+    beginLoopDrag,
     moveNavDrag,
     endNavDrag,
     cancelNavDrag,
@@ -2939,6 +3076,8 @@ export function PianoRoll({
                   endSpan={endSpan}
                   playheadSpan={playheadSpan}
                   fluid={fluid}
+                  canSeek={onSeek !== undefined}
+                  canDragLoop={onLoopChange !== undefined}
                   pickPitchActive={pickPitchActive}
                   handlersRef={layerHandlersRef}
                 />

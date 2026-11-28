@@ -597,6 +597,12 @@
   top: 0;
 }
 
+.ruler .loopRuler[data-interactive='true'] {
+  cursor: grab;
+  height: 6px;
+  pointer-events: auto;
+}
+
 .loopTint {
   background: color-mix(in srgb, var(--text) 5%, transparent);
   bottom: 0;
