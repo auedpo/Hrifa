@@ -1,5 +1,6 @@
+import { linearGainToDb } from '../audio/audioSchema';
 import { rational } from '../musicalTime';
-import { COLLECTION_TYPE_ID, OBJECT_TYPE_ID } from './sceneTypes';
+import { COLLECTION_TYPE_ID, OBJECT_TYPE_ID, SCENE_TYPE_ID, TRACK_TYPE_ID } from './sceneTypes';
 
 /**
  * Migration of stored objects back to one placement each (workbench L0, W-77, `old/SCENARIOS.strips.md`
@@ -67,11 +68,23 @@ export function migrateStoredBlocks<T>(entries: readonly T[]): T[] {
     !Array.isArray(data.strips) &&
     isRecord(data.timeSpan) &&
     (data.contentOffset === undefined || data.registerMapping === undefined);
+  const needsSceneMix = (data: Loose) =>
+    data.masterGainDb === Number.NEGATIVE_INFINITY || typeof data.masterGain === 'number';
+  const needsBusMix = (data: Loose) =>
+    data.gainDb === Number.NEGATIVE_INFINITY || typeof data.gain === 'number';
   if (
     stripped.size === 0 &&
     !entries.some((entry) => {
-      const data = recordData(entry, OBJECT_TYPE_ID);
-      return data !== null && needsContentOffset(data);
+      const obj = recordData(entry, OBJECT_TYPE_ID);
+      if (obj !== null && needsContentOffset(obj)) {
+        return true;
+      }
+      const scene = recordData(entry, SCENE_TYPE_ID);
+      if (scene !== null && needsSceneMix(scene)) {
+        return true;
+      }
+      const bus = recordData(entry, COLLECTION_TYPE_ID) ?? recordData(entry, TRACK_TYPE_ID);
+      return bus !== null && needsBusMix(bus);
     })
   ) {
     return entries as T[];
@@ -158,8 +171,87 @@ export function migrateStoredBlocks<T>(entries: readonly T[]): T[] {
 
   const converted: unknown[] = [];
   for (const entry of entries) {
+    if (!isRecord(entry)) {
+      converted.push(entry);
+      continue;
+    }
+    const sceneData = recordData(entry, SCENE_TYPE_ID);
+    if (sceneData) {
+      if (!needsSceneMix(sceneData)) {
+        converted.push(entry);
+        continue;
+      }
+      const { masterGain: legacyMasterGain, ...restScene } = sceneData;
+      const migratedMasterGainDb =
+        sceneData.masterGainDb === Number.NEGATIVE_INFINITY
+          ? null
+          : typeof legacyMasterGain === 'number'
+            ? linearGainToDb(legacyMasterGain)
+            : sceneData.masterGainDb;
+      converted.push({
+        ...entry,
+        payload: {
+          kind: 'record',
+          data: {
+            ...restScene,
+            ...(migratedMasterGainDb !== undefined ? { masterGainDb: migratedMasterGainDb } : {}),
+          },
+        },
+      });
+      continue;
+    }
+    const collectionData = recordData(entry, COLLECTION_TYPE_ID);
+    if (collectionData) {
+      if (!needsBusMix(collectionData)) {
+        converted.push(entry);
+        continue;
+      }
+      const { gain: legacyGain, ...restCol } = collectionData;
+      const migratedGainDb =
+        collectionData.gainDb === Number.NEGATIVE_INFINITY
+          ? null
+          : typeof legacyGain === 'number'
+            ? linearGainToDb(legacyGain)
+            : collectionData.gainDb;
+      converted.push({
+        ...entry,
+        payload: {
+          kind: 'record',
+          data: {
+            ...restCol,
+            ...(migratedGainDb !== undefined ? { gainDb: migratedGainDb } : {}),
+          },
+        },
+      });
+      continue;
+    }
+    const trackData = recordData(entry, TRACK_TYPE_ID);
+    if (trackData) {
+      if (!needsBusMix(trackData)) {
+        converted.push(entry);
+        continue;
+      }
+      const { gain: legacyGain, ...restTrack } = trackData;
+      const migratedGainDb =
+        trackData.gainDb === Number.NEGATIVE_INFINITY
+          ? null
+          : typeof legacyGain === 'number'
+            ? linearGainToDb(legacyGain)
+            : trackData.gainDb;
+      converted.push({
+        ...entry,
+        payload: {
+          kind: 'record',
+          data: {
+            ...restTrack,
+            ...(migratedGainDb !== undefined ? { gainDb: migratedGainDb } : {}),
+          },
+        },
+      });
+      continue;
+    }
     const objectData = recordData(entry, OBJECT_TYPE_ID);
-    if (!objectData || !isRecord(entry)) {
+    if (!objectData) {
       converted.push(entry);
       continue;
     }

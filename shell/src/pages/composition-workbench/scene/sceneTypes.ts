@@ -1,5 +1,15 @@
 import { markerColorNames, type MarkerColorName } from '../../../theme/markers';
 import {
+  validateGainDb,
+  validateInsertFxList,
+  validatePan,
+  validateSendList,
+  validateSynthPatch,
+  type InsertFxSlot,
+  type SendConfig,
+  type SynthPatch,
+} from '../audio/audioSchema';
+import {
   DATA_BLOCK_SCHEMA_VERSION,
   registerDataBlockType,
   type BlankRequest,
@@ -47,12 +57,19 @@ export interface SceneData {
   rootCollectionRef: Ref | null;
   /** Reserved (validated as an array, nothing uses it yet). */
   markers: unknown[];
+  masterGainDb?: number | null;
+  masterMute?: boolean;
 }
 
 export interface CollectionData {
   /** Objects or collections, each at most once. */
   memberRefs: Ref[];
   mute: boolean;
+  solo?: boolean;
+  gainDb?: number | null;
+  pan?: number;
+  inserts?: InsertFxSlot[];
+  sends?: SendConfig[];
 }
 
 export type TrackColor = MarkerColorName;
@@ -64,15 +81,22 @@ export function isTrackColor(value: unknown): value is TrackColor {
 }
 
 /**
- * A Track (TK1a, W-82): one row of an Arranger inside a Collection. It stores only its name (the block
- * name), mute, and optional theme color (`null` for explicit neutral, omitted for default palette);
- * fold is per-viewer session state. A Track belongs to exactly one Collection through that Collection's
- * `memberRefs`; its contents are COMPUTED from `ObjectData.trackRef`, never stored.
+ * A Track (TK1a, W-82): one row of an Arranger inside a Collection. It stores its name (the block
+ * name), mute, solo, gain/pan/patch/inserts/sends, and optional theme color (`null` for explicit
+ * neutral, omitted for default palette); fold is per-viewer session state. A Track belongs to
+ * exactly one Collection through that Collection's `memberRefs`; its contents are COMPUTED from
+ * `ObjectData.trackRef`, never stored.
  */
 export interface TrackData {
   mute: boolean;
   /** Theme hue name, null for explicit neutral, or undefined for automatic default palette. */
   color?: TrackColor | null;
+  solo?: boolean;
+  gainDb?: number | null;
+  pan?: number;
+  synthPatch?: SynthPatch;
+  inserts?: InsertFxSlot[];
+  sends?: SendConfig[];
 }
 
 export interface ObjectData {
@@ -242,6 +266,13 @@ function validateSceneData(data: unknown): string | null {
   if (!isRecordOf(data) || !isNullableRef(data.rootCollectionRef) || !Array.isArray(data.markers)) {
     return 'A scene holds a root collection reference (or none) and a list of markers.';
   }
+  const masterGainErr = validateGainDb(data.masterGainDb);
+  if (masterGainErr) {
+    return masterGainErr;
+  }
+  if (data.masterMute !== undefined && typeof data.masterMute !== 'boolean') {
+    return 'Scene master mute must be a boolean.';
+  }
   return null;
 }
 
@@ -254,6 +285,25 @@ function validateCollectionData(data: unknown): string | null {
   ) {
     return 'A collection holds a list of member references and a mute flag.';
   }
+  if (data.solo !== undefined && typeof data.solo !== 'boolean') {
+    return 'Collection solo must be a boolean.';
+  }
+  const gainErr = validateGainDb(data.gainDb);
+  if (gainErr) {
+    return gainErr;
+  }
+  const panErr = validatePan(data.pan);
+  if (panErr) {
+    return panErr;
+  }
+  const insertsErr = validateInsertFxList(data.inserts);
+  if (insertsErr) {
+    return insertsErr;
+  }
+  const sendsErr = validateSendList(data.sends);
+  if (sendsErr) {
+    return sendsErr;
+  }
   const ids = (data.memberRefs as Ref[]).map((ref) => ref.id);
   return new Set(ids).size === ids.length ? null : 'A collection lists each member once.';
 }
@@ -264,6 +314,29 @@ export function validateTrackData(data: unknown): string | null {
   }
   if (data.color !== undefined && data.color !== null && !isTrackColor(data.color)) {
     return 'A track color must be a theme hue name or neutral.';
+  }
+  if (data.solo !== undefined && typeof data.solo !== 'boolean') {
+    return 'Track solo must be a boolean.';
+  }
+  const gainErr = validateGainDb(data.gainDb);
+  if (gainErr) {
+    return gainErr;
+  }
+  const panErr = validatePan(data.pan);
+  if (panErr) {
+    return panErr;
+  }
+  const patchErr = validateSynthPatch(data.synthPatch);
+  if (patchErr) {
+    return patchErr;
+  }
+  const insertsErr = validateInsertFxList(data.inserts);
+  if (insertsErr) {
+    return insertsErr;
+  }
+  const sendsErr = validateSendList(data.sends);
+  if (sendsErr) {
+    return sendsErr;
   }
   return null;
 }

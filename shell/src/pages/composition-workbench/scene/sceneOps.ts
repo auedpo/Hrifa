@@ -1,3 +1,13 @@
+import {
+  validateGainDb,
+  validateInsertFxList,
+  validatePan,
+  validateSendList,
+  validateSynthPatch,
+  type InsertFxSlot,
+  type SendConfig,
+  type SynthPatch,
+} from '../audio/audioSchema';
 import { derivation, derivedLineage } from '../dataBlock';
 import { defaultAuditionContext } from '../dataBlocks/auditionPlans';
 import { deleteBlockFromProject, type RefsProject } from '../dataBlocks/dataBlockRefs';
@@ -38,6 +48,7 @@ import {
   type ObjectData,
   type ObjectMapping,
   type RegisterMapping,
+  type SceneData,
   type TrackData,
 } from './sceneTypes';
 import { layoutSubLanes } from './subLanes';
@@ -1075,4 +1086,194 @@ export function applyAll(
     return editObject(blocks, objectId, (entry) => ({ ...entry, modifiers: [] }));
   }
   return bake(blocks, env, objectId, active, [], context);
+}
+
+/** Set solo on a Track or Collection. Additive by default; `exclusive` clears solo on all other buses in the scene. */
+export function setSolo(
+  blocks: Blocks,
+  sceneId: string,
+  id: string,
+  solo: boolean,
+  options: { exclusive?: boolean } = {}
+): SceneOpResult {
+  const target = blocks.find((block) => block.id === id);
+  if (!trackDataOf(target) && !collectionDataOf(target)) {
+    return fail('Only a track or a collection can be soloed.');
+  }
+  const rootId = sceneDataOf(blocks.find((block) => block.id === sceneId))?.rootCollectionRef?.id;
+  const sceneBuses = new Set<string>([id]);
+  if (rootId) {
+    const rootTree = collectionTree(blocks, rootId);
+    rootTree.forEach((colId) => {
+      if (colId !== rootId) {
+        sceneBuses.add(colId);
+      }
+      const col = collectionDataOf(blocks.find((block) => block.id === colId));
+      col?.memberRefs.forEach((member) => {
+        if (trackDataOf(blocks.find((block) => block.id === member.id))) {
+          sceneBuses.add(member.id);
+        }
+      });
+    });
+  }
+  return done(
+    blocks.map((block) => {
+      if (block.id === id) {
+        return trackDataOf(block)
+          ? mapData<TrackData>(block, (data) => ({ ...data, solo }))
+          : mapData<CollectionData>(block, (data) => ({ ...data, solo }));
+      }
+      if (options.exclusive && sceneBuses.has(block.id)) {
+        if (trackDataOf(block)) {
+          return mapData<TrackData>(block, (data) => (data.solo ? { ...data, solo: false } : data));
+        }
+        if (collectionDataOf(block)) {
+          return mapData<CollectionData>(block, (data) =>
+            data.solo ? { ...data, solo: false } : data
+          );
+        }
+      }
+      return block;
+    })
+  );
+}
+
+export function setGainDb(blocks: Blocks, id: string, gainDb: number | null): SceneOpResult {
+  const error = validateGainDb(gainDb);
+  if (error) {
+    return fail(error);
+  }
+  const block = blocks.find((candidate) => candidate.id === id);
+  if (trackDataOf(block)) {
+    return done(
+      update(blocks, id, (target) => mapData<TrackData>(target, (data) => ({ ...data, gainDb })))
+    );
+  }
+  if (collectionDataOf(block)) {
+    return done(
+      update(blocks, id, (target) =>
+        mapData<CollectionData>(target, (data) => ({ ...data, gainDb }))
+      )
+    );
+  }
+  return fail('Only a track or a collection has channel gain.');
+}
+
+export function setPan(blocks: Blocks, id: string, pan: number): SceneOpResult {
+  const error = validatePan(pan);
+  if (error) {
+    return fail(error);
+  }
+  const block = blocks.find((candidate) => candidate.id === id);
+  if (trackDataOf(block)) {
+    return done(
+      update(blocks, id, (target) => mapData<TrackData>(target, (data) => ({ ...data, pan })))
+    );
+  }
+  if (collectionDataOf(block)) {
+    return done(
+      update(blocks, id, (target) => mapData<CollectionData>(target, (data) => ({ ...data, pan })))
+    );
+  }
+  return fail('Only a track or a collection has pan.');
+}
+
+export function setMasterGainDb(
+  blocks: Blocks,
+  sceneId: string,
+  masterGainDb: number | null
+): SceneOpResult {
+  const error = validateGainDb(masterGainDb);
+  if (error) {
+    return fail(error);
+  }
+  const scene = blocks.find((candidate) => candidate.id === sceneId);
+  if (!sceneDataOf(scene)) {
+    return fail('Select a scene first.');
+  }
+  return done(
+    update(blocks, sceneId, (target) =>
+      mapData<SceneData>(target, (data) => ({ ...data, masterGainDb }))
+    )
+  );
+}
+
+export function setMasterMute(blocks: Blocks, sceneId: string, masterMute: boolean): SceneOpResult {
+  const scene = blocks.find((candidate) => candidate.id === sceneId);
+  if (!sceneDataOf(scene)) {
+    return fail('Select a scene first.');
+  }
+  return done(
+    update(blocks, sceneId, (target) =>
+      mapData<SceneData>(target, (data) => ({ ...data, masterMute }))
+    )
+  );
+}
+
+export function setTrackSynthPatch(
+  blocks: Blocks,
+  trackId: string,
+  synthPatch: SynthPatch | undefined
+): SceneOpResult {
+  const error = validateSynthPatch(synthPatch);
+  if (error) {
+    return fail(error);
+  }
+  const track = blocks.find((candidate) => candidate.id === trackId);
+  if (!trackDataOf(track)) {
+    return fail('Only a track holds a synth patch.');
+  }
+  return done(
+    update(blocks, trackId, (target) =>
+      mapData<TrackData>(target, (data) => {
+        if (synthPatch === undefined) {
+          const { synthPatch: _removed, ...rest } = data;
+          return rest;
+        }
+        return { ...data, synthPatch };
+      })
+    )
+  );
+}
+
+export function setBusInserts(blocks: Blocks, id: string, inserts: InsertFxSlot[]): SceneOpResult {
+  const error = validateInsertFxList(inserts);
+  if (error) {
+    return fail(error);
+  }
+  const block = blocks.find((candidate) => candidate.id === id);
+  if (trackDataOf(block)) {
+    return done(
+      update(blocks, id, (target) => mapData<TrackData>(target, (data) => ({ ...data, inserts })))
+    );
+  }
+  if (collectionDataOf(block)) {
+    return done(
+      update(blocks, id, (target) =>
+        mapData<CollectionData>(target, (data) => ({ ...data, inserts }))
+      )
+    );
+  }
+  return fail('Only a track or a collection holds insert FX.');
+}
+
+export function setBusSends(blocks: Blocks, id: string, sends: SendConfig[]): SceneOpResult {
+  const error = validateSendList(sends);
+  if (error) {
+    return fail(error);
+  }
+  const block = blocks.find((candidate) => candidate.id === id);
+  if (trackDataOf(block)) {
+    return done(
+      update(blocks, id, (target) => mapData<TrackData>(target, (data) => ({ ...data, sends })))
+    );
+  }
+  if (collectionDataOf(block)) {
+    return done(
+      update(blocks, id, (target) =>
+        mapData<CollectionData>(target, (data) => ({ ...data, sends }))
+      )
+    );
+  }
+  return fail('Only a track or a collection holds sends.');
 }
