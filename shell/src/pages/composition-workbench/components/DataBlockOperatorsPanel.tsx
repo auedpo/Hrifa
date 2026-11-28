@@ -8,11 +8,7 @@ import { operatorById, operatorsOf } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 import { useNoteClipboard } from '../noteClipboard';
 import { readNoteEditor, useNoteEditorState } from '../noteEditorChannel';
-import {
-  ACTION_SECTION_IDS,
-  useNoteEditorPreferences,
-  type ActionSectionId,
-} from '../noteEditorPreferences';
+import { ACTION_SECTION_IDS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import classes from './DataBlockOperatorsPanel.module.css';
 
 const TIME_TRANSFORM_IDS = new Set([
@@ -51,6 +47,8 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
   const [offsetAmount, setOffsetAmount] = useState('1');
   const [equalLength, setEqualLength] = useState('');
   const [equalVelocity, setEqualVelocity] = useState('');
+  const [genericParams, setGenericParams] = useState<Record<string, Record<string, string>>>({});
+  const [closedDynamic, setClosedDynamic] = useState<Set<string>>(() => new Set());
   const clipboard = useNoteClipboard();
   // Which sections are open is a per-viewer setting (outside history and projects).
   const [preferences, updatePreferences] = useNoteEditorPreferences();
@@ -161,7 +159,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
         ? `${selection.ids.length} selected ${selection.ids.length === 1 ? noun.singular : noun.plural}`
         : 'the whole data-block';
 
-  const section = (id: ActionSectionId, title: string, children: ReactNode) => (
+  const section = (id: string, title: string, children: ReactNode) => (
     <Accordion.Item key={id} value={id} data-section={id}>
       <Accordion.Control>{title}</Accordion.Control>
       <Accordion.Panel>
@@ -169,6 +167,107 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       </Accordion.Panel>
     </Accordion.Item>
   );
+
+  const genericValue = (op: Operator, paramId: string): string => {
+    const stored = genericParams[op.id]?.[paramId];
+    if (stored !== undefined) {
+      return stored;
+    }
+    const spec = op.params.find((p) => p.id === paramId);
+    if (spec?.default !== undefined) {
+      return String(spec.default);
+    }
+    if (spec?.type === 'choice' && spec.options && spec.options.length > 0) {
+      return spec.options[0].value;
+    }
+    return '';
+  };
+
+  const setGenericValue = (opId: string, paramId: string, value: string) => {
+    setGenericParams((current) => ({
+      ...current,
+      [opId]: { ...(current[opId] ?? {}), [paramId]: value },
+    }));
+  };
+
+  const genericParamsPayload = (op: Operator): OperatorParams => {
+    const out: Record<string, string | number | undefined> = {};
+    for (const param of op.params) {
+      if (param.type === 'pick-pitch') {
+        continue;
+      }
+      const val = genericValue(op, param.id);
+      if (val !== '' || !param.optional) {
+        out[param.id] = val;
+      }
+    }
+    return out;
+  };
+
+  const renderGenericOperator = (op: Operator) => {
+    const pickParam = op.params.find((p) => p.type === 'pick-pitch');
+    const typedParams = op.params.filter((p) => p.type !== 'pick-pitch');
+    if (op.params.length === 0) {
+      return (
+        <Group key={`${op.group}:${op.id}`} gap={4} wrap="wrap" role="group" aria-label={op.label}>
+          {button(op.id, op.label, op.label, () => run(op.id))}
+        </Group>
+      );
+    }
+    return (
+      <Stack key={`${op.group}:${op.id}`} gap={4} role="group" aria-label={op.label}>
+        <Group gap={4} wrap="wrap">
+          <Text size="xs">{op.label}</Text>
+          {op.presets?.map((preset) => (
+            <span key={preset.label}>
+              {button(op.id, preset.label, preset.ariaLabel ?? preset.label, () =>
+                run(op.id, preset.params)
+              )}
+            </span>
+          ))}
+        </Group>
+        {typedParams.map((param) =>
+          param.type === 'choice' && param.options ? (
+            <SegmentedControl
+              key={param.id}
+              aria-label={param.label}
+              disabled={disabled}
+              value={genericValue(op, param.id)}
+              onChange={(value) => setGenericValue(op.id, param.id, value)}
+              data={param.options.map((opt) => ({ value: opt.value, label: opt.label }))}
+            />
+          ) : (
+            <TextInput
+              key={param.id}
+              aria-label={`${op.label} ${param.label}`}
+              placeholder={param.label}
+              value={genericValue(op, param.id)}
+              disabled={disabled}
+              onChange={(event) => setGenericValue(op.id, param.id, event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  run(op.id, genericParamsPayload(op));
+                }
+              }}
+            />
+          )
+        )}
+        <Group gap={4} wrap="wrap">
+          {pickParam &&
+            button(op.id, `Pick ${pickParam.label.toLowerCase()}`, `Pick ${pickParam.label}`, () =>
+              pick(
+                op.id,
+                `Click a pitch row for ${op.label}. Escape cancels.`,
+                (midi) => ({ ...genericParamsPayload(op), [pickParam.id]: midi * 100 }),
+                Boolean(pickParam.optional)
+              )
+            )}
+          {typedParams.length > 0 &&
+            button(op.id, 'Apply', `Apply ${op.label}`, () => run(op.id, genericParamsPayload(op)))}
+        </Group>
+      </Stack>
+    );
+  };
 
   const scaleControl = (includeMode: boolean) => {
     const scaleOp = opById.get('scale');
@@ -272,16 +371,56 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
     );
   };
 
-  const showTime = ops.some(
-    (op) => op.group === 'Time' || (op.group === 'Transform' && TIME_TRANSFORM_IDS.has(op.id))
-  );
-  const showPitch = ops.some(
-    (op) => op.group === 'Pitch' || (op.group === 'Transform' && PITCH_TRANSFORM_IDS.has(op.id))
-  );
-  const showValues = ops.some(
-    (op) => op.group === 'Values' || (op.group === 'Transform' && VALUE_TRANSFORM_IDS.has(op.id))
-  );
-  const showClipboard = ops.some((op) => op.group === 'Clipboard');
+  const handledKeys = new Set<string>();
+  const markHandled = (id: string, groups: readonly string[]) => {
+    for (const op of ops) {
+      if (op.id === id && groups.includes(op.group)) {
+        handledKeys.add(`${op.group}:${op.id}`);
+      }
+    }
+  };
+  markHandled('scale', ['Time', 'Transform', 'Values']);
+  markHandled('reverse-time', ['Time', 'Transform']);
+  markHandled('reverse-order', ['Time', 'Transform', 'Pitch', 'Values']);
+  markHandled('rotate-values', ['Time', 'Transform', 'Pitch', 'Values']);
+  markHandled('rotate-durations', ['Time', 'Transform']);
+  markHandled('rotate-time', ['Time', 'Transform']);
+  markHandled('legato', ['Time', 'Transform']);
+  markHandled('quantize', ['Time', 'Transform']);
+  markHandled('transpose', ['Pitch', 'Transform']);
+  markHandled('invert', ['Pitch', 'Transform']);
+  markHandled('equal-pitch', ['Pitch', 'Transform']);
+  markHandled('offset', ['Values', 'Transform']);
+  markHandled('equal-duration', ['Values', 'Transform']);
+  markHandled('equal-velocity', ['Values', 'Transform']);
+  markHandled('duplicate', ['Clipboard']);
+  markHandled('copy', ['Clipboard']);
+  markHandled('paste', ['Clipboard']);
+
+  const extraByGroup = new Map<string, Operator[]>();
+  for (const op of ops) {
+    if (!handledKeys.has(`${op.group}:${op.id}`)) {
+      const list = extraByGroup.get(op.group) ?? [];
+      list.push(op);
+      extraByGroup.set(op.group, list);
+    }
+  }
+  const extraFor = (group: string) => extraByGroup.get(group) ?? [];
+
+  const showTime =
+    ops.some(
+      (op) => op.group === 'Time' || (op.group === 'Transform' && TIME_TRANSFORM_IDS.has(op.id))
+    ) || extraFor('Time').length > 0;
+  const showPitch =
+    ops.some(
+      (op) => op.group === 'Pitch' || (op.group === 'Transform' && PITCH_TRANSFORM_IDS.has(op.id))
+    ) || extraFor('Pitch').length > 0;
+  const showValues =
+    ops.some(
+      (op) => op.group === 'Values' || (op.group === 'Transform' && VALUE_TRANSFORM_IDS.has(op.id))
+    ) || extraFor('Values').length > 0;
+  const showClipboard =
+    ops.some((op) => op.group === 'Clipboard') || extraFor('Clipboard').length > 0;
 
   const transposeOp = opById.get('transpose');
   const invertOp = opById.get('invert');
@@ -318,6 +457,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
               {hasQuantize && button('quantize', 'Quantize', 'Quantize', () => run('quantize'))}
             </Group>
           )}
+          {extraFor('Time').map(renderGenericOperator)}
         </>
       )
     );
@@ -411,6 +551,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             </Group>
           )}
           {rotateControl(['Pitch'])}
+          {extraFor('Pitch').map(renderGenericOperator)}
         </>
       )
     );
@@ -511,6 +652,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             </Group>
           )}
           {rotateControl(['Values'])}
+          {extraFor('Values').map(renderGenericOperator)}
         </>
       )
     );
@@ -521,24 +663,39 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       section(
         'clipboard',
         'Clipboard',
-        <Group gap={4} wrap="wrap" role="group" aria-label="Clipboard">
-          {hasOp('duplicate') &&
-            button('duplicate', 'Duplicate', 'Duplicate selection', () => run('duplicate'))}
-          {hasOp('copy') && button('copy', 'Copy', 'Copy notes', () => run('copy'))}
-          {hasOp('paste') && (
-            <Button
-              variant="default"
-              aria-label="Paste notes"
-              disabled={disabled || !available('paste') || clipboard === null}
-              onClick={() => run('paste')}
-            >
-              Paste
-            </Button>
-          )}
-        </Group>
+        <>
+          <Group gap={4} wrap="wrap" role="group" aria-label="Clipboard">
+            {hasOp('duplicate') &&
+              button('duplicate', 'Duplicate', 'Duplicate selection', () => run('duplicate'))}
+            {hasOp('copy') && button('copy', 'Copy', 'Copy notes', () => run('copy'))}
+            {hasOp('paste') && (
+              <Button
+                variant="default"
+                aria-label="Paste notes"
+                disabled={disabled || !available('paste') || clipboard === null}
+                onClick={() => run('paste')}
+              >
+                Paste
+              </Button>
+            )}
+          </Group>
+          {extraFor('Clipboard').map(renderGenericOperator)}
+        </>
       )
     );
   }
+
+  const builtInGroups = new Set(['Time', 'Pitch', 'Values', 'Clipboard', 'Transform']);
+  const dynamicGroups: { id: string; title: string; ops: Operator[] }[] = [];
+  for (const [groupName, groupOps] of extraByGroup) {
+    if (!builtInGroups.has(groupName)) {
+      const id = groupName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      dynamicGroups.push({ id, title: groupName, ops: groupOps });
+      sections.push(section(id, groupName, <>{groupOps.map(renderGenericOperator)}</>));
+    }
+  }
+  const openDynamicIds = dynamicGroups.map((g) => g.id).filter((id) => !closedDynamic.has(id));
+  const accordionValue = [...preferences.actionSections, ...openDynamicIds];
 
   return (
     <Stack
@@ -574,12 +731,15 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             content: classes.content,
             chevron: classes.chevron,
           }}
-          value={preferences.actionSections}
-          onChange={(open) =>
+          value={accordionValue}
+          onChange={(open) => {
             updatePreferences({
               actionSections: ACTION_SECTION_IDS.filter((id) => open.includes(id)),
-            })
-          }
+            });
+            setClosedDynamic(
+              new Set(dynamicGroups.map((g) => g.id).filter((id) => !open.includes(id)))
+            );
+          }}
         >
           {sections}
         </Accordion>

@@ -9,8 +9,7 @@ import {
   useDataBlockDefaults,
   writeDataBlockDefaults,
 } from '../dataBlockPreferences';
-import { dataBlockTypes } from '../dataBlocks/registry';
-import { barsLength } from '../dataBlockTypes';
+import { barsLength, creatableDataBlockTypes } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 
 /**
@@ -23,8 +22,8 @@ export function NewDataBlockPopover({ onCreated }: { onCreated?(dataBlock: Packe
   const { settings } = useCompositionSettings();
   const [defaults] = useDataBlockDefaults();
   const [opened, setOpened] = useState(false);
-  // Only types with an editor can be started blank from here: a data-block nobody can edit is not a start.
-  const types = dataBlockTypes().filter((type) => type.editorId !== undefined);
+  // Only user-creatable types with an editor appear in "New data-block" (generic catch-alls are excluded).
+  const types = creatableDataBlockTypes();
   const typeId = types.some((type) => type.id === defaults.typeId)
     ? defaults.typeId
     : (types[0]?.id ?? '');

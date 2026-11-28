@@ -14,12 +14,11 @@ import {
   type CompositionNodeId,
   type NodeRouteStates,
 } from '../compositionWorkspace';
+import { dataBlockPropertiesFor } from '../dataBlockEditors';
 import { dataBlockTypeOf } from '../dataBlocks/registry';
 import { useOptionalDesk } from '../desk';
-import { hasNotesProperties } from '../notesProperties';
 import { signalTypeRegistry } from '../signalTypes';
 import { DataBlockOperatorsPanel } from './DataBlockOperatorsPanel';
-import { NotesPropertiesPanel } from './NotesPropertiesPanel';
 import { NumericTreatmentEditor } from './NumericTreatmentEditor';
 import { PitchTreatmentEditor } from './PitchTreatmentEditor';
 import { RhythmTreatmentEditor } from './RhythmTreatmentEditor';
@@ -175,6 +174,7 @@ function NodePart({
     }
     const typeLabel = dataBlockTypeOf(dataBlock)?.label ?? dataBlock.typeId;
     const packetShape = `${dataBlock.payload.packet.kind} | ${dataBlock.payload.packet.domain}`;
+    const PropertiesPanel = dataBlockPropertiesFor(dataBlock);
     return (
       <Stack gap="xs">
         <div className={classes.blockHeader}>
@@ -188,9 +188,7 @@ function NodePart({
         <Text className={classes.blockShape} c="dimmed">
           {packetShape}
         </Text>
-        {hasNotesProperties(dataBlock.payload.packet) && (
-          <NotesPropertiesPanel key={dataBlock.id} dataBlock={dataBlock} />
-        )}
+        {PropertiesPanel && <PropertiesPanel key={dataBlock.id} dataBlock={dataBlock} />}
         <DataBlockOperatorsPanel key={`actions:${dataBlock.id}`} dataBlock={dataBlock} />
       </Stack>
     );

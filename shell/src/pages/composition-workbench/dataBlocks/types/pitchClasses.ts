@@ -18,6 +18,7 @@ export function registerPitchClassesType() {
   return registerDataBlockType({
     id: PITCH_CLASSES_TYPE_ID,
     label: 'Pitch classes',
+    container: 'sequence',
     family: 'pitch',
     channels: ['pitch'],
     payload: 'packet',
@@ -30,6 +31,7 @@ export function registerPitchClassesType() {
         emptyPacket('list', 'pitchClass', { encoding: 'chromatic-12' })
       ),
     preview: 'values-text',
+    editorId: 'sequence-editor',
     operators: pitchClassOperators,
     auditionControls: ['mode', 'octave', 'offset', 'loop'],
     audition: {

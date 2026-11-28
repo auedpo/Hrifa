@@ -21,6 +21,7 @@ import {
 import { emptyPacket, packetBlock } from './dataBlocks/types/blank';
 import {
   barsLength,
+  creatableDataBlockTypes,
   dataBlockEditorOf,
   nextDataBlockName,
   registerDataBlockEditor,
@@ -48,7 +49,7 @@ const blank = (typeId: string, overrides: Partial<BlankRequest> = {}) => {
 };
 
 describe('the data-block-type registry', () => {
-  it('lists the built-in packet types and registers editors for Notes and Rhythm', () => {
+  it('lists the built-in packet types and registers editors for every packet type (W-95)', () => {
     expect(
       dataBlockTypes()
         .filter((type) => type.payload === 'packet')
@@ -58,7 +59,14 @@ describe('the data-block-type registry', () => {
       dataBlockTypes()
         .filter((type) => type.editorId)
         .map((type) => type.id)
-    ).toEqual(['notes', 'rhythm']);
+    ).toEqual(['notes', 'pitch-set', 'pitch-classes', 'rhythm', 'values', 'list', 'bank']);
+    expect(creatableDataBlockTypes().map((type) => type.id)).toEqual([
+      'notes',
+      'pitch-set',
+      'pitch-classes',
+      'rhythm',
+      'values',
+    ]);
   });
 
   it('makes every registered blank data-block a valid block accepted by acceptsDataBlocks', () => {
@@ -118,6 +126,7 @@ describe('the data-block-type registry', () => {
     const remove = registerDataBlockType({
       id: 'throwaway',
       label: 'Throwaway',
+      container: 'sequence',
       family: 'generic',
       channels: [],
       payload: 'packet',

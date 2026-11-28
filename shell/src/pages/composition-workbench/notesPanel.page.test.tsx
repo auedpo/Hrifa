@@ -29,9 +29,10 @@ function dataBlock(id: string, name: string) {
   return result.dataBlock;
 }
 
-// The dock keeps its own permanent role="status" notice, so the data-block editor's status is found by its text.
-const dataBlockStatus = () =>
-  screen.getByText('No editor for this data-block yet.').closest('[role="status"]') as HTMLElement;
+// The data-block opens in its bound SequenceEditor (W-95).
+const dataBlockEditor = () => screen.getByRole('region', { name: 'Pitch set sequence editor' });
+const queryDataBlockEditor = () =>
+  screen.queryByRole('region', { name: 'Pitch set sequence editor' });
 // The workspace meta-tabs in the header (the docker tabs have their own, same-named, tabs).
 const footerTab = (name: string) => within(screen.getByRole('banner')).getByRole('tab', { name });
 
@@ -59,7 +60,7 @@ describe('the bottom panel targets a node or a data-block', () => {
     const grid = screen.getByLabelText('Composition canvas');
     await user.click(within(grid).getByRole('button', { name: /^Pitch List/ }));
     expect(screen.getByRole('textbox', { name: 'Pitch values' })).toBeVisible();
-    expect(screen.queryByText('No editor for this data-block yet.')).not.toBeInTheDocument();
+    expect(queryDataBlockEditor()).not.toBeInTheDocument();
   });
 
   it('double-clicking a desk card targets that data-block and expands a collapsed panel', async () => {
@@ -74,10 +75,10 @@ describe('the bottom panel targets a node or a data-block', () => {
 
     await user.dblClick(within(alpha).getByText(/^list \| pitch/));
     expect(screen.queryByTitle('Expand Detail')).not.toBeInTheDocument();
-    const status = dataBlockStatus();
-    expect(status).toBeVisible();
-    expect(status).toHaveTextContent('No editor for this data-block yet.');
-    expect(status).toHaveTextContent('Alpha');
+    const editor = dataBlockEditor();
+    expect(editor).toBeVisible();
+    expect(editor).toHaveTextContent('list | pitch');
+    expect(editor).toHaveTextContent('Alpha');
     // The node editors stay mounted, only hidden.
     // Looked up by label, not by role and name: the node panel is parked (visibility hidden) while a data-block is open,
     // and a hidden element has an empty accessible name.
@@ -92,7 +93,7 @@ describe('the bottom panel targets a node or a data-block', () => {
     await seed();
     render(<CompositionWorkbenchPage />);
     await user.dblClick(await screen.findByDisplayValue('Alpha'));
-    expect(screen.queryByText('No editor for this data-block yet.')).not.toBeInTheDocument();
+    expect(queryDataBlockEditor()).not.toBeInTheDocument();
   });
 
   it('works from the canvas view too, with the hidden-view rule unchanged', async () => {
@@ -109,14 +110,14 @@ describe('the bottom panel targets a node or a data-block', () => {
     expect(hiddenCanvasCell.style.pointerEvents).toBe('none');
 
     await user.click(footerTab('Canvas'));
-    expect(dataBlockStatus()).toBeVisible();
+    expect(dataBlockEditor()).toBeVisible();
     // Selecting a node from the canvas returns the panel to its editor.
     await user.click(
       within(screen.getByLabelText('Composition canvas')).getByRole('button', {
         name: /^Pitch List/,
       })
     );
-    expect(screen.queryByText('No editor for this data-block yet.')).not.toBeInTheDocument();
+    expect(queryDataBlockEditor()).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Pitch values' })).toBeVisible();
   });
 
@@ -129,18 +130,18 @@ describe('the bottom panel targets a node or a data-block', () => {
 
     await user.dblClick(within(await card('Beta')).getByText(/^list \| pitch/));
     expect(dataBlockNode.endEditSession).toHaveBeenCalledWith('block-a');
-    expect(dataBlockStatus()).toHaveTextContent('Beta');
+    expect(dataBlockEditor()).toHaveTextContent('Beta');
   });
 
   async function openAlpha(user: ReturnType<typeof userEvent.setup>) {
     const alpha = await card('Alpha');
     await user.dblClick(within(alpha).getByText(/^list \| pitch/));
-    expect(dataBlockStatus()).toBeVisible();
+    expect(dataBlockEditor()).toBeVisible();
     return alpha;
   }
 
   function nothingOpen() {
-    expect(screen.queryByText('No editor for this data-block yet.')).not.toBeInTheDocument();
+    expect(queryDataBlockEditor()).not.toBeInTheDocument();
     expect(screen.queryAllByRole('textbox', { name: /Pitch values|pattern/ })).toHaveLength(0);
   }
 
@@ -152,9 +153,7 @@ describe('the bottom panel targets a node or a data-block', () => {
 
     await user.click(within(alpha).getByRole('button', { name: 'Delete' }));
     await user.click(within(alpha).getByRole('button', { name: 'Confirm delete' }));
-    await waitFor(() =>
-      expect(screen.queryByText('No editor for this data-block yet.')).not.toBeInTheDocument()
-    );
+    await waitFor(() => expect(queryDataBlockEditor()).not.toBeInTheDocument());
     expect(dataBlockNode.endEditSession).toHaveBeenCalledWith('block-a');
     nothingOpen();
     expect(localStorage.getItem(compositionStateKeys.editorTarget)).toBe('null');
@@ -189,7 +188,7 @@ describe('the bottom panel targets a node or a data-block', () => {
     await openAlpha(user);
 
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(dataBlockStatus()).toHaveTextContent('Alpha');
+    expect(dataBlockEditor()).toHaveTextContent('Alpha');
     expect(screen.getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
   }, 15_000);
 
@@ -230,7 +229,7 @@ describe('the bottom panel targets a node or a data-block', () => {
     await seed();
     render(<CompositionWorkbenchPage />);
     await user.dblClick(within(await card('Alpha')).getByText(/^list \| pitch/));
-    expect(dataBlockStatus()).toBeVisible();
+    expect(dataBlockEditor()).toBeVisible();
     expect(canUndo()).toBe(false);
     expect(localStorage.getItem(compositionStateKeys.editorTarget)).toBe('"block-a"');
   });

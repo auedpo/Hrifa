@@ -15,6 +15,7 @@ export function registerPitchSetType() {
   return registerDataBlockType({
     id: PITCH_SET_TYPE_ID,
     label: 'Pitch set',
+    container: 'sequence',
     family: 'pitch',
     channels: ['pitch'],
     payload: 'packet',
@@ -26,6 +27,7 @@ export function registerPitchSetType() {
         emptyPacket('list', 'pitch', { encoding: 'midicent' })
       ),
     preview: 'values-text',
+    editorId: 'sequence-editor',
     operators: pitchSetOperators,
     auditionControls: ['mode', 'loop'],
     audition: {

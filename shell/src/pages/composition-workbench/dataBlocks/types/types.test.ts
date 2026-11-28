@@ -202,6 +202,7 @@ describe('the built-in packet types', () => {
     const remove = registerDataBlockType({
       id: 'late-text',
       label: 'Late text',
+      container: 'sequence',
       family: 'pitch',
       channels: [],
       payload: 'packet',

@@ -624,3 +624,11 @@ export const listOperators: readonly Operator[] = [
   listRotateOperator('Values', (packet) => packet.kind === 'list' && packet.items.length > 1),
   listDuplicateOperator((packet) => packet.kind === 'list' && packet.items.length > 0),
 ];
+
+// --- Bank (`bank`, lists of lists) ---------------------------------------------------------------
+
+export const bankOperators: readonly Operator[] = [
+  listReverseOperator('Values', (packet) => packet.kind === 'bank' && packet.items.length > 1),
+  listRotateOperator('Values', (packet) => packet.kind === 'bank' && packet.items.length > 1),
+  listDuplicateOperator((packet) => packet.kind === 'bank' && packet.items.length > 0),
+];

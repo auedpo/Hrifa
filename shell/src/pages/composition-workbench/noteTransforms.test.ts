@@ -972,14 +972,25 @@ describe('the data-block type registry actions', () => {
     expect(operatorOperation('scale')).toBe('transform-scale');
   });
 
-  it('only notes data-blocks implement them: other packets have none and cyclic note packets do not apply', () => {
-    expect(operatorsOf({ typeId: 'pitch-set' })).toEqual([]);
-    expect(operatorsOf({ typeId: 'pitch-classes' })).toEqual([]);
-    const cyclic: DataPacket = {
+  it('routes operators per registered type and accepts cyclic quarter-note notes while refusing pulse notes', () => {
+    expect(operatorsOf({ typeId: 'unknown-type' })).toEqual([]);
+    expect(operatorsOf({ typeId: 'pitch-set' }).map((op) => op.id)).toEqual([
+      'transpose',
+      'invert',
+      'reverse-order',
+      'rotate-values',
+      'duplicate',
+    ]);
+    const cyclicQuarter: DataPacket = {
       ...base(),
       frame: { ...base().frame!, topology: 'cyclic' },
     };
-    expect(operatorById(notesBlock, 'scale')?.applies(cyclic)).toBe(false);
+    const cyclicPulse: DataPacket = {
+      ...base(),
+      frame: { ...base().frame!, topology: 'cyclic', unit: 'pulse' },
+    };
+    expect(operatorById(notesBlock, 'scale')?.applies(cyclicQuarter)).toBe(true);
+    expect(operatorById(notesBlock, 'scale')?.applies(cyclicPulse)).toBe(false);
   });
 
   it('runs from a context with typed (string) params, and refuses bad params with a message', () => {

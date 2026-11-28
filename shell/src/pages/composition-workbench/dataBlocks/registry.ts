@@ -134,6 +134,9 @@ export interface DuplicateRequest {
 /** What a composer browses by. Never decides a stored type (the stored `typeId` does). */
 export type DataBlockFamily = 'pitch' | 'time' | 'placed' | 'composite' | 'generic';
 
+/** The 5 canonical structural containers in Hrifa's data-block contract (W-95). */
+export type DataBlockContainer = 'sequence' | 'events' | 'curve' | 'table' | 'scene';
+
 /** A channel a type holds (design note channels, sections 2 and 5). */
 export type DataBlockChannel = 'onset' | 'duration' | 'pitch' | 'amplitude' | 'timbre';
 
@@ -142,6 +145,8 @@ interface DataBlockTypeBase {
   id: string;
   /** Wording in the picker. */
   label: string;
+  /** Structural geometry container (`sequence | events | curve | table | scene`). */
+  container: DataBlockContainer;
   /** For browsing and filtering only (W-61). */
   family: DataBlockFamily;
   /** The channels the type holds; empty for a type that holds none (values, generic lists). */
@@ -149,6 +154,13 @@ interface DataBlockTypeBase {
   createBlank(request: BlankRequest): StoredDataBlock;
   preview?: PreviewRef;
   editorId?: string;
+  /** Optional inspector properties component id registered via `registerDataBlockProperties`. */
+  propertiesId?: string;
+  /**
+   * Whether "New data-block" offers this type. Defaults to `true` when `editorId` is set and
+   * `family !== 'generic'`. Generic catch-alls set `false`.
+   */
+  creatable?: boolean;
   /**
    * The edit actions the inspector offers for this type (pure `(packet, context, params)` functions,
    * dataBlockOperators.ts). Types without any leave it absent and the inspector shows them disabled.

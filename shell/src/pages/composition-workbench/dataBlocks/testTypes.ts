@@ -44,6 +44,7 @@ function packetBlock(request: BlankRequest, typeId: string, p: DataPacket): Pack
 export const pitchSetTestType: DataBlockTypeDef = {
   id: 'pitch-set-test',
   label: 'Pitch set',
+  container: 'sequence',
   family: 'pitch',
   channels: ['pitch'],
   payload: 'packet',
@@ -62,6 +63,7 @@ export const pitchSetTestType: DataBlockTypeDef = {
 export const rhythmTestType: DataBlockTypeDef = {
   id: 'rhythm-test',
   label: 'Rhythm',
+  container: 'sequence',
   family: 'time',
   channels: ['onset'],
   payload: 'packet',
@@ -73,6 +75,7 @@ export const rhythmTestType: DataBlockTypeDef = {
 export const notesTestType: DataBlockTypeDef = {
   id: 'notes-test',
   label: 'Notes',
+  container: 'events',
   family: 'placed',
   channels: ['onset', 'duration', 'pitch', 'amplitude'],
   payload: 'packet',
@@ -89,6 +92,7 @@ export interface CollectionTestData {
 export const collectionTestType: DataBlockTypeDef = {
   id: 'collection-test',
   label: 'Collection',
+  container: 'scene',
   family: 'composite',
   channels: [],
   payload: 'record',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Stack, Text } from '@mantine/core';
 import { TextInput, Button } from '../../../ui';
 import type { PacketBlock } from '../dataBlock';
+import { registerDataBlockProperties } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 import { addRational, compareRational, subtractRational, type Rational } from '../musicalTime';
 import {
@@ -242,3 +243,5 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
     </Stack>
   );
 }
+
+registerDataBlockProperties('notes-properties', NotesPropertiesPanel);

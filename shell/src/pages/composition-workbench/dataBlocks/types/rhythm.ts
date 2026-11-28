@@ -122,6 +122,7 @@ export function registerRhythmType() {
   return registerDataBlockType({
     id: RHYTHM_TYPE_ID,
     label: 'Rhythm',
+    container: 'sequence',
     family: 'time',
     channels: ['onset'],
     payload: 'packet',

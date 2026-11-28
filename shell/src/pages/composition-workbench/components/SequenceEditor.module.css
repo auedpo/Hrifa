@@ -1,0 +1,119 @@
+.root {
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.toolbar {
+  align-items: center;
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: space-between;
+  padding: 0.35rem 0.6rem;
+}
+
+.meta {
+  align-items: baseline;
+  display: flex;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.shapeBadge {
+  background: var(--panel-well);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  padding: 0.1rem 0.35rem;
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.notice {
+  border-bottom: 1px solid var(--grid);
+  padding: 0.25rem 0.6rem;
+}
+
+.list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem 0.6rem;
+}
+
+.row {
+  align-items: center;
+  background: var(--panel-well);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  display: grid;
+  gap: 0.45rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 0.22rem 0.35rem;
+}
+
+.row[data-selected='true'] {
+  background: var(--chrome);
+  border-color: var(--accent-tint-text);
+}
+
+.rowIndex {
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  min-width: 2.2rem;
+  padding: 0.2rem 0.3rem;
+  text-align: left;
+}
+
+.row[data-selected='true'] .rowIndex {
+  color: var(--accent-tint-text);
+  font-weight: 700;
+}
+
+.rowBody {
+  align-items: center;
+  display: flex;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.rowInput {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rowInput input {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+.rowSublabel {
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-sm);
+  padding: 0.75rem 0.25rem;
+}

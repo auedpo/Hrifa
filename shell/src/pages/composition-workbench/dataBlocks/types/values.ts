@@ -61,6 +61,7 @@ export function registerValuesType() {
   const removeType = registerDataBlockType({
     id: VALUES_TYPE_ID,
     label: 'Values',
+    container: 'sequence',
     family: 'generic',
     channels: [],
     payload: 'packet',
@@ -69,6 +70,8 @@ export function registerValuesType() {
       (packet.domain === 'integer' || packet.domain === 'rational'),
     createBlank: (request) => packetBlock(VALUES_TYPE_ID, request, emptyPacket('list', 'integer')),
     preview: 'values-text',
+    editorId: 'sequence-editor',
+    creatable: true,
     operators: valuesOperators,
     auditionControls: ['mode', 'loop'],
     noAuditionReason: 'Values have no sound of their own.',

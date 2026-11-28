@@ -63,6 +63,7 @@ describe('R1: a new type is one registration', () => {
     register({
       id: 'curve-test',
       label: 'Curve',
+      container: 'curve',
       family: 'generic',
       channels: [],
       payload: 'packet',
@@ -90,6 +91,7 @@ describe('R1: a new type is one registration', () => {
     register({
       id: 'pitch-wide-test',
       label: 'Wide',
+      container: 'sequence',
       family: 'pitch',
       channels: [],
       payload: 'packet',

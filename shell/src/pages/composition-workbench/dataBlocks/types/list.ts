@@ -13,12 +13,15 @@ export function registerListType() {
   return registerDataBlockType({
     id: LIST_TYPE_ID,
     label: 'List',
+    container: 'sequence',
     family: 'generic',
     channels: [],
     payload: 'packet',
     accepts: (packet) => packet.kind === 'list',
     createBlank: (request) => packetBlock(LIST_TYPE_ID, request, emptyPacket('list', 'symbol')),
     preview: 'values-text',
+    editorId: 'sequence-editor',
+    creatable: false,
     operators: listOperators,
     noAuditionReason: 'A List has no sound of its own; use Hear as ... or a node.',
   });

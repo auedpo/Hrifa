@@ -1379,7 +1379,7 @@ describe('operators for non-notes data-block types', () => {
     expect(desk.dataBlocks[0].payload.packet.items.map((i) => i.value)).toEqual([4, 8]);
   });
 
-  it('shows a calm empty state for types without operators (e.g. bank)', async () => {
+  it('shows Values & Clipboard for bank blocks and reverses nested entries', async () => {
     await renderBlock({
       schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
       typeId: 'bank',
@@ -1388,7 +1388,31 @@ describe('operators for non-notes data-block types', () => {
       createdAt: '2026-11-27T00:00:00Z',
       payload: {
         kind: 'packet',
-        packet: packet('bank', 'symbol', []),
+        packet: packet('bank', 'interval', [
+          { id: 'b1', value: [2, 1], provenance: [] },
+          { id: 'b2', value: [3, 2, 1], provenance: [] },
+        ]),
+      },
+    });
+    expect(document.querySelector('[data-section="values"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-section="clipboard"]')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reverse order' }));
+    expect(desk.dataBlocks[0].payload.packet.items.map((i) => i.value)).toEqual([
+      [3, 2, 1],
+      [2, 1],
+    ]);
+  });
+
+  it('shows a calm empty state for an unknown or operator-less data-block type', async () => {
+    await renderBlock({
+      schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+      typeId: 'unknown-type',
+      id: 'unk1',
+      name: 'Unknown',
+      createdAt: '2026-11-27T00:00:00Z',
+      payload: {
+        kind: 'packet',
+        packet: packet('list', 'symbol', []),
       },
     });
     expect(screen.getByText('No operators for this data-block type.')).toBeInTheDocument();

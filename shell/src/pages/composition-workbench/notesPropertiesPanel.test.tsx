@@ -541,7 +541,7 @@ describe('the data-block inspector', () => {
     expect(screen.queryByRole('spinbutton', { name: /^Length/ })).toBeNull();
   });
 
-  it('shows no panel for a cyclic quarter-note note packet (melodicization)', async () => {
+  it('shows the panel for a cyclic quarter-note note packet (melodicization)', async () => {
     const base = legacyDataBlock('cyclic', 4);
     const cyclic: PacketBlock = {
       ...base,
@@ -557,7 +557,9 @@ describe('the data-block inspector', () => {
     await waitFor(() => expect(desk.loading).toBe(false));
     act(() => desk.addDataBlock(cyclic));
     expect(await screen.findByRole('heading', { name: 'cyclic' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Notes properties' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Notes properties' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Looping' }));
+    expect(desk.dataBlocks[0].payload.packet.frame?.topology).toBe('linear');
   });
 
   it('shows the panel for a plain notes data-block', async () => {

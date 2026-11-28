@@ -367,6 +367,7 @@ export function registerSceneTypes(): () => void {
     registerDataBlockType({
       id: SCENE_TYPE_ID,
       label: 'Scene',
+      container: 'scene',
       family: 'composite',
       channels: [],
       payload: 'record',
@@ -389,6 +390,7 @@ export function registerSceneTypes(): () => void {
     registerDataBlockType({
       id: COLLECTION_TYPE_ID,
       label: 'Collection',
+      container: 'scene',
       family: 'composite',
       channels: [],
       payload: 'record',
@@ -414,6 +416,7 @@ export function registerSceneTypes(): () => void {
     registerDataBlockType({
       id: TRACK_TYPE_ID,
       label: 'Track',
+      container: 'scene',
       family: 'composite',
       channels: [],
       payload: 'record',
@@ -426,6 +429,7 @@ export function registerSceneTypes(): () => void {
     registerDataBlockType({
       id: OBJECT_TYPE_ID,
       label: 'Object',
+      container: 'scene',
       family: 'placed',
       channels: [],
       payload: 'record',

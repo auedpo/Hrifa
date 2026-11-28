@@ -1,12 +1,19 @@
 import type { ComponentType } from 'react';
-// Importing an editor node registers it (`registerDataBlockEditor`), so every built-in editor is
-// imported here, where the slot looks editors up.
+// Importing an editor or properties component registers it (`registerDataBlockEditor` /
+// `registerDataBlockProperties`), so every built-in panel is imported here.
 import './components/NotesEditor';
+import './components/NotesPropertiesPanel';
 import './components/RhythmRollEditor';
+import './components/SequenceEditor';
 import type { PacketBlock } from './dataBlock';
-import { dataBlockEditorOf, type DataBlockEditorProps } from './dataBlockTypes';
+import {
+  dataBlockEditorOf,
+  dataBlockPropertiesOf,
+  type DataBlockEditorProps,
+  type DataBlockPropertiesProps,
+} from './dataBlockTypes';
 
-export type { DataBlockEditorProps };
+export type { DataBlockEditorProps, DataBlockPropertiesProps };
 
 /**
  * The editor for a data-block, or undefined when there is none yet. The lookup lives in the data-block-type
@@ -16,4 +23,13 @@ export function dataBlockEditorFor(
   dataBlock: PacketBlock
 ): ComponentType<DataBlockEditorProps> | undefined {
   return dataBlockEditorOf(dataBlock);
+}
+
+/**
+ * The inspector properties panel for a data-block, or undefined when its type declares none.
+ */
+export function dataBlockPropertiesFor(
+  dataBlock: PacketBlock
+): ComponentType<DataBlockPropertiesProps> | undefined {
+  return dataBlockPropertiesOf(dataBlock);
 }

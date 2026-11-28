@@ -46,6 +46,7 @@ export function registerNotesType() {
   return registerDataBlockType({
     id: NOTES_TYPE_ID,
     label: 'Notes',
+    container: 'events',
     family: 'placed',
     channels: ['onset', 'duration', 'pitch', 'amplitude'],
     payload: 'packet',
@@ -89,6 +90,7 @@ export function registerNotesType() {
       ),
     // Bound to the piano-roll editor by `registerDataBlockEditor` (components/NotesEditor.tsx).
     editorId: 'note-roll',
+    propertiesId: 'notes-properties',
     preview: 'note-strip',
     operators: notesOperators,
     // As written, through the existing note plan (A1). One cycle: the packet's extent or the end of

@@ -8,8 +8,8 @@ import { useDataBlockDefaults } from '../dataBlockPreferences';
 import type { InputSpec } from '../dataBlocks/acceptance';
 import { dataBlockMenuModel, FAMILY_MARK, type MenuRow } from '../dataBlocks/dataBlockMenuModel';
 import { dataBlockUserCount } from '../dataBlocks/dataBlockRefs';
-import { dataBlockTypes, isPacketBlock, type StoredDataBlock } from '../dataBlocks/registry';
-import { barsLength } from '../dataBlockTypes';
+import { isPacketBlock, type StoredDataBlock } from '../dataBlocks/registry';
+import { barsLength, creatableDataBlockTypes } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 import { DataBlockPreview } from './DataBlockPreview';
 import classes from './DataBlockMenu.module.css';
@@ -182,7 +182,7 @@ function NewBlankButton({ onCreated }: { onCreated(dataBlock: PacketBlock): void
   const { settings } = useCompositionSettings();
   const [defaults] = useDataBlockDefaults();
   // Only types with an editor start blank: a data-block nobody can edit is not a start.
-  const types = dataBlockTypes().filter((type) => type.editorId !== undefined);
+  const types = creatableDataBlockTypes();
   const typeId = types.some((type) => type.id === defaults.typeId) ? defaults.typeId : types[0]?.id;
   if (typeId === undefined || loading || locked) {
     return null;
