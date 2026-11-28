@@ -351,8 +351,9 @@ const RHYTHM_ORIGIN_TRANSFORMATIONS = new Set([
 
 /**
  * Smart-defaults the editor mode (`Rhythm` vs `Pitch`) from block contents without storing mode in
- * the packet. Blocks tagged with `rhythm-voice` or rhythm-generator origins default to `Rhythm`;
- * `mixer-place` blocks default to `Rhythm` only when limited to <= 2 distinct pitches.
+ * the packet. Blocks explicitly tagged with `rhythm-voice` default to `Rhythm`; upstream
+ * rhythm-generator or `mixer-place` origins default to `Rhythm` only when no melodicization step is
+ * present and the block has <= 2 distinct pitches.
  */
 export function defaultEditorModeForPacket(packet: DataPacket): 'pitch' | 'rhythm' {
   const items = packet.items.filter(isNoteItem);
@@ -366,20 +367,23 @@ export function defaultEditorModeForPacket(packet: DataPacket): 'pitch' | 'rhyth
   ) {
     return 'rhythm';
   }
-  if (
-    items.every((item) =>
-      item.provenance.some((step) => RHYTHM_ORIGIN_TRANSFORMATIONS.has(step.transformation))
-    )
-  ) {
-    return 'rhythm';
-  }
-  if (
-    items.every((item) => item.provenance.some((step) => step.transformation === 'mixer-place'))
-  ) {
-    const distinct = new Set(
-      items.flatMap((item) => item.value.pitches.map((pitch) => pitchKey(pitch)))
-    );
-    if (distinct.size <= 2) {
+  const distinctPitches = new Set(
+    items.flatMap((item) => item.value.pitches.map((pitch) => pitchKey(pitch)))
+  );
+  const hasMelodicization = items.some((item) =>
+    item.provenance.some((step) => step.transformation.toLowerCase().includes('melodiciz'))
+  );
+  if (!hasMelodicization && distinctPitches.size <= 2) {
+    if (
+      items.every((item) =>
+        item.provenance.some((step) => RHYTHM_ORIGIN_TRANSFORMATIONS.has(step.transformation))
+      )
+    ) {
+      return 'rhythm';
+    }
+    if (
+      items.every((item) => item.provenance.some((step) => step.transformation === 'mixer-place'))
+    ) {
       return 'rhythm';
     }
   }

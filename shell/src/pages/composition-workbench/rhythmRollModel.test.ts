@@ -206,6 +206,29 @@ describe('provenance voice detection & RhythmRollModel', () => {
     const edoModel = buildRhythmRollRows(packet('events', 'note', []), { tuningRows: edo19 });
     expect(edoModel.voices[0].defaultPitch).toEqual(edoPitch(19, 0));
     expect(edoModel.voices[1].defaultPitch).toEqual(edoPitch(19, 6));
-    expect(edoModel.rows.rowAt(1).sublabel).toBe('step 6');
+    expect(edoModel.rows.rowAt(1).sublabel).toBe('E4');
+  });
+
+  it('defaults melodicized Notes blocks with upstream rhythm provenance to Pitch mode', () => {
+    const upInterference = {
+      sourceNodeInstance: 'interference',
+      sourceItemIds: ['g0'],
+      transformation: 'interference-resultant',
+      parameters: { generatorIndices: [0] },
+    };
+    const multiPitch = packet('events', 'note', [
+      note('n1', 0, 6000, [upInterference]),
+      note('n2', 1, 6400, [upInterference]),
+      note('n3', 2, 6700, [upInterference]),
+    ]);
+    expect(defaultEditorModeForPacket(multiPitch)).toBe('pitch');
+
+    const explicitMelodicization = packet('events', 'note', [
+      note('m1', 0, 6000, [
+        upInterference,
+        { sourceNodeInstance: 'mel', sourceItemIds: ['m1'], transformation: 'melodicization' },
+      ]),
+    ]);
+    expect(defaultEditorModeForPacket(explicitMelodicization)).toBe('pitch');
   });
 });
