@@ -12,6 +12,7 @@ import {
 import { setReloading } from './reloading';
 import { migrateStoredBlocks } from './scene/sceneMigration';
 import { migrateTracks } from './scene/trackMigration';
+import { compositionStateKeys } from './stateKeys';
 
 /**
  * Saved projects. Everything the workbench remembers (nodes, their settings, routes, the
@@ -27,9 +28,18 @@ export const currentProjectKey = 'hrifa.workbench-current-project.v1';
 
 const projectFileFormat = 'hrifa-workbench-projects';
 
+export const WORKBENCH_LAYOUT_KEYS: ReadonlySet<string> = new Set([
+  compositionStateKeys.workspaces,
+  compositionStateKeys.inspectorOpen,
+  compositionStateKeys.settingsOpen,
+  compositionStateKeys.activeView,
+]);
+
 export interface RestoreOptions {
   /** Also restore the transport and preview voices; off keeps the current ones. */
   includeSettings: boolean;
+  /** Also restore the saved workspace/panel layout; off (default) keeps the current screen layout. */
+  includeLayout?: boolean;
 }
 
 type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
@@ -64,10 +74,12 @@ export function captureWorkbenchState(storage: KeyValueStorage = localStorage) {
  */
 export function restoreWorkbenchState(
   entries: Record<string, string>,
-  { includeSettings }: RestoreOptions,
+  { includeSettings, includeLayout = false }: RestoreOptions,
   storage: KeyValueStorage = localStorage
 ) {
-  const keep = (key: string) => !includeSettings && key === settingsStorageKey;
+  const keep = (key: string) =>
+    (!includeSettings && key === settingsStorageKey) ||
+    (!includeLayout && WORKBENCH_LAYOUT_KEYS.has(key));
   workbenchKeys(storage)
     .filter((key) => !keep(key))
     .forEach((key) => storage.removeItem(key));
@@ -183,33 +195,24 @@ export interface OpenableDesk {
 }
 
 /**
- * Opens a project: replaces the desk (when the project has one) and every workbench key. It either
- * does all of it or leaves everything as it was, with the reason; the caller reloads on `ok`.
- * Nothing is touched while the desk is loading or unreadable, and the desk is written before
- * localStorage; if localStorage then fails, both are put back.
+ * Applies a `ProjectRecord` directly: replaces the desk (when the project has one) and every
+ * workbench key atomically, rolling back on error. Callers reload on `ok`.
  */
-export async function openProject({
-  id,
+export async function openProjectRecord({
+  project,
   desk,
   includeSettings,
+  includeLayout = false,
   storage = localStorage,
 }: {
-  id: string;
+  project: ProjectRecord;
   desk: OpenableDesk | undefined;
   includeSettings: boolean;
+  includeLayout?: boolean;
   storage?: KeyValueStorage;
 }): Promise<ProjectResult<{ project: { id: string; name: string } }>> {
   if (desk?.loading) {
     return { ok: false, error: 'The desk is still loading, so nothing was opened.' };
-  }
-  let project: ProjectRecord | null;
-  try {
-    project = await getProject(id);
-  } catch (error) {
-    return { ok: false, error: `The project could not be read. ${describeStorageError(error)}` };
-  }
-  if (!project) {
-    return { ok: false, error: 'That project no longer exists, so nothing was opened.' };
   }
   const projectDesk = project.desk;
   const replacing = desk !== undefined && projectDesk !== null;
@@ -234,10 +237,14 @@ export async function openProject({
     }
   }
   try {
-    restoreWorkbenchState(project.entries, { includeSettings }, storage);
+    restoreWorkbenchState(project.entries, { includeSettings, includeLayout }, storage);
   } catch (error) {
     try {
-      restoreWorkbenchState(previousEntries, { includeSettings: true }, storage);
+      restoreWorkbenchState(
+        previousEntries,
+        { includeSettings: true, includeLayout: true },
+        storage
+      );
     } catch {
       // Storage is failing; the page keeps running from memory.
     }
@@ -263,6 +270,94 @@ export async function openProject({
     };
   }
   return { ok: true, project: { id: project.id, name: project.name } };
+}
+
+/**
+ * Loads ONLY the saved workspace/panel layout keys from a stored project without replacing the
+ * current project's data, desk, settings, or current-project marker. Callers reload on `ok`.
+ */
+export async function loadProjectLayout({
+  id,
+  storage = localStorage,
+}: {
+  id: string;
+  storage?: KeyValueStorage;
+}): Promise<ProjectResult<{ project: { id: string; name: string } }>> {
+  let project: ProjectRecord | null;
+  try {
+    project = await getProject(id);
+  } catch (error) {
+    return { ok: false, error: `The project could not be read. ${describeStorageError(error)}` };
+  }
+  if (!project) {
+    return { ok: false, error: 'That project no longer exists, so no layout was loaded.' };
+  }
+  const layoutEntries = Object.entries(project.entries).filter(([key]) =>
+    WORKBENCH_LAYOUT_KEYS.has(key)
+  );
+  if (layoutEntries.length === 0) {
+    return { ok: false, error: 'That project has no saved workspace layout.' };
+  }
+  const previousEntries = captureWorkbenchState(storage);
+  setReloading(true);
+  try {
+    for (const key of WORKBENCH_LAYOUT_KEYS) {
+      storage.removeItem(key);
+    }
+    for (const [key, value] of layoutEntries) {
+      storage.setItem(key, value);
+    }
+  } catch (error) {
+    try {
+      for (const key of WORKBENCH_LAYOUT_KEYS) {
+        const prev = previousEntries[key];
+        if (prev === undefined) {
+          storage.removeItem(key);
+        } else {
+          storage.setItem(key, prev);
+        }
+      }
+    } catch {
+      // Storage is failing; keep running from memory.
+    }
+    setReloading(false);
+    return {
+      ok: false,
+      error: `Browser storage is full, so no layout was loaded. ${describeStorageError(error)}`,
+    };
+  }
+  return { ok: true, project: { id: project.id, name: project.name } };
+}
+
+/**
+ * Opens a saved project by id from IndexedDB: reads it and delegates to `openProjectRecord`.
+ */
+export async function openProject({
+  id,
+  desk,
+  includeSettings,
+  includeLayout = false,
+  storage = localStorage,
+}: {
+  id: string;
+  desk: OpenableDesk | undefined;
+  includeSettings: boolean;
+  includeLayout?: boolean;
+  storage?: KeyValueStorage;
+}): Promise<ProjectResult<{ project: { id: string; name: string } }>> {
+  if (desk?.loading) {
+    return { ok: false, error: 'The desk is still loading, so nothing was opened.' };
+  }
+  let project: ProjectRecord | null;
+  try {
+    project = await getProject(id);
+  } catch (error) {
+    return { ok: false, error: `The project could not be read. ${describeStorageError(error)}` };
+  }
+  if (!project) {
+    return { ok: false, error: 'That project no longer exists, so nothing was opened.' };
+  }
+  return openProjectRecord({ project, desk, includeSettings, includeLayout, storage });
 }
 
 function isProjectShape(value: unknown): value is ProjectRecord {

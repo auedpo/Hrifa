@@ -1,0 +1,1303 @@
+<title>Ring Chord Modes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one working column; controls on top, one row per chord root below, the playing row lit. */
+:root {
+  --bg: #f5f6f4;
+  --panel: #ffffff;
+  --fg: #1d2421;
+  --muted: #5d6963;
+  --line: #d9dfdb;
+  --accent: #2f6f62;
+  --accent-soft: #e2efeb;
+  --accent-fg: #ffffff;
+  --new: #7b4fc4;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141917; --panel: #1c2320; --fg: #e3e9e6; --muted: #9aa8a1; --line: #2e3833;
+    --accent: #6cc0ad; --accent-soft: #23352f; --accent-fg: #0f1513; --new: #b9a0f2; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141917; --panel: #1c2320; --fg: #e3e9e6; --muted: #9aa8a1; --line: #2e3833;
+  --accent: #6cc0ad; --accent-soft: #23352f; --accent-fg: #0f1513; --new: #b9a0f2; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 48px;
+}
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font-size: 1.5rem; font-weight: 600; margin: 0; text-wrap: balance; }
+.lede { margin: 4px 0 0; color: var(--muted); max-width: 68ch; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-end; }
+label, .lbl { display: grid; gap: 4px; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+input[type="text"], input[type="number"], select {
+  font: 500 0.95rem var(--mono); color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 9px; text-transform: none; letter-spacing: 0;
+}
+#pitches { width: min(100%, 420px); }
+input[type="number"] { width: 6.5rem; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { font: 500 0.88rem var(--sans); border: 0; background: transparent; color: var(--fg); padding: 7px 12px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.btn { font: 600 0.92rem var(--sans); border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); padding: 8px 16px; border-radius: 7px; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.check { display: flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 0.92rem; color: var(--fg); }
+.modeNote { margin: 0; color: var(--muted); font-size: 0.92rem; max-width: 75ch; }
+.modeNote b { color: var(--fg); font-weight: 600; }
+.err { color: #b3261e; font-size: 0.9rem; margin: 0; }
+.tableWrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.74rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 500; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.mono, .mono { font-family: var(--mono); font-size: 0.86rem; }
+.cell { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.cell span { white-space: nowrap; }
+.cell small { color: var(--muted); font-size: 0.78rem; }
+tr.playing td { background: var(--accent-soft); }
+.play { font: 600 0.82rem var(--sans); border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+.play:hover { border-color: var(--accent); }
+.viz { display: grid; gap: 12px; }
+.vizHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+h2 { font-size: 1.1rem; font-weight: 600; margin: 0; }
+.vizScroll { overflow-x: auto; padding-bottom: 4px; }
+.vizGrid { display: grid; grid-template-columns: minmax(120px, 0.8fr) repeat(4, minmax(170px, 1fr)); gap: 8px 10px; min-width: 840px; }
+.vizGroup { font-weight: 600; font-size: 0.9rem; text-align: center; padding-bottom: 4px; border-bottom: 2px solid var(--accent); }
+.vizGroup small, .vizRowHead small { color: var(--muted); font-weight: 400; }
+.vizGroup small { margin-left: 4px; }
+.vizColHead { font-size: 0.76rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); text-align: center; font-weight: 500; }
+.vizRowHead { align-self: center; font-weight: 600; font-size: 0.95rem; display: grid; gap: 2px; padding-right: 4px; }
+.vizRowHead small { font-size: 0.8rem; line-height: 1.35; }
+.vizEmpty { border: 1px dashed var(--line); border-radius: 8px; display: grid; place-items: center; color: var(--muted); font-size: 0.8rem; min-height: 110px; }
+.vizCard { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 4px; cursor: pointer; color: var(--fg); font: inherit; display: grid; gap: 2px; align-content: start; min-width: 0; text-align: center; }
+.vizCard:hover { border-color: var(--accent); }
+.vizCard[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.vizCard svg { width: 100%; height: auto; display: block; }
+.vizTag { color: var(--muted); font-size: 0.74rem; }
+.g-oct { stroke: var(--line); stroke-width: 1; }
+.g-ring { stroke: var(--accent); stroke-opacity: 0.25; stroke-dasharray: 2 3; stroke-width: 1; }
+.g-lbl { fill: var(--muted); font: 10px var(--mono); }
+.d-in { fill: var(--accent); }
+.d-new { fill: var(--panel); stroke: var(--new); stroke-width: 1.8; }
+.bassline { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 1.5; }
+.chip { font: 500 0.84rem var(--mono); border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 5px; padding: 2px 6px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+#fitInner, #fitSpan, #catName { width: min(100%, 300px); }
+#fitFrameVal { width: 7rem; }
+#fitFrameVal:disabled { opacity: 0.5; }
+#fitP { width: min(100%, 320px); }
+.fitOut { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.fitOut:empty { display: none; }
+.fitOut svg { width: 100%; height: auto; display: block; }
+.fitRight { display: grid; gap: 8px; min-width: 0; }
+.fitRight small { color: var(--muted); }
+@media (max-width: 760px) { .fitOut { grid-template-columns: 1fr; } }
+.fit-line { stroke: var(--muted); stroke-opacity: 0.55; stroke-width: 1.2; }
+.fit-guide { stroke: var(--accent); stroke-opacity: 0.5; stroke-dasharray: 3 3; }
+.fit-span { fill: color-mix(in srgb, var(--new) 18%, transparent); stroke: var(--new); stroke-width: 1.2; }
+.fit-frame { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+.fit-spanEnd { fill: var(--new); stroke: var(--panel); stroke-width: 1.5; }
+.fit-guide { stroke: var(--new); }
+.g-lbl.spanTxt { fill: var(--new); }
+.spanRow td, .spanRow td small { color: var(--new); }
+.slice-line { fill: none; stroke: var(--new); stroke-width: 2; stroke-opacity: 0.85; stroke-linejoin: round; }
+.slice-dot { fill: none; stroke: var(--new); stroke-width: 2; }
+.slice-stem { stroke: var(--accent); stroke-width: 2; stroke-opacity: 0.6; }
+.sliceGrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: center; }
+.sliceSvg { width: 100%; height: auto; display: block; }
+@media (max-width: 760px) { .sliceGrid { grid-template-columns: 1fr; } }
+#sliceVoices, #sliceChords { width: min(100%, 200px); }
+#sliceSteps { width: 5.5rem; }
+.fitRings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.fitRings:empty { display: none; }
+.ringFig { margin: 0; display: grid; gap: 4px; justify-items: center; min-width: 0; }
+.ringFig svg { width: 100%; max-width: 280px; height: auto; display: block; }
+.ringFig figcaption { color: var(--muted); font-size: 0.8rem; text-align: center; }
+/* ring marks: values from the lab's ringMarks.module.css, colors from this page's tokens */
+.rg-line { fill: none; stroke: var(--line); stroke-width: 2; }
+.rg-tick { stroke: var(--muted); stroke-width: 1.5; }
+.rg-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
+.rg-ghost { fill: var(--panel); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 2.5; }
+.rg-poly { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
+.rg-ghostpoly { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 1; stroke-dasharray: 3 3; stroke-linejoin: round; }
+.rg-span { fill: none; stroke: var(--new); stroke-width: 8; stroke-linecap: round; stroke-opacity: 0.45; }
+.rg-spanEnd { fill: var(--new); stroke: var(--panel); stroke-width: 1.5; }
+.rg-frame { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; stroke-opacity: 0.2; }
+.rg-lbl { fill: var(--muted); font: 500 16px var(--mono); }
+.rg-lbl.on { fill: var(--fg); }
+.rg-lbl.span { fill: var(--new); }
+.msg { color: var(--muted); font-size: 0.88rem; margin: 0; }
+.msg:empty { display: none; }
+.catItem { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.catItem:last-child { border-bottom: 0; }
+.catText { display: grid; gap: 2px; min-width: 0; flex: 1 1 320px; }
+.catText small { color: var(--muted); font-size: 0.82rem; overflow-wrap: anywhere; }
+.catBtns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.foot { color: var(--muted); font-size: 0.85rem; margin: 0; max-width: 75ch; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header>
+    <h1>Ring Chord Modes</h1>
+    <p class="lede">Type a pitch list, pick one of the three ways to build a chord on each pitch, then play one chord or walk the whole ring.</p>
+  </header>
+
+  <section class="panel" aria-label="Settings">
+    <div class="row">
+      <label for="pitches">Pitch list (ratios, decimals or cents like 386c)
+        <input id="pitches" type="text" value="1/1 9/8 3/2 11/6" spellcheck="false" autocomplete="off">
+      </label>
+      <label for="hz">1/1 in Hz
+        <input id="hz" type="number" value="261.63" min="40" max="1000" step="0.01">
+      </label>
+    </div>
+    <p class="err" id="err" hidden></p>
+
+    <div class="row">
+      <div class="lbl">Mode
+        <div class="seg" role="group" aria-label="Mode" id="modeSeg">
+          <button type="button" data-mode="own" aria-pressed="true">On its own pitch</button>
+          <button type="button" data-mode="tonic" aria-pressed="false">On the 1/1</button>
+          <button type="button" data-mode="shape" aria-pressed="false">Shape copied</button>
+          <button type="button" data-mode="under" aria-pressed="false">Undertone</button>
+        </div>
+      </div>
+      <div class="lbl">Move to a new root by
+        <div class="seg" role="group" aria-label="Move to a new root by" id="arithSeg">
+          <button type="button" data-arith="ratio" aria-pressed="true">Ratios (multiply)</button>
+          <button type="button" data-arith="harm" aria-pressed="false">Harmonic numbers (add)</button>
+        </div>
+      </div>
+      <div class="lbl">Bass
+        <div class="seg" role="group" aria-label="Bass" id="bassSeg">
+          <button type="button" data-bass="held" aria-pressed="true">Held on 1/1</button>
+          <button type="button" data-bass="root" aria-pressed="false">On the root</button>
+        </div>
+      </div>
+    </div>
+    <p class="modeNote" id="harmInfo"></p>
+    <p class="modeNote" id="modeNote"></p>
+
+    <div class="lbl">Voicing: octave move for each note, counted up from the root
+      <div class="row" id="voiceCtl"></div>
+    </div>
+
+    <div class="row">
+      <div class="lbl">Play as
+        <div class="seg" role="group" aria-label="Play as" id="styleSeg">
+          <button type="button" data-style="chord" aria-pressed="false">Chord</button>
+          <button type="button" data-style="arp" aria-pressed="false">Arp</button>
+          <button type="button" data-style="both" aria-pressed="true">Arp, then chord</button>
+        </div>
+      </div>
+      <label for="bpm">Tempo (BPM)
+        <input id="bpm" type="number" value="96" min="30" max="300" step="1">
+      </label>
+      <label for="beats">Chord length (beats)
+        <input id="beats" type="number" value="2" min="0.5" max="16" step="0.5">
+      </label>
+      <label for="tone">Tone
+        <select id="tone">
+          <option value="soft">Soft (few harmonics)</option>
+          <option value="sine">Sine</option>
+          <option value="bright">Bright (many harmonics)</option>
+        </select>
+      </label>
+      <label for="vol">Volume
+        <input id="vol" type="range" min="0" max="1" step="0.01" value="0.6">
+      </label>
+    </div>
+
+    <div class="row">
+      <button class="btn" type="button" id="playAll">Play all roots</button>
+      <button class="btn ghost" type="button" id="stop">Stop</button>
+      <label class="check" for="loop"><input id="loop" type="checkbox"> Loop</label>
+      <label class="check" for="bass"><input id="bass" type="checkbox"> Add root an octave below</label>
+    </div>
+  </section>
+
+  <section class="viz" aria-label="All modes side by side">
+    <div class="vizHead">
+      <h2>All modes side by side</h2>
+      <div class="lbl">Space chords
+        <div class="seg" role="group" aria-label="Space chords" id="spaceSeg">
+          <button type="button" data-space="even" aria-pressed="true">Evenly</button>
+          <button type="button" data-space="rhythm" aria-pressed="false">By the ring rhythm</button>
+        </div>
+      </div>
+    </div>
+    <p class="modeNote">Up is pitch, in cents from the ring's 1/1; the solid lines are octaves and the dashed lines are the ring's pitches in every octave. Each column is the chord on one root. <b>Filled dots</b> are ring pitches (in any octave), <b>hollow dots</b> are pitches outside the ring, and the <b>large dot and line</b> follow the bass. Hover a dot for its ratio. Click a panel to select it for the table and Play all roots.</p>
+    <div class="vizScroll"><div class="vizGrid" id="vizGrid"></div></div>
+  </section>
+
+  <section class="panel" aria-label="Slice the chord stacks">
+    <h2>Slice the chord stacks</h2>
+    <p class="modeNote">Take one note from each chord of the selected mode (the shaded panel above) and hear them as a melody or as one chord. Patterns repeat: a note pattern of <span class="mono">1 2</span> takes the 1st, then the 2nd, then the 1st again. Every panel above draws the same slice in purple, so you can compare modes.</p>
+    <div class="row">
+      <div class="lbl">Quick slices
+        <div class="seg" role="group" aria-label="Quick slices" id="slicePresetSeg">
+          <button type="button" data-preset="top1">Top notes</button>
+          <button type="button" data-preset="top2">2nd from top</button>
+          <button type="button" data-preset="bot1">Bottom notes</button>
+          <button type="button" data-preset="walk">Walk down the stacks</button>
+          <button type="button" data-preset="outer">Bass + top together</button>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">Count notes from
+        <div class="seg" role="group" aria-label="Count notes from" id="sliceFromSeg">
+          <button type="button" data-from="top" aria-pressed="true">Top</button>
+          <button type="button" data-from="bottom" aria-pressed="false">Bottom</button>
+        </div>
+      </div>
+      <label for="sliceVoices">Note in each chord (pattern; 1+3 = both at once)
+        <input id="sliceVoices" type="text" value="1" spellcheck="false" autocomplete="off">
+      </label>
+      <label for="sliceChords">Chord order (pattern, blank = all in order)
+        <input id="sliceChords" type="text" value="" placeholder="1 2 3 4" spellcheck="false" autocomplete="off">
+      </label>
+      <label for="sliceSteps">Length (0 = until the patterns line up)
+        <input id="sliceSteps" type="number" value="0" min="0" max="64" step="1">
+      </label>
+    </div>
+    <div id="sliceOut"></div>
+    <div class="row">
+      <button class="btn" type="button" id="slicePlayMel">Play as melody</button>
+      <button class="btn ghost" type="button" id="slicePlayChord">Play as one chord</button>
+      <button class="btn ghost" type="button" id="sliceUse">Use as the pitch list</button>
+      <button class="btn ghost" type="button" id="sliceToFit">Use as the chord to fit</button>
+    </div>
+    <div class="row">
+      <label for="sliceName">Name (optional)
+        <input id="sliceName" type="text" placeholder="e.g. top line of the undertone walk" autocomplete="off">
+      </label>
+      <button class="btn" type="button" id="sliceSave">Save slice to catalog</button>
+    </div>
+    <p class="msg" id="sliceMsg" aria-live="polite"></p>
+  </section>
+
+  <div class="tableWrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col"></th>
+          <th scope="col">Root</th>
+          <th scope="col">Pitches sounded (from 1/1)</th>
+          <th scope="col">As harmonics</th>
+          <th scope="col">Above the lowest note (cents)</th>
+          <th scope="col">Steps between notes (cents)</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <section class="panel" aria-label="Fit a chord into a span">
+    <h2>Fit a chord into a span</h2>
+    <p class="modeNote">The chord's frame (from its lowest note up by the frame interval) is mapped onto the span, and every note keeps its place in the frame, measured on the line you pick. With the octave frame, the room left at the top of the span is the chord's last step back up to its octave, squeezed to fit. Click notes in the table above to fill a box, or type pitches.</p>
+    <div class="row">
+      <div class="lbl">Clicking a note in the table adds it to
+        <div class="seg" role="group" aria-label="Clicking a note adds it to" id="pickSeg">
+          <button type="button" data-pick="inner" aria-pressed="true">Chord to fit</button>
+          <button type="button" data-pick="span" aria-pressed="false">Span</button>
+          <button type="button" data-pick="off" aria-pressed="false">Nothing</button>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <label for="fitInner">Chord to fit
+        <input id="fitInner" type="text" value="1/1 9/8 5/4 3/2" spellcheck="false" autocomplete="off">
+      </label>
+      <button class="btn ghost" type="button" data-clear="fitInner">Clear</button>
+      <label for="fitSpan">Span (two pitches)
+        <input id="fitSpan" type="text" value="1/1 11/6" spellcheck="false" autocomplete="off">
+      </label>
+      <button class="btn ghost" type="button" data-clear="fitSpan">Clear</button>
+    </div>
+    <div class="row">
+      <div class="lbl">Frame that becomes the span
+        <div class="seg" role="group" aria-label="Frame that becomes the span" id="fitFrameSeg">
+          <button type="button" data-frame="octave" aria-pressed="true">Octave</button>
+          <button type="button" data-frame="outer" aria-pressed="false">Outer notes</button>
+          <button type="button" data-frame="custom" aria-pressed="false">Other interval</button>
+        </div>
+      </div>
+      <label for="fitFrameVal">Other interval
+        <input id="fitFrameVal" type="text" value="3/1" spellcheck="false" autocomplete="off" disabled>
+      </label>
+    </div>
+    <div class="row">
+      <label for="fitP">Proportion kept
+        <input id="fitP" type="range" min="-1" max="1" step="0.05" value="1" list="fitNotches">
+      </label>
+      <datalist id="fitNotches"><option value="-1"></option><option value="0"></option><option value="1"></option></datalist>
+      <div class="seg" role="group" aria-label="Named settings" id="fitNotchBtns">
+        <button type="button" data-p="-1" aria-pressed="false">String length</button>
+        <button type="button" data-p="0" aria-pressed="false">Cents</button>
+        <button type="button" data-p="1" aria-pressed="true">Frequency</button>
+      </div>
+      <span class="mono" id="fitPVal"></span>
+    </div>
+    <p class="err" id="fitErr" hidden></p>
+    <div class="fitRings" id="fitRings"></div>
+    <div class="fitOut" id="fitOut"></div>
+    <div class="row">
+      <button class="btn ghost" type="button" id="fitPlayInner">Play chord to fit</button>
+      <button class="btn ghost" type="button" id="fitPlaySpan">Play span</button>
+      <button class="btn" type="button" id="fitPlayOut">Play fitted</button>
+      <button class="btn" type="button" id="fitPlayMeta">Play fitted + span together</button>
+      <button class="btn ghost" type="button" id="fitUseMeta">Use fitted + span as the pitch list</button>
+      <button class="btn ghost" type="button" id="fitUse">Use fitted as the pitch list</button>
+    </div>
+    <p class="msg" id="fitMsg" aria-live="polite"></p>
+  </section>
+
+  <section class="panel" aria-label="Catalog">
+    <h2>Catalog</h2>
+    <p class="msg" id="catStatus"></p>
+    <div class="row">
+      <label for="catName">Name (optional)
+        <input id="catName" type="text" placeholder="e.g. 4:5:6 squeezed into 11/6" autocomplete="off">
+      </label>
+      <button class="btn" type="button" id="catSave">Save to catalog</button>
+    </div>
+    <p class="msg" id="catMsg" aria-live="polite"></p>
+    <div id="catList"></div>
+  </section>
+
+  <p class="foot">Pitches are folded into one octave from 1/1 before anything else, then sorted. The last step in each row is the wrap from the top note back up to the root's octave (shown only in close voicing). Voicing moves the same voice in every chord: "2nd note" is the second note up from the root before any move. In the harmonic-number modes an octave move doubles or halves a note's harmonic number, so the gaps between harmonics change. Cents inputs are shown as cents, since they have no exact ratio. "As harmonics" counts from a fundamental one ring-size below 1/1 (for 1/1 9/8 3/2 11/6, 1/1 is harmonic 24); a decimal there means the pitch is off that harmonic series.</p>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const EPS = 1e-9;
+
+  // Numbers: exact {n, d} when possible, otherwise {f} (a frequency ratio as a float).
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a; };
+  const rat = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; return { n: n / g, d: d / g }; };
+  const val = (x) => ("f" in x ? x.f : x.n / x.d);
+  const exact = (x) => !("f" in x) && Number.isSafeInteger(x.n) && Number.isSafeInteger(x.d);
+  const mul = (a, b) => (exact(a) && exact(b) && Number.isSafeInteger(a.n * b.n) && Number.isSafeInteger(a.d * b.d)) ? rat(a.n * b.n, a.d * b.d) : { f: val(a) * val(b) };
+  const div = (a, b) => (exact(a) && exact(b)) ? mul(a, rat(b.d, b.n)) : { f: val(a) / val(b) };
+  const TWO = rat(2, 1), HALF = rat(1, 2);
+  const fold = (x) => { let y = x; while (val(y) >= 2 - EPS) y = mul(y, HALF); while (val(y) < 1 - EPS) y = mul(y, TWO); return y; };
+  const cents = (x) => 1200 * Math.log2(val(x));
+  const label = (x) => exact(x) ? `${x.n}/${x.d}` : `${cents(x).toFixed(1)}c`;
+  const c1 = (v) => v.toFixed(1);
+
+  function parseTokens(text) {
+    const toks = text.split(/[\s,;]+/).filter(Boolean);
+    const out = [];
+    for (const t of toks) {
+      let m;
+      if ((m = t.match(/^(\d+)\/(\d+)$/))) {
+        const n = +m[1], d = +m[2];
+        if (!n || !d) throw new Error(`"${t}" is not a usable ratio (zero).`);
+        out.push(rat(n, d));
+      } else if ((m = t.match(/^(-?\d+(?:\.\d+)?)c$/i))) {
+        out.push({ f: Math.pow(2, +m[1] / 1200) });
+      } else if ((m = t.match(/^\d+$/))) {
+        if (+t === 0) throw new Error(`"0" is not a usable ratio.`);
+        out.push(rat(+t, 1));
+      } else if ((m = t.match(/^\d*\.\d+$/))) {
+        if (+t <= 0) throw new Error(`"${t}" must be above 0.`);
+        out.push({ f: +t });
+      } else {
+        throw new Error(`Could not read "${t}". Use ratios like 9/8, decimals like 1.25, or cents like 386c.`);
+      }
+    }
+    return out;
+  }
+
+  function parse(text) {
+    const out = parseTokens(text);
+    // fold, sort, drop duplicates
+    const folded = out.map(fold).sort((a, b) => val(a) - val(b));
+    const ring = [];
+    for (const x of folded) if (!ring.length || Math.abs(cents(x) - cents(ring[ring.length - 1])) > 0.01) ring.push(x);
+    if (ring.length < 2) throw new Error("Enter at least two different pitches.");
+    return ring;
+  }
+
+  const lcm = (a, b) => (a / gcd(a, b)) * b;
+  const byVal = (a, b) => val(a) - val(b);
+
+  // The modes. Each returns { abs: pitches from 1/1, rel: above the chord's bass }.
+  function chordFor(k, mode, arith, bass) {
+    const ring = state.ring, root = ring[k];
+    // On the 1/1 and Undertone: held over 1/1, or moved up so the bass sits on the root
+    const place = (rel) => ({ abs: bass === "root" ? rel.map((x) => mul(root, x)) : rel, rel });
+    if (mode === "own") {
+      // the ring's own pitches, read from this one (same in both arithmetics)
+      const rel = ring.map((x) => fold(div(x, root))).sort(byVal);
+      return { abs: rel.map((x) => mul(root, x)), rel };
+    }
+    if (arith === "harm" && state.L) {
+      const L = state.L, s = state.slots;
+      if (mode === "shape") {
+        // the ring's harmonic-number gaps added on top of this root's harmonic
+        const hk = L + s[k];
+        const hs = s.map((x) => hk + (x - s[0]));
+        return { abs: hs.map((h) => rat(h, L)), rel: hs.map((h) => rat(h, hk)) };
+      }
+      // rotate (On the 1/1) or mirror (Undertone) the slots around this root, read as harmonics of L
+      const t = s.map((x) => ((((mode === "tonic" ? x - s[k] : s[k] - x)) % L) + L) % L).sort((a, b) => a - b);
+      const rel = t.map((x) => rat(L + x, L));
+      return place(rel);
+    }
+    if (mode === "shape") {
+      const rel = ring.map((x) => div(x, ring[0])); // the ring's own shape, from its lowest pitch
+      return { abs: rel.map((x) => mul(root, x)), rel };
+    }
+    // On the 1/1: measured up from the root; Undertone: measured down. Both held over 1/1.
+    const rel = ring.map((x) => fold(mode === "tonic" ? div(x, root) : div(root, x))).sort(byVal);
+    return place(rel);
+  }
+
+  const MODE_NOTES = {
+    own: {
+      ratio: "<b>On its own pitch.</b> The ring is measured from each pitch and the chord is built there, using the ring's own notes. The bass walks the ring and the intervals above it change, like walking a chord through its inversions.",
+      harm: "<b>On its own pitch.</b> Same as with ratios: the chord is the ring's own notes with each pitch in the bass, so the arithmetic makes no difference here.",
+    },
+    tonic: {
+      ratio: "<b>On the 1/1.</b> The ring is moved down by each pitch (divided). Every chord keeps the ring's intervals, voiced as inversions.",
+      harm: "<b>On the 1/1, harmonic numbers.</b> The ring's slots are rotated to start at each pitch, then read as harmonics. This is the rhythm on the linear ring started from each onset. The gaps between harmonics (the difference tones) stay; the intervals and primes change.",
+    },
+    shape: {
+      ratio: "<b>Shape copied.</b> The ring's own shape is stacked on each root (multiplied). Every chord has the same intervals, and pitches outside the ring appear.",
+      harm: "<b>Shape copied, harmonic numbers.</b> The ring's gaps in harmonic numbers are added on top of each root's harmonic. Every chord has the same gaps (the same difference tones), so the intervals narrow as the root rises.",
+    },
+    under: {
+      ratio: "<b>Undertone.</b> The ring is measured downward from each pitch, so every interval is turned upside down (9/8 becomes 16/9, 3/2 becomes 4/3). A major triad comes out minor.",
+      harm: "<b>Undertone, harmonic numbers.</b> The ring's slots are mirrored around each pitch (the rhythm read backward from that onset), then read as harmonics.",
+    },
+  };
+
+  const state = { mode: "own", arith: "ratio", bass: "held", space: "even", style: "both", ring: [], chords: [], L: null, slots: null, oct: [] };
+
+  // ---------- voicing: one octave move per voice position (0 = the root's voice) ----------
+  const pow2 = (o) => (o >= 0 ? rat(2 ** o, 1) : rat(1, 2 ** -o));
+  function voice(ch) {
+    const abs = ch.abs.map((x, j) => (state.oct[j] ? mul(x, pow2(state.oct[j])) : x));
+    const sorted = abs.slice().sort(byVal);
+    const vrel = sorted.map((x) => div(x, sorted[0]));
+    const wrap = state.oct.every((o) => !o);
+    const vsteps = wrap
+      ? vrel.map((x, k) => (k < vrel.length - 1 ? div(vrel[k + 1], x) : div(TWO, x)))
+      : vrel.slice(1).map((x, k) => div(x, vrel[k]));
+    return { ...ch, abs, sorted, vrel, vsteps, wrap };
+  }
+  const ordinal = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
+  let voiceCtlN = -1;
+  function renderVoiceCtl() {
+    if (voiceCtlN === state.oct.length) return;
+    voiceCtlN = state.oct.length;
+    const opt = (v, o) => `<option value="${v}"${v === o ? " selected" : ""}>${v > 0 ? `+${v} oct` : v < 0 ? `−${-v} oct` : "0"}</option>`;
+    $("voiceCtl").innerHTML = state.oct.map((o, j) =>
+      `<label for="oct${j}">${j === 0 ? "Root" : `${ordinal(j + 1)} note`}<select id="oct${j}" data-j="${j}">${[-1, 0, 1, 2].map((v) => opt(v, o)).join("")}</select></label>`
+    ).join("") + `<button type="button" class="btn ghost" id="octReset">Reset to close</button>`;
+  }
+
+  // ---------- side-by-side view ----------
+  // Matrix: rows are modes, columns are arithmetic x bass placement.
+  const ROWS = [
+    { mode: "own", name: "On its own pitch", note: "The ring's own notes, each one in the bass" },
+    { mode: "tonic", name: "On the 1/1", note: "The ring moved by each pitch" },
+    { mode: "under", name: "Undertone", note: "The ring measured downward" },
+    { mode: "shape", name: "Shape copied", note: "The ring's shape stacked on each root" },
+  ];
+  const COLS = [
+    { arith: "ratio", bass: "held" },
+    { arith: "ratio", bass: "root" },
+    { arith: "harm", bass: "held" },
+    { arith: "harm", bass: "root" },
+  ];
+  const bassMatters = (m) => m === "tonic" || m === "under";
+
+  function cellInfo(row, col) {
+    if (!bassMatters(row.mode) && col.bass === "held") return { empty: "Always on the root" };
+    let tag = "";
+    if (row.mode === "own" && col.arith === "harm") tag = "Same as with ratios";
+    if (row.mode === "tonic" && col.arith === "ratio" && col.bass === "root") tag = "Same as On its own pitch";
+    return { v: { mode: row.mode, arith: col.arith, bass: col.bass }, tag };
+  }
+  let CELLS = [];
+
+  function isSelected(v) {
+    const arith = state.L ? state.arith : "ratio";
+    if (v.mode !== state.mode || v.arith !== arith) return false;
+    return !bassMatters(v.mode) || v.bass === state.bass;
+  }
+
+  function renderViz() {
+    const grid = $("vizGrid");
+    const ring = state.ring;
+    const ringCents = ring.map(cents);
+    const inRing = (x) => { const c = ((cents(x) % 1200) + 1200) % 1200; return ringCents.some((r) => Math.abs(r - c) < 0.01 || Math.abs(Math.abs(r - c) - 1200) < 0.01); };
+    CELLS = [];
+    ROWS.forEach((row) => COLS.forEach((col) => CELLS.push(cellInfo(row, col))));
+    const data = CELLS.map((c) => {
+      if (!c.v || (c.v.arith === "harm" && !state.L)) return null;
+      return ring.map((root, k) => voice(chordFor(k, c.v.mode, c.v.arith, c.v.bass)));
+    });
+    let maxC = 1200, minC = 0;
+    data.forEach((d) => d && d.forEach((ch) => ch.abs.forEach((x) => { maxC = Math.max(maxC, cents(x)); minC = Math.min(minC, cents(x)); })));
+    const yMax = Math.ceil((maxC + 1) / 1200) * 1200;
+    const yMin = Math.floor(minC / 1200) * 1200;
+    const W = 300, H = 210, pl = 30, pr = 8, pt = 8, pb = 22;
+    const y = (c) => pt + (H - pt - pb) * (1 - (c - yMin) / (yMax - yMin));
+    const n = ring.length;
+    let plan = null;
+    try { plan = slicePlan(n); } catch (e) { plan = null; }
+    const xs = ring.map((_, k) => {
+      const f = state.space === "rhythm" && state.L ? state.slots[k] / state.L : k / n;
+      return pl + 10 + (W - pl - pr - 20) * f;
+    });
+
+    grid.innerHTML = `
+      <div></div>
+      <div class="vizGroup" style="grid-column: span 2">Ratios <small>multiply</small></div>
+      <div class="vizGroup" style="grid-column: span 2">Harmonic numbers <small>add</small></div>
+      <div></div>
+      <div class="vizColHead">Bass held on 1/1</div><div class="vizColHead">Bass on the root</div>
+      <div class="vizColHead">Bass held on 1/1</div><div class="vizColHead">Bass on the root</div>`;
+    CELLS.forEach((cell, ci) => {
+      if (ci % COLS.length === 0) {
+        const row = ROWS[ci / COLS.length];
+        const h = document.createElement("div");
+        h.className = "vizRowHead";
+        h.innerHTML = `${row.name}<small>${row.note}</small>`;
+        grid.appendChild(h);
+      }
+      if (cell.empty) {
+        const e = document.createElement("div");
+        e.className = "vizEmpty";
+        e.textContent = cell.empty;
+        grid.appendChild(e);
+        return;
+      }
+      const v = cell.v;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "vizCard";
+      card.dataset.c = String(ci);
+      card.setAttribute("aria-pressed", String(isSelected(v)));
+      const d = data[ci];
+      const rowName = ROWS[Math.floor(ci / COLS.length)].name;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${rowName}, ${v.arith === "harm" ? "harmonic numbers" : "ratios"}, bass ${v.bass === "root" ? "on the root" : "held on 1/1"}">`;
+      for (let o = yMin / 1200; o * 1200 <= yMax; o++) {
+        ringCents.forEach((rc) => {
+          const c = rc + o * 1200;
+          if (c > yMin && c < yMax && Math.abs(rc) > 0.01) svg += `<line class="g-ring" x1="${pl}" x2="${W - pr}" y1="${y(c)}" y2="${y(c)}"/>`;
+        });
+        svg += `<line class="g-oct" x1="${pl}" x2="${W - pr}" y1="${y(o * 1200)}" y2="${y(o * 1200)}"/>`;
+        svg += `<text class="g-lbl" x="${pl - 4}" y="${y(o * 1200) + 3}" text-anchor="end">${o >= 0 ? `${2 ** o}/1` : `1/${2 ** -o}`}</text>`;
+      }
+      if (!d) {
+        svg += `<text class="g-lbl" x="${W / 2}" y="${H / 2}" text-anchor="middle">Needs exact ratios</text></svg>`;
+      } else {
+        const bassPts = d.map((ch, k) => `${xs[k]},${y(cents(ch.abs[0]))}`).join(" ");
+        svg += `<polyline class="bassline" points="${bassPts}"/>`;
+        d.forEach((ch, k) => {
+          ch.abs.forEach((x, j) => {
+            const cls = inRing(x) ? "d-in" : "d-new";
+            svg += `<circle class="${cls}" cx="${xs[k]}" cy="${y(cents(x))}" r="${j === 0 ? 5 : 3.4}"><title>${label(ring[k])} chord: ${label(x)} (${c1(cents(x))}c)</title></circle>`;
+          });
+          svg += `<text class="g-lbl" x="${xs[k]}" y="${H - 6}" text-anchor="middle">${label(ring[k])}</text>`;
+        });
+        if (plan) {
+          const sl = takeSlice(d, plan);
+          svg += `<polyline class="slice-line" points="${sl.map((s) => `${xs[s.ci]},${y(cents(s.pitch))}`).join(" ")}"/>`;
+          sl.forEach((s) => s.pitches.forEach((p) => { svg += `<circle class="slice-dot" cx="${xs[s.ci]}" cy="${y(cents(p))}" r="7.5"/>`; }));
+        }
+        svg += `</svg>`;
+      }
+      card.innerHTML = `${svg}${cell.tag ? `<span class="vizTag">${cell.tag}</span>` : ""}`;
+      grid.appendChild(card);
+    });
+  }
+
+  function selectVariant(v) {
+    state.mode = v.mode;
+    state.arith = v.arith;
+    if (bassMatters(v.mode)) state.bass = v.bass;
+    pressSegs();
+    stop(); render();
+  }
+
+  function pressSegs() {
+    [["modeSeg", "mode"], ["arithSeg", "arith"], ["bassSeg", "bass"], ["spaceSeg", "space"], ["styleSeg", "style"]].forEach(([id, key]) =>
+      $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[key] === state[key]))));
+  }
+
+  function bassNote(mode, arith) {
+    if (mode === "own" || mode === "shape") return " <i>The Bass switch does not apply here: this mode always builds on the root.</i>";
+    if (state.bass === "held") return " Bass held on 1/1.";
+    if (mode === "tonic" && arith === "ratio") return " Bass on the root: with ratios this gives the same chords as On its own pitch.";
+    if (arith === "harm") return " Bass on the root: each chord is moved up to its root, so it sits on its own fundamental (the root divided by the ring size) and the fundamental walks the ring.";
+    return " Bass on the root: each chord is moved up so its bass is the root's own pitch.";
+  }
+  const fmtH = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2));
+
+  function render() {
+    const err = $("err");
+    try {
+      state.ring = parse($("pitches").value);
+      err.hidden = true;
+    } catch (e) {
+      err.textContent = e.message; err.hidden = false;
+      return;
+    }
+    state.L = null; state.slots = null;
+    if (state.ring.every(exact)) {
+      const L = state.ring.reduce((a, x) => lcm(a, x.d), 1);
+      if (L <= 1e6) { state.L = L; state.slots = state.ring.map((x) => x.n * (L / x.d) - L); }
+    }
+    const info = $("harmInfo");
+    if (state.L) {
+      info.innerHTML = `Your set as harmonic numbers: <span class="mono">${state.ring.map((x) => fmtH(val(x) * state.L)).join(" ")}</span> (ring of ${state.L}, slots <span class="mono">${state.slots.join(" ")}</span>).`;
+    } else {
+      info.textContent = "Harmonic numbers need exact ratios. Cents and decimals have none, so this set always uses ratios.";
+    }
+    const arith = state.L ? state.arith : "ratio";
+    $("modeNote").innerHTML = MODE_NOTES[state.mode][arith] + bassNote(state.mode, arith);
+    const bassOff = state.mode === "own" || state.mode === "shape";
+    $("bassSeg").querySelectorAll("button").forEach((b) => { b.disabled = bassOff; });
+    state.oct = state.ring.map((_, j) => state.oct[j] || 0);
+    renderVoiceCtl();
+    state.chords = state.ring.map((root, k) => voice({ root, ...chordFor(k, state.mode, arith, state.bass) }));
+    renderViz();
+    sliceRender();
+    const tb = $("rows");
+    tb.innerHTML = "";
+    state.chords.forEach((ch, i) => {
+      const rel = ch.vrel;
+      const steps = ch.vsteps;
+      const tr = document.createElement("tr");
+      tr.id = `row${i}`;
+      tr.innerHTML = `
+        <td><button class="play" type="button" data-i="${i}" aria-label="Play chord on ${label(ch.root)}">Play</button></td>
+        <td class="mono">${label(ch.root)}</td>
+        <td class="mono"><div class="cell">${ch.sorted.map((x) => `<button type="button" class="chip" data-r="${label(x)}" title="Add to the Fit builder">${label(x)}</button>`).join("")}</div></td>
+        <td class="mono"><div class="cell">${state.L ? ch.sorted.map((x) => `<span>${fmtH(val(x) * state.L)}</span>`).join("") : "<span>—</span>"}</div></td>
+        <td class="mono"><div class="cell">${rel.map((x) => `<span>${label(x)} <small>${c1(cents(x))}</small></span>`).join("")}</div></td>
+        <td class="mono"><div class="cell">${steps.map((x, k) => `<span>${label(x)} <small>${c1(cents(x))}${ch.wrap && k === steps.length - 1 ? " wrap" : ""}</small></span>`).join("")}</div></td>`;
+      tb.appendChild(tr);
+    });
+  }
+
+  // ---------- audio ----------
+  let ctx = null, master = null, comp = null;
+  const live = new Set();
+  const timers = [];
+  let playId = 0;
+  const waves = {};
+
+  function ensureAudio() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 6;
+      master = ctx.createGain();
+      master.connect(comp); comp.connect(ctx.destination);
+      const mk = (amps) => { const re = new Float32Array(amps.length + 1), im = new Float32Array(amps.length + 1); amps.forEach((a, k) => { im[k + 1] = a; }); return ctx.createPeriodicWave(re, im); };
+      waves.soft = mk([1, 0.42, 0.2, 0.1, 0.05]);
+      waves.bright = mk(Array.from({ length: 14 }, (_, k) => 1 / (k + 1)));
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    master.gain.value = +$("vol").value;
+  }
+
+  function note(freq, t0, dur, amp) {
+    const osc = ctx.createOscillator();
+    const tone = $("tone").value;
+    if (tone === "sine") osc.type = "sine"; else osc.setPeriodicWave(waves[tone]);
+    osc.frequency.value = freq;
+    const g = ctx.createGain();
+    const a = 0.015, r = Math.min(0.35, dur * 0.4);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(amp, t0 + a);
+    g.gain.setValueAtTime(amp, t0 + Math.max(a, dur - r));
+    g.gain.linearRampToValueAtTime(0, t0 + dur);
+    osc.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+    live.add(osc);
+    osc.onended = () => live.delete(osc);
+  }
+
+  // Schedules one chord at t0; returns its length in seconds.
+  function scheduleChord(ch, t0) {
+    const hz = +$("hz").value || 261.63;
+    const beat = 60 / (+$("bpm").value || 96);
+    const chordLen = beat * (+$("beats").value || 2);
+    const freqs = ch.sorted.map((x) => hz * val(x));
+    if ($("bass").checked) freqs.unshift(hz * val(ch.abs[0]) / 2);
+    const n = freqs.length;
+    const amp = 0.5 / Math.sqrt(n);
+    const step = beat / 2;
+    if (state.style === "chord") {
+      freqs.forEach((f) => note(f, t0, chordLen, amp));
+      return chordLen;
+    }
+    // arp: each note sounds from its entry to the end of the arp section
+    const arpLen = step * n;
+    freqs.forEach((f, k) => note(f, t0 + k * step, arpLen - k * step + (state.style === "arp" ? step : 0), amp));
+    if (state.style === "arp") return arpLen + step;
+    freqs.forEach((f) => note(f, t0 + arpLen, chordLen, amp));
+    return arpLen + chordLen;
+  }
+
+  function highlight(i) {
+    document.querySelectorAll("tr.playing").forEach((r) => r.classList.remove("playing"));
+    if (i != null) $(`row${i}`)?.classList.add("playing");
+  }
+
+  function stop() {
+    playId++;
+    timers.splice(0).forEach(clearTimeout);
+    if (ctx) {
+      const t = ctx.currentTime;
+      live.forEach((o) => { try { o.stop(t + 0.02); } catch (e) {} });
+    }
+    live.clear();
+    highlight(null);
+  }
+
+  function play(indices, loop) {
+    stop();
+    ensureAudio();
+    const id = playId;
+    const pass = (start) => {
+      let t = start;
+      indices.forEach((i) => {
+        const at = t;
+        const len = scheduleChord(state.chords[i], at);
+        timers.push(setTimeout(() => { if (id === playId) highlight(i); }, Math.max(0, (at - ctx.currentTime) * 1000)));
+        t += len;
+      });
+      const endMs = Math.max(0, (t - ctx.currentTime) * 1000);
+      if (loop) timers.push(setTimeout(() => { if (id === playId) pass(t); }, Math.max(0, endMs - 150)));
+      else timers.push(setTimeout(() => { if (id === playId) highlight(null); }, endMs));
+    };
+    pass(ctx.currentTime + 0.06);
+  }
+
+  // ---------- fit a chord into a span ----------
+  const fitState = { pick: "inner", frame: "octave", lastFit: null };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const addX = (a, b) => (exact(a) && exact(b) && Number.isSafeInteger(a.n * b.d + b.n * a.d) && Number.isSafeInteger(a.d * b.d))
+    ? rat(a.n * b.d + b.n * a.d, a.d * b.d) : { f: val(a) + val(b) };
+  const subX = (a, b) => addX(a, exact(b) ? { n: -b.n, d: b.d } : { f: -val(b) });
+  const NOTCH = { "-1": "String length", "0": "Cents", "1": "Frequency" };
+  const pLabel = (p) => NOTCH[String(+(+p).toFixed(2))] || `between, p = ${(+p).toFixed(2)}`;
+
+  // The chord's frame (from its lowest note up by the frame interval, or up to its top note when frame is null)
+  // is mapped onto the span; each note keeps its place in the frame, measured on the line f^p (log f at p = 0).
+  function fitChord(inner, span, p, frame) {
+    const B = inner.slice().sort(byVal);
+    const [lo, hi] = span.slice().sort(byVal);
+    const b0 = B[0], bn = frame ? mul(B[0], frame) : B[B.length - 1];
+    if ((p === 1 || p === -1) && [...B, lo, hi, bn].every(exact)) {
+      const g = p === 1 ? (x) => x : (x) => (exact(x) ? rat(x.d, x.n) : { f: 1 / val(x) });
+      const den = subX(g(bn), g(b0));
+      const width = subX(g(hi), g(lo));
+      const fracs = B.map((b) => div(subX(g(b), g(b0)), den));
+      const out = fracs.map((fr) => g(addX(g(lo), mul(fr, width))));
+      return { B, lo, hi, ft: bn, fracs: fracs.map(val), out };
+    }
+    const G = p === 0 ? Math.log : (x) => Math.pow(x, p);
+    const Gi = p === 0 ? Math.exp : (y) => Math.pow(y, 1 / p);
+    const g0 = G(val(b0)), gn = G(val(bn)), gl = G(val(lo)), gh = G(val(hi));
+    const fracs = B.map((b) => (G(val(b)) - g0) / (gn - g0));
+    const out = fracs.map((fr) => ({ f: Gi(gl + fr * (gh - gl)) }));
+    return { B, lo, hi, ft: bn, fracs, out };
+  }
+
+  const FRAMES = ["octave", "outer", "custom"];
+  function readFrame(kind = fitState.frame, text = $("fitFrameVal").value) {
+    if (kind === "outer") return null;
+    if (kind !== "custom") return rat(2, 1);
+    const t = parseTokens(text);
+    if (t.length !== 1 || val(t[0]) <= 1 + 1e-9) throw new Error("The frame needs one interval wider than 1/1, like 3/1 or 1902c.");
+    return t[0];
+  }
+  const frameLabel = (kind, text) => (kind === "outer" ? "frame: outer notes" : kind === "custom" ? `frame: ${text || "?"}` : "frame: octave");
+
+  function readFitInputs() {
+    const inner = parseTokens($("fitInner").value);
+    const span = parseTokens($("fitSpan").value);
+    const cs = inner.map(cents);
+    if (inner.length < 2 || Math.max(...cs) - Math.min(...cs) < 0.01) throw new Error("The chord to fit needs at least two different pitches.");
+    if (span.length !== 2) throw new Error("The span needs exactly two pitches.");
+    if (Math.abs(cents(span[0]) - cents(span[1])) < 0.01) throw new Error("The two span pitches are the same.");
+    return { inner, span, frame: readFrame() };
+  }
+
+  function fitRender() {
+    const p = +$("fitP").value;
+    $("fitPVal").textContent = pLabel(p);
+    $("fitNotchBtns").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.p === p)));
+    const err = $("fitErr");
+    let io;
+    try { io = readFitInputs(); err.hidden = true; }
+    catch (e) { err.textContent = e.message; err.hidden = false; fitState.lastFit = null; $("fitOut").innerHTML = ""; $("fitRings").innerHTML = ""; return; }
+    const r = fitChord(io.inner, io.span, p, io.frame);
+    fitState.lastFit = r;
+    $("fitRings").innerHTML = ringsHtml(r);
+
+    // drawing: chord and its frame | span | fitted, with lines joining each note to its fitted place
+    const all = [...r.B, r.lo, r.hi, r.ft, ...r.out].map(cents);
+    const cMin = Math.min(...all) - 80, cMax = Math.max(...all) + 80;
+    const W = 420, H = 260, pt = 22, pb = 10;
+    const y = (c) => pt + (H - pt - pb) * (1 - (c - cMin) / (cMax - cMin));
+    const X1 = 120, X2 = 210, X3 = 300;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chord to fit, span and fitted chord">`;
+    svg += `<text class="g-lbl" x="${X1}" y="12" text-anchor="middle">chord + frame</text><text class="g-lbl" x="${X2}" y="12" text-anchor="middle">span</text><text class="g-lbl" x="${X3}" y="12" text-anchor="middle">fitted</text>`;
+    [r.lo, r.hi].forEach((s) => { svg += `<line class="fit-guide" x1="${X2}" x2="${X3 + 10}" y1="${y(cents(s))}" y2="${y(cents(s))}"/>`; });
+    svg += `<rect class="fit-span" x="${X2 - 5}" y="${y(cents(r.hi))}" width="10" height="${Math.max(1, y(cents(r.lo)) - y(cents(r.hi)))}" rx="3"/>`;
+    const b0c = cents(r.B[0]), ftc = cents(r.ft);
+    svg += `<rect class="fit-frame" x="${X1 - 5}" y="${y(Math.max(b0c, ftc))}" width="10" height="${Math.max(1, Math.abs(y(b0c) - y(ftc)))}" rx="3"/>`;
+    svg += `<line class="fit-guide" x1="${X1}" x2="${X2}" y1="${y(ftc)}" y2="${y(cents(r.hi))}"/><line class="fit-guide" x1="${X1}" x2="${X2}" y1="${y(b0c)}" y2="${y(cents(r.lo))}"/>`;
+    svg += `<text class="g-lbl" x="${X1 + 9}" y="${y(ftc) + 3}">${esc(label(r.ft))}</text>`;
+    r.B.forEach((b, i) => { svg += `<line class="fit-line" x1="${X1}" y1="${y(cents(b))}" x2="${X3}" y2="${y(cents(r.out[i]))}"/>`; });
+    r.B.forEach((b) => { svg += `<circle class="d-in" cx="${X1}" cy="${y(cents(b))}" r="4"/><text class="g-lbl" x="${X1 - 9}" y="${y(cents(b)) + 3}" text-anchor="end">${esc(label(b))}</text>`; });
+    [r.lo, r.hi].forEach((s) => { svg += `<circle class="fit-spanEnd" cx="${X2}" cy="${y(cents(s))}" r="4"/><text class="g-lbl spanTxt" x="${X2 - 9}" y="${y(cents(s)) + 3}" text-anchor="end">${esc(label(s))}</text>`; });
+    r.out.forEach((o) => { svg += `<circle class="${exact(o) ? "d-in" : "d-new"}" cx="${X3}" cy="${y(cents(o))}" r="4"/><text class="g-lbl" x="${X3 + 9}" y="${y(cents(o)) + 3}">${esc(label(o))}</text>`; });
+    svg += `</svg>`;
+
+    const spanRow = (name, s, pct) => `<tr class="spanRow"><td>${name}</td><td></td><td class="mono">${pct}%</td><td class="mono">${esc(label(s))} <small>${c1(cents(s))}</small></td></tr>`;
+    const stepsOf = (xs) => xs.slice(1).map((x, i) => c1(cents(x) - cents(xs[i]))).join(", ");
+    const rows = r.B.map((b, i) => `<tr><td>${i + 1}</td><td class="mono">${esc(label(b))} <small>${c1(cents(b))}</small></td><td class="mono">${(r.fracs[i] * 100).toFixed(1)}%</td><td class="mono">${esc(label(r.out[i]))} <small>${c1(cents(r.out[i]))}</small></td></tr>`).join("");
+    $("fitOut").innerHTML = `${svg}<div class="fitRight"><div class="tableWrap"><table>
+        <thead><tr><th>Note</th><th>Chord to fit (cents)</th><th>Place in the span</th><th>Fitted (cents)</th></tr></thead>
+        <tbody>${spanRow("Span bottom", r.lo, 0)}${rows}${spanRow("Span top", r.hi, 100)}</tbody></table></div>
+        <p class="msg">Steps, chord to fit: ${stepsOf(r.B)} cents. Fitted: ${stepsOf(r.out)} cents.${r.fracs.some((f) => f > 1 + 1e-9) ? " The chord is wider than its frame, so its top notes land above the span." : ""}${r.out.every(exact) ? "" : " Hollow dots are not exact ratios; they are shown in cents."}</p></div>`;
+  }
+
+  // ---------- octave rings (geometry and mark sizes from the Harmonic Field Lab's ringMarks.tsx) ----------
+  const RG = { SIZE: 300, PAD: 44, R: 104, DOT: 5.5, LABEL: 30 };
+  const RV = RG.SIZE + 2 * RG.PAD, RC = RV / 2;
+  const fold12 = (c) => ((c % 1200) + 1200) % 1200;
+  const pol = (c, r) => { const a = (fold12(c) / 1200) * 2 * Math.PI - Math.PI / 2; return { x: RC + r * Math.cos(a), y: RC + r * Math.sin(a) }; };
+  function arcPath(c1, c2, cls) {
+    const sweep = c2 - c1;
+    if (sweep >= 1200 - 1e-6) return `<circle class="${cls}" cx="${RC}" cy="${RC}" r="${RG.R}"/>`;
+    if (sweep <= 0) return "";
+    const s = pol(c1, RG.R), e = pol(c2, RG.R);
+    return `<path class="${cls}" d="M${s.x.toFixed(2)} ${s.y.toFixed(2)}A${RG.R} ${RG.R} 0 ${sweep > 600 ? 1 : 0} 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)}"/>`;
+  }
+  function ringPoly(list, cls) {
+    if (list.length < 2) return "";
+    const pts = list.map(cents).sort((a, b) => fold12(a) - fold12(b)).map((c) => pol(c, RG.R));
+    return `<polygon class="${cls}" points="${pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ")}"/>`;
+  }
+  const ringDots = (list, cls) => list.map((x) => { const p = pol(cents(x), RG.R); return `<circle class="${cls}" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="${RG.DOT}"><title>${esc(label(x))} (${c1(cents(x))}c)</title></circle>`; }).join("");
+  const ringLabels = (list, cls, r) => list.map((x) => { const p = pol(cents(x), r); return `<text class="${cls}" x="${p.x.toFixed(2)}" y="${p.y.toFixed(2)}" text-anchor="middle" dominant-baseline="middle">${esc(label(x))}</text>`; }).join("");
+  function ringFig(title, body) {
+    const t0 = pol(0, RG.R - 7), t1 = pol(0, RG.R + 7);
+    return `<figure class="ringFig"><svg viewBox="0 0 ${RV} ${RV}" role="img" aria-label="${esc(title)}">
+      <circle class="rg-line" cx="${RC}" cy="${RC}" r="${RG.R}"/>
+      <line class="rg-tick" x1="${t0.x}" y1="${t0.y}" x2="${t1.x}" y2="${t1.y}"/>${body}</svg><figcaption>${esc(title)}</figcaption></figure>`;
+  }
+  function ringsHtml(r) {
+    const lo = cents(r.lo), hi = cents(r.hi), b0 = cents(r.B[0]), ft = cents(r.ft);
+    const frameArc = ft - b0 < 1200 - 1e-6 ? arcPath(b0, ft, "rg-frame") : "";
+    const chord = ringFig("Chord to fit (shaded: its frame)",
+      frameArc + ringPoly(r.B, "rg-poly") + ringDots(r.B, "rg-dot") + ringLabels(r.B, "rg-lbl on", RG.R + RG.LABEL));
+    const span = ringFig("Span",
+      arcPath(lo, hi, "rg-span") + ringDots([r.lo, r.hi], "rg-spanEnd") + ringLabels([r.lo, r.hi], "rg-lbl span", RG.R + RG.LABEL));
+    const both = ringFig("Together: span, chord to fit (dashed), fitted",
+      arcPath(lo, hi, "rg-span") + ringPoly(r.B, "rg-ghostpoly") + ringDots(r.B, "rg-ghost") +
+      ringPoly(r.out, "rg-poly") + ringDots(r.out, "rg-dot") + ringLabels(r.out, "rg-lbl on", RG.R + RG.LABEL) +
+      ringLabels([r.lo, r.hi], "rg-lbl span", RG.R - 24));
+    return chord + span + both;
+  }
+
+  function addPick(r) {
+    if (fitState.pick === "off") return;
+    const el = $(fitState.pick === "inner" ? "fitInner" : "fitSpan");
+    let toks = el.value.split(/[\s,;]+/).filter(Boolean);
+    if (fitState.pick === "span" && toks.length >= 2) toks = [];
+    if (!toks.includes(r)) toks.push(r);
+    el.value = toks.join(" ");
+    fitRender();
+  }
+
+  function playList(list) {
+    stop(); ensureAudio();
+    const sorted = list.slice().sort(byVal);
+    scheduleChord({ abs: sorted, sorted }, ctx.currentTime + 0.06);
+  }
+  const fitMsg = (t) => { $("fitMsg").textContent = t; };
+  function pressFrame() {
+    $("fitFrameSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.frame === fitState.frame)));
+    $("fitFrameVal").disabled = fitState.frame !== "custom";
+  }
+
+  // ---------- slice: one note from each chord, by cyclic patterns ----------
+  const sliceState = { from: "top", last: [], steps: [] };
+  // A pattern is a list of steps; with allowPlus a step may name several positions joined by "+" (1+3 = two notes at once).
+  function parseIdx(text, allowPlus) {
+    const toks = text.split(/[\s,;]+/).filter(Boolean);
+    if (!toks.length) return null;
+    return toks.map((t) => {
+      const parts = allowPlus ? t.split("+") : [t];
+      return parts.map((part) => {
+        if (!/^\d+$/.test(part) || +part < 1) {
+          throw new Error(allowPlus
+            ? `"${t}" is not a position. Use whole numbers from 1 (like 1 2 3), or join two with + to take both at once (like 1+3).`
+            : `"${t}" is not a chord position. Use whole numbers from 1, like 1 3 2 4.`);
+        }
+        return +part;
+      });
+    });
+  }
+  function slicePlan(nChords) {
+    const vs = parseIdx($("sliceVoices").value, true) || [[1]];
+    const cs = (parseIdx($("sliceChords").value, false) || Array.from({ length: nChords }, (_, i) => [i + 1])).map((a) => a[0]);
+    let len = Math.max(0, Math.floor(+$("sliceSteps").value || 0));
+    if (!len) len = lcm(vs.length, cs.length);
+    return { vs, cs, len: Math.min(len, 64), from: sliceState.from };
+  }
+  // positions past the end wrap round (cyclic), both across chords and up or down a stack
+  function takeSlice(chords, plan) {
+    const out = [];
+    for (let i = 0; i < plan.len; i++) {
+      const ci = (plan.cs[i % plan.cs.length] - 1) % chords.length;
+      const s = chords[ci].sorted;
+      const ks = [...new Set(plan.vs[i % plan.vs.length].map((v) => (v - 1) % s.length))];
+      const pitches = ks.map((k) => (plan.from === "top" ? s[s.length - 1 - k] : s[k]));
+      out.push({ ci, ks, pitches, pitch: pitches[0] });
+    }
+    return out;
+  }
+  const uniquePitches = (list) => {
+    const out = [];
+    list.slice().sort(byVal).forEach((x) => { if (!out.length || Math.abs(cents(x) - cents(out[out.length - 1])) > 0.01) out.push(x); });
+    return out;
+  };
+  const sliceDesc = () => `${sliceState.from === "top" ? "from top" : "from bottom"} ${$("sliceVoices").value.trim() || "1"} · chords ${$("sliceChords").value.trim() || "all"}`;
+
+  function sliceRender() {
+    const out = $("sliceOut");
+    $("sliceFromSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.from === sliceState.from)));
+    let plan;
+    try { plan = slicePlan(state.chords.length); }
+    catch (e) { out.innerHTML = `<p class="err">${esc(e.message)}</p>`; sliceState.last = []; sliceState.steps = []; return; }
+    if (!state.chords.length) { out.innerHTML = ""; sliceState.last = []; sliceState.steps = []; return; }
+    const sl = takeSlice(state.chords, plan);
+    sliceState.steps = sl.map((s) => s.pitches);
+    sliceState.last = sl.flatMap((s) => s.pitches);
+    const cs = sl.map((s) => cents(s.pitch));
+    const allC = sliceState.last.map(cents);
+    const lo = Math.floor((Math.min(...allC) - 150) / 100) * 100, hi = Math.ceil((Math.max(...allC) + 150) / 100) * 100;
+    const W = 460, H = 230, pl = 40, pr = 16, pt = 14, pb = 36;
+    const x = (i) => pl + (W - pl - pr) * (sl.length === 1 ? 0.5 : i / (sl.length - 1));
+    const y = (c) => pt + (H - pt - pb) * (1 - (c - lo) / (hi - lo));
+    let svg = `<svg class="sliceSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="The slice as a melody">`;
+    for (let o = Math.ceil(lo / 1200); o * 1200 <= hi; o++) {
+      svg += `<line class="g-oct" x1="${pl}" x2="${W - pr}" y1="${y(o * 1200)}" y2="${y(o * 1200)}"/><text class="g-lbl" x="${pl - 4}" y="${y(o * 1200) + 3}" text-anchor="end">${o >= 0 ? `${2 ** o}/1` : `1/${2 ** -o}`}</text>`;
+    }
+    svg += `<polyline class="slice-line" points="${sl.map((s, i) => `${x(i)},${y(cs[i])}`).join(" ")}"/>`;
+    sl.forEach((s, i) => {
+      const pcs = s.pitches.map(cents);
+      if (pcs.length > 1) svg += `<line class="slice-stem" x1="${x(i)}" x2="${x(i)}" y1="${y(Math.min(...pcs))}" y2="${y(Math.max(...pcs))}"/>`;
+      s.pitches.forEach((p, j) => {
+        svg += `<circle class="d-in" cx="${x(i)}" cy="${y(pcs[j])}" r="4.5"><title>Step ${i + 1}: ${esc(label(p))} (${c1(pcs[j])}c), from the chord on ${esc(label(state.ring[s.ci]))}</title></circle>`;
+        svg += pcs.length > 1
+          ? `<text class="g-lbl" x="${x(i) + 7}" y="${y(pcs[j]) + 3}">${esc(label(p))}</text>`
+          : `<text class="g-lbl" x="${x(i)}" y="${y(pcs[j]) - 9}" text-anchor="middle">${esc(label(p))}</text>`;
+      });
+      svg += `<text class="g-lbl" x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(label(state.ring[s.ci]))}</text>`;
+    });
+    svg += `<text class="g-lbl" x="${pl}" y="${H - 22}">chord it came from:</text></svg>`;
+    const uniq = uniquePitches(sliceState.last);
+    const ring = ringFig("The slice as one chord", ringPoly(uniq, "rg-poly") + ringDots(uniq, "rg-dot") + ringLabels(uniq, "rg-lbl on", RG.R + RG.LABEL));
+    out.innerHTML = `<div class="sliceGrid">${svg}${ring}</div>
+      <p class="msg">${sl.length} steps: ${sl.map((s) => s.pitches.map((p) => esc(label(p))).join("+")).join(" · ")}. As one chord: ${uniq.map((u) => esc(label(u))).join(" ")}.</p>`;
+  }
+
+  // steps: each step is a pitch or a list of pitches sounded together
+  function playMelody(steps) {
+    if (!steps || !steps.length) return;
+    stop(); ensureAudio();
+    const step = 60 / (+$("bpm").value || 96) / 2;
+    const hz = +$("hz").value || 261.63;
+    const t0 = ctx.currentTime + 0.06;
+    steps.forEach((st, i) => {
+      const ps = Array.isArray(st) ? st : [st];
+      ps.forEach((p) => note(hz * val(p), t0 + i * step, step * 0.95, 0.35 / Math.sqrt(ps.length)));
+    });
+  }
+  const parseSteps = (text) => text.split(/\s+/).filter(Boolean).map((tok) => tok.split("+").filter(Boolean).map((t) => parseTokens(t)[0]));
+
+  // ---------- catalog ----------
+  const cat = { db: null, items: [], local: false };
+  const LS_KEY = "ringChordModes.catalog";
+  const MODE_NAMES = { own: "On its own pitch", tonic: "On the 1/1", shape: "Shape copied", under: "Undertone" };
+  const lsRead = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || "[]"); } catch (e) { return []; } };
+  const lsWrite = (items) => { try { localStorage.setItem(LS_KEY, JSON.stringify(items)); return true; } catch (e) { return false; } };
+
+  function catEntry(name) {
+    return {
+      name, createdAt: Date.now(),
+      pitches: $("pitches").value, mode: state.mode, arith: state.arith, bass: state.bass,
+      oct: state.oct.slice(), space: state.space, style: state.style,
+      fitInner: $("fitInner").value, fitSpan: $("fitSpan").value, fitP: +$("fitP").value,
+      fitFrame: fitState.frame, fitFrameVal: $("fitFrameVal").value,
+      slice: { from: sliceState.from, voices: $("sliceVoices").value, chords: $("sliceChords").value, steps: +$("sliceSteps").value || 0 },
+      slicePitches: sliceState.steps.map((st) => st.map(label).join("+")).join(" "),
+      fitted: fitState.lastFit ? fitState.lastFit.out.map(label).join(" ") : "",
+    };
+  }
+
+  async function catInit() {
+    $("catStatus").textContent = "Loading the catalog…";
+    let db = null;
+    try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
+    if (!db) {
+      cat.local = true; cat.items = lsRead();
+      $("catStatus").textContent = "Saved in this browser only: the artifact's database is not available in this view.";
+      catRender(); return;
+    }
+    cat.db = db;
+    let answered = false;
+    const timer = setTimeout(() => { if (!answered) $("catStatus").textContent = "Can't reach the catalog yet. Saved entries appear as soon as it answers."; }, 10000);
+    db.collection("catalog").orderBy("createdAt", "desc").onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) { answered = true; clearTimeout(timer); }
+      cat.items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      $("catStatus").textContent = "Saved in this artifact's database, so entries come back on any device.";
+      catRender();
+    }, (e) => {
+      answered = true; clearTimeout(timer);
+      $("catStatus").textContent = `The catalog stopped updating (${e.code}). Reload the page to try again.`;
+    });
+  }
+
+  async function catSave(kind = "fit") {
+    const isSlice = kind === "slice";
+    const box = $(isSlice ? "sliceName" : "catName"), msgEl = $(isSlice ? "sliceMsg" : "catMsg");
+    const fallback = isSlice
+      ? `Slice ${sliceDesc()} (${MODE_NAMES[state.mode]})`
+      : fitState.lastFit ? `${$("fitInner").value.trim()} in ${$("fitSpan").value.trim()} (${pLabel(+$("fitP").value)}, ${frameLabel(fitState.frame, $("fitFrameVal").value)})` : MODE_NAMES[state.mode];
+    const name = box.value.trim() || fallback;
+    const entry = catEntry(name);
+    entry.kind = kind;
+    if (cat.local) {
+      entry.id = "l" + Date.now();
+      cat.items.unshift(entry);
+      if (!lsWrite(cat.items)) { msgEl.textContent = "Could not save: this browser blocks storage for the page."; return; }
+      catRender();
+    } else {
+      try { await cat.db.collection("catalog").add(entry); }
+      catch (e) { msgEl.textContent = `Could not save (${e.code || "error"}).`; return; }
+    }
+    box.value = "";
+    msgEl.textContent = `Saved "${name}" to the catalog.`;
+  }
+
+  function catRender() {
+    const box = $("catList");
+    if (!cat.items.length) {
+      box.innerHTML = `<p class="msg">Nothing saved yet. Set up a chord, voicing or fit above, give it a name and choose Save to catalog.</p>`;
+      return;
+    }
+    box.innerHTML = cat.items.map((e) => {
+      const oct = Array.isArray(e.oct) && e.oct.some((o) => +o) ? ` · voicing ${e.oct.map((o) => (+o > 0 ? "+" + o : String(+o))).join(" ")}` : "";
+      const modeTxt = `${MODE_NAMES[e.mode] || "?"}${e.mode !== "own" ? (e.arith === "harm" ? " · harmonic numbers" : " · ratios") : ""}${e.mode === "tonic" || e.mode === "under" ? (e.bass === "root" ? " · bass on the root" : " · bass held") : ""}${oct}`;
+      return `<div class="catItem"><div class="catText"><b>${esc(e.name || "Untitled")}</b>
+        <small>Fit: ${esc(e.fitInner || "")} in ${esc(e.fitSpan || "")} · ${esc(pLabel(e.fitP ?? 1))} · ${esc(frameLabel(e.fitFrame || "outer", e.fitFrameVal))} →${esc(e.fitted || "—")}</small>
+        <small>Pitch list ${esc(e.pitches || "")} · ${esc(modeTxt)}</small>
+        ${e.slicePitches ? `<small>Slice ${esc(e.slice ? `${e.slice.from === "bottom" ? "from bottom" : "from top"} ${e.slice.voices || "1"} · chords ${e.slice.chords || "all"}` : "")} → ${esc(e.slicePitches)}</small>` : ""}</div>
+        <div class="catBtns"><button type="button" class="play" data-act="load" data-id="${esc(e.id)}">Load</button>
+        <button type="button" class="play" data-act="play" data-id="${esc(e.id)}">Play fitted</button>
+        <button type="button" class="play" data-act="meta" data-id="${esc(e.id)}">Play fitted + span</button>
+        ${e.slicePitches ? `<button type="button" class="play" data-act="slice" data-id="${esc(e.id)}">Play slice</button>` : ""}
+        <button type="button" class="play" data-act="del" data-id="${esc(e.id)}">Delete</button></div></div>`;
+    }).join("");
+  }
+
+  function catLoad(e) {
+    if (e.pitches) $("pitches").value = e.pitches;
+    state.mode = MODE_NAMES[e.mode] ? e.mode : "own";
+    state.arith = e.arith === "harm" ? "harm" : "ratio";
+    state.bass = e.bass === "root" ? "root" : "held";
+    state.space = e.space === "rhythm" ? "rhythm" : "even";
+    state.style = ["chord", "arp", "both"].includes(e.style) ? e.style : state.style;
+    state.oct = Array.isArray(e.oct) ? e.oct.map((o) => Math.max(-1, Math.min(2, Math.round(+o) || 0))) : [];
+    voiceCtlN = -1;
+    $("fitInner").value = e.fitInner || "";
+    $("fitSpan").value = e.fitSpan || "";
+    $("fitP").value = String(e.fitP ?? 1);
+    fitState.frame = FRAMES.includes(e.fitFrame) ? e.fitFrame : "outer";
+    $("fitFrameVal").value = e.fitFrameVal || "3/1";
+    pressFrame();
+    if (e.slice) {
+      sliceState.from = e.slice.from === "bottom" ? "bottom" : "top";
+      $("sliceVoices").value = e.slice.voices || "1";
+      $("sliceChords").value = e.slice.chords || "";
+      $("sliceSteps").value = String(+e.slice.steps || 0);
+    }
+    pressSegs(); stop(); render(); fitRender();
+    $("catMsg").textContent = `Loaded "${e.name || "Untitled"}".`;
+  }
+
+  async function catDelete(id, btn) {
+    if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Confirm delete"; return; }
+    if (cat.local) { cat.items = cat.items.filter((x) => x.id !== id); lsWrite(cat.items); catRender(); return; }
+    try { await cat.db.doc("catalog/" + id).delete(); }
+    catch (e) { $("catMsg").textContent = `Could not delete (${e.code || "error"}).`; }
+  }
+
+  // ---------- wiring ----------
+  const seg = (el, key) => el.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    state[key] = b.dataset[key];
+    if (key !== "style") { stop(); render(); }
+  });
+  seg($("modeSeg"), "mode");
+  seg($("arithSeg"), "arith");
+  seg($("bassSeg"), "bass");
+  seg($("spaceSeg"), "space");
+  $("voiceCtl").addEventListener("change", (e) => {
+    const s = e.target.closest("select[data-j]"); if (!s) return;
+    state.oct[+s.dataset.j] = +s.value;
+    stop(); render();
+  });
+  $("voiceCtl").addEventListener("click", (e) => {
+    if (!e.target.closest("#octReset")) return;
+    state.oct = state.oct.map(() => 0);
+    voiceCtlN = -1;
+    stop(); render();
+  });
+  $("vizGrid").addEventListener("click", (e) => {
+    const c = e.target.closest(".vizCard"); if (!c) return;
+    selectVariant(CELLS[+c.dataset.c].v);
+  });
+  seg($("styleSeg"), "style");
+  $("pitches").addEventListener("input", () => { stop(); render(); });
+  $("vol").addEventListener("input", () => { if (master) master.gain.value = +$("vol").value; });
+  $("rows").addEventListener("click", (e) => {
+    const b = e.target.closest("button.play"); if (!b) return;
+    play([+b.dataset.i], $("loop").checked);
+  });
+  $("playAll").addEventListener("click", () => play(state.chords.map((_, i) => i), $("loop").checked));
+  $("stop").addEventListener("click", stop);
+
+  // fit builder
+  $("rows").addEventListener("click", (e) => { const c = e.target.closest("button.chip"); if (c) addPick(c.dataset.r); });
+  $("pickSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    fitState.pick = b.dataset.pick;
+    $("pickSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  });
+  $("fitP").addEventListener("input", fitRender);
+  $("fitFrameSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-frame]"); if (!b) return;
+    fitState.frame = b.dataset.frame;
+    pressFrame(); fitRender();
+  });
+  $("fitFrameVal").addEventListener("input", () => { if (fitState.frame === "custom") fitRender(); });
+  $("fitNotchBtns").addEventListener("click", (e) => { const b = e.target.closest("button[data-p]"); if (!b) return; $("fitP").value = b.dataset.p; fitRender(); });
+  $("fitInner").addEventListener("input", fitRender);
+  $("fitSpan").addEventListener("input", fitRender);
+  document.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => { $(b.dataset.clear).value = ""; fitRender(); }));
+  $("fitPlayInner").addEventListener("click", () => { try { playList(readFitInputs().inner); } catch (e) { fitMsg(e.message); } });
+  $("fitPlaySpan").addEventListener("click", () => { try { playList(readFitInputs().span); } catch (e) { fitMsg(e.message); } });
+  $("fitPlayOut").addEventListener("click", () => { if (fitState.lastFit) playList(fitState.lastFit.out); });
+  // the meta chord: fitted notes plus the span's two notes, duplicates removed (with the Outer notes frame the ends coincide)
+  const metaOf = (r) => uniquePitches([...r.out, r.lo, r.hi]);
+  $("fitPlayMeta").addEventListener("click", () => { if (fitState.lastFit) playList(metaOf(fitState.lastFit)); });
+  $("fitUseMeta").addEventListener("click", () => {
+    if (!fitState.lastFit) return;
+    $("pitches").value = metaOf(fitState.lastFit).map(label).join(" ");
+    stop(); render();
+    fitMsg("The fitted chord plus the span is now the pitch list at the top.");
+  });
+  $("fitUse").addEventListener("click", () => {
+    if (!fitState.lastFit) return;
+    $("pitches").value = fitState.lastFit.out.map(label).join(" ");
+    stop(); render();
+    fitMsg("The fitted chord is now the pitch list at the top; the modes, graphs and table use it.");
+  });
+
+  // catalog
+  $("catSave").addEventListener("click", () => catSave("fit"));
+
+  // slice
+  const PRESETS = {
+    top1: { from: "top", v: "1" },
+    top2: { from: "top", v: "2" },
+    bot1: { from: "bottom", v: "1" },
+    walk: { from: "top", v: null },
+    outer: { from: "bottom", v: "outer" },
+  };
+  $("slicePresetSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-preset]"); if (!b) return;
+    const p = PRESETS[b.dataset.preset];
+    sliceState.from = p.from;
+    const size = Math.max(1, ...state.chords.map((c) => c.sorted.length));
+    $("sliceVoices").value = p.v === "outer" ? `1+${size}` : p.v || Array.from({ length: size }, (_, i) => i + 1).join(" ");
+    $("sliceChords").value = "";
+    $("sliceSteps").value = "0";
+    render();
+  });
+  $("sliceFromSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-from]"); if (!b) return;
+    sliceState.from = b.dataset.from; render();
+  });
+  ["sliceVoices", "sliceChords", "sliceSteps"].forEach((id) => $(id).addEventListener("input", render));
+  $("slicePlayMel").addEventListener("click", () => playMelody(sliceState.steps));
+  $("slicePlayChord").addEventListener("click", () => { if (sliceState.last.length) playList(uniquePitches(sliceState.last)); });
+  $("sliceUse").addEventListener("click", () => {
+    if (!sliceState.last.length) return;
+    $("pitches").value = uniquePitches(sliceState.last).map(label).join(" ");
+    stop(); render();
+    $("sliceMsg").textContent = "The slice is now the pitch list at the top.";
+  });
+  $("sliceToFit").addEventListener("click", () => {
+    if (!sliceState.last.length) return;
+    $("fitInner").value = uniquePitches(sliceState.last).map(label).join(" ");
+    fitRender();
+    $("sliceMsg").textContent = "The slice is now the chord to fit in the Fit section.";
+  });
+  $("sliceSave").addEventListener("click", () => catSave("slice"));
+  $("catList").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const entry = cat.items.find((x) => String(x.id) === b.dataset.id); if (!entry) return;
+    if (b.dataset.act === "load") catLoad(entry);
+    else if (b.dataset.act === "del") catDelete(entry.id, b);
+    else if (b.dataset.act === "slice") {
+      try { playMelody(parseSteps(entry.slicePitches || "")); } catch (err) { $("catMsg").textContent = err.message; }
+    }
+    else if (b.dataset.act === "play" || b.dataset.act === "meta") {
+      try {
+        const inner = parseTokens(entry.fitInner || ""), span = parseTokens(entry.fitSpan || "");
+        if (inner.length < 2 || span.length !== 2) throw new Error("This entry has no fit to play.");
+        const r = fitChord(inner, span, +(entry.fitP ?? 1), readFrame(entry.fitFrame || "outer", entry.fitFrameVal || ""));
+        playList(b.dataset.act === "meta" ? metaOf(r) : r.out);
+      } catch (err) { $("catMsg").textContent = err.message; }
+    }
+  });
+
+  render();
+  fitRender();
+  catInit();
+})();
+</script>

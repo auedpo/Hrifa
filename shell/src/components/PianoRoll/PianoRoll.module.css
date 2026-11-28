@@ -274,7 +274,7 @@
   font-size: var(--mantine-font-size-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.3;
   overflow: hidden;
   padding-inline: 0.25rem;
   position: absolute;
@@ -980,10 +980,20 @@
 }
 
 .rowLabel {
+  line-height: 1.4;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.smuflGlyph {
+  display: inline-block;
+  font-synthesis: none;
+  font-weight: 400;
+  line-height: 1;
+  position: relative;
+  top: 0.24em;
 }
 
 .rowSublabel {
@@ -992,6 +1002,31 @@
   margin-left: auto;
   opacity: 0.85;
   white-space: nowrap;
+}
+
+.root[data-label-size='sm'] .key,
+.root[data-label-size='sm'] .note {
+  font-size: var(--mantine-font-size-sm);
+}
+
+.root[data-label-size='md'] .key,
+.root[data-label-size='md'] .note {
+  font-size: var(--mantine-font-size-md);
+}
+
+.root[data-label-size='lg'] .key,
+.root[data-label-size='lg'] .note {
+  font-size: var(--mantine-font-size-lg);
+}
+
+.root[data-label-size='xl'] .key,
+.root[data-label-size='xl'] .note {
+  font-size: var(--mantine-font-size-xl);
+}
+
+.root[data-label-size='lg'] .rowSublabel,
+.root[data-label-size='xl'] .rowSublabel {
+  font-size: var(--mantine-font-size-sm);
 }
 
 .rowBand {

@@ -69,11 +69,13 @@
   <header style="display:flex;flex-direction:column;gap:8px">
     <h1>Rhythm Crystals</h1>
     <p>Rolf Wallin builds a crystal chord by stacking one germ interval on every note made by another. In time, that is a canon: play cell 1 starting at every onset of cell 2 (and of cell 3), on a cycle of pulses. Where copies land on the same pulse the attack gets heavier, so the result is a rhythm with its own accents. Mirroring a lopsided cell gives a <b style="color:var(--twin)">Z-twin</b>: a different rhythm with exactly the same time distances between its attacks, accents included.</p>
+    <p class="muted small">Schillinger has the core of this in Book I, Ch. 12 (distributive powers): to square a+b, "multiply the first term of a binomial by itself, then by the second term; then the second term by the first, then the second by the second", keeping every cross-term apart (a²+ab+ab+b², not a²+2ab+b²). That restarts the group inside each of its own attacks, shrunk to fit, so the copies never overlap. The switch below gives his version: fit each copy into its attack. With the same cell twice it is his distributive square; with different cells it is a distributive product of two rhythms.</p>
   </header>
 
   <div class="panel">
     <div class="row"><span class="lbl">Start from</span><select id="example" aria-label="Example to start from"></select><span class="read" id="exNote"></span></div>
-    <div class="row"><span class="lbl">Cycle</span><input id="L" type="number" min="2" max="512" value="24" aria-label="Pulses in the cycle"><span class="read">pulses</span>
+    <div class="row"><span class="lbl">Copies</span><span class="row" id="modes"></span></div>
+    <div class="row"><span class="lbl">Cycle</span><input id="L" type="number" min="2" max="512" value="24" aria-label="Pulses in the cycle"><span class="read" id="Lnote">pulses</span>
       <button type="button" id="fit">Fit without wrapping</button><span class="read" id="fitNote"></span></div>
     <div id="cells" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="row"><label class="read"><input type="checkbox" id="three"> use a third cell</label></div>
@@ -85,6 +87,13 @@
         <code>1/1 9/8 5/4 3/2</code><span>JI ratios, read on the lab's linear ring: the common denominator is the ring, each ratio r lands on pulse (r − 1) × ring</span>
         <code>11x3</code><span>Wallin's germ: an interval repeated (0 11 22); several germs in one cell are stacked (<code>11x2 15x2</code>)</span>
       </div></details>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2>How it is built</h2><div class="row" id="buildPick"></div></div>
+    <p class="read" id="buildNote"></p>
+    <div class="scroll" id="canon"></div>
+    <details id="tableWrap"><summary class="read">The same as a table (Wallin's interval space)</summary><div class="scroll" id="addTable" style="margin-top:6px"></div></details>
   </div>
 
   <div class="panel">
@@ -111,6 +120,8 @@ const EXAMPLES = [
   { name: 'Required collection and its hung set', L: 48, cells: ['0 3 8 13 19', '0 11 14'], note: 'cell 1: 0 3 8 13 19 from the required-intervals page; cell 2: the hung set C♯ C Eb (0 11 14) from its 7-note search' },
   { name: 'JI scale entered at a findings chord', L: 48, cells: ['1/1 9/8 5/4 3/2 5/3', '0 1 10 11 12'], note: 'cell 1: a 5-limit scale on its linear ring (24); cell 2: C2 C♯2 B♭2 B2 C3, the chord 26 input sets make' },
   { name: 'Wallin\'s germs', L: 47, cells: ['11x2', '15x2', '20x2'], note: 'his example germs (maj 7, 8 + m3, 8 + m6), two of each: every cell is symmetric, so there is no new twin' },
+  { name: 'Schillinger: (2+1)²', L: 3, fit: true, cells: ['⟨2 1⟩', '⟨2 1⟩'], note: 'Book I, Ch. 12, Figure 126: the distributive square 4+2+2+1 in 9, against his theme 6+3' },
+  { name: 'Schillinger: (2+1)(1+2)', L: 3, fit: true, cells: ['⟨2 1⟩', '⟨1 2⟩'], note: '2+1 fitted into each attack of 1+2: a distributive product (his chart pairs 2+1 with 1+2 in the 3/3 series)' },
   { name: 'Perfect canon', L: 12, cells: ['0 1 5', '0 3 6 9'], note: 'every pulse hit exactly once (a tiling canon); even entries, so the twin only turns it around' },
 ];
 
@@ -210,7 +221,48 @@ const gridText = (w) => w.map((v) => (v === 0 ? '.' : v === 1 ? 'x' : v < 10 ? S
 const ratiosText = (A, L) => A.map((s) => { const n = L + s, g = gcd(n, L); return `${n / g}/${L / g}`; }).join(' ');
 
 // ---------- state and inputs ----------
-const S = { L: 24, cells: ['', '', ''], three: false };
+const S = { L: 24, cells: ['', '', ''], three: false, fit: false };
+const MODES = [[false, 'Full size (crystal)'], [true, 'Fit each copy into its attack (Schillinger)']];
+function drawModes() {
+  $('modes').innerHTML = MODES.map(([v, l]) => `<button type="button" data-mode="${v}" class="${S.fit === v ? 'playing' : ''}" aria-pressed="${S.fit === v}">${l}</button>`).join('');
+  $('modes').querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { S.fit = b.dataset.mode === 'true'; drawModes(); compute(); }));
+  $('fit').hidden = S.fit;
+  $('Lnote').textContent = S.fit ? 'pulses, for cells given as plain pulses or germs (the others bring their own cycle)' : 'pulses';
+}
+
+// One copy of cell 1 for every entry. Full size: an entry is one pulse from each other cell added together (mirrored
+// cells count backwards), on the page's cycle. Fit (Schillinger's distributive power): an entry is one attack of the
+// other cells' own product, and cell 1 is shrunk to fill exactly that attack; the result's cycle is the product of the
+// cells' cycles. Returns { L, copies: [{ at, span, label, parts, w, notes: [{ raw, at, w }] }] }.
+function makeCopies(cells, flips) {
+  const first = [...cells[0].w].sort((x, y) => x[0] - y[0]);
+  if (!S.fit) {
+    const L = S.L;
+    let entries = [{ at: 0, parts: [], w: 1 }];
+    cells.slice(1).forEach((c, j) => {
+      const s = flips[j + 1] ? -1 : 1, next = [];
+      for (const e of entries) for (const [q, b] of [...c.w].sort((x, y) => x[0] - y[0])) next.push({ at: e.at + s * q, parts: [...e.parts, s * q], w: e.w * b });
+      entries = next;
+    });
+    return { L, copies: entries.map((e) => ({ at: mod(e.at, L), span: 0, parts: e.parts, w: e.w, notes: first.map(([p, a]) => ({ raw: e.at + p, at: mod(e.at + p, L), w: a * e.w })) })) };
+  }
+  // a cell as attacks with lengths on its own cycle (mirrored: its pulses counted backwards, i.e. the lengths reversed)
+  const attacks = (c, flip) => {
+    const Lc = c.ring || S.L, m = new Map();
+    for (const [p, v] of c.w) { const k = mod(flip ? -p : p, Lc); m.set(k, (m.get(k) || 0) + v); }
+    const ps = [...m.keys()].sort((a, b) => a - b);
+    return { L: Lc, list: ps.map((p, i) => ({ at: p, d: (i + 1 < ps.length ? ps[i + 1] : Lc + ps[0]) - p, w: m.get(p) })) };
+  };
+  // product of the entry cells: the first one fitted into every attack of the next, and so on
+  const rest = cells.slice(1).map((c, j) => attacks(c, flips[j + 1]));
+  let P = rest[0];
+  for (const K of rest.slice(1)) P = { L: P.L * K.L, list: K.list.flatMap((k) => P.list.map((p) => ({ at: k.at * P.L + p.at * k.d, d: p.d * k.d, w: p.w * k.w }))) };
+  const G = attacks(cells[0], false), L = G.L * P.L;
+  if (L > 4096) return { error: `the fitted rhythm would need ${L} pulses: use cells with shorter cycles` };
+  return { L, copies: P.list.map((p) => ({ at: mod(p.at * G.L, L), span: p.d * G.L, parts: [], w: p.w,
+    notes: G.list.map((g) => ({ raw: p.at * G.L + g.at * p.d, at: mod(p.at * G.L + g.at * p.d, L), w: g.w * p.w })) })) };
+}
+const sumCopies = (built) => { const w = new Array(built.L).fill(0); for (const c of built.copies) for (const n of c.notes) w[n.at] += n.w; return w; };
 function drawCells() {
   const n = S.three ? 3 : 2;
   $('cells').innerHTML = Array.from({ length: n }, (_, i) => `<div class="row"><span class="lbl">${CELL_NAMES[i]}</span><input class="cell" data-cell="${i}" type="text" value="${esc(S.cells[i])}" aria-label="${CELL_NAMES[i]}"><span class="read" id="read${i}"></span></div>`).join('');
@@ -218,8 +270,8 @@ function drawCells() {
 }
 function loadExample(i) {
   const e = EXAMPLES[i];
-  S.L = e.L; S.cells = [...e.cells, '', ''].slice(0, 3); S.three = e.cells.length > 2;
-  $('L').value = S.L; $('three').checked = S.three; $('exNote').textContent = e.note;
+  S.L = e.L; S.cells = [...e.cells, '', ''].slice(0, 3); S.three = e.cells.length > 2; S.fit = !!e.fit; drawModes();
+  $('L').value = S.L; $('three').checked = S.three; $('exNote').textContent = e.note; BUILD = 'Crystal';
   drawCells(); compute();
 }
 $('example').innerHTML = EXAMPLES.map((e, i) => `<option value="${i}">${esc(e.name)}</option>`).join('');
@@ -247,24 +299,34 @@ function compute() {
     if (!el) return;
     if (c.error) { el.innerHTML = `<span class="error">${esc(c.error)}</span>`; return; }
     const ps = [...c.w.keys()].sort((a, b) => a - b);
-    const wrap = ps.some((p) => p < 0 || p >= L);
+    const Lc = S.fit ? c.ring || L : L, wrap = ps.some((p) => p < 0 || p >= Lc);
+    if (S.fit) { el.innerHTML = `${esc(c.kind)} · pulses ${ps.join(' ')} · cycle ${Lc}${c.ring ? '' : ' (the page cycle)'}${wrap ? ' · <span class="error">wraps around its cycle</span>' : ''}`; return; }
     el.innerHTML = `${esc(c.kind)} · pulses ${ps.join(' ')}${c.ring && c.ring !== L ? ` · <button type="button" data-ring="${c.ring}">use its cycle (${c.ring})</button>` : ''}${wrap ? ' · <span class="error">wraps around the cycle</span>' : ''}`;
   });
   document.querySelectorAll('[data-ring]').forEach((b) => b.addEventListener('click', () => { S.L = Number(b.dataset.ring); $('L').value = S.L; compute(); }));
   const lastMax = cells.filter((c) => c.w).reduce((s, c) => s + Math.max(...c.w.keys()) - Math.min(...c.w.keys()), 0);
   $('fitNote').textContent = cells.every((c) => c.w) ? (lastMax + 1 > L ? `copies wrap around: the stacked cells need ${lastMax + 1} pulses` : 'no copy wraps around') : '';
-  if (cells.some((c) => c.error)) { $('summary').textContent = 'Fix the cells above.'; $('out').innerHTML = ''; ROWS = []; return; }
-  const base = crystal(cells, L, cells.map(() => false));
+  const fail = (msg) => { $('summary').innerHTML = msg; $('out').innerHTML = ''; ROWS = []; drawBuild(cells); };
+  if (cells.some((c) => c.error)) { fail('Fix the cells above.'); return; }
+  const built0 = makeCopies(cells, cells.map(() => false));
+  if (built0.error) { fail(`<span class="error">${esc(built0.error)}</span>`); return; }
+  const base = sumCopies(built0), LO = built0.L;
   const baseRot = new Set(rotKeys(base)), baseRef = new Set(rotKeys(base.slice().reverse()));
   ROWS = [];
-  cells.forEach((c, i) => ROWS.push({ kind: 'cell', label: CELL_NAMES[i], w: crystal([c], L, [false]) }));
-  ROWS.push({ kind: 'crystal', label: 'Crystal', w: base });
+  cells.forEach((c, i) => ROWS.push({ kind: 'cell', label: CELL_NAMES[i], w: crystal([c], S.fit ? c.ring || L : L, [false]) }));
+  if (S.fit) {
+    // Schillinger's synchronization: cell 1 stretched over the same length (his theme against the power's countertheme)
+    const G = cells[0], Lg = G.ring || L, f = LO / Lg, w = new Array(LO).fill(0);
+    for (const [p, v] of G.w) w[mod(p, Lg) * f] += v;
+    ROWS.push({ kind: 'theme', label: 'Cell 1 stretched to the same length (his theme)', w });
+  }
+  ROWS.push({ kind: 'crystal', label: S.fit ? 'Fitted (his countertheme)' : 'Crystal', w: base, flips: cells.map(() => false), built: built0 });
   // twins: mirror any set of cells that leaves cell 1 alone (mirroring every cell only mirrors the whole crystal)
   const seen = new Set([...baseRot]);
   let zt = 0;
   for (let mask = 1; mask < 1 << (n - 1); mask++) {
     const flips = [false, ...Array.from({ length: n - 1 }, (_, j) => !!(mask & (1 << j)))];
-    const w = crystal(cells, L, flips);
+    const built = makeCopies(cells, flips), w = sumCopies(built);
     const which = flips.map((f, i) => (f ? CELL_NAMES[i].toLowerCase() : null)).filter(Boolean).join(' and ');
     const key = w.join(',');
     let status;
@@ -275,18 +337,89 @@ function compute() {
       // the attacks alone (no accents) may still be the crystal's, rotated or reversed: then only the accents moved
       const on = (x) => x.map((v) => (v ? 1 : 0));
       const bare = on(w).join(','), bRot = rotKeys(on(base)), bRef = rotKeys(on(base).reverse());
-      status = bRot.includes(bare) || bRef.includes(bare) ? 'accents' : 'z';
-      zt++;
+      // shrinking copies (fit) does not keep the shared time distances: then it is a new rhythm, not a Z-twin
+      status = autoc(w) !== autoc(base) ? 'variant' : bRot.includes(bare) || bRef.includes(bare) ? 'accents' : 'z';
+      if (status !== 'variant') zt++;
     }
     for (const k of rotKeys(w)) seen.add(k);
-    ROWS.push({ kind: 'twin', label: `Twin: ${which} mirrored`, w, status, same: autoc(w) === autoc(base) });
+    ROWS.push({ kind: 'twin', label: `Twin: ${which} mirrored`, w, status, same: autoc(w) === autoc(base), flips, built });
   }
   const hits = base.filter((v) => v).length, heavy = base.filter((v) => v > 1).length;
   const perfect = base.every((v) => v === 1);
-  $('summary').innerHTML = `${hits} of ${L} pulses attacked, ${heavy} of them more than once.` +
-    (perfect ? ' <span class="tag ok">perfect canon: every pulse hit exactly once</span>' : '') +
-    ` ${zt ? `<b style="color:var(--twin)">${zt} Z-twin${zt > 1 ? 's' : ''}</b>.` : 'No new twin: every cell after the first is symmetric (or mirroring it only turns the crystal around).'}`;
+  const variants = ROWS.filter((r) => r.status === 'variant').length;
+  $('summary').innerHTML = `${hits} of ${LO} pulses attacked, ${heavy} of them more than once.` +
+    (perfect && !S.fit ? ' <span class="tag ok">perfect canon: every pulse hit exactly once</span>' : '') +
+    ` ${zt ? `<b style="color:var(--twin)">${zt} Z-twin${zt > 1 ? 's' : ''}</b>.` : variants ? '' : 'No new twin: every cell after the first is symmetric (or mirroring it only turns the result around).'}` +
+    (variants ? ` ${variants} mirrored version${variants > 1 ? 's' : ''} make${variants > 1 ? '' : 's'} a new rhythm, but not a Z-twin: shrinking the copies changes the time distances.` : '');
   draw(ms);
+  drawBuild(cells);
+}
+
+// ---------- how it is built ----------
+// Copies of cell 1, one for every entry: an entry is one pulse from each other cell added together (mirrored cells
+// count backwards). Each copy is cell 1 moved to start at its entry; stacking all copies gives the crystal.
+let BUILD = 'Crystal';
+// "0 + 20", "15 − 20", "−8"
+const sumText = (parts) => parts.map((q, i) => (i === 0 ? (q < 0 ? `−${-q}` : String(q)) : q < 0 ? ` − ${-q}` : ` + ${q}`)).join('');
+function drawBuild(cells) {
+  const rows = ROWS.filter((r) => r.built);
+  if (!rows.length) { $('buildPick').innerHTML = ''; $('canon').innerHTML = ''; $('addTable').innerHTML = ''; $('buildNote').textContent = ''; return; }
+  const keyOf = (r) => (r.kind === 'crystal' ? 'Crystal' : r.label);
+  let ri = rows.findIndex((r) => keyOf(r) === BUILD);
+  if (ri < 0) { ri = 0; BUILD = 'Crystal'; }
+  const row = rows[ri], flips = row.flips, copies = row.built.copies, L = row.built.L;
+  $('buildPick').innerHTML = rows.map((r, i) => `<button type="button" data-build="${i}" class="${i === ri ? 'playing' : ''}" aria-pressed="${i === ri}">${esc(r.kind === 'crystal' ? (S.fit ? 'Fitted' : 'Crystal') : r.label.replace('Twin: ', 'Twin, '))}</button>`).join('');
+  $('buildPick').querySelectorAll('[data-build]').forEach((b) => b.addEventListener('click', () => { BUILD = keyOf(rows[Number(b.dataset.build)]); drawBuild(cells); }));
+  const mirrored = cells.slice(1).map((_, j) => (flips[j + 1] ? CELL_NAMES[j + 1].toLowerCase() : null)).filter(Boolean);
+  $('buildNote').innerHTML = (S.fit
+    ? `Cell 1 is played ${copies.length} time${copies.length === 1 ? '' : 's'}, once inside every attack of ${cells.length > 2 ? 'cell 2 fitted into cell 3' : 'cell 2'}, shrunk so it exactly fills that attack (the shaded span). The cycle is ${L} pulses: the cells' own cycles multiplied.${mirrored.length ? ` ${mirrored.join(' and ')} mirrored: its lengths run backwards.` : ''} Nothing overlaps, so the bottom row is one line.`
+    : `Cell 1 is played ${copies.length} time${copies.length === 1 ? '' : 's'}, once from every entry. Each entry is ${cells.length > 2 ? 'one pulse of cell 2 plus one pulse of cell 3' : 'one pulse of cell 2'}${mirrored.length ? `, with ${mirrored.join(' and ')} mirrored: its pulses count backwards from the start of the cycle` : ''}. Stacking the copies gives the bottom row: where copies land on the same pulse, the attack is heavier.`) +
+    (copies.some((c) => c.notes.some((n) => n.raw !== n.at)) ? ' A dashed square has gone past the end of the cycle and come back in at the start.' : '');
+  // canon score
+  const shown = copies.slice(0, 40);
+  const cw = Math.max(10, Math.min(22, Math.floor(900 / L))), rh = 20, lw = 150, top = 16;
+  const sum = row.w, hit = sum.map((v) => v > 1);
+  const H = top + (shown.length + 1) * rh + 30, W = lw + L * cw + 4;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each copy of cell 1 on its own row, entering at its pulse; the bottom row adds them up">`;
+  for (let i = 0; i < L; i++) {
+    const x = lw + i * cw;
+    if (hit[i]) s += `<rect x="${x}" y="${top - 2}" width="${cw}" height="${(shown.length + 1) * rh + 6}" fill="var(--accent-soft)"/>`;
+    if (i % 4 === 0) s += `<text x="${x + 1}" y="${top - 5}" font-size="9" fill="var(--muted)" font-family="var(--font-mono)">${i}</text>`;
+  }
+  shown.forEach((c, k) => {
+    const y = top + k * rh;
+    const how = sumText(c.parts);
+    s += `<text x="${lw - 8}" y="${y + rh / 2 + 4}" font-size="11" text-anchor="end" fill="var(--fg)" font-family="var(--font-mono)">${c.span ? `in ${c.at}–${c.at + c.span}` : `from ${c.at}`}${cells.length > 2 && !c.span || c.parts.some((q) => q < 0) ? ` <tspan fill="var(--muted)">(${how})</tspan>` : ''}</text>`;
+    for (let i = 0; i < L; i++) s += `<rect x="${lw + i * cw + 1}" y="${y + 2}" width="${cw - 2}" height="${rh - 4}" rx="2" fill="none" stroke="var(--grid)"/>`;
+    // fit: the attack this copy is squeezed into
+    if (c.span) s += `<rect x="${lw + c.at * cw}" y="${y + 1}" width="${Math.min(c.span, L - c.at) * cw}" height="${rh - 2}" rx="3" fill="var(--ok)" fill-opacity="0.15" stroke="var(--ok)" stroke-opacity="0.5"/>`;
+    // the entry: a small mark where this copy starts
+    s += `<path d="M ${lw + mod(c.at, L) * cw + 1} ${y + 2} l 5 0 l -5 5 z" fill="var(--fg)"/>`;
+    for (const n of c.notes) {
+      const x = lw + n.at * cw + 1, wrapped = n.raw !== n.at;
+      s += `<rect x="${x}" y="${y + 2}" width="${cw - 2}" height="${rh - 4}" rx="2" fill="var(--accent)" fill-opacity="${wrapped ? 0.35 : 0.8}" stroke="var(--accent)" ${wrapped ? 'stroke-dasharray="2 2"' : ''}/>`;
+      if (n.w > 1) s += `<text x="${x + (cw - 2) / 2}" y="${y + rh / 2 + 4}" font-size="10" text-anchor="middle" fill="var(--surface)" font-family="var(--font-mono)">${n.w}</text>`;
+    }
+  });
+  const yb = top + shown.length * rh + 6, max = Math.max(...sum, 1);
+  s += `<line x1="${lw}" x2="${W - 2}" y1="${yb - 3}" y2="${yb - 3}" stroke="var(--muted)"/>`;
+  s += `<text x="${lw - 8}" y="${yb + rh / 2 + 4}" font-size="11" text-anchor="end" fill="var(--fg)" font-weight="600">${row.kind === 'crystal' ? (S.fit ? 'fitted' : 'crystal') : 'twin'} =</text>`;
+  sum.forEach((v, i) => {
+    const x = lw + i * cw + 1, col = row.kind === 'twin' ? 'var(--twin)' : 'var(--accent)';
+    s += `<rect x="${x}" y="${yb + 2}" width="${cw - 2}" height="${rh - 4}" rx="2" fill="${v ? col : 'none'}" fill-opacity="${v ? 0.35 + 0.65 * (v / max) : 0}" stroke="${v ? col : 'var(--grid)'}"/>`;
+    if (v > 1) s += `<text x="${x + (cw - 2) / 2}" y="${yb + rh / 2 + 4}" font-size="10" text-anchor="middle" fill="var(--surface)" font-family="var(--font-mono)" font-weight="600">${v}</text>`;
+  });
+  s += '</svg>';
+  $('canon').innerHTML = s + (copies.length > shown.length ? `<p class="read">First ${shown.length} of ${copies.length} copies drawn; the bottom row counts all of them.</p>` : '');
+  // addition table: rows = entries, columns = cell 1's pulses, each cell = where that note lands
+  const counts = new Map();
+  for (const c of copies) for (const n of c.notes) counts.set(n.at, (counts.get(n.at) || 0) + 1);
+  const firstP = [...cells[0].w.keys()].sort((a, b) => a - b);
+  $('addTable').innerHTML = `<table style="border-collapse:collapse;font-family:var(--font-mono);font-size:0.82rem;font-variant-numeric:tabular-nums">
+    <tr><th style="padding:3px 10px;text-align:right;color:var(--muted);font-weight:500">entry ↓ · cell 1 →</th>${firstP.map((p) => `<th style="padding:3px 10px;color:var(--muted);font-weight:600">${p}</th>`).join('')}</tr>` +
+    copies.slice(0, 60).map((c) => `<tr><th style="padding:3px 10px;text-align:right;font-weight:600">${c.span ? `${c.at}–${c.at + c.span}` : c.at}${c.parts.length > 1 || c.parts.some((q) => q < 0) ? ` <span style="color:var(--muted);font-weight:400">(${sumText(c.parts)})</span>` : ''}</th>` +
+      c.notes.map((n) => `<td style="padding:3px 10px;text-align:center;border:1px solid var(--grid);${counts.get(n.at) > 1 ? 'background:var(--accent-soft);color:var(--accent);font-weight:600' : ''}">${n.at}</td>`).join('') + '</tr>').join('') +
+    `</table><p class="read" style="margin-top:6px">Each square is an entry plus a pulse of cell 1, counted around the cycle of ${L}. Highlighted numbers appear more than once: those pulses are the accents.</p>`;
 }
 function gridSvg(w, color) {
   const L = w.length, cw = Math.max(9, Math.min(22, Math.floor(1000 / L))), h = 26, max = Math.max(...w, 1);
@@ -300,17 +433,19 @@ function gridSvg(w, color) {
   return s + '</svg>';
 }
 function draw(ms) {
-  const L = S.L, n = S.three ? 3 : 2;
+  const n = S.three ? 3 : 2;
   $('out').innerHTML = ROWS.map((r, ri) => {
-    const A = onsets(r.w), color = r.kind === 'twin' ? 'var(--twin)' : r.kind === 'crystal' ? 'var(--accent)' : 'var(--muted)';
+    const L = r.w.length;
+    const A = onsets(r.w), color = r.kind === 'twin' ? 'var(--twin)' : r.kind === 'crystal' ? 'var(--accent)' : r.kind === 'theme' ? 'var(--ok)' : 'var(--muted)';
     const status = r.kind !== 'twin' ? '' : r.status === 'z' ? `<span class="tag z">Z-twin${r.same ? ': same time distances, accents included' : ''}</span>` :
+      r.status === 'variant' ? '<span class="tag">a new rhythm, not a Z-twin</span>' :
       r.status === 'accents' ? `<span class="tag z">Z-twin in the accents only: the same attacks, the accents moved</span>` :
       r.status === 'same' ? '<span class="tag">same rhythm, rotated</span>' : r.status === 'mirror' ? '<span class="tag">the crystal played backwards</span>' : '<span class="tag">same as another twin</span>';
     const useBtns = Array.from({ length: n }, (_, i) => `<button type="button" data-use="${ri}|${i}">→ ${CELL_NAMES[i].toLowerCase()}</button>`).join('');
-    return `${r.kind === 'crystal' ? '<div class="sep"></div>' : ''}<div class="rrow">
+    return `${r.kind === 'theme' || (r.kind === 'crystal' && !S.fit) ? '<div class="sep"></div>' : ''}<div class="rrow">
       <div class="rhead"><b style="color:${r.kind === 'cell' ? 'var(--fg)' : color}">${esc(r.label)}</b>${status}<span class="mono">${className(A, L)}</span><span class="read">${A.length} attacks${r.w.some((v) => v > 1) ? `, heaviest ${Math.max(...r.w)}` : ''}</span></div>
       <div class="scroll">${gridSvg(r.w, color)}</div>
-      <div class="btns"><button type="button" data-play="${ri}|loop">Play 4 cycles</button>${r.kind === 'twin' ? `<button type="button" data-play="${ri}|pair">Crystal, then this</button>` : ''}<button type="button" data-play="${ri}|scale">Play as a scale</button>
+      <div class="btns"><button type="button" data-play="${ri}|loop">Play 4 cycles</button>${r.kind === 'twin' ? `<button type="button" data-play="${ri}|pair">${S.fit ? 'Fitted' : 'Crystal'}, then this</button>` : ''}<button type="button" data-play="${ri}|scale">Play as a scale</button>
         <span class="read">copy:</span><button type="button" data-copy="${ri}|pulses">pulses</button><button type="button" data-copy="${ri}|grid">grid</button><button type="button" data-copy="${ri}|gaps">gaps ⟨⟩</button><button type="button" data-copy="${ri}|ratios">ratios for the lab</button>
         ${r.kind !== 'cell' ? `<span class="read">use as:</span>${useBtns}` : ''}<span class="read" id="note${ri}"></span></div>
     </div>`;
@@ -319,10 +454,10 @@ function draw(ms) {
     const [ri, mode] = b.dataset.play.split('|'), r = ROWS[Number(ri)];
     if (mode === 'loop') playLoop([r.w], ms, b);
     else if (mode === 'pair') playLoop([ROWS.find((x) => x.kind === 'crystal').w, r.w], ms, b);
-    else playScale(onsets(r.w), L, b);
+    else playScale(onsets(r.w), r.w.length, b);
   }));
   $('out').querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
-    const [ri, what] = b.dataset.copy.split('|'), r = ROWS[Number(ri)], A = onsets(r.w);
+    const [ri, what] = b.dataset.copy.split('|'), r = ROWS[Number(ri)], A = onsets(r.w), L = r.w.length;
     const text = what === 'pulses' ? A.join(' ') : what === 'grid' ? gridText(r.w) : what === 'gaps' ? `⟨${gapsOf(A, L).join(' ')}⟩` : ratiosText(A, L);
     const done = (ok) => { $(`note${ri}`).textContent = ok ? `copied: ${text.length > 60 ? text.slice(0, 60) + '…' : text}` : 'copy failed'; };
     try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (e) { done(false); }

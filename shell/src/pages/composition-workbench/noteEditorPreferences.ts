@@ -1,5 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { MAX_VELOCITY_LANE_HEIGHT, MIN_VELOCITY_LANE_HEIGHT } from '../../components/PianoRoll';
+import {
+  isNotationId,
+  isNotationRoot,
+  type NotationId,
+  type NotationRoot,
+} from '../../lib/pitch-output/notation';
 import { parseRatioGrid, type RhythmGridScope } from './rhythmRollModel';
 import { TUNING_ROW_SOURCES, type TuningRowSource } from './tuningRows';
 
@@ -73,6 +79,10 @@ export interface NoteEditorPreferences {
   radialKeepLimit: boolean;
   /** Treat the clicked anchor pitch as 1/1 for radial hub clock projection & relative readout. */
   radialAnchorAsUnison: boolean;
+  /** Local viewer override for note/roll notation (`null` follows the project setting). */
+  notationOverride: NotationId | null;
+  /** Local viewer override for 1/1 reference letter (`null` follows the project setting). */
+  notationRootOverride: NotationRoot | null;
 }
 
 const defaults: NoteEditorPreferences = {
@@ -91,6 +101,8 @@ const defaults: NoteEditorPreferences = {
   ratioGridScope: 'bar',
   radialKeepLimit: false,
   radialAnchorAsUnison: false,
+  notationOverride: null,
+  notationRootOverride: null,
 };
 
 const listeners = new Set<() => void>();
@@ -168,6 +180,10 @@ export function readNoteEditorPreferences(): NoteEditorPreferences {
       ratioGridScope: parsed.ratioGridScope === 'beat' ? 'beat' : 'bar',
       radialKeepLimit: parsed.radialKeepLimit === true,
       radialAnchorAsUnison: parsed.radialAnchorAsUnison === true,
+      notationOverride: isNotationId(parsed.notationOverride) ? parsed.notationOverride : null,
+      notationRootOverride: isNotationRoot(parsed.notationRootOverride)
+        ? parsed.notationRootOverride
+        : null,
     };
   } catch {
     // A damaged value reads as the defaults.
@@ -198,6 +214,10 @@ export function writeNoteEditorPreferences(patch: Partial<NoteEditorPreferences>
   next.ratioGrid =
     typeof next.ratioGrid === 'string' ? (parseRatioGrid(next.ratioGrid)?.label ?? null) : null;
   next.ratioGridScope = next.ratioGridScope === 'beat' ? 'beat' : 'bar';
+  next.notationOverride = isNotationId(next.notationOverride) ? next.notationOverride : null;
+  next.notationRootOverride = isNotationRoot(next.notationRootOverride)
+    ? next.notationRootOverride
+    : null;
   try {
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, JSON.stringify(next));
   } catch {

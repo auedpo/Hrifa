@@ -8,6 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  isNotationId,
+  isNotationRoot,
+  type NotationId,
+  type NotationRoot,
+} from '../../lib/pitch-output/notation';
+import {
   makePitchSet,
   PITCH_SET_PRESETS,
   presetPitchSet,
@@ -54,6 +60,10 @@ export interface CompositionSettings {
   colorByScaleDegree: boolean;
   // The project's pitch set ("key") that chord input offers chords from. Always for `edo`.
   pitchSet: ProjectPitchSet;
+  // Active note/pitch notation system for the project (viewer preferences can override locally).
+  notation: NotationId;
+  // Reference letter representing 1/1 (0c) in display notation.
+  notationRoot: NotationRoot;
 }
 
 /**
@@ -115,6 +125,8 @@ export const defaultCompositionSettings: CompositionSettings = {
   sounds: defaultSoundSettings,
   colorByScaleDegree: false,
   pitchSet: defaultProjectPitchSet(12),
+  notation: 'default',
+  notationRoot: 'C',
 };
 
 // Each field is read and validated independently, then merged over the defaults. A stored blob
@@ -133,6 +145,12 @@ function sanitizeCompositionSettings(raw: unknown): CompositionSettings {
     colorByScaleDegree: candidate.colorByScaleDegree === true,
     // An EDO change leaves the old set's edo mismatched, so it resets to the new EDO's default.
     pitchSet: sanitizePitchSet(candidate.pitchSet, edo),
+    notation: isNotationId(candidate.notation)
+      ? candidate.notation
+      : defaultCompositionSettings.notation,
+    notationRoot: isNotationRoot(candidate.notationRoot)
+      ? candidate.notationRoot
+      : defaultCompositionSettings.notationRoot,
   };
 }
 

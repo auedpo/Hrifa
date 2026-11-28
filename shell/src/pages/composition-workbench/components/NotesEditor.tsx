@@ -30,6 +30,12 @@ import {
   type VelocityRamp,
 } from '../../../components/PianoRoll';
 import type { Note as HarmonicNote } from '../../../lib/harmonic-field';
+import {
+  NOTATION_ROOTS,
+  NOTATION_SYSTEMS,
+  type NotationId,
+  type NotationRoot,
+} from '../../../lib/pitch-output/notation';
 import { pitchFromMidicents, pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { Button } from '../../../ui';
 import { useLiveAudition } from '../audio/liveAudition';
@@ -393,14 +399,22 @@ const DEFAULT_RADIAL_VIEWPORT: RadialViewport = { width: 820, height: 480 };
  * What a screen reader hears when Alt+arrow lands on a note: its pitch name, where it starts (bar
  * and beat in the data-block's meter), and its place in the navigation order.
  */
-function describeNote(packet: DataPacket, id: string, meter: string): string {
+function describeNote(
+  packet: DataPacket,
+  id: string,
+  meter: string,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+): string {
   const item = packet.items.find((entry) => entry.id === id);
   if (!item || !isNoteItem(item)) {
     return '';
   }
   const onset = rationalToNumber(item.value.onset.quarterNotes);
   const order = navigationOrder(packet);
-  const name = item.value.pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch))).join(' ');
+  const name = item.value.pitches
+    .map((pitch) => pitchLabel(pitchToMidicents(pitch), notation, notationRoot))
+    .join(' ');
   return `${name} at ${barBeatText(onset, meter)}, selected, ${order.indexOf(id) + 1} of ${order.length}`;
 }
 
@@ -673,7 +687,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const editorTools = isRhythmMode ? baseTools : pitchTools;
 
   // Optionally coloured by scale degree (a setting); otherwise the roll's single note color.
-  const { colorByScaleDegree, edo } = settings;
+  const {
+    colorByScaleDegree,
+    edo,
+    notation: projectNotation,
+    notationRoot: projectNotationRoot,
+  } = settings;
+  const activeNotation: NotationId = preferences.notationOverride ?? projectNotation;
+  const activeNotationRoot: NotationRoot = preferences.notationRootOverride ?? projectNotationRoot;
   const [labField, setLabField] = useState<LabActiveFieldSnapshot | null>(() =>
     readLabActiveField()
   );
@@ -704,6 +725,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         source: preferences.tuningRowSource,
         folded: preferences.tuningFolded,
         unfoldedRatioLabels: preferences.unfoldedRatioLabels,
+        notation: activeNotation,
+        notationRoot: activeNotationRoot,
         projectEdo: edo,
         projectPitchSetPcs: settings.pitchSet.pcs,
         labField,
@@ -719,6 +742,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       preferences.tuningRowSource,
       preferences.tuningFolded,
       preferences.unfoldedRatioLabels,
+      activeNotation,
+      activeNotationRoot,
       edo,
       settings.pitchSet.pcs,
       labField,
@@ -732,17 +757,32 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
             extraVoices: extraRhythmVoices,
             tuningRows: tuning.rows,
             unfoldedRatioLabels: preferences.unfoldedRatioLabels,
+            notation: activeNotation,
+            notationRoot: activeNotationRoot,
           })
         : null,
-    [isRhythmMode, packet, extraRhythmVoices, tuning.rows, preferences.unfoldedRatioLabels]
+    [
+      isRhythmMode,
+      packet,
+      extraRhythmVoices,
+      tuning.rows,
+      preferences.unfoldedRatioLabels,
+      activeNotation,
+      activeNotationRoot,
+    ]
   );
   const tuningRows = isRhythmMode ? undefined : tuning.rows;
   const activeRows = rhythm ? rhythm.rows : tuningRows;
   const notes = useMemo(() => {
-    const labelFormatter = tuningRows
-      ? (pitch: Parameters<typeof formatTuningPitchLabel>[0]) =>
-          formatTuningPitchLabel(pitch, { unfoldedRatio: preferences.unfoldedRatioLabels })
-      : undefined;
+    const labelFormatter =
+      tuningRows || activeNotation !== 'default'
+        ? (pitch: Parameters<typeof formatTuningPitchLabel>[0]) =>
+            formatTuningPitchLabel(pitch, {
+              unfoldedRatio: preferences.unfoldedRatioLabels,
+              notation: activeNotation,
+              notationRoot: activeNotationRoot,
+            })
+        : undefined;
     const rowIdFor = rhythm
       ? (item: { id: string }) => rhythm.rowIdByItemId.get(item.id)
       : undefined;
@@ -750,7 +790,16 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     return colorByScaleDegree
       ? plain.map((note) => ({ ...note, color: scaleDegreeColor(note.pitchMidicents, edo) }))
       : plain;
-  }, [packet, colorByScaleDegree, edo, tuningRows, rhythm, preferences.unfoldedRatioLabels]);
+  }, [
+    packet,
+    colorByScaleDegree,
+    edo,
+    tuningRows,
+    rhythm,
+    preferences.unfoldedRatioLabels,
+    activeNotation,
+    activeNotationRoot,
+  ]);
   // Previews (entry, paint, ghosts) wear the color of the pitch under the pointer, same function.
   const pitchColor = useCallback(
     (pitchMidicents: number) =>
@@ -1143,7 +1192,9 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       const chosen = navigateSelection(latest, ids, edit.direction);
       if (chosen !== null) {
         setSelection(() => selectIds(latest, [chosen]));
-        setAnnouncement(describeNote(latest, chosen, blockMeter));
+        setAnnouncement(
+          describeNote(latest, chosen, blockMeter, activeNotation, activeNotationRoot)
+        );
         dataBlockSession.dispatch({ type: 'reveal', target: { id: chosen } });
       }
       return true;
@@ -1295,7 +1346,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   );
 
   const chordsActive = tool === 'chords';
-  const chordGhosts = useChordGhosts(chordsActive, edo, preferences.entryLength);
+  const chordGhosts = useChordGhosts(
+    chordsActive,
+    edo,
+    preferences.entryLength,
+    activeNotation,
+    activeNotationRoot
+  );
 
   // Close the radial ratio menu and leave the Ratio tool if the editor switches to Rhythm mode or its anchor note disappears.
   useEffect(() => {
@@ -2047,6 +2104,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         tuningEffectiveFolded={tuning.effectiveFolded}
         hasTuningRows={tuningRows !== undefined}
         edo={edo}
+        projectNotation={projectNotation}
+        projectNotationRoot={projectNotationRoot}
         preferences={preferences}
         labField={labField}
         pitchSetBlocks={pitchSetBlocks}
@@ -2078,6 +2137,8 @@ interface NotesEditorHeaderProps {
   tuningEffectiveFolded: boolean;
   hasTuningRows: boolean;
   edo: number;
+  projectNotation: NotationId;
+  projectNotationRoot: NotationRoot;
   preferences: ReturnType<typeof useNoteEditorPreferences>[0];
   labField: LabActiveFieldSnapshot | null;
   pitchSetBlocks: ReturnType<typeof useDesk>['dataBlocks'];
@@ -2105,6 +2166,8 @@ const NotesEditorHeader = memo(function NotesEditorHeader({
   tuningEffectiveFolded,
   hasTuningRows,
   edo,
+  projectNotation,
+  projectNotationRoot,
   preferences,
   labField,
   pitchSetBlocks,
@@ -2355,6 +2418,41 @@ const NotesEditorHeader = memo(function NotesEditorHeader({
             >
               Unfolded ratio labels
             </Menu.Item>
+            <Menu.Divider />
+            <Menu.Label>Notation</Menu.Label>
+            <Menu.Item
+              leftSection={preferences.notationOverride === null ? '✓' : undefined}
+              onClick={() => onUpdatePreferences({ notationOverride: null })}
+            >
+              Follow project (
+              {NOTATION_SYSTEMS.find((s) => s.id === projectNotation)?.label ?? 'Default'})
+            </Menu.Item>
+            {NOTATION_SYSTEMS.map((sys) => (
+              <Menu.Item
+                key={sys.id}
+                leftSection={preferences.notationOverride === sys.id ? '✓' : undefined}
+                onClick={() => onUpdatePreferences({ notationOverride: sys.id })}
+              >
+                {sys.label}
+              </Menu.Item>
+            ))}
+            <Menu.Divider />
+            <Menu.Label>1/1 root</Menu.Label>
+            <Menu.Item
+              leftSection={preferences.notationRootOverride === null ? '✓' : undefined}
+              onClick={() => onUpdatePreferences({ notationRootOverride: null })}
+            >
+              Follow project ({projectNotationRoot})
+            </Menu.Item>
+            {NOTATION_ROOTS.map((root) => (
+              <Menu.Item
+                key={root}
+                leftSection={preferences.notationRootOverride === root ? '✓' : undefined}
+                onClick={() => onUpdatePreferences({ notationRootOverride: root })}
+              >
+                {root}
+              </Menu.Item>
+            ))}
           </Menu.Dropdown>
         </Menu>
       </div>

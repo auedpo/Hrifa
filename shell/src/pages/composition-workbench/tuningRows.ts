@@ -25,6 +25,11 @@ import {
 } from '../../lib/harmonic-field';
 import { monzoAddOctaves, monzoToOctaves } from '../../lib/pitch-output/monzo';
 import {
+  formatNotationPitch,
+  type NotationId,
+  type NotationRoot,
+} from '../../lib/pitch-output/notation';
+import {
   MIDICENTS_C4,
   centsPitch,
   edoPitch,
@@ -54,6 +59,8 @@ const PRIME_SLOTS = 25;
 
 export interface TuningPitchLabelOptions {
   unfoldedRatio?: boolean;
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
 }
 
 export interface LabActiveFieldSnapshot {
@@ -83,6 +90,12 @@ const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
  * unfolded reduced fraction (`3/1`, `5/8`) if both terms are within JS safe integer range and concise.
  */
 export function formatTuningPitchLabel(pitch: Pitch, options?: TuningPitchLabelOptions): string {
+  if (options?.notation && options.notation !== 'default') {
+    const formatted = formatNotationPitch(pitch, options.notation, options.notationRoot);
+    if (formatted !== null) {
+      return formatted;
+    }
+  }
   switch (pitch.kind) {
     case 'monzo': {
       if (options?.unfoldedRatio) {
@@ -113,7 +126,7 @@ export function formatTuningPitchLabel(pitch: Pitch, options?: TuningPitchLabelO
       return `${pc}/${pitch.edo} (${4 + oct})`;
     }
     case 'cents':
-      return pitchLabel(pitchToMidicents(pitch));
+      return pitchLabel(pitchToMidicents(pitch), options?.notation, options?.notationRoot);
   }
 }
 
@@ -382,6 +395,8 @@ function buildProjectEdoResult(options: {
   edo: number;
   pitchSetPcs: readonly number[];
   folded: boolean;
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
   notice?: string | null;
 }): TuningRollResult {
   const edo = Math.max(1, Math.round(options.edo));
@@ -404,7 +419,10 @@ function buildProjectEdoResult(options: {
       const isRoot = pc === 0;
       rows.push({
         id: `edo:${edo}:${step}`,
-        label: formatTuningPitchLabel(pitch),
+        label: formatTuningPitchLabel(pitch, {
+          notation: options.notation,
+          notationRoot: options.notationRoot,
+        }),
         sublabel: edo === 12 ? undefined : `step ${step}`,
         tone: isRoot ? 'root' : inSubset ? 'subset' : 'field',
         emphasized: isRoot,
@@ -444,8 +462,10 @@ function buildLabFieldResult(options: {
   labField: LabActiveFieldSnapshot | null;
   folded: boolean;
   unfoldedRatioLabels?: boolean;
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
 }): TuningRollResult {
-  const { labField, folded, unfoldedRatioLabels } = options;
+  const { labField, folded, unfoldedRatioLabels, notation, notationRoot } = options;
   if (!labField || labField.field.length === 0) {
     return {
       rows: undefined,
@@ -486,10 +506,23 @@ function buildLabFieldResult(options: {
       const tiledNote = k === 0 ? baseNote : mulNotes(baseNote, labField.rep, k);
       const pitch = labNoteToPitch(tiledNote, labField);
       const isRoot = Math.abs(baseNote.c) < 1e-4;
+      const ratioLabel = formatTuningPitchLabel(pitch, { unfoldedRatio: unfoldedRatioLabels });
+      const usesNotation = Boolean(notation && notation !== 'default');
       descriptors.push({
         id: `lab:${i}:k${k}`,
-        label: formatTuningPitchLabel(pitch, { unfoldedRatio: unfoldedRatioLabels }),
-        sublabel: isRoot && octaveRepeat ? `C${4 + k}` : `${Math.round(baseNote.c)}c`,
+        label: usesNotation
+          ? formatTuningPitchLabel(pitch, {
+              unfoldedRatio: unfoldedRatioLabels,
+              notation,
+              notationRoot,
+            })
+          : ratioLabel,
+        sublabel:
+          usesNotation && pitch.kind === 'monzo'
+            ? ratioLabel
+            : isRoot && octaveRepeat
+              ? `C${4 + k}`
+              : `${Math.round(baseNote.c)}c`,
         tone: isRoot ? 'root' : inSubset ? 'subset' : 'field',
         emphasized: isRoot,
         marker: isRoot ? 'root' : tuningRowMarkerFor(pitch),
@@ -518,8 +551,10 @@ function buildDeskPitchSetResult(options: {
   block: { id: string; name: string; packet: DataPacket } | null | undefined;
   projectEdo: number;
   folded: boolean;
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
 }): TuningRollResult {
-  const { block, projectEdo, folded } = options;
+  const { block, projectEdo, folded, notation, notationRoot } = options;
   if (!block) {
     return {
       rows: undefined,
@@ -579,7 +614,7 @@ function buildDeskPitchSetResult(options: {
         const inSubset = matchesBlock(centsInOct);
         descriptors.push({
           id: `desk-edo:${edo}:${step}`,
-          label: formatTuningPitchLabel(pitch),
+          label: formatTuningPitchLabel(pitch, { notation, notationRoot }),
           sublabel: edo === 12 ? undefined : `step ${step}`,
           tone: isRoot ? 'root' : inSubset ? 'subset' : 'field',
           emphasized: isRoot,
@@ -601,7 +636,11 @@ function buildDeskPitchSetResult(options: {
       const isRoot = Math.abs(pcCents) <= 0.05 || Math.abs(pcCents - 1200) <= 0.05;
       descriptors.push({
         id: `desk:${block.id}:${pcIdx}:o${oct}`,
-        label: nearEdo ? formatTuningPitchLabel(pitch) : `${Math.round(pcCents)}c`,
+        label: nearEdo
+          ? formatTuningPitchLabel(pitch, { notation, notationRoot })
+          : notation && notation !== 'default'
+            ? formatTuningPitchLabel(pitch, { notation, notationRoot })
+            : `${Math.round(pcCents)}c`,
         sublabel: isRoot ? `C${4 + oct}` : `${Math.round(pcCents)}c`,
         tone: isRoot ? 'root' : 'subset',
         emphasized: isRoot,
@@ -637,6 +676,8 @@ export function buildTuningRollRows(options: {
   source: TuningRowSource;
   folded: boolean;
   unfoldedRatioLabels?: boolean;
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
   projectEdo: number;
   projectPitchSetPcs: readonly number[];
   labField: LabActiveFieldSnapshot | null;
@@ -658,18 +699,24 @@ export function buildTuningRollRows(options: {
         edo: options.projectEdo,
         pitchSetPcs: options.projectPitchSetPcs,
         folded: options.folded,
+        notation: options.notation,
+        notationRoot: options.notationRoot,
       });
     case 'lab-field':
       return buildLabFieldResult({
         labField: options.labField,
         folded: options.folded,
         unfoldedRatioLabels: options.unfoldedRatioLabels,
+        notation: options.notation,
+        notationRoot: options.notationRoot,
       });
     case 'desk-pitch-set':
       return buildDeskPitchSetResult({
         block: options.deskPitchSetBlock,
         projectEdo: options.projectEdo,
         folded: options.folded,
+        notation: options.notation,
+        notationRoot: options.notationRoot,
       });
   }
 }

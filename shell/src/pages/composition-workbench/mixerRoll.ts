@@ -9,6 +9,7 @@ import type {
   PianoRollNote,
   PianoRollViewState,
 } from '../../components/PianoRoll';
+import { type NotationId, type NotationRoot } from '../../lib/pitch-output/notation';
 import { pitchToMidicents } from '../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan } from './audio/types';
 import { channelBusId, modRational, type ChannelMaterial, type LoopPolicy } from './mixer';
@@ -32,7 +33,9 @@ export function mixerRoll(
   plan: MusicalPerformancePlan | undefined,
   sourceId: string,
   ports: string[],
-  limit = MAX_ROLL_NOTES
+  limit = MAX_ROLL_NOTES,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
 ): MixerRoll {
   if (!plan) {
     return { notes: [], total: 0, duration: 1 };
@@ -51,7 +54,7 @@ export function mixerRoll(
         start: rationalToNumber(event.at.quarterNotes),
         duration: rationalToNumber(event.duration.quarterNotes),
         pitchMidicents: midicents,
-        label: `Ch ${channel + 1} · ${pitchLabel(midicents)}`,
+        label: `Ch ${channel + 1} · ${pitchLabel(midicents, notation, notationRoot)}`,
         velocity: event.velocity,
         color: mixerChannelColor(channel),
       },
@@ -97,7 +100,9 @@ export interface MixerChannelRoll {
 export function mixerChannelRoll(
   material: ChannelMaterial,
   config: { loop: LoopPolicy; offset: MusicalDuration },
-  channelIndex: number
+  channelIndex: number,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
 ): MixerChannelRoll {
   const period = material.period.quarterNotes;
   const offset = config.offset.quarterNotes;
@@ -111,7 +116,7 @@ export function mixerChannelRoll(
       start: rationalToNumber(at),
       duration: rationalToNumber(event.duration.quarterNotes),
       pitchMidicents: midicents,
-      label: `Ch ${channelIndex + 1} · ${pitchLabel(midicents)}`,
+      label: `Ch ${channelIndex + 1} · ${pitchLabel(midicents, notation, notationRoot)}`,
       velocity: event.velocity,
       color: mixerChannelColor(channelIndex),
     };

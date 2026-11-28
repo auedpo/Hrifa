@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { Text } from '@mantine/core';
+import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { isPitch, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button, TextInput } from '../../../ui';
+import { useCompositionSettings } from '../compositionSettings';
 import { dataBlockTypeOf } from '../dataBlocks/registry';
 import { edoOf } from '../dataBlocks/types/pitchClasses';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
@@ -202,15 +204,21 @@ function defaultNewItemValue(packet: DataPacket): unknown {
   }
 }
 
-function rowDisplayHint(packet: DataPacket, item: DataItem, formatted: string): string | null {
+function rowDisplayHint(
+  packet: DataPacket,
+  item: DataItem,
+  formatted: string,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+): string | null {
   if (packet.domain === 'pitch') {
     const entries = Array.isArray(item.value) ? item.value : [item.value];
     const labels = entries.map((entry) => {
       if (isPitch(entry)) {
-        return pitchLabel(pitchToMidicents(entry));
+        return pitchLabel(pitchToMidicents(entry), notation, notationRoot);
       }
       const mc = Number(entry);
-      return Number.isFinite(mc) ? pitchLabel(mc) : formatScalar(entry);
+      return Number.isFinite(mc) ? pitchLabel(mc, notation, notationRoot) : formatScalar(entry);
     });
     return labels.join(' ');
   }
@@ -224,10 +232,12 @@ function rowDisplayHint(packet: DataPacket, item: DataItem, formatted: string): 
     ) {
       return pitchClassGroupLabel(
         (item.value as { pitchClasses: PitchClassItemValue }).pitchClasses,
-        edo
+        edo,
+        notation,
+        notationRoot
       );
     }
-    return pitchClassGroupLabel(item.value as PitchClassItemValue, edo);
+    return pitchClassGroupLabel(item.value as PitchClassItemValue, edo, notation, notationRoot);
   }
   if (
     item.label &&
@@ -244,6 +254,8 @@ interface SequenceRowProps {
   item: DataItem;
   selected: boolean;
   packet: DataPacket;
+  notation: NotationId;
+  notationRoot: NotationRoot;
   disabled: boolean;
   onSelect(itemId: string, additive: boolean): void;
   onCommitValue(itemId: string, nextValue: unknown): string | null;
@@ -254,6 +266,8 @@ function SequenceRow({
   item,
   selected,
   packet,
+  notation,
+  notationRoot,
   disabled,
   onSelect,
   onCommitValue,
@@ -262,7 +276,7 @@ function SequenceRow({
   const [draft, setDraft] = useState(formatted);
   const [seen, setSeen] = useState(formatted);
   const [error, setError] = useState<string | null>(null);
-  const hint = rowDisplayHint(packet, item, formatted);
+  const hint = rowDisplayHint(packet, item, formatted, notation, notationRoot);
 
   if (seen !== formatted) {
     setSeen(formatted);
@@ -336,6 +350,7 @@ function SequenceRow({
  */
 export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
   const { commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
+  const { settings } = useCompositionSettings();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const packet = dataBlock.payload.packet;
@@ -489,6 +504,8 @@ export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
                 item={item}
                 selected={validSelectedIds.includes(item.id)}
                 packet={packet}
+                notation={settings.notation}
+                notationRoot={settings.notationRoot}
                 disabled={disabled}
                 onSelect={selectItem}
                 onCommitValue={handleCommitValue}

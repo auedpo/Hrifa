@@ -103,7 +103,7 @@ export function PitchListNode({ instanceId, instanceLabel, upstream }: PitchList
             label: item.label ?? '',
             pitches: pitchClasses.map((pitchClass, pitchIndex) => ({
               id: `${item.id}:pitch:${pitchIndex}`,
-              label: pitchClassName(pitchClass, edo),
+              label: pitchClassName(pitchClass, edo, settings.notation, settings.notationRoot),
               midicents: (Number(previewOctave) + 1) * 1200 + pitchClass * centsPerStep,
             })),
             provenance: item.provenance,
@@ -116,7 +116,7 @@ export function PitchListNode({ instanceId, instanceLabel, upstream }: PitchList
             label: item.label ?? '',
             pitches: pitches.map((midicents, pitchIndex) => ({
               id: `${item.id}:pitch:${pitchIndex}`,
-              label: formatMidicents(midicents),
+              label: formatMidicents(midicents, settings.notation, settings.notationRoot),
               midicents,
             })),
             provenance: item.provenance,

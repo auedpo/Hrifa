@@ -1,4 +1,3 @@
-import type { ReadyValue } from '../components/readyState';
 /**
  * The Chords panel's ready line value (READY-LINE.md, the workbench "Ready line" rules): ONE pure function returns
  * `{ state, text }` and both the line and the reason on a blocked insert read it, so they never disagree.
@@ -9,6 +8,8 @@ import type { ReadyValue } from '../components/readyState';
  *
  * Audition never needs a target, so no state blocks it; only the insert is blocked (`insertBlocked`).
  */
+import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
+import type { ReadyValue } from '../components/readyState';
 import { barBeatText } from '../positionWording';
 import { pitchLabel } from '../routeTreatments';
 
@@ -36,6 +37,8 @@ export interface ChordReadyInput {
   anchor: { pitchMidicents: number; start: number } | null;
   /** Selection mode: the number of selected notes; null: nothing selected; 0: a selection with no notes (a time range). */
   selectedNotes: number | null;
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
 }
 
 export function chordReady(input: ChordReadyInput): ReadyValue {
@@ -59,7 +62,7 @@ export function chordReady(input: ChordReadyInput): ReadyValue {
     const place = barBeatText(input.anchor.start, input.meter ?? '4/4');
     return {
       state: 'ready',
-      text: `Anchor: Insert places the chord at ${pitchLabel(input.anchor.pitchMidicents)}, ${place}`,
+      text: `Anchor: Insert places the chord at ${pitchLabel(input.anchor.pitchMidicents, input.notation, input.notationRoot)}, ${place}`,
     };
   }
   // Selection mode: a host with no notes (a list) has no selection to act on, and says nothing about a roll.

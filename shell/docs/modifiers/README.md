@@ -1,0 +1,17 @@
+# Modifiers
+
+Modifiers transform an object's primary data-block non-destructively in the Composition Workbench.
+
+## Stack Rules
+
+- **Top-to-bottom evaluation:** The modifier stack runs sequentially on **one cycle** of the object's primary data-block (`runModifierStack` in `src/pages/composition-workbench/scene/modifiers/stack.ts`).
+- **Mute:** Muted modifiers are skipped without altering the data flow.
+- **Validation & silence:** Every unmuted modifier is checked for valid parameters, resolved reference slots of an accepted data-block type, and a matching input kind (`Rhythm` or `Notes`). If any unmuted modifier has a problem, evaluation stops at the first break and the object produces no output (silent) until fixed.
+
+## Built-in Modifiers
+
+| Modifier | ID | Flow | Doc |
+| --- | --- | --- | --- |
+| **Melodicize** | `melodicize` | `Rhythm -> Notes` | [melodicize.md](./melodicize.md) |
+| **Snap to Pitch Set** | `snap-to-pitch-set` | `Notes -> Notes` | [snap-to-pitch-set.md](./snap-to-pitch-set.md) |
+| **Harmonize** | `harmonize` | `Notes -> Notes` | [harmonize.md](./harmonize.md) |

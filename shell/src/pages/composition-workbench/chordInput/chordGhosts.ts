@@ -4,6 +4,7 @@
  * `ghostNotes`. Moved verbatim from the Notes editor (M4a).
  */
 import type { PianoRollProps } from '../../../components/PianoRoll';
+import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { pitchLabel } from '../routeTreatments';
 import type { ChordPickerMode } from './ChordPicker';
 import type { Chord } from './chords';
@@ -25,6 +26,8 @@ export interface ChordGhostInput {
   edo: number;
   entryLength: number | null | undefined;
   labelPlacement: 'on-note' | 'side';
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
 }
 
 export function buildChordGhosts(input: ChordGhostInput): ChordGhostNotes | undefined {
@@ -69,7 +72,7 @@ export function buildChordGhosts(input: ChordGhostInput): ChordGhostNotes | unde
       start: anchor.start,
       duration: chordLength,
       variant: 'anchor',
-      label: pitchLabel(anchor.pitchMidicents),
+      label: pitchLabel(anchor.pitchMidicents, input.notation, input.notationRoot),
       labelPlacement: input.labelPlacement,
     },
   ];

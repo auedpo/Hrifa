@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { useDeveloperOptions } from '../developerOptions';
 import { buildChordGhosts, type ChordGhostNotes } from './chordGhosts';
 import type { Chord } from './chords';
@@ -76,7 +77,9 @@ export function useSelectionGhosts(
 export function useChordGhosts(
   active: boolean,
   edo: number,
-  entryLength: number | null | undefined
+  entryLength: number | null | undefined,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
 ): ChordGhostNotes | undefined {
   const anchor = useChordSelector((state) => state.anchor);
   const hoverCell = useChordSelector((state) => state.hoverCell);
@@ -100,6 +103,8 @@ export function useChordGhosts(
             edo,
             entryLength,
             labelPlacement: chordAnchorLabel,
+            notation,
+            notationRoot,
           })
         : undefined,
     [
@@ -114,6 +119,8 @@ export function useChordGhosts(
       edo,
       entryLength,
       chordAnchorLabel,
+      notation,
+      notationRoot,
     ]
   );
 }

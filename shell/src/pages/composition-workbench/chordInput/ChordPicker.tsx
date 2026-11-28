@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Group, Text, Tooltip } from '@mantine/core';
+import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { Chip, Select, Button } from '../../../ui';
 import { projectPitchSetFromPreset, type ProjectPitchSet } from '../compositionSettings';
 import { pitchClassName } from '../pitch';
@@ -123,6 +124,10 @@ export interface ChordPickerProps {
   insertBlockedReason?: string | null;
   /** Selection mode: there is no anchor to move and no continuous insert, so those controls and key hints are hidden. */
   selectionMode?: boolean;
+  /** Active notation system for chord roots and anchor pitch labels. */
+  notation?: NotationId;
+  /** Reference letter representing 1/1 in display notation. */
+  notationRoot?: NotationRoot;
   onClose(): void;
 }
 
@@ -151,6 +156,8 @@ export function ChordPicker({
   onInsert,
   insertBlockedReason = null,
   selectionMode = false,
+  notation = 'default',
+  notationRoot = 'C',
   onClose,
   controlRef,
   continuous = false,
@@ -170,8 +177,11 @@ export function ChordPicker({
   const rootPc = pitchClassOf(anchor.pitchMidicents, edo);
   // Common tone: the engine's columns, one per role the clicked pitch can play, all shown at once.
   const columns = useMemo(
-    () => (common && active.pcs.length > 0 ? chordsWithCommonTone(active, rootPc, { tier }) : []),
-    [common, active, rootPc, tier]
+    () =>
+      common && active.pcs.length > 0
+        ? chordsWithCommonTone(active, rootPc, { tier, notation, notationRoot })
+        : [],
+    [common, active, rootPc, tier, notation, notationRoot]
   );
   const chords = useMemo(
     () =>
@@ -179,8 +189,8 @@ export function ChordPicker({
         ? columns.flatMap((column) => column.chords)
         : active.pcs.length === 0
           ? []
-          : chordsOnRoot(active, rootPc, { tier }),
-    [common, columns, active, rootPc, tier]
+          : chordsOnRoot(active, rootPc, { tier, notation, notationRoot }),
+    [common, columns, active, rootPc, tier, notation, notationRoot]
   );
   const inversions = Math.min(INVERSION_LABELS.length, Math.max(1, inversionCount(chords)));
   const gated = (event: { ctrlKey: boolean; metaKey: boolean }) =>
@@ -403,14 +413,14 @@ export function ChordPicker({
 
         <Text className={`${classes.anchorLine} ${classes.muted}`}>
           {onNote
-            ? `On ${pitchLabel(anchor.pitchMidicents)}${
+            ? `On ${pitchLabel(anchor.pitchMidicents, notation, notationRoot)}${
                 Math.abs(noteOffsetCents) > 1
                   ? ` ${noteOffsetCents > 0 ? '+' : '-'}${Math.round(Math.abs(noteOffsetCents))}c`
                   : ''
-              } (note): ${common ? 'chords containing' : 'chords on'} ${pitchClassName(rootPc, edo)}`
+              } (note): ${common ? 'chords containing' : 'chords on'} ${pitchClassName(rootPc, edo, notation, notationRoot)}`
             : common
-              ? `Chords containing ${pitchClassName(rootPc, edo)} (${pitchLabel(anchor.pitchMidicents)})`
-              : `Chords on ${pitchClassName(rootPc, edo)} (${pitchLabel(anchor.pitchMidicents)})`}
+              ? `Chords containing ${pitchClassName(rootPc, edo, notation, notationRoot)} (${pitchLabel(anchor.pitchMidicents, notation, notationRoot)})`
+              : `Chords on ${pitchClassName(rootPc, edo, notation, notationRoot)} (${pitchLabel(anchor.pitchMidicents, notation, notationRoot)})`}
         </Text>
 
         <div className={classes.chordArea} data-chord-mode={mode}>
@@ -425,7 +435,7 @@ export function ChordPicker({
               </Chip>
               {columns.length > 0 && (
                 <Text className={`${classes.muted} ${classes.roleLine}`}>
-                  {pitchClassName(rootPc, edo)} is the ...
+                  {pitchClassName(rootPc, edo, notation, notationRoot)} is the ...
                 </Text>
               )}
             </>
@@ -437,8 +447,8 @@ export function ChordPicker({
           ) : chords.length === 0 ? (
             <Text role="status" className={classes.empty}>
               {common
-                ? `No chord contains ${pitchClassName(rootPc, edo)} in this scale. Try All pitches.`
-                : `No chord on ${pitchClassName(rootPc, edo)} fits this scale.`}
+                ? `No chord contains ${pitchClassName(rootPc, edo, notation, notationRoot)} in this scale. Try All pitches.`
+                : `No chord on ${pitchClassName(rootPc, edo, notation, notationRoot)} fits this scale.`}
             </Text>
           ) : (
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
@@ -570,7 +580,10 @@ export function ChordPicker({
                 />
                 <Select
                   label="Tonic"
-                  data={pcs.map((pc) => ({ value: String(pc), label: pitchClassName(pc, edo) }))}
+                  data={pcs.map((pc) => ({
+                    value: String(pc),
+                    label: pitchClassName(pc, edo, notation, notationRoot),
+                  }))}
                   value={String(scale.tonic)}
                   allowDeselect={false}
                   disabled={edo !== 12}
@@ -588,7 +601,7 @@ export function ChordPicker({
                     checked={scale.pcs.includes(pc)}
                     onChange={() => onOverrideChange({ ...scale, ...togglePitch(scale, pc) })}
                   >
-                    {pitchClassName(pc, edo)}
+                    {pitchClassName(pc, edo, notation, notationRoot)}
                   </Chip>
                 ))}
               </Group>

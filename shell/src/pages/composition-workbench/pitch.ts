@@ -1,3 +1,10 @@
+import {
+  formatNotationPitch,
+  formatNotationPitchClass,
+  type NotationId,
+  type NotationRoot,
+} from '../../lib/pitch-output/notation';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import { packet, type DataItem, type DataPacket, type Provenance } from './model';
 
 export type PitchInputFormat = 'midi-note' | 'midicent' | 'note-name' | 'pitch-class';
@@ -77,7 +84,18 @@ function meantoneSpellingFor(edo: number): MeantoneSpelling | undefined {
   return spelling;
 }
 
-export function pitchClassName(pitchClass: number, edo = 12): string {
+export function pitchClassName(
+  pitchClass: number,
+  edo = 12,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+): string {
+  if (notation !== 'default') {
+    const formatted = formatNotationPitchClass(pitchClass, edo, notation, notationRoot);
+    if (formatted !== null) {
+      return formatted;
+    }
+  }
   const step = ((pitchClass % edo) + edo) % edo;
   const spelling = meantoneSpellingFor(edo);
   if (!spelling) {
@@ -168,9 +186,16 @@ function parseMeantoneSpelling(token: string, edo: number): number | undefined {
   return (((natural.position + offset) % edo) + edo) % edo;
 }
 
-export function pitchClassGroupLabel(value: PitchClassItemValue, edo = 12): string {
+export function pitchClassGroupLabel(
+  value: PitchClassItemValue,
+  edo = 12,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+): string {
   const values = pitchClassGroupToArray(value);
-  const label = values.map((pitchClass) => pitchClassName(pitchClass, edo)).join(' ');
+  const label = values
+    .map((pitchClass) => pitchClassName(pitchClass, edo, notation, notationRoot))
+    .join(' ');
   return values.length > 1 ? `[${label}]` : label;
 }
 
@@ -269,7 +294,17 @@ function accidentalOffset(accidental = '') {
   return 0;
 }
 
-export function formatMidicents(midicents: number) {
+export function formatMidicents(
+  midicents: number,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+) {
+  if (notation !== 'default') {
+    const formatted = formatNotationPitch(pitchFromMidicents(midicents), notation, notationRoot);
+    if (formatted !== null) {
+      return formatted;
+    }
+  }
   const midi = midicents / 100;
   const nearest = Math.round(midi);
   const pitchClass = ((nearest % 12) + 12) % 12;

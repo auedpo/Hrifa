@@ -59,6 +59,27 @@ import { toolCursorStyle, useModifierKeys } from './toolCursors';
 import { velocityFillColor, velocityLevel } from './velocityFill';
 import classes from './PianoRoll.module.css';
 
+const SMUFL_RE = /([\uE260-\uE4FF]+)/g;
+
+function renderPitchLabel(text: string): ReactNode {
+  if (!/[\uE260-\uE4FF]/.test(text)) {
+    return text;
+  }
+  return (
+    <span>
+      {text.split(SMUFL_RE).map((part, index) =>
+        index % 2 === 1 ? (
+          <span key={index} className={classes.smuflGlyph}>
+            {part}
+          </span>
+        ) : (
+          part
+        )
+      )}
+    </span>
+  );
+}
+
 const KEYBOARD_WIDTH = PIANO_ROLL_KEYBOARD_WIDTH;
 const RULER_HEIGHT = 2 * 16;
 const DEFAULT_MIN_TIME_ZOOM = 16;
@@ -631,8 +652,10 @@ const KeyboardLayer = memo(function KeyboardLayer({
               {row.marker && row.marker !== 'none' && (
                 <span className={classes.rowMarker} data-marker={row.marker} />
               )}
-              <span className={classes.rowLabel}>{row.label}</span>
-              {row.sublabel && <span className={classes.rowSublabel}>{row.sublabel}</span>}
+              <span className={classes.rowLabel}>{renderPitchLabel(row.label)}</span>
+              {row.sublabel && (
+                <span className={classes.rowSublabel}>{renderPitchLabel(row.sublabel)}</span>
+              )}
             </>
           )}
         </div>
@@ -832,7 +855,7 @@ const NotesLayer = memo(function NotesLayer({
               ...(fillColor ? ({ '--note-fill': fillColor } as CSSProperties) : {}),
             }}
           >
-            {noteWidth > 34 ? note.label : ''}
+            {noteWidth > 34 ? renderPitchLabel(note.label) : ''}
           </span>
         );
       })}
@@ -2881,12 +2904,24 @@ export function PianoRoll({
     />
   );
 
+  const labelSize =
+    view.pixelsPerSemitone >= 46
+      ? 'xl'
+      : view.pixelsPerSemitone >= 34
+        ? 'lg'
+        : view.pixelsPerSemitone >= 26
+          ? 'md'
+          : view.pixelsPerSemitone >= 20
+            ? 'sm'
+            : 'xs';
+
   return (
     <div
       ref={rootRef}
       className={classes.root}
       aria-label={ariaLabel}
       data-fill={fill || undefined}
+      data-label-size={labelSize}
     >
       {pickPitch && (
         <div className={classes.pickBanner} role="status" data-testid="roll-pick-banner">
@@ -3275,7 +3310,7 @@ export function PianoRoll({
                           } as CSSProperties
                         }
                       >
-                        {ghostSpan.width > 34 ? note.label : ''}
+                        {ghostSpan.width > 34 ? renderPitchLabel(note.label) : ''}
                       </span>
                     );
                   })}
@@ -3317,10 +3352,12 @@ export function PianoRoll({
                       >
                         {ghost.labelPlacement === 'side' ? (
                           ghost.label ? (
-                            <span className={classes.ghostSideLabel}>{ghost.label}</span>
+                            <span className={classes.ghostSideLabel}>
+                              {renderPitchLabel(ghost.label)}
+                            </span>
                           ) : null
                         ) : ghost.label && span.width > 14 ? (
-                          ghost.label
+                          renderPitchLabel(ghost.label)
                         ) : (
                           ''
                         )}

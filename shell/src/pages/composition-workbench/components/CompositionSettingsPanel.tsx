@@ -1,5 +1,11 @@
 import { Group, Stack } from '@mantine/core';
 import {
+  NOTATION_ROOTS,
+  NOTATION_SYSTEMS,
+  type NotationId,
+  type NotationRoot,
+} from '../../../lib/pitch-output/notation';
+import {
   KitScope,
   NumberField,
   Panel,
@@ -26,7 +32,7 @@ const presetLabel = (preset: string) =>
  */
 function PitchSetControl() {
   const { settings, updateSettings } = useCompositionSettings();
-  const { pitchSet, edo } = settings;
+  const { pitchSet, edo, notation, notationRoot } = settings;
   const pcs = Array.from({ length: edo }, (_unused, pc) => pc);
   return (
     <Stack gap="xs">
@@ -50,7 +56,10 @@ function PitchSetControl() {
       <Row name="Tonic" fill>
         <Select
           aria-label="Tonic"
-          data={pcs.map((pc) => ({ value: String(pc), label: pitchClassName(pc, edo) }))}
+          data={pcs.map((pc) => ({
+            value: String(pc),
+            label: pitchClassName(pc, edo, notation, notationRoot),
+          }))}
           value={String(pitchSet.tonic)}
           allowDeselect={false}
           disabled={edo !== 12}
@@ -72,7 +81,7 @@ function PitchSetControl() {
               updateSettings({ pitchSet: { ...pitchSet, ...togglePitch(pitchSet, pc) } })
             }
           >
-            {pitchClassName(pc, edo)}
+            {pitchClassName(pc, edo, notation, notationRoot)}
           </Chip>
         ))}
       </Group>
@@ -141,6 +150,25 @@ export function CompositionSettingsSections() {
             onChange={(value) =>
               typeof value === 'number' && updateSettings({ edo: Math.max(1, Math.round(value)) })
             }
+          />
+        </Row>
+        <Row name="Notation" fill>
+          <Select
+            aria-label="Notation"
+            data={NOTATION_SYSTEMS.map((sys) => ({ value: sys.id, label: sys.label }))}
+            value={settings.notation}
+            allowDeselect={false}
+            onChange={(value) => value && updateSettings({ notation: value as NotationId })}
+          />
+        </Row>
+        <Row name="1/1 root" fill>
+          <Select
+            aria-label="1/1 root"
+            data={NOTATION_ROOTS.map((root) => ({ value: root, label: root }))}
+            value={settings.notationRoot}
+            disabled={settings.notation === 'default'}
+            allowDeselect={false}
+            onChange={(value) => value && updateSettings({ notationRoot: value as NotationRoot })}
           />
         </Row>
       </Section>

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { FileButton, Group, Modal, Popover, ScrollArea, Stack, Text, Tooltip } from "@mantine/core";
-import { Button, TextInput, ActionIcon } from "../../../ui";
-import { useAudioEngine } from "../audio/AudioEngineProvider";
-import { useOptionalDesk } from "../desk";
+import { useEffect, useRef, useState } from 'react';
+import { FileButton, Group, Modal, Popover, ScrollArea, Stack, Text, Tooltip } from '@mantine/core';
+import { Button, Checkbox, TextInput, ActionIcon } from '../../../ui';
+import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { DEMO_PROJECTS, type DemoProjectMeta } from '../demoProjects';
+import { useOptionalDesk } from '../desk';
 import {
   deleteProject,
   getProject,
@@ -11,19 +12,21 @@ import {
   renameProject,
   type ProjectRecord,
   type StoredProject,
-} from "../deskStore";
-import { readDeveloperOptions } from "../developerOptions";
-import { historyChangeCount, useHistoryChangeCount } from "../history";
+} from '../deskStore';
+import { readDeveloperOptions, useDeveloperOptions } from '../developerOptions';
+import { historyChangeCount, useHistoryChangeCount } from '../history';
 import {
+  loadProjectLayout,
   openProject,
+  openProjectRecord,
   parseProjectFile,
   projectFileText,
   readCurrentProject,
   saveProject,
   writeCurrentProject,
   type CurrentProject,
-} from "../projects";
-import { isReloading, setReloading } from "../reloading";
+} from '../projects';
+import { isReloading, setReloading } from '../reloading';
 
 function ProjectIcon() {
   return (
@@ -44,13 +47,13 @@ function ProjectIcon() {
 function formatSavedAt(iso: string) {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
-    ? ""
-    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    ? ''
+    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function downloadText(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const link = document.createElement("a");
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
   link.click();
@@ -60,7 +63,7 @@ function downloadText(fileName: string, text: string) {
 /** How long after asking for a reload the page waits before saying the reload did not land. */
 const RELOAD_STALL_MS = 4000;
 
-const UNTITLED: CurrentProject = { id: "", name: "", dirty: false };
+const UNTITLED: CurrentProject = { id: '', name: '', dirty: false };
 
 /**
  * Header menu for saved projects: save the whole workbench (every setting and the desk with its
@@ -71,17 +74,20 @@ const UNTITLED: CurrentProject = { id: "", name: "", dirty: false };
 export function ProjectMenu({ reload = () => window.location.reload() }: { reload?(): void }) {
   const engine = useAudioEngine();
   const desk = useOptionalDesk();
+  const [developerOptions, updateDeveloperOptions] = useDeveloperOptions();
   const [projects, setProjects] = useState<StoredProject[] | null>(null);
   const [current, setCurrentState] = useState<CurrentProject>(
-    () => readCurrentProject() ?? UNTITLED,
+    () => readCurrentProject() ?? UNTITLED
   );
   const currentRef = useRef(current);
-  const [name, setName] = useState("");
+  const [name, setName] = useState('');
   // Deleting can't be undone, so it asks once more on the same row.
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  // The project the human asked to open while there were unsaved changes.
-  const [asking, setAsking] = useState<StoredProject | null>(null);
+  // The project or demo the human asked to open while there were unsaved changes.
+  const [asking, setAsking] = useState<
+    { kind: 'saved'; project: StoredProject } | { kind: 'demo'; demo: DemoProjectMeta } | null
+  >(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusyState] = useState(false);
   // Read by handlers that may run before the next render (Enter in the name field).
@@ -90,7 +96,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     busyRef.current = value;
     setBusyState(value);
   }
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState('');
   // Saving or opening while the desk is still loading would capture or touch an empty desk.
   const deskBusy = Boolean(desk?.loading);
 
@@ -123,7 +129,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       setProjects(await listProjects());
     } catch {
       setProjects((existing) => existing ?? []);
-      setStatus("Saved projects could not be read.");
+      setStatus('Saved projects could not be read.');
     }
   }
 
@@ -167,7 +173,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       // A change recorded while the save ran is not in the project.
       dirty: historyChangeCount() !== changesAtCapture,
     });
-    setName("");
+    setName('');
     await refresh();
     setStatus(`Saved “${result.project.name}”.`);
     return true;
@@ -186,13 +192,14 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
           desk,
           // Read when opening, so the Developer menu's current choice always applies.
           includeSettings: readDeveloperOptions().openIncludesSettings,
+          includeLayout: readDeveloperOptions().openIncludesLayout,
         });
       } catch (error) {
         // openProject reports failures as results; this is a safety net so the page never stays
         // frozen by a stray reloading flag.
         setReloading(false);
         setStatus(
-          `Nothing was opened: ${error instanceof Error ? error.message : "unexpected error"}.`,
+          `Nothing was opened: ${error instanceof Error ? error.message : 'unexpected error'}.`
         );
         return;
       }
@@ -222,16 +229,106 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
 
   function requestOpen(project: StoredProject) {
     if (currentRef.current.dirty) {
-      setAsking(project);
+      setAsking({ kind: 'saved', project });
     } else {
       void open(project);
     }
   }
 
-  async function saveThenOpen(project: StoredProject) {
+  async function openDemo(demo: DemoProjectMeta) {
+    if (busyRef.current) {
+      return;
+    }
+    setBusy(true);
+    try {
+      let result: Awaited<ReturnType<typeof openProjectRecord>>;
+      try {
+        result = await openProjectRecord({
+          project: demo.build(),
+          desk,
+          includeSettings: true,
+          includeLayout: false,
+        });
+      } catch (error) {
+        setReloading(false);
+        setStatus(
+          `Nothing was opened: ${error instanceof Error ? error.message : 'unexpected error'}.`
+        );
+        return;
+      }
+      if (!result.ok) {
+        setStatus(result.error);
+        return;
+      }
+      const opened = { id: '', name: demo.name, dirty: false };
+      currentRef.current = opened;
+      writeCurrentProject(opened);
+      reload();
+      try {
+        engine.stopAll();
+      } catch {
+        // Stopping sound must never keep the reload from landing.
+      }
+      window.setTimeout(() => {
+        setStatus(`“${opened.name}” is loaded. Reload the page to finish opening it.`);
+      }, RELOAD_STALL_MS);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadLayoutOnly(project: StoredProject) {
+    if (busyRef.current) {
+      return;
+    }
+    setBusy(true);
+    try {
+      let result: Awaited<ReturnType<typeof loadProjectLayout>>;
+      try {
+        result = await loadProjectLayout({ id: project.id });
+      } catch (error) {
+        setReloading(false);
+        setStatus(
+          `No layout was loaded: ${error instanceof Error ? error.message : 'unexpected error'}.`
+        );
+        return;
+      }
+      if (!result.ok) {
+        setStatus(result.error);
+        return;
+      }
+      reload();
+      try {
+        engine.stopAll();
+      } catch {
+        // Stopping sound must never keep the reload from landing.
+      }
+      window.setTimeout(() => {
+        setStatus(`Layout from “${result.project.name}” is stored. Reload the page to apply it.`);
+      }, RELOAD_STALL_MS);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function requestOpenDemo(demo: DemoProjectMeta) {
+    if (currentRef.current.dirty) {
+      setAsking({ kind: 'demo', demo });
+    } else {
+      void openDemo(demo);
+    }
+  }
+
+  async function saveThenOpen(
+    target: { kind: 'saved'; project: StoredProject } | { kind: 'demo'; demo: DemoProjectMeta }
+  ) {
     setAsking(null);
     if (await save()) {
-      await open(project);
+      if (target.kind === 'saved') {
+        await open(target.project);
+      } else {
+        await openDemo(target.demo);
+      }
     }
   }
 
@@ -239,7 +336,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     try {
       await deleteProject(project.id);
     } catch {
-      setStatus("The project could not be deleted.");
+      setStatus('The project could not be deleted.');
       return;
     }
     if (currentRef.current.id === project.id) {
@@ -262,7 +359,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     try {
       await renameProject(target.id, trimmed);
     } catch {
-      setStatus("The project could not be renamed.");
+      setStatus('The project could not be renamed.');
       return;
     }
     if (currentRef.current.id === target.id) {
@@ -277,10 +374,10 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       const full = await Promise.all((projects ?? []).map((project) => getProject(project.id)));
       downloadText(
         `workbench-projects-${new Date().toISOString().slice(0, 10)}.json`,
-        projectFileText(full.filter((project): project is ProjectRecord => project !== null)),
+        projectFileText(full.filter((project): project is ProjectRecord => project !== null))
       );
     } catch {
-      setStatus("The projects could not be exported.");
+      setStatus('The projects could not be exported.');
     }
   }
 
@@ -291,14 +388,14 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     try {
       const imported = parseProjectFile(await file.text());
       await putProjects(imported);
-      setStatus(`Imported ${imported.length} project${imported.length === 1 ? "" : "s"}.`);
+      setStatus(`Imported ${imported.length} project${imported.length === 1 ? '' : 's'}.`);
       await refresh();
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Import failed.");
+      setStatus(error instanceof Error ? error.message : 'Import failed.');
     }
   }
 
-  const currentName = current.id ? current.name : "Untitled";
+  const currentName = current.id ? current.name : 'Untitled';
 
   return (
     <>
@@ -337,22 +434,30 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
               </Text>
               <Text c="dimmed" truncate title={currentName}>
                 Current project: {currentName}
-                {current.dirty ? " (unsaved changes)" : ""}
+                {current.dirty ? ' (unsaved changes)' : ''}
               </Text>
             </div>
             <Group gap="xs" wrap="nowrap" align="end">
               <TextInput
                 style={{ flex: 1 }}
                 label="Project name"
-                placeholder={current.id ? current.name : "Project name"}
+                placeholder={current.id ? current.name : 'Project name'}
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
-                onKeyDown={(event) => event.key === "Enter" && !busy && void save()}
+                onKeyDown={(event) => event.key === 'Enter' && !busy && void save()}
               />
               <Button disabled={deskBusy || busy} onClick={() => void save()}>
                 Save project
               </Button>
             </Group>
+            <Checkbox
+              size="xs"
+              label="Load workspace layout"
+              checked={developerOptions.openIncludesLayout}
+              onChange={(event) =>
+                updateDeveloperOptions({ openIncludesLayout: event.currentTarget.checked })
+              }
+            />
             {projects === null ? (
               <Text c="dimmed">Loading projects…</Text>
             ) : projects.length === 0 ? (
@@ -374,9 +479,9 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                             }
                             onBlur={() => void commitRename()}
                             onKeyDown={(event) => {
-                              if (event.key === "Enter") {
+                              if (event.key === 'Enter') {
                                 void commitRename();
-                              } else if (event.key === "Escape") {
+                              } else if (event.key === 'Escape') {
                                 setRenaming(null);
                               }
                             }}
@@ -384,13 +489,13 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                         ) : (
                           <Text size="sm" truncate title={project.name}>
                             {project.name}
-                            {project.id === current.id ? " (current)" : ""}
+                            {project.id === current.id ? ' (current)' : ''}
                           </Text>
                         )}
                         <Group gap={4} justify="space-between" wrap="nowrap">
                           <Text c="dimmed" truncate>
                             {formatSavedAt(project.savedAt)}
-                            {project.hasDesk ? "" : " · no desk"}
+                            {project.hasDesk ? '' : ' · no desk'}
                           </Text>
                           {deleting ? (
                             <Group gap={4} wrap="nowrap">
@@ -419,6 +524,14 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                               </Button>
                               <Button
                                 variant="subtle"
+                                aria-label={`Load workspace layout from ${project.name}`}
+                                disabled={busy}
+                                onClick={() => void loadLayoutOnly(project)}
+                              >
+                                Layout
+                              </Button>
+                              <Button
+                                variant="subtle"
                                 aria-label={`Rename ${project.name}`}
                                 onClick={() => setRenaming({ id: project.id, name: project.name })}
                               >
@@ -441,6 +554,33 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                 </Stack>
               </ScrollArea.Autosize>
             )}
+            <div>
+              <Text fw={600} size="sm">
+                Demo projects
+              </Text>
+              <Stack gap={6} mt={4}>
+                {DEMO_PROJECTS.map((demo) => (
+                  <Group key={demo.id} gap="xs" justify="space-between" wrap="nowrap">
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <Text size="sm" truncate title={demo.name}>
+                        {demo.name}
+                      </Text>
+                      <Text c="dimmed" size="xs" truncate title={demo.description}>
+                        {demo.description}
+                      </Text>
+                    </div>
+                    <Button
+                      variant="light"
+                      aria-label={`Open demo ${demo.name}`}
+                      disabled={deskBusy || busy}
+                      onClick={() => requestOpenDemo(demo)}
+                    >
+                      Open
+                    </Button>
+                  </Group>
+                ))}
+              </Stack>
+            </div>
             <Group gap="xs" justify="space-between">
               <Button
                 variant="default"
@@ -474,8 +614,9 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       >
         <Stack gap="md">
           <Text size="sm">
-            {current.id ? `“${current.name}”` : "The workbench"} has changes that are not saved.
-            Opening “{asking?.name}” replaces everything on the page, the desk included.
+            {current.id ? `“${current.name}”` : 'The workbench'} has changes that are not saved.
+            Opening “{asking?.kind === 'saved' ? asking.project.name : asking?.demo.name}” replaces
+            everything on the page, the desk included.
           </Text>
           <Group justify="flex-end" gap="xs">
             <Button variant="default" onClick={() => setAsking(null)}>
@@ -485,10 +626,15 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
               variant="default"
               color="red"
               onClick={() => {
-                const project = asking;
+                const target = asking;
                 setAsking(null);
-                if (project) {
-                  void open(project);
+                if (!target) {
+                  return;
+                }
+                if (target.kind === 'saved') {
+                  void open(target.project);
+                } else {
+                  void openDemo(target.demo);
                 }
               }}
             >

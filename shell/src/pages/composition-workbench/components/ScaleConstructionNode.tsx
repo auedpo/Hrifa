@@ -175,10 +175,20 @@ export function ScaleConstructionNode({ instanceId, instanceLabel }: ScaleConstr
       <>
         <div>
           <Text fw={600} mb={4}>
-            Scale (from root {pitchClassName(rootValue, edo)})
+            Scale (from root{' '}
+            {pitchClassName(rootValue, edo, settings.notation, settings.notationRoot)})
           </Text>
           <Text ff="monospace" size="sm" className={classes.pitchValues}>
-            {offsets.map((offset) => pitchClassName(((offset % edo) + edo) % edo, edo)).join(' - ')}
+            {offsets
+              .map((offset) =>
+                pitchClassName(
+                  ((offset % edo) + edo) % edo,
+                  edo,
+                  settings.notation,
+                  settings.notationRoot
+                )
+              )
+              .join(' - ')}
           </Text>
           <Text ff="monospace" size="sm" mt={4} className={classes.durationText}>
             {intervals.join(' + ')}
@@ -232,7 +242,7 @@ export function ScaleConstructionNode({ instanceId, instanceLabel }: ScaleConstr
               aria-label="Root pitch class"
               data={Array.from({ length: edo }, (_, value) => ({
                 value: String(value),
-                label: pitchClassName(value, edo),
+                label: pitchClassName(value, edo, settings.notation, settings.notationRoot),
               }))}
               value={String(rootValue)}
               onChange={(value) => value !== null && setRoot(Number(value))}

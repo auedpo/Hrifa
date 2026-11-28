@@ -38,8 +38,8 @@ export function createAppTheme(tokens: ThemeTokens) {
     },
     white: tokens.white,
     black: tokens.black,
-    fontFamily: 'Figtree, sans-serif',
-    fontFamilyMonospace: '"DM Mono", monospace',
+    fontFamily: 'Figtree, BravuraText, sans-serif',
+    fontFamilyMonospace: '"DM Mono", BravuraText, monospace',
     headings: {
       fontFamily: 'Figtree, sans-serif',
       fontWeight: '600',

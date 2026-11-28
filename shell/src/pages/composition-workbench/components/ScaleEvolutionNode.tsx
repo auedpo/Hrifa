@@ -156,7 +156,7 @@ export function ScaleEvolutionNode({
               aria-label="Root pitch class"
               data={Array.from({ length: edo }, (_, value) => ({
                 value: String(value),
-                label: pitchClassName(value, edo),
+                label: pitchClassName(value, edo, settings.notation, settings.notationRoot),
               }))}
               value={String(rootValue)}
               onChange={(value) => value !== null && setRoot(Number(value))}

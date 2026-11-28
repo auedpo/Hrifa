@@ -1177,7 +1177,7 @@ function PropertiesBody() {
             <div className={classes.grow}>
               <Text size="sm">
                 {range
-                  ? `${formatMidicents(range.lowMc)} to ${formatMidicents(range.highMc)}`
+                  ? `${formatMidicents(range.lowMc, settings.notation, settings.notationRoot)} to ${formatMidicents(range.highMc, settings.notation, settings.notationRoot)}`
                   : 'none'}
               </Text>
               <Text size="xs" c="dimmed">

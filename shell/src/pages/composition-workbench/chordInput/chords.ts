@@ -10,6 +10,7 @@
  * `pcs` are absolute pitch classes in stacking order, `steps` the offsets from the root
  * (ascending, may exceed the EDO for 9ths) for the voicing engine.
  */
+import { type NotationId, type NotationRoot } from '../../../lib/pitch-output/notation';
 import { pitchClassName } from '../pitch';
 import {
   CHORD_LIBRARY_12,
@@ -41,6 +42,8 @@ export interface ChordOptions {
    * first, each in library order. Default 'simple'. Degree-stack (non-12-EDO) chords are simple.
    */
   tier?: ChordTier;
+  notation?: NotationId;
+  notationRoot?: NotationRoot;
 }
 
 export interface ChordColumn {
@@ -54,14 +57,26 @@ export interface ChordColumn {
  * stack in brackets, e.g. "D[0-6-11]" at 19-EDO (bare number, e.g. "2[0-6-11]", where the
  * EDO has no letter spelling). Step-based suffixes are provisional pending a naming decision.
  */
-function chordName(template: ChordTemplate, rootPc: number, edo: number): string {
-  const root = pitchClassName(rootPc, edo);
+function chordName(
+  template: ChordTemplate,
+  rootPc: number,
+  edo: number,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+): string {
+  const root = pitchClassName(rootPc, edo, notation, notationRoot);
   return edo === 12 ? `${root}${template.suffix}` : `${root}[${template.suffix}]`;
 }
 
-function buildChord(template: ChordTemplate, rootPc: number, edo: number): Chord {
+function buildChord(
+  template: ChordTemplate,
+  rootPc: number,
+  edo: number,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+): Chord {
   return {
-    name: chordName(template, rootPc, edo),
+    name: chordName(template, rootPc, edo, notation, notationRoot),
     templateId: template.id,
     edo,
     rootPc,
@@ -93,6 +108,8 @@ export function findChords(
   options: ChordOptions = {}
 ): Chord[] {
   const extended = options.tier === 'extended';
+  const notation = options.notation ?? 'default';
+  const notationRoot = options.notationRoot ?? 'C';
   const { edo } = set;
   const inSet = new Set(set.pcs);
   const roots =
@@ -106,7 +123,7 @@ export function findChords(
       if (template.tier === 'extended' && !extended) {
         continue;
       }
-      const chord = buildChord(template, rootPc, edo);
+      const chord = buildChord(template, rootPc, edo, notation, notationRoot);
       if (
         chord.pcs.every((pc) => inSet.has(pc)) &&
         (contains === undefined || chord.pcs.includes(contains))

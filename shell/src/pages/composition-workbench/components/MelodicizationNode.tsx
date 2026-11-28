@@ -188,12 +188,12 @@ export function MelodicizationNode({
             start: rationalToNumber(item.value.onset.quarterNotes),
             duration: rationalToNumber(item.value.duration.quarterNotes),
             pitchMidicents: midicents,
-            label: pitchLabel(midicents),
+            label: pitchLabel(midicents, settings.notation, settings.notationRoot),
             velocity: item.value.velocity,
           };
         })
       ),
-    [result.packet.items]
+    [result.packet.items, settings.notation, settings.notationRoot]
   );
   const pianoRollDuration = useMemo(
     () =>
@@ -459,9 +459,13 @@ export function MelodicizationNode({
                   </Table.Td>
                   <Table.Td>
                     {item.value.pitches.length > 1
-                      ? `[${item.value.pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch))).join(' ')}]`
+                      ? `[${item.value.pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch), settings.notation, settings.notationRoot)).join(' ')}]`
                       : item.value.pitches[0] !== undefined
-                        ? pitchLabel(pitchToMidicents(item.value.pitches[0]))
+                        ? pitchLabel(
+                            pitchToMidicents(item.value.pitches[0]),
+                            settings.notation,
+                            settings.notationRoot
+                          )
                         : ''}
                   </Table.Td>
                   <Table.Td ff="monospace">{rationalLabel(item.value.interOnset)}</Table.Td>

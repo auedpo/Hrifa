@@ -10,6 +10,8 @@ export const DEVELOPER_OPTIONS_KEY = 'hrifa.developer-options.v1';
 export interface DeveloperOptions {
   /** Whether opening a project also replaces transport and sounds (tempo, metronome, voices). */
   openIncludesSettings: boolean;
+  /** Whether opening a project also replaces the workspace/panel screen layout. */
+  openIncludesLayout: boolean;
   /**
    * Where the Chords tool shows the clicked note's name on the roll: on the anchor note itself
    * (the default) or beside it, to the right.
@@ -24,6 +26,7 @@ export interface DeveloperOptions {
 
 const defaults: DeveloperOptions = {
   openIncludesSettings: true,
+  openIncludesLayout: false,
   chordAnchorLabel: 'on-note',
   chordPreviewGate: 'click',
 };
@@ -52,6 +55,10 @@ export function readDeveloperOptions(): DeveloperOptions {
         typeof parsed.openIncludesSettings === 'boolean'
           ? parsed.openIncludesSettings
           : defaults.openIncludesSettings,
+      openIncludesLayout:
+        typeof parsed.openIncludesLayout === 'boolean'
+          ? parsed.openIncludesLayout
+          : defaults.openIncludesLayout,
       chordAnchorLabel: parsed.chordAnchorLabel === 'side' ? 'side' : 'on-note',
       chordPreviewGate: parsed.chordPreviewGate === 'ctrl-click' ? 'ctrl-click' : 'click',
     };

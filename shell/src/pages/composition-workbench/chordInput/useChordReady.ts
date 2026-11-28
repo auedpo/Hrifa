@@ -1,4 +1,5 @@
 import type { ReadyValue } from '../components/readyState';
+import { useCompositionSettings } from '../compositionSettings';
 import { chordReady } from './chordReady';
 import { useChordSelector, useChordSession } from './ChordSessionProvider';
 
@@ -8,6 +9,7 @@ import { useChordSelector, useChordSession } from './ChordSessionProvider';
  */
 export function useChordReady(): ReadyValue {
   const session = useChordSession();
+  const { settings } = useCompositionSettings();
   const target = useChordSelector((state) => state.target);
   useChordSelector((state) => state.targetVersion);
   const wanted = useChordSelector((state) => state.pickerWanted);
@@ -21,5 +23,7 @@ export function useChordReady(): ReadyValue {
     rollHost: !!target?.selectedNotes,
     anchor,
     selectedNotes: session.selectionAnchors()?.length ?? null,
+    notation: settings.notation,
+    notationRoot: settings.notationRoot,
   });
 }

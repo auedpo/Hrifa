@@ -8,6 +8,7 @@ import {
   type RollRowMarker,
   type RollRows,
 } from '../../components/PianoRoll';
+import { type NotationId, type NotationRoot } from '../../lib/pitch-output/notation';
 import { pitchFromMidicents, pitchToMidicents, type Pitch } from '../../lib/pitch-output/pitch';
 import type { DataPacket, Provenance } from './model';
 import { isNoteItem, pitchKey, type NoteItem } from './notesEdits';
@@ -455,14 +456,24 @@ function collectTuningCandidates(tuningRows: RollRows | undefined): Pitch[] {
  */
 export function buildRhythmRollRows(
   packet: DataPacket,
-  options?: { extraVoices?: number; tuningRows?: RollRows; unfoldedRatioLabels?: boolean }
+  options?: {
+    extraVoices?: number;
+    tuningRows?: RollRows;
+    unfoldedRatioLabels?: boolean;
+    notation?: NotationId;
+    notationRoot?: NotationRoot;
+  }
 ): RhythmRollModel {
   const items = packet.items.filter(isNoteItem);
   const tuningCandidates = collectTuningCandidates(options?.tuningRows);
   const tuningActive = tuningCandidates.length > 0;
   const formatSub = (pitch: Pitch) =>
-    tuningActive
-      ? formatTuningPitchLabel(pitch, { unfoldedRatio: options?.unfoldedRatioLabels })
+    tuningActive || (options?.notation && options.notation !== 'default')
+      ? formatTuningPitchLabel(pitch, {
+          unfoldedRatio: options?.unfoldedRatioLabels,
+          notation: options?.notation,
+          notationRoot: options?.notationRoot,
+        })
       : pitchLabel(pitchToMidicents(pitch));
 
   const voiceMap = new Map<

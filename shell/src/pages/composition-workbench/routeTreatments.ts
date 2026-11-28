@@ -1,3 +1,9 @@
+import {
+  formatNotationPitch,
+  type NotationId,
+  type NotationRoot,
+} from '../../lib/pitch-output/notation';
+import { pitchFromMidicents } from '../../lib/pitch-output/pitch';
 import type { DataDomain, DataItem, DataPacket, Provenance } from './model';
 import {
   pitchClassGroupLabel,
@@ -181,7 +187,17 @@ function sequenceItems<T>(
 
 const pitchClassNames = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
-export function pitchLabel(midicents: number) {
+export function pitchLabel(
+  midicents: number,
+  notation: NotationId = 'default',
+  notationRoot: NotationRoot = 'C'
+) {
+  if (notation !== 'default') {
+    const formatted = formatNotationPitch(pitchFromMidicents(midicents), notation, notationRoot);
+    if (formatted !== null) {
+      return formatted;
+    }
+  }
   const midi = midicents / 100;
   const nearest = Math.round(midi);
   const pitchClass = modulo(nearest, 12);

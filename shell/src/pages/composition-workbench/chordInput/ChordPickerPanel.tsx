@@ -92,6 +92,8 @@ export function ChordPickerPanel() {
         onInsert={session.insertChord}
         insertBlockedReason={insertBlockedReason(ready)}
         selectionMode={selectionMode}
+        notation={settings.notation}
+        notationRoot={settings.notationRoot}
         // With no target there is nothing to close or insert into; in selection mode there is no anchor to clear.
         onClose={noTarget || selectionMode ? () => undefined : session.closePicker}
       />

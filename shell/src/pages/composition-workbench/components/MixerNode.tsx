@@ -268,8 +268,16 @@ export function MixerNode({
   }, [signature]);
 
   const roll = useMemo(
-    () => mixerRoll(mix.compiled?.plan, instanceId, ports),
-    [mix, instanceId, portKey]
+    () =>
+      mixerRoll(
+        mix.compiled?.plan,
+        instanceId,
+        ports,
+        undefined,
+        settings.notation,
+        settings.notationRoot
+      ),
+    [mix, instanceId, portKey, settings.notation, settings.notationRoot]
   );
   const rollGrid = useMemo(
     () => mixerRollGrid(roll.duration, meterNumerator, meterDenominator),
@@ -330,13 +338,19 @@ export function MixerNode({
             channel,
             period: rationalToNumber(material.material.period.quarterNotes),
             offset: rationalToNumber(offset.quarterNotes),
-            ...mixerChannelRoll(material.material, { loop: channel.loop, offset }, index),
+            ...mixerChannelRoll(
+              material.material,
+              { loop: channel.loop, offset },
+              index,
+              settings.notation,
+              settings.notationRoot
+            ),
           },
         ];
       }),
     // `settingsFor` and `pulseUnit` are covered by `mix`'s signature and the channel settings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mix, channelState, pulseUnit]
+    [mix, channelState, pulseUnit, settings.notation, settings.notationRoot]
   );
   const longestLoop = Math.max(
     1,
