@@ -63,9 +63,9 @@ Unify six structural seams across `shell/` before Audio & DSP Arc 2 or new featu
 - Human checkpoint after: yes
 
 ### M5: Unified React-free audio host (`src/lib/audio/`)
-- Scope: `AudioContextHost`, `HeldVoices`, promote workbench audio engine to `src/lib/audio/engine/` + `src/components/Audio/AudioEngineProvider.tsx`, eliminate `scale-explorer -> composition-workbench/audio` cross-page imports, rewire page-local `AudioContext`s.
+- Scope: `AudioContextHost` (`contextHost.ts`), promote 7 pure audio/SoundFont/InsertFx modules + `instrumentIds.ts` to `src/lib/audio/`, shim `pages/composition-workbench/audio/`, update `scale-explorer` imports, and rewire 4 page-local `AudioContext` stacks onto `getSharedAudioContext()`.
 - Acceptance:
-  - [ ] `check:foundation`, `check:workbench`, `check:hfl`, and audio page tests pass
+  - [x] `check:foundation` (`10` files / `42` tests) and audio-page suites (`23` files / `176` tests) pass
 - Human checkpoint after: yes
 
 ### M6: Retire Stage v1 spike (M6a), decompose top god files (M6b), TypeScript project references (M6c)

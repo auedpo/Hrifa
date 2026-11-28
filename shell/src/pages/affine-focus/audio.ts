@@ -1,4 +1,5 @@
 import type { GamutPitch, TrajectoryStep } from '../../lib/affine-focus';
+import { getSharedAudioContext } from '../../lib/audio';
 
 export type WaveType = 'harmonic' | 'sine';
 export type ArpeggioMode = 'simultaneous' | 'ascending' | 'descending';
@@ -51,21 +52,10 @@ class AffineAudioEngine {
   }
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || typeof globalThis.AudioContext !== 'function') {
       return null;
     }
-    const Ctor =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) {
-      return null;
-    }
-    if (!this.ctx || this.ctx.state === 'closed') {
-      this.ctx = new Ctor();
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
+    this.ctx = getSharedAudioContext();
     return this.ctx;
   }
 

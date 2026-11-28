@@ -11,7 +11,9 @@
   - `useStore(store)`, `useStoreSelector(store, selector, isEqual?)`
 - `src/lib/commands/index.ts` (pure TS, zero React):
   - `CommandRouter`, `commandRouter`, `matchesChord`, `formatChord`, `isEditableTarget`, `hasOpenOverlay`
-- `src/lib/audio/` (M5): `AudioContextHost`, `HeldVoices`, promoted `engine/`, `reverb.ts`
+- `src/lib/audio/index.ts` (pure TS, zero React):
+  - `contextHost.ts`: `AudioContextHost`, `createAudioContextHost`, `sharedAudioContextHost`, `getSharedAudioContext`
+  - `reverb.ts`, `instrumentIds.ts`, `audioSchema.ts`, `insertFxRegistry.ts`, `insertFxFactory.ts`, `instrumentRegistry.ts`, `soundfontLibrary.ts`, `soundfontStore.ts`, `soundfontSynth.ts`
 
 ## Boundaries & Lint Rules
 - `oxlint.config.mjs` enforces `typescript/no-explicit-any`, `typescript/no-non-null-assertion`, and forbids `react`/`react-dom` imports in `src/lib/core/**/*.ts` (except `react.ts`), `src/lib/commands/**/*.ts`, and `src/lib/audio/**/*.ts`.

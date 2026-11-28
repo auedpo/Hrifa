@@ -112,10 +112,14 @@ describe('renderSoundfont', () => {
     // 1000 Hz: 0.3 s is sample 300 (block 2), a 0.2 s note ends at sample 500 (block 3)
     await render([note({ at: 0.3, durationSeconds: 0.2 })], processor);
 
-    const on = calls.find((c) => c.kind === 'on')!;
-    const off = calls.find((c) => c.kind === 'off')!;
-    expect(on.block).toBe(Math.floor(300 / 128));
-    expect(off.block).toBe(Math.floor(500 / 128));
+    const on = calls.find((c) => c.kind === 'on');
+    const off = calls.find((c) => c.kind === 'off');
+    expect(on).toBeDefined();
+    expect(off).toBeDefined();
+    if (on && off) {
+      expect(on.block).toBe(Math.floor(300 / 128));
+      expect(off.block).toBe(Math.floor(500 / 128));
+    }
   });
 
   it('stops a note before restarting the same note on the same sample', async () => {

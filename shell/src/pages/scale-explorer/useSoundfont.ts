@@ -3,7 +3,7 @@ import {
   loadSoundfontData,
   loadSoundfontFile,
   type SoundfontInfo,
-} from '../composition-workbench/audio/soundfontLibrary';
+} from '../../lib/audio/soundfontLibrary';
 import {
   canRememberFiles,
   forgetSavedSoundfont,
@@ -14,7 +14,7 @@ import {
   soundfontPermission,
   type FileHandleLike,
   type SavedSoundfont,
-} from '../composition-workbench/audio/soundfontStore';
+} from '../../lib/audio/soundfontStore';
 
 export interface SoundfontState {
   /** The opened file, once parsed. */

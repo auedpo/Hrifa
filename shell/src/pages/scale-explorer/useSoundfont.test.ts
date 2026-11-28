@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FileHandleLike } from '../composition-workbench/audio/soundfontStore';
+import type { FileHandleLike } from '../../lib/audio/soundfontStore';
 
 const store = vi.hoisted(() => ({
   canRememberFiles: vi.fn(() => true),
@@ -11,7 +11,7 @@ const store = vi.hoisted(() => ({
   soundfontPermission: vi.fn(async () => 'prompt' as PermissionState),
   requestSoundfontPermission: vi.fn(async () => 'granted' as PermissionState),
 }));
-vi.mock('../composition-workbench/audio/soundfontStore', () => store);
+vi.mock('../../lib/audio/soundfontStore', () => store);
 
 const library = vi.hoisted(() => ({
   loadSoundfontFile: vi.fn(async (file: File) => ({
@@ -22,7 +22,7 @@ const library = vi.hoisted(() => ({
   })),
   loadSoundfontData: vi.fn(),
 }));
-vi.mock('../composition-workbench/audio/soundfontLibrary', () => library);
+vi.mock('../../lib/audio/soundfontLibrary', () => library);
 
 import { useSoundfont } from './useSoundfont';
 

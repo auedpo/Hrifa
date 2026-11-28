@@ -6,18 +6,12 @@
  * `edoSteps === 12`.
  */
 
+import { getSharedAudioContext } from '../../lib/audio';
+
 export type Timbre = 'sine' | 'triangle' | 'piano' | 'guitar';
 
-let audioCtx: AudioContext | null = null;
-
 function getAudioContext(): AudioContext {
-  if (!audioCtx) {
-    audioCtx = new AudioContext();
-  }
-  if (audioCtx.state === 'suspended') {
-    void audioCtx.resume();
-  }
-  return audioCtx;
+  return getSharedAudioContext();
 }
 
 export function pitchToFrequency(pitch: number, baseMidi: number, edoSteps: number): number {

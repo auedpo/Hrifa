@@ -4,10 +4,10 @@
  * touches Web Audio directly: playback is data (a plan) so it can later be routed through the workbench's
  * mixer and transport unchanged.
  */
+import type { InstrumentId } from '../../lib/audio/instrumentIds';
+import { sampledInstruments } from '../../lib/audio/instrumentRegistry';
 import { edoPitch } from '../../lib/pitch-output/pitch';
-import { sampledInstruments } from '../composition-workbench/audio/instrumentRegistry';
 import type {
-  InstrumentId,
   SecondsPerformanceEvent,
   SecondsPerformancePlan,
 } from '../composition-workbench/audio/types';

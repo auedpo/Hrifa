@@ -3,8 +3,8 @@ import {
   parseSoundfontVoice,
   soundfontFileId,
   soundfontVoiceId,
-} from '../composition-workbench/audio/soundfontLibrary';
-import { canRememberFiles } from '../composition-workbench/audio/soundfontStore';
+} from '../../lib/audio/soundfontLibrary';
+import { canRememberFiles } from '../../lib/audio/soundfontStore';
 import { isVoice } from './playback';
 import { defaultSettings, sanitizeSettings } from './settings';
 

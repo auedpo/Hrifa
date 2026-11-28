@@ -17,3 +17,12 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/lib/audio/ | foundation | 2026-11-28 | M5 add AudioContextHost and promote pure audio/soundfont/insertFx modules |
+| src/pages/composition-workbench/ | foundation | 2026-11-28 | M5 re-export promoted audio modules from src/lib/audio |
+| src/pages/scale-explorer/ | foundation | 2026-11-28 | M5 import soundfont/instrument modules from src/lib/audio |
+| src/pages/ScaleExplorer.page.tsx | foundation | 2026-11-28 | M5 import soundfontLibrary from src/lib/audio |
+| src/pages/interval-placement/ | foundation | 2026-11-28 | M5 share AudioContextHost |
+| src/pages/raga-explorer/ | foundation | 2026-11-28 | M5 share AudioContextHost |
+| src/pages/segment-tangent-construction/ | foundation | 2026-11-28 | M5 share AudioContextHost |
+| src/pages/affine-focus/ | foundation | 2026-11-28 | M5 share AudioContextHost |
+| shell/ARCHITECTURE.md | foundation | 2026-11-28 | M5 update Who consumes what for src/lib/audio |

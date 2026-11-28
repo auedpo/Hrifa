@@ -1,11 +1,8 @@
 import { FileButton, Group, Slider, Stack, Text } from '@mantine/core';
 import { Surface } from '../../../components/Surface/Surface';
+import type { InstrumentId } from '../../../lib/audio/instrumentIds';
+import { parseSoundfontVoice, soundfontVoiceId } from '../../../lib/audio/soundfontLibrary';
 import { Button, Select } from '../../../ui';
-import {
-  parseSoundfontVoice,
-  soundfontVoiceId,
-} from '../../composition-workbench/audio/soundfontLibrary';
-import type { InstrumentId } from '../../composition-workbench/audio/types';
 import {
   DRONE_WAVES,
   isSampledVoice,

@@ -3,11 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Anchor, AppShell, Group, Tabs, Text, Title } from '@mantine/core';
 import { ColorSchemeToggle } from '../components/ColorSchemeToggle/ColorSchemeToggle';
 import { Surface } from '../components/Surface/Surface';
+import { hasSoundfontVoice, isSoundfontVoice } from '../lib/audio/soundfontLibrary';
 import { AudioEngineProvider } from './composition-workbench/audio/AudioEngineProvider';
-import {
-  hasSoundfontVoice,
-  isSoundfontVoice,
-} from './composition-workbench/audio/soundfontLibrary';
 import { noteNames, chordsOf } from './scale-explorer/chords';
 import { CompareTab, type CompareEntry } from './scale-explorer/components/CompareTab';
 import { EditVectorTab } from './scale-explorer/components/EditVectorTab';

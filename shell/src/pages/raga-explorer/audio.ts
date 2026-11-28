@@ -9,6 +9,7 @@
  * was ever going to get there. The one exception is the "Plain tone" preset, which is intentionally not trying to
  * sound like an instrument at all, so it stays a bare oscillator (see scheduleSine). */
 import { Soundfont, type Smplr } from 'smplr';
+import { getSharedAudioContext } from '../../lib/audio';
 import type { MelodyInstrument } from './settings';
 
 const GM_INSTRUMENT: Partial<Record<MelodyInstrument, string>> = {
@@ -133,8 +134,8 @@ export class RagaAudioEngine {
   private tanpuraGeneration = 0;
 
   private ensureGraph(): { ctx: AudioContext; melody: GainNode; tanpura: GainNode } {
-    if (!this.ctx) {
-      this.ctx = new AudioContext();
+    if (!this.ctx || this.ctx.state === 'closed') {
+      this.ctx = getSharedAudioContext();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.85;
       const limiter = this.ctx.createDynamicsCompressor();
@@ -153,8 +154,9 @@ export class RagaAudioEngine {
       this.melodyGain.connect(this.master);
       this.tanpuraGain = this.ctx.createGain();
       this.tanpuraGain.connect(this.master);
+    } else {
+      void this.ctx.resume();
     }
-    void this.ctx.resume();
     return { ctx: this.ctx, melody: this.melodyGain!, tanpura: this.tanpuraGain! };
   }
 

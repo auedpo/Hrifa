@@ -1,5 +1,5 @@
 /** Persisted explorer preferences, same load/save pattern as the other ports. */
-import type { InstrumentId } from '../composition-workbench/audio/types';
+import type { InstrumentId } from '../../lib/audio/instrumentIds';
 import type { NameMode } from './chords';
 import type { InversionMode, PrimeConvention } from './pitchSets';
 import { DEFAULT_VOICE, isVoice, type ChordStyle, type DroneWave } from './playback';

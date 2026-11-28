@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { getSharedAudioContext } from '../../lib/audio';
 
 export type EnvelopeType = 'sustain' | 'pluck';
 
@@ -34,16 +34,9 @@ function scheduleTone(
   osc.stop(t + dur + 0.03);
 }
 
-/** Owns the lazily-created AudioContext for one Periodicity tab session. */
+/** Owns the lazily-created shared AudioContext access for one Periodicity tab session. */
 export function usePeriodicityAudio() {
-  const ctxRef = useRef<AudioContext | null>(null);
-
-  const getCtx = (): AudioContext => {
-    if (!ctxRef.current) {
-      ctxRef.current = new AudioContext();
-    }
-    return ctxRef.current;
-  };
+  const getCtx = (): AudioContext => getSharedAudioContext();
 
   /** ratio 0.00 -> rootHz; each step up is that many octaves higher (2^ratio). */
   const playRatioSequence = (
