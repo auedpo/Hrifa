@@ -1,0 +1,1415 @@
+[
+  {
+    "k": 6,
+    "name": "type 1",
+    "dim": 2,
+    "first_q": 125,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "Z-pair",
+      "15": "Z-pair",
+      "17": "collide",
+      "19": "Z-pair",
+      "22": "Z-pair",
+      "24": "Z-pair",
+      "26": "Z-pair",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "Z-pair",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "25/24",
+        "cents": 70.672,
+        "tag": "classic chromatic semitone (70.67c)"
+      },
+      "min_interval_gap": {
+        "ratio": "2048/2025",
+        "cents": 19.553,
+        "tag": "",
+        "vec": [
+          -4,
+          -2
+        ]
+      }
+    }
+  },
+  {
+    "k": 7,
+    "name": "type 19",
+    "dim": 2,
+    "first_q": 1215,
+    "z_breakers": [
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          1,
+          3
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          -1,
+          4
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          -1,
+          4
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          4,
+          -1
+        ],
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          1,
+          -2
+        ],
+        "ratio": "25/24",
+        "cents": 70.672,
+        "tag": "classic chromatic semitone (70.67c)"
+      },
+      {
+        "v": [
+          1,
+          3
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          3,
+          1
+        ],
+        "ratio": "135/128",
+        "cents": 92.179,
+        "tag": "major chroma / limma (92.18c)"
+      }
+    ],
+    "edo_survival": {
+      "12": "mirror",
+      "15": "collide",
+      "17": "mirror",
+      "19": "mirror",
+      "22": "Z-pair",
+      "24": "mirror",
+      "26": "mirror",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "mirror",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "mirror",
+      "46": "Z-pair",
+      "50": "mirror",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "256/243",
+        "cents": 90.225,
+        "tag": ""
+      },
+      "min_interval_gap": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)",
+        "vec": [
+          8,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 7,
+    "name": "line A (zgen type 1)",
+    "dim": 1,
+    "first_q": 531441,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "Z-pair",
+      "19": "Z-pair",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "Z-pair",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "Z-pair",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)"
+      },
+      "min_interval_gap": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)",
+        "vec": [
+          12
+        ]
+      }
+    }
+  },
+  {
+    "k": 7,
+    "name": "line B (#7)",
+    "dim": 1,
+    "first_q": 14348907,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "Z-pair",
+      "19": "Z-pair",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "Z-pair",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "Z-pair",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)"
+      },
+      "min_interval_gap": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)",
+        "vec": [
+          12
+        ]
+      }
+    }
+  },
+  {
+    "k": 7,
+    "name": "line C (#11)",
+    "dim": 1,
+    "first_q": 14348907,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "Z-pair",
+      "19": "Z-pair",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "Z-pair",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "Z-pair",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)"
+      },
+      "min_interval_gap": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)",
+        "vec": [
+          12
+        ]
+      }
+    }
+  },
+  {
+    "k": 7,
+    "name": "line D (#13)",
+    "dim": 1,
+    "first_q": 43046721,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "Z-pair",
+      "19": "Z-pair",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "Z-pair",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "Z-pair",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)"
+      },
+      "min_interval_gap": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)",
+        "vec": [
+          12
+        ]
+      }
+    }
+  },
+  {
+    "k": 7,
+    "name": "line E (#6)",
+    "dim": 1,
+    "first_q": 129140163,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "Z-pair",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "Z-pair",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "Z-pair",
+      "34": "collide",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)"
+      },
+      "min_interval_gap": {
+        "ratio": "531441/524288",
+        "cents": 23.46,
+        "tag": "Pythagorean comma (23.46c)",
+        "vec": [
+          12
+        ]
+      }
+    }
+  },
+  {
+    "k": 8,
+    "name": "type 91",
+    "dim": 2,
+    "first_q": 243,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "Z-pair",
+      "17": "collide",
+      "19": "collide",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "15625/15552",
+        "cents": 8.107,
+        "tag": "kleisma (8.11c)",
+        "vec": [
+          -5,
+          6
+        ]
+      }
+    }
+  },
+  {
+    "k": 8,
+    "name": "type 94",
+    "dim": 2,
+    "first_q": 2187,
+    "z_breakers": [
+      {
+        "v": [
+          1,
+          3
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          5,
+          -1
+        ],
+        "ratio": "243/224",
+        "cents": 140.949,
+        "tag": "septimal chroma (140.95c)"
+      },
+      {
+        "v": [
+          1,
+          3
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          3,
+          1
+        ],
+        "ratio": "256/189",
+        "cents": 525.309,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "Z-pair",
+      "22": "collide",
+      "24": "Z-pair",
+      "26": "Z-pair",
+      "27": "collide",
+      "29": "Z-pair",
+      "31": "Z-pair",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "64/63",
+        "cents": 27.264,
+        "tag": "septimal comma (27.26c)"
+      },
+      "min_interval_gap": {
+        "ratio": "1605632/1594323",
+        "cents": 12.237,
+        "tag": "",
+        "vec": [
+          -13,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "k": 8,
+    "name": "s1",
+    "dim": 2,
+    "first_q": 19683,
+    "z_breakers": [
+      {
+        "v": [
+          -5,
+          1
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          3,
+          1
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          3,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          3,
+          1
+        ],
+        "ratio": "135/128",
+        "cents": 92.179,
+        "tag": "major chroma / limma (92.18c)"
+      },
+      {
+        "v": [
+          -5,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          -5,
+          1
+        ],
+        "ratio": "320/243",
+        "cents": 476.539,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "collide",
+      "22": "collide",
+      "24": "collide",
+      "26": "collide",
+      "27": "collide",
+      "29": "Z-pair",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)",
+        "vec": [
+          8,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 8,
+    "name": "c3",
+    "dim": 2,
+    "first_q": null,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": null,
+    "internal": null
+  },
+  {
+    "k": 9,
+    "name": "3 x 3 product",
+    "dim": 4,
+    "first_q": 49,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "Z-pair",
+      "19": "collide",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "Z-pair",
+      "27": "Z-pair",
+      "29": "collide",
+      "31": "Z-pair",
+      "34": "collide",
+      "41": "Z-pair",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "49/48",
+        "cents": 35.697,
+        "tag": "septimal 1/6-tone (35.70c)"
+      },
+      "min_interval_gap": {
+        "ratio": "1728/1715",
+        "cents": 13.074,
+        "tag": "",
+        "vec": [
+          3,
+          -1,
+          -3
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "#23",
+    "dim": 3,
+    "first_q": 125,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "collide",
+      "22": "collide",
+      "24": "Z-pair",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "collide",
+      "31": "Z-pair",
+      "34": "collide",
+      "41": "collide",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "100/99",
+        "cents": 17.399,
+        "tag": ""
+      },
+      "min_interval_gap": {
+        "ratio": "5632/5625",
+        "cents": 2.153,
+        "tag": "",
+        "vec": [
+          -2,
+          -4,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "#37",
+    "dim": 2,
+    "first_q": 625,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "collide",
+      "22": "collide",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "collide",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "15625/15552",
+        "cents": 8.107,
+        "tag": "kleisma (8.11c)",
+        "vec": [
+          -5,
+          6
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "#68",
+    "dim": 2,
+    "first_q": 3125,
+    "z_breakers": [],
+    "first_commas": [],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "collide",
+      "22": "collide",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "collide",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "15625/15552",
+        "cents": 8.107,
+        "tag": "kleisma (8.11c)",
+        "vec": [
+          -5,
+          6
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "#69",
+    "dim": 2,
+    "first_q": 3645,
+    "z_breakers": [
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          1,
+          4
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          1,
+          -2
+        ],
+        "ratio": "25/24",
+        "cents": 70.672,
+        "tag": "classic chromatic semitone (70.67c)"
+      },
+      {
+        "v": [
+          1,
+          4
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          4,
+          1
+        ],
+        "ratio": "512/405",
+        "cents": 405.866,
+        "tag": ""
+      },
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          5,
+          -1
+        ],
+        "ratio": "320/243",
+        "cents": 476.539,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "mirror",
+      "19": "collide",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)",
+        "vec": [
+          8,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "#70",
+    "dim": 2,
+    "first_q": 10935,
+    "z_breakers": [
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          1,
+          4
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          1,
+          -2
+        ],
+        "ratio": "25/24",
+        "cents": 70.672,
+        "tag": "classic chromatic semitone (70.67c)"
+      },
+      {
+        "v": [
+          1,
+          4
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          4,
+          1
+        ],
+        "ratio": "512/405",
+        "cents": 405.866,
+        "tag": ""
+      },
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          5,
+          -1
+        ],
+        "ratio": "320/243",
+        "cents": 476.539,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "mirror",
+      "19": "collide",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)",
+        "vec": [
+          8,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "F35",
+    "dim": 2,
+    "first_q": 295245,
+    "z_breakers": [
+      {
+        "v": [
+          -5,
+          1
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          4,
+          1
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          -1,
+          2
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          -1,
+          2
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          1,
+          -2
+        ],
+        "ratio": "25/24",
+        "cents": 70.672,
+        "tag": "classic chromatic semitone (70.67c)"
+      },
+      {
+        "v": [
+          -5,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          -4,
+          -1
+        ],
+        "ratio": "512/405",
+        "cents": 405.866,
+        "tag": ""
+      },
+      {
+        "v": [
+          4,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          5,
+          -1
+        ],
+        "ratio": "320/243",
+        "cents": 476.539,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "mirror",
+      "19": "collide",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "Z-pair"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)",
+        "vec": [
+          8,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "F54",
+    "dim": 2,
+    "first_q": 885735,
+    "z_breakers": [
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          1,
+          4
+        ],
+        "kind": "mirror"
+      },
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          -2,
+          1
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          -1,
+          2
+        ],
+        "ratio": "25/24",
+        "cents": 70.672,
+        "tag": "classic chromatic semitone (70.67c)"
+      },
+      {
+        "v": [
+          -1,
+          5
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          4,
+          1
+        ],
+        "ratio": "512/405",
+        "cents": 405.866,
+        "tag": ""
+      },
+      {
+        "v": [
+          1,
+          4
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          5,
+          -1
+        ],
+        "ratio": "320/243",
+        "cents": 476.539,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "mirror",
+      "19": "collide",
+      "22": "Z-pair",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "Z-pair",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "81/80",
+        "cents": 21.506,
+        "tag": "syntonic comma (21.51c)"
+      },
+      "min_interval_gap": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)",
+        "vec": [
+          8,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "F80",
+    "dim": 2,
+    "first_q": 885735,
+    "z_breakers": [
+      {
+        "v": [
+          1,
+          2
+        ],
+        "kind": "mirror"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          1,
+          2
+        ],
+        "kind": "mirror",
+        "ji_vec": [
+          1,
+          -2
+        ],
+        "ratio": "25/24",
+        "cents": 70.672,
+        "tag": "classic chromatic semitone (70.67c)"
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "collide",
+      "22": "collide",
+      "24": "collide",
+      "26": "collide",
+      "27": "collide",
+      "29": "collide",
+      "31": "collide",
+      "34": "Z-pair",
+      "41": "collide",
+      "43": "collide",
+      "46": "Z-pair",
+      "50": "collide",
+      "53": "collide",
+      "58": "Z-pair",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)"
+      },
+      "min_interval_gap": {
+        "ratio": "32805/32768",
+        "cents": 1.954,
+        "tag": "schisma (1.95c)",
+        "vec": [
+          8,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "F56",
+    "dim": 2,
+    "first_q": 1594323,
+    "z_breakers": [
+      {
+        "v": [
+          2,
+          7
+        ],
+        "kind": "equal"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          2,
+          7
+        ],
+        "kind": "equal",
+        "ji_vec": [
+          5,
+          -4
+        ],
+        "ratio": "625/486",
+        "cents": 435.48,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "Z-pair",
+      "19": "collide",
+      "22": "collide",
+      "24": "collide",
+      "26": "collide",
+      "27": "Z-pair",
+      "29": "Z-pair",
+      "31": "collide",
+      "34": "collide",
+      "41": "Z-pair",
+      "43": "collide",
+      "46": "collide",
+      "50": "collide",
+      "53": "Z-pair",
+      "58": "collide",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "2048/2025",
+        "cents": 19.553,
+        "tag": ""
+      },
+      "min_interval_gap": {
+        "ratio": "1076168025/1073741824",
+        "cents": 3.907,
+        "tag": "",
+        "vec": [
+          16,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "k": 9,
+    "name": "F57",
+    "dim": 2,
+    "first_q": 1162261467,
+    "z_breakers": [
+      {
+        "v": [
+          2,
+          17
+        ],
+        "kind": "equal"
+      }
+    ],
+    "first_commas": [
+      {
+        "v": [
+          2,
+          17
+        ],
+        "kind": "equal",
+        "ji_vec": [
+          7,
+          -4
+        ],
+        "ratio": "2401/2187",
+        "cents": 161.619,
+        "tag": ""
+      }
+    ],
+    "edo_survival": {
+      "12": "collide",
+      "15": "collide",
+      "17": "collide",
+      "19": "collide",
+      "22": "collide",
+      "24": "collide",
+      "26": "collide",
+      "27": "collide",
+      "29": "collide",
+      "31": "collide",
+      "34": "collide",
+      "41": "collide",
+      "43": "Z-pair",
+      "46": "Z-pair",
+      "50": "Z-pair",
+      "53": "Z-pair",
+      "58": "collide",
+      "72": "collide"
+    },
+    "internal": {
+      "min_step": {
+        "ratio": "1605632/1594323",
+        "cents": 12.237,
+        "tag": ""
+      },
+      "min_interval_gap": {
+        "ratio": "34451725707/34359738368",
+        "cents": 4.629,
+        "tag": "",
+        "vec": [
+          15,
+          4
+        ]
+      }
+    }
+  }
+]
