@@ -676,108 +676,99 @@
     .dbFooterRow[data-boost="true"] .dbReadout { color: var(--mark-orange); }
     .dbFooterRow[data-inf="true"] .dbReadout { color: var(--text-subtle); }
 
-    /* Footer Row 2: Colored Track / Folder Title Bar (22px) */
+    /* Footer Row 2: Colored Track / Folder Title Bar with REAPER > / || / ) notation (24px) */
     .titleFooterRow {
-      height: 22px;
+      position: relative;
+      height: 24px;
+      flex: 0 0 24px;
       padding: 0 5px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 34%, var(--panel));
-      border-bottom: 1px solid var(--grid);
+      gap: 3px;
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 32%, var(--panel));
       font-size: 10.5px;
       font-weight: 600;
       color: var(--text);
     }
-    .titleFooterRow span {
+    .strip[data-kind="group"] .titleFooterRow {
+      justify-content: flex-start;
+      padding-left: 3px;
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 42%, var(--panel));
+    }
+    .titleName {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-width: 0;
     }
-
-    /* Footer Row 3: Musical Grouping Bracket Hierarchy Row (fixed 26px across every column) */
-    .bracketFooterRow {
-      height: 26px;
-      flex: 0 0 26px;
-      padding: 2px 0;
-      background: var(--panel-inset);
-      display: flex;
-      flex-direction: column-reverse; /* depth 0 outer bracket at bottom, nested depth 1 above */
-      justify-content: flex-start;
-      gap: 2px;
-      font-size: 9px;
-      color: var(--text-muted);
-    }
-    .bracketLane {
-      position: relative;
-      height: 9px;
-      flex: 0 0 9px;
-    }
-    .bracketSeg {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      --bcol: color-mix(in srgb, var(--bracket-color, var(--control-border)) 80%, var(--text-muted));
-    }
-    .bracketSeg::after {
-      content: "";
-      position: absolute;
-      bottom: 1px;
-      height: 1.5px;
-      background: var(--bcol);
-      left: 0;
-      right: -1px; /* bridges across column divider cleanly */
-    }
-    .bracketSeg[data-start="true"]::after {
-      left: 6px;
-    }
-    .bracketSeg[data-end="true"]::after {
-      right: 6px;
-    }
-    .bracketHookL,
-    .bracketHookR {
-      position: absolute;
-      top: 1px;
-      bottom: 1px;
-      width: 1.5px;
-      background: var(--bcol);
-    }
-    .bracketHookL { left: 6px; }
-    .bracketHookR { right: 6px; }
-
-    .bracketFoldBtn {
-      position: absolute;
-      left: 9px;
-      top: -2px;
-      max-width: calc(var(--strip-w) - 17px);
-      height: 11px;
+    .groupToggleBtn {
+      height: 16px;
       padding: 0 3px;
       border: none;
       border-radius: var(--radius-hairline);
-      background: var(--panel-inset);
-      color: var(--bcol);
-      font-size: 8.5px;
-      font-weight: 700;
-      line-height: 11px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      cursor: pointer;
-      pointer-events: auto;
+      background: transparent;
+      color: var(--text);
       display: inline-flex;
       align-items: center;
-      gap: 2px;
-      font-variant-numeric: tabular-nums;
+      gap: 3px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      min-width: 0;
+      flex: 1 1 auto;
     }
-    .bracketFoldBtn:hover {
-      background: var(--panel-slot);
-      color: var(--text);
+    .groupToggleBtn:hover {
+      background: color-mix(in srgb, var(--panel-well) 28%, transparent);
     }
-    .masterRouteNote {
-      padding: 0 5px;
+    .foldArrow {
       font-size: 9px;
-      color: var(--text-subtle);
-      align-self: flex-start;
+      flex: 0 0 auto;
+      opacity: 0.85;
+    }
+    .foldBadge {
+      font-size: 8.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      flex: 0 0 auto;
+    }
+
+    /* Double-bar vertical seam (||) after an open Group Bus */
+    .strip[data-group-open="true"] {
+      border-right-color: var(--control-border);
+    }
+    .strip[data-group-open="true"]::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 2px;
+      width: 1px;
+      background: var(--control-border);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* REAPER rounded closing bar(s) ")" at the right edge of group-ending strips */
+    .groupEndCaps {
+      position: absolute;
+      right: 2px;
+      top: 2px;
+      bottom: 2px;
+      display: inline-flex;
+      align-items: stretch;
+      gap: 1.5px;
+      pointer-events: none;
+    }
+    .groupEndCap {
+      width: 4px;
+      border-top: 1.5px solid var(--cap-color, var(--text));
+      border-right: 2px solid var(--cap-color, var(--text));
+      border-bottom: 1.5px solid var(--cap-color, var(--text));
+      border-radius: 0 5px 5px 0;
+      opacity: 0.88;
     }
 
     .hintRow {
@@ -822,21 +813,24 @@
     </div>
 
     <div class="hintRow">
-      <span><strong>Grouping brackets (bottom):</strong> Nested score-style <code>└──────┘</code> brackets span each Collection and its Tracks · click <code>▾/▸</code> on any group bracket to fold/unfold · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters · drag VU meter or bottom <code>-x.xx dB</code> readout vertically.</span>
+      <span><strong>REAPER-style group notation:</strong> Open groups show <code>▾ NAME ||</code> · folded groups show <code>▸ NAME +N</code> · group-ending tracks show rounded closing bar <code>)</code> (or <code>))</code> when closing nested groups) · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters · drag VU meter or <code>-x.xx dB</code> vertically.</span>
     </div>
   </div>
 
   <script>
     const TRACKS = [
-      { id: 'c-drums', kind: 'group', parentId: null, name: 'Drums', color: 'var(--mark-green)', gainDb: -1.0, pan: 0, mute: false, solo: false, folded: false, send: 12, inserts: [{ name: 'BusComp', enabled: true }, { name: 'Saturation', enabled: false }], base: 0.72 },
-      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'Kick', color: 'var(--mark-green)', gainDb: 0.0, pan: 0, mute: false, solo: false, send: 4, inserts: [{ name: 'EQ High', enabled: true }, { name: 'AirDist*', enabled: true }, { name: 'Limiter', enabled: true }], base: 0.88 },
-      { id: 'c-perc', kind: 'group', parentId: 'c-drums', name: 'Sub Perc', color: 'var(--mark-green)', gainDb: -3.2, pan: 0, mute: false, solo: false, folded: false, send: 28, inserts: [{ name: 'Chorus', enabled: true }], base: 0.52 },
-      { id: 't-snare', kind: 'track', parentId: 'c-perc', name: 'Snare', color: 'var(--mark-green)', gainDb: -2.4, pan: -0.18, mute: false, solo: false, send: 45, inserts: [{ name: 'Comp', enabled: true }, { name: 'EQ', enabled: true }], base: 0.74 },
-      { id: 't-hats', kind: 'track', parentId: 'c-perc', name: 'Hats 5:4', color: 'var(--mark-green)', gainDb: -5.5, pan: 0.34, mute: false, solo: false, send: 22, inserts: [{ name: 'Delay', enabled: true }], base: 0.62 },
-      { id: 'c-synths', kind: 'group', parentId: null, name: 'Synths', color: 'var(--mark-cyan)', gainDb: -1.5, pan: 0, mute: false, solo: false, folded: false, send: 36, inserts: [{ name: 'Chorus', enabled: true }], base: 0.68 },
-      { id: 't-pad', kind: 'track', parentId: 'c-synths', name: '7-Lim Pad', color: 'var(--mark-cyan)', gainDb: 2.1, pan: -0.28, mute: false, solo: false, send: 58, inserts: [{ name: 'Phaser', enabled: true }, { name: 'Stereo', enabled: true }, { name: 'Warmth*', enabled: true }, { name: 'LowCut', enabled: true }], base: 0.71 },
-      { id: 't-pluck', kind: 'track', parentId: 'c-synths', name: 'JI Pluck', color: 'var(--mark-cyan)', gainDb: -3.8, pan: 0.28, mute: false, solo: false, send: 40, inserts: [], base: 0.65 },
-      { id: 't-bass', kind: 'track', parentId: null, name: 'Sub Bass', color: 'var(--mark-violet)', gainDb: -0.8, pan: 0, mute: true, solo: false, send: 0, inserts: [{ name: 'SubEQ', enabled: true }], base: 0.8 },
+      { id: 'c-drums', kind: 'group', parentId: null, name: 'DRUMS', color: 'var(--mark-orange)', gainDb: -1.0, pan: 0, mute: false, solo: false, folded: false, send: 12, inserts: [{ name: 'BusComp', enabled: true }, { name: 'Saturation', enabled: false }], base: 0.72 },
+      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'kick', color: 'var(--mark-orange)', gainDb: 0.0, pan: 0, mute: false, solo: false, send: 4, inserts: [{ name: 'EQ High', enabled: true }, { name: 'AirDist*', enabled: true }, { name: 'Limiter', enabled: true }], base: 0.88 },
+      { id: 't-hats', kind: 'track', parentId: 'c-drums', name: 'hats', color: 'var(--mark-orange)', gainDb: -5.5, pan: 0.34, mute: false, solo: false, send: 22, inserts: [{ name: 'Delay', enabled: true }], base: 0.62 },
+      { id: 'c-synths', kind: 'group', parentId: null, name: 'SYNTHS', color: 'var(--mark-cyan)', gainDb: -1.5, pan: 0, mute: false, solo: false, folded: false, send: 36, inserts: [{ name: 'Chorus', enabled: true }], base: 0.68 },
+      { id: 'c-leads', kind: 'group', parentId: 'c-synths', name: 'LEADS', color: 'var(--mark-blue)', gainDb: -2.2, pan: 0, mute: false, solo: false, folded: false, send: 24, inserts: [{ name: 'Overdrive*', enabled: true }], base: 0.7 },
+      { id: 't-saw', kind: 'track', parentId: 'c-leads', name: 'saw beef', color: 'var(--mark-blue)', gainDb: -1.8, pan: -0.15, mute: false, solo: false, send: 18, inserts: [{ name: 'Filter', enabled: true }, { name: 'Comp', enabled: true }], base: 0.76 },
+      { id: 't-wiggle', kind: 'track', parentId: 'c-leads', name: 'wiggle 1', color: 'var(--mark-blue)', gainDb: -4.1, pan: 0.25, mute: false, solo: false, send: 30, inserts: [{ name: 'Phaser', enabled: true }], base: 0.64 },
+      { id: 'c-pads', kind: 'group', parentId: 'c-synths', name: 'PADS', color: 'var(--mark-violet)', gainDb: -2.0, pan: 0, mute: false, solo: false, folded: false, send: 48, inserts: [{ name: 'Stereo', enabled: true }], base: 0.65 },
+      { id: 't-halo', kind: 'track', parentId: 'c-pads', name: 'halonring', color: 'var(--mark-violet)', gainDb: 2.1, pan: -0.28, mute: false, solo: false, send: 58, inserts: [{ name: 'Phaser', enabled: true }, { name: 'Stereo', enabled: true }, { name: 'Warmth*', enabled: true }, { name: 'LowCut', enabled: true }], base: 0.71 },
+      { id: 't-pool', kind: 'track', parentId: 'c-pads', name: 'harmonic pool', color: 'var(--mark-violet)', gainDb: -3.2, pan: 0.14, mute: false, solo: false, send: 62, inserts: [{ name: 'Chorus', enabled: true }], base: 0.63 },
+      { id: 't-tines', kind: 'track', parentId: 'c-pads', name: 'soft tines', color: 'var(--mark-violet)', gainDb: -3.8, pan: 0.28, mute: false, solo: false, send: 40, inserts: [], base: 0.61 },
+      { id: 't-bass', kind: 'track', parentId: null, name: 'sub bass', color: 'var(--mark-green)', gainDb: -0.8, pan: 0, mute: true, solo: false, send: 0, inserts: [{ name: 'SubEQ', enabled: true }], base: 0.8 },
     ];
 
     const MASTER = { id: 'master', kind: 'master', name: 'Master', color: 'var(--accent)', gainDb: 0.0, mute: false };
@@ -844,7 +838,7 @@
     let buses = TRACKS.map((b, i) => ({ ...b, num: i + 1, vuL: 0, vuR: 0, peakL: 0, peakR: 0 }));
     let masterState = { ...MASTER, num: 'MST', vuL: 0, vuR: 0, peakL: 0, peakR: 0 };
     let playing = true;
-    let selectedId = 't-pad';
+    let selectedId = 't-halo';
 
     const byId = (id) => buses.find((b) => b.id === id);
     const childrenOf = (groupId) => buses.filter((b) => b.parentId === groupId);
@@ -966,6 +960,9 @@
       strip.className = 'strip';
       strip.dataset.kind = b.kind;
       strip.dataset.depth = String(isMaster ? 0 : depthOf(b));
+      strip.dataset.groupOpen = String(
+        !isMaster && b.kind === 'group' && !b.folded && childrenOf(b.id).length > 0
+      );
       strip.dataset.audible = String(r.audible);
       strip.dataset.selected = String(selectedId === b.id);
       strip.style.setProperty('--strip-color', b.color);
@@ -1182,60 +1179,45 @@
       attachVerticalGainScrub(vuPair, strip, b, syncGainDom);
       attachVerticalGainScrub(dbRow, strip, b, syncGainDom);
 
-      // Row 2: Colored Title Bar
+      // Row 2: Colored Title Bar with REAPER disclosure (▾/▸), double seam (||), and rounded end bar ")"
       const titleRow = document.createElement('div');
       titleRow.className = 'titleFooterRow';
-      titleRow.innerHTML = `<span>${b.name}</span>`;
 
-      // Row 3: Stacked Musical Grouping Brackets (fixed height across all strips & Master)
-      const bracketRow = document.createElement('div');
-      bracketRow.className = 'bracketFooterRow';
-      if (isMaster) {
-        const note = document.createElement('span');
-        note.className = 'masterRouteNote';
-        note.textContent = 'Out 1/2';
-        bracketRow.appendChild(note);
+      if (b.kind === 'group') {
+        const btn = document.createElement('button');
+        btn.className = 'groupToggleBtn';
+        btn.title = b.folded ? `Open group ${b.name}` : `Close group ${b.name}`;
+        btn.innerHTML = `<span class="foldArrow">${b.folded ? '▸' : '▾'}</span><span class="titleName">${b.name}</span>${
+          b.folded ? `<span class="foldBadge">+${descendantCount(b.id)}</span>` : ''
+        }`;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          b.folded = !b.folded;
+          render();
+        };
+        titleRow.appendChild(btn);
       } else {
-        for (let laneIdx = 0; laneIdx < folderInfo.maxLanes; laneIdx++) {
-          const lane = document.createElement('div');
-          lane.className = 'bracketLane';
-          const grp = folderInfo.groups[laneIdx];
-          if (grp) {
-            const isStart = b.id === grp.id;
-            const isEnd = !folderInfo.nextGroups.some((g) => g.id === grp.id);
-            const seg = document.createElement('div');
-            seg.className = 'bracketSeg';
-            seg.dataset.start = String(isStart);
-            seg.dataset.end = String(isEnd);
-            seg.style.setProperty('--bracket-color', grp.color);
-            if (isStart) {
-              const hookL = document.createElement('span');
-              hookL.className = 'bracketHookL';
-              const btn = document.createElement('button');
-              btn.className = 'bracketFoldBtn';
-              btn.title = grp.folded ? `Unfold ${grp.name}` : `Fold ${grp.name}`;
-              btn.textContent = grp.folded
-                ? `▸ ${grp.name} +${descendantCount(grp.id)}`
-                : `▾ ${grp.name}`;
-              btn.onclick = (e) => {
-                e.stopPropagation();
-                grp.folded = !grp.folded;
-                render();
-              };
-              seg.append(hookL, btn);
-            }
-            if (isEnd) {
-              const hookR = document.createElement('span');
-              hookR.className = 'bracketHookR';
-              seg.appendChild(hookR);
-            }
-            lane.appendChild(seg);
-          }
-          bracketRow.appendChild(lane);
-        }
+        const span = document.createElement('span');
+        span.className = 'titleName';
+        span.textContent = b.name;
+        titleRow.appendChild(span);
       }
 
-      footer.append(dbRow, titleRow, bracketRow);
+      if (!isMaster && folderInfo.closingGroups.length > 0) {
+        titleRow.style.paddingRight = `${folderInfo.closingGroups.length * 6 + 6}px`;
+        const caps = document.createElement('span');
+        caps.className = 'groupEndCaps';
+        caps.title = `Ends group: ${folderInfo.closingGroups.map((g) => g.name).join(' · ')}`;
+        for (const cg of folderInfo.closingGroups) {
+          const cap = document.createElement('span');
+          cap.className = 'groupEndCap';
+          cap.style.setProperty('--cap-color', cg.color);
+          caps.appendChild(cap);
+        }
+        titleRow.appendChild(caps);
+      }
+
+      footer.append(dbRow, titleRow);
       strip.appendChild(footer);
 
       return strip;
@@ -1245,27 +1227,25 @@
       const routing = computeRouting();
       const visible = buses.filter((b) => !isHidden(b));
       const groupsPerCol = visible.map((b) => enclosingGroupsOf(b));
-      const maxLanes = Math.max(2, ...groupsPerCol.map((g) => g.length));
 
       const stripsRow = document.getElementById('stripsRow');
       stripsRow.innerHTML = '';
 
       for (let i = 0; i < visible.length; i++) {
         const b = visible[i];
-        stripsRow.appendChild(
-          buildStrip(b, routing, {
-            groups: groupsPerCol[i],
-            nextGroups: groupsPerCol[i + 1] ?? [],
-            maxLanes,
-          })
-        );
+        const curGroups = groupsPerCol[i];
+        const nextGroups = groupsPerCol[i + 1] ?? [];
+        // Groups ending after this column (innermost -> outermost), omitting empty/folded single group headers unless non-group
+        const closingGroups = curGroups
+          .filter((g) => !nextGroups.some((ng) => ng.id === g.id) && (b.kind !== 'group' || g.id !== b.id))
+          .reverse();
+
+        stripsRow.appendChild(buildStrip(b, routing, { closingGroups }));
       }
 
       const masterDock = document.getElementById('masterDock');
       masterDock.innerHTML = '';
-      masterDock.appendChild(
-        buildStrip(masterState, routing, { groups: [], nextGroups: [], maxLanes }, true)
-      );
+      masterDock.appendChild(buildStrip(masterState, routing, { closingGroups: [] }, true));
     }
 
     function attachVerticalGainScrub(el, stripEl, bus, syncDom) {
