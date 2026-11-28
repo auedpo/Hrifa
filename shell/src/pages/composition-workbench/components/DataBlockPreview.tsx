@@ -30,17 +30,19 @@ export function valueText(value: unknown): string {
 
 function eventExtent(packet: DataPacket<NoteEventValue>) {
   const frame = packet.frame?.extent;
-  if (frame && frame > 0) {
+  if (typeof frame === 'number' && Number.isFinite(frame) && frame > 0) {
     return frame;
   }
-  return Math.max(
-    1,
-    ...packet.items.map(
-      (item) =>
-        rationalToNumber(item.value.onset.quarterNotes) +
-        rationalToNumber(item.value.duration.quarterNotes)
-    )
-  );
+  let maxEnd = 1;
+  for (const item of packet.items) {
+    const end =
+      rationalToNumber(item.value.onset.quarterNotes) +
+      rationalToNumber(item.value.duration.quarterNotes);
+    if (Number.isFinite(end) && end > maxEnd) {
+      maxEnd = end;
+    }
+  }
+  return maxEnd;
 }
 
 const BAR_GAP = 1;
@@ -76,6 +78,79 @@ export function rhythmBars(packet: DataPacket) {
 }
 
 /**
+ * Thumbnail `<rect>` geometry for `events | note` packets, ignoring non-finite pitches or timings so
+ * malformed items never poison the thumbnail's scale or emit `NaN` SVG attributes.
+ */
+export function notePreviewRects(packet: DataPacket) {
+  if (packet.kind !== 'events' || packet.domain !== 'note') {
+    return null;
+  }
+  const events = packet as DataPacket<NoteEventValue>;
+  const extent = eventExtent(events);
+  const safeMidicents = (pitch: unknown) => {
+    if (!pitch || typeof pitch !== 'object' || !('kind' in pitch)) {
+      return NaN;
+    }
+    const mc = pitchToMidicents(pitch as NoteEventValue['pitches'][number]);
+    return Number.isFinite(mc) ? mc : NaN;
+  };
+  let minPitch = Infinity;
+  let maxPitch = -Infinity;
+  for (const item of events.items) {
+    if (!item?.value?.pitches) {
+      continue;
+    }
+    for (const pitch of item.value.pitches) {
+      const mc = safeMidicents(pitch);
+      if (Number.isFinite(mc)) {
+        if (mc < minPitch) minPitch = mc;
+        if (mc > maxPitch) maxPitch = mc;
+      }
+    }
+  }
+  const hasPitch = Number.isFinite(minPitch) && Number.isFinite(maxPitch);
+  const centre = hasPitch ? (minPitch + maxPitch) / 200 : 60;
+  const span = Math.max(MIN_SEMITONES, hasPitch ? (maxPitch - minPitch) / 100 + 2 : 0);
+  const rowHeight = Math.max(2, Math.min(6, HEIGHT / span));
+  return events.items.flatMap((item) => {
+    if (!item?.value?.onset || !item?.value?.duration || !Array.isArray(item.value.pitches)) {
+      return [];
+    }
+    const onset = rationalToNumber(item.value.onset.quarterNotes);
+    const dur = rationalToNumber(item.value.duration.quarterNotes);
+    if (!Number.isFinite(onset) || !Number.isFinite(dur)) {
+      return [];
+    }
+    const x = (onset / extent) * WIDTH;
+    const width = Math.max(2, (dur / extent) * WIDTH);
+    return item.value.pitches.flatMap((pitch, index) => {
+      const midicents = safeMidicents(pitch);
+      if (!Number.isFinite(midicents)) {
+        return [];
+      }
+      const y = HEIGHT / 2 - ((midicents / 100 - centre) / span) * HEIGHT - rowHeight / 2;
+      if (
+        !Number.isFinite(x) ||
+        !Number.isFinite(y) ||
+        !Number.isFinite(width) ||
+        !Number.isFinite(rowHeight)
+      ) {
+        return [];
+      }
+      return [
+        {
+          key: `${item.id}:${index}`,
+          x,
+          width,
+          y,
+          height: rowHeight,
+        },
+      ];
+    });
+  });
+}
+
+/**
  * A data-block's thumbnail: its notes drawn small for events, and its values as text for everything
  * else. The renderer follows the packet's signal category, so a new kind only needs a branch here.
  */
@@ -83,32 +158,7 @@ export function DataBlockPreview({ packet }: { packet: DataPacket }) {
   const category = categoryOfPacket(packet);
   const color = signalCategoryColor(category);
 
-  const notes = useMemo(() => {
-    if (packet.kind !== 'events' || packet.domain !== 'note') {
-      return null;
-    }
-    const events = packet as DataPacket<NoteEventValue>;
-    const extent = eventExtent(events);
-    const pitches = events.items.flatMap((item) => item.value.pitches.map(pitchToMidicents));
-    const centre = pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 200 : 60;
-    const span = Math.max(
-      MIN_SEMITONES,
-      pitches.length ? (Math.max(...pitches) - Math.min(...pitches)) / 100 + 2 : 0
-    );
-    const rowHeight = Math.max(2, Math.min(6, HEIGHT / span));
-    return events.items.flatMap((item) =>
-      item.value.pitches.map((pitch, index) => {
-        const midicents = pitchToMidicents(pitch);
-        return {
-          key: `${item.id}:${index}`,
-          x: (rationalToNumber(item.value.onset.quarterNotes) / extent) * WIDTH,
-          width: Math.max(2, (rationalToNumber(item.value.duration.quarterNotes) / extent) * WIDTH),
-          y: HEIGHT / 2 - ((midicents / 100 - centre) / span) * HEIGHT - rowHeight / 2,
-          height: rowHeight,
-        };
-      })
-    );
-  }, [packet]);
+  const notes = useMemo(() => notePreviewRects(packet), [packet]);
 
   const bars = useMemo(() => rhythmBars(packet), [packet]);
 

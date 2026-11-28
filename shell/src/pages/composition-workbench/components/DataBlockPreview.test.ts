@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packet } from '../model';
-import { rhythmBars } from './DataBlockPreview';
+import { notePreviewRects, rhythmBars } from './DataBlockPreview';
 
 function durations(values: unknown[]) {
   return packet(
@@ -34,5 +34,44 @@ describe('rhythmBars', () => {
     expect(
       rhythmBars(packet('list', 'integer', [{ id: 'a', value: 1, provenance: [] }]))
     ).toBeNull();
+  });
+});
+
+describe('notePreviewRects', () => {
+  it('ignores non-finite pitches so valid notes never get NaN y/height', () => {
+    const rects = notePreviewRects(
+      packet('events', 'note', [
+        {
+          id: 'n1',
+          value: {
+            onset: { quarterNotes: { numerator: 0, denominator: 1 } },
+            duration: { quarterNotes: { numerator: 1, denominator: 1 } },
+            pitches: [
+              { kind: 'edo', edo: 0, step: 0 },
+              { kind: 'cents', cents: 0 },
+            ],
+            velocity: 0.8,
+          },
+          provenance: [],
+        },
+        {
+          id: 'n2',
+          value: {
+            onset: { quarterNotes: { numerator: 1, denominator: 1 } },
+            duration: { quarterNotes: { numerator: 1, denominator: 1 } },
+            pitches: [{ kind: 'cents', cents: 700 }],
+            velocity: 0.8,
+          },
+          provenance: [],
+        },
+      ])
+    )!;
+    expect(rects).toHaveLength(2);
+    rects.forEach((rect) => {
+      expect(Number.isFinite(rect.x)).toBe(true);
+      expect(Number.isFinite(rect.y)).toBe(true);
+      expect(Number.isFinite(rect.width)).toBe(true);
+      expect(Number.isFinite(rect.height)).toBe(true);
+    });
   });
 });

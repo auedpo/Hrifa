@@ -22,6 +22,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useUpdateNodeInternals,
   type Edge,
   type EdgeProps,
   type Node,
@@ -162,7 +163,14 @@ function estimateHandles(inlets: FlowCellPort[], outlets: FlowCellPort[]): NodeH
 type NodeCardData = { cell: Parameters<typeof FlowCell>[0] } & Record<string, unknown>;
 type NodeCard = Node<NodeCardData, 'node'>;
 
-const NodeCardView = memo(function NodeCardView({ data }: NodeProps<NodeCard>) {
+const NodeCardView = memo(function NodeCardView({ id, data }: NodeProps<NodeCard>) {
+  const updateNodeInternals = useUpdateNodeInternals();
+  const handleSignature = `${data.cell.inlets?.map((port) => port.id).join(',') ?? ''}|${
+    data.cell.outlets?.map((port) => port.id).join(',') ?? ''
+  }`;
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [id, handleSignature, updateNodeInternals]);
   return <FlowCell {...data.cell} />;
 });
 
