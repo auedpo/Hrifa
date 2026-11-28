@@ -111,6 +111,14 @@
   min-width: 0;
 }
 
+.cardHead[draggable='true'] {
+  cursor: grab;
+}
+
+.cardHead[draggable='true']:active {
+  cursor: grabbing;
+}
+
 .dragGrip {
   color: var(--text-subtle);
   cursor: grab;

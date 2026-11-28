@@ -50,6 +50,8 @@ describe('DeviceChainPanel', () => {
     const cardB = screen.getByTestId('chain-device-fx-b');
     expect(cardA).toBeInTheDocument();
     expect(cardB).toBeInTheDocument();
+    expect(cardA).not.toHaveAttribute('draggable', 'true');
+    expect(cardA.querySelector('[draggable="true"]')).not.toBeNull();
 
     // Move Filter right -> Delay moves before Filter
     fireEvent.click(screen.getByRole('button', { name: 'Move Filter right' }));

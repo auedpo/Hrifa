@@ -422,11 +422,6 @@ function DeviceChainBody() {
                 data-testid={`chain-device-${slot.id}`}
                 data-enabled={String(slot.enabled)}
                 data-drop-side={side}
-                draggable={writable}
-                onDragStart={(e) => {
-                  e.dataTransfer?.setData('text/plain', slot.id);
-                  setDragIndex(index);
-                }}
                 onDragOver={(e) => {
                   if (dragIndex === null || dragIndex === index) {
                     return;
@@ -448,12 +443,19 @@ function DeviceChainBody() {
                   setDragIndex(null);
                   setDropTarget(null);
                 }}
-                onDragEnd={() => {
-                  setDragIndex(null);
-                  setDropTarget(null);
-                }}
               >
-                <div className={classes.cardHead}>
+                <div
+                  className={classes.cardHead}
+                  draggable={writable}
+                  onDragStart={(e) => {
+                    e.dataTransfer?.setData('text/plain', slot.id);
+                    setDragIndex(index);
+                  }}
+                  onDragEnd={() => {
+                    setDragIndex(null);
+                    setDropTarget(null);
+                  }}
+                >
                   <div className={classes.cardTitleWrap}>
                     <span className={classes.dragGrip} title="Drag horizontally to reorder">
                       ⋮⋮
