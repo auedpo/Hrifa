@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MOCK — DockStage Mixer Panel (M3c)</title>
+  <title>MOCK — DockStage Mixer Panel (REAPER Folder Hierarchy + Skinny VU)</title>
   <style>
     /* Theme tokens & semantic roles mirrored from shell/src/theme/{foundation.ts,tokens.ts,semantic.ts,radix.ts} */
     :root {
@@ -46,9 +46,9 @@
       --cursor-scrub: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 32 32'%3E%3Cpath d='M5 3v17l4.3-4 3 6.8 2.6-1.2-3-6.6H18z' fill='%23111' stroke='%23fff' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M24 5l-3.2 4h2.4v8h-2.4l3.2 4 3.2-4h-2.4V9h2.4z' fill='%23111' stroke='%23fff' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, ns-resize;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-      --strip-w: 88px;
-      --master-w: 98px;
-      --fx-rack-h: 76px;
+      --strip-w: 84px;
+      --master-w: 92px;
+      --fx-rack-h: 74px;
     }
 
     :root[data-fx-open="false"] {
@@ -67,7 +67,6 @@
       --panel-header: color-mix(in srgb, var(--mantine-color-dark-4) 10%, var(--mantine-color-dark-5));
       --grid: color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5));
       --chrome: color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5));
-      --row-alt: color-mix(in srgb, var(--mantine-color-black) 10%, transparent);
       --control-border: var(--mantine-color-dark-4);
       --border: var(--mantine-color-dark-5);
       --text: var(--mantine-color-dark-0);
@@ -84,21 +83,6 @@
       --mark-blue: #70b8ff;
       --mark-violet: #baa7ff;
       --mark-pink: #ff8dcc;
-
-      --tint-red-bg: color-mix(in srgb, #e5484d 30%, var(--panel));
-      --tint-red-text: #ffd1d9;
-      --tint-orange-bg: color-mix(in srgb, #f76b15 30%, var(--panel));
-      --tint-orange-text: #ffe0c2;
-      --tint-yellow-bg: color-mix(in srgb, #ffe629 28%, var(--panel));
-      --tint-yellow-text: #f6eeb4;
-      --tint-green-bg: color-mix(in srgb, #30a46c 30%, var(--panel));
-      --tint-green-text: #b1f1cb;
-      --tint-cyan-bg: color-mix(in srgb, #00a2c7 30%, var(--panel));
-      --tint-cyan-text: #b6ecf7;
-      --tint-blue-bg: color-mix(in srgb, #0090ff 30%, var(--panel));
-      --tint-blue-text: #c2e6ff;
-      --tint-violet-bg: color-mix(in srgb, #6e56cf 30%, var(--panel));
-      --tint-violet-text: #e2ddfe;
       --text-on-solid: var(--mantine-color-dark-9);
     }
 
@@ -114,7 +98,6 @@
       --panel-header: var(--mantine-color-gray-1);
       --grid: color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2));
       --chrome: var(--mantine-color-white);
-      --row-alt: color-mix(in srgb, var(--mantine-color-black) 3.5%, transparent);
       --control-border: var(--mantine-color-gray-4);
       --border: var(--mantine-color-gray-2);
       --text: var(--mantine-color-black);
@@ -131,21 +114,6 @@
       --mark-blue: #0d74ce;
       --mark-violet: #6550b9;
       --mark-pink: #c2298a;
-
-      --tint-red-bg: color-mix(in srgb, #fdbdbe 28%, var(--mantine-color-white));
-      --tint-red-text: #641723;
-      --tint-orange-bg: color-mix(in srgb, #ffc182 28%, var(--mantine-color-white));
-      --tint-orange-text: #582d1d;
-      --tint-yellow-bg: color-mix(in srgb, #f3d768 28%, var(--mantine-color-white));
-      --tint-yellow-text: #473b1f;
-      --tint-green-bg: color-mix(in srgb, #5bb98b 28%, var(--mantine-color-white));
-      --tint-green-text: #193b2d;
-      --tint-cyan-bg: color-mix(in srgb, #7dcedc 28%, var(--mantine-color-white));
-      --tint-cyan-text: #0d3c48;
-      --tint-blue-bg: color-mix(in srgb, #8ec8f6 28%, var(--mantine-color-white));
-      --tint-blue-text: #113264;
-      --tint-violet-bg: color-mix(in srgb, #c2b5f5 28%, var(--mantine-color-white));
-      --tint-violet-text: #2f265f;
       --text-on-solid: var(--mantine-color-white);
     }
 
@@ -161,14 +129,14 @@
     }
 
     .frame {
-      max-width: 1180px;
+      max-width: 1160px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    /* Flat DockStage Bottom Panel (borderless inner partitions, only --grid hairlines) */
+    /* DockStage Panel Shell (strictly flush grid, zero nested borders) */
     .dockPanel {
       border: 1px solid var(--border);
       border-radius: var(--radius-panel);
@@ -266,96 +234,20 @@
       background: var(--mark-orange);
     }
 
-    /* Flush DAW Mixer Grid (no nested bordered group containers) */
+    /* Mixer Viewport: Flat Edge-to-Edge Strips + Sticky Right Master */
     .mixerViewport {
       display: flex;
       align-items: stretch;
       background: var(--panel-well);
       overflow-x: auto;
-      height: 432px;
+      height: 416px;
     }
 
-    .channelsGrid {
-      display: flex;
-      flex-direction: column;
-      flex: 1 1 auto;
-      min-width: max-content;
-    }
-
-    /* Fixed 38px Stepped Group Header Matrix (Bitwig-style top span brackets without boxes) */
-    .headerMatrix {
-      height: 38px;
-      flex: 0 0 38px;
-      display: flex;
-      flex-direction: column;
-      border-bottom: 1px solid var(--border);
-      background: var(--panel-header);
-    }
-    .headerTier {
-      height: 19px;
-      display: flex;
-      align-items: stretch;
-    }
-    .headerTier + .headerTier {
-      border-top: 1px solid var(--grid);
-    }
-    .spanCell {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 0 5px;
-      border-right: 1px solid var(--grid);
-      font-size: 10.5px;
-      font-weight: 600;
-      min-width: 0;
-      overflow: hidden;
-    }
-    .spanCell[data-group="true"] {
-      background: color-mix(in srgb, var(--span-color, var(--panel-header)) 22%, var(--panel-header));
-      border-top: 2px solid var(--span-color, var(--control-border));
-      color: var(--text);
-    }
-    .spanCell[data-empty="true"] {
-      background: var(--panel-header);
-    }
-    .spanCell[data-track-cap="true"] {
-      background: color-mix(in srgb, var(--span-color, var(--panel)) 12%, var(--panel-header));
-      border-top: 2px solid var(--span-color, var(--control-border));
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-    .spanName {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      flex: 1 1 auto;
-    }
-    .spanKind {
-      font-size: 8.5px;
-      font-weight: 700;
-      color: var(--text-subtle);
-      flex: 0 0 auto;
-    }
-    .foldBtn {
-      width: 14px;
-      height: 14px;
-      padding: 0;
-      border: 1px solid var(--grid);
-      border-radius: var(--radius-hairline);
-      background: var(--panel-slot);
-      color: var(--text);
-      font-size: 9px;
-      line-height: 1;
-      cursor: pointer;
-      flex: 0 0 auto;
-    }
-    .foldBtn:hover { border-color: var(--control-border); }
-
-    /* Flush Edge-to-Edge Strips */
     .stripsRow {
       display: flex;
       align-items: stretch;
       flex: 1 1 auto;
+      min-width: max-content;
     }
 
     .strip {
@@ -369,9 +261,9 @@
       position: relative;
       transition: opacity 120ms ease;
     }
-    /* Hierarchy via subtle surface elevation + depth accent stripe, zero nested boxes */
+    /* Subtle surface tiering for folder buses vs tracks (no nested border boxes) */
     .strip[data-kind="group"] {
-      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 6%, var(--panel-header));
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 7%, var(--panel-header));
     }
     .strip[data-depth="1"] {
       background: color-mix(in srgb, var(--strip-color, var(--panel)) 3%, var(--panel));
@@ -385,40 +277,18 @@
       inset: 0;
       border: 1px solid var(--accent);
       pointer-events: none;
-      z-index: 3;
+      z-index: 4;
     }
 
-    /* Sticky Pinned Master on Right */
     .masterDock {
       position: sticky;
       right: 0;
       z-index: 5;
       display: flex;
-      flex-direction: column;
       background: var(--chrome);
       border-left: 2px solid var(--border);
       width: var(--master-w);
       flex: 0 0 var(--master-w);
-    }
-    .masterTopHeader {
-      height: 38px;
-      flex: 0 0 38px;
-      padding: 0 6px;
-      background: var(--chrome);
-      border-top: 2px solid var(--accent);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 1px;
-    }
-    .masterTopHeader strong {
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .masterTopHeader span {
-      font-size: 9px;
-      color: var(--text-subtle);
     }
     .strip[data-kind="master"] {
       width: 100%;
@@ -427,25 +297,18 @@
       background: var(--chrome);
     }
 
-    /* Fixed-height Strip Bands so ALL VU Meters Stay Pixel-Aligned */
-
-    /* Band 1: Fixed-height Insert FX Rack (scrolls internally, collapsible globally) */
+    /* Band 1: Fixed-Height Insert FX Rack (aligned across every channel & Master) */
     .insertsBox {
       height: var(--fx-rack-h);
       flex: 0 0 var(--fx-rack-h);
-      padding: 0;
       overflow-y: auto;
       overflow-x: hidden;
       border-bottom: 1px solid var(--grid);
       background: var(--panel-inset);
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
       scrollbar-width: thin;
       scrollbar-color: var(--control-border) transparent;
     }
     :root[data-fx-open="false"] .insertsBox {
-      padding: 0;
       border-bottom-width: 0;
     }
     .insertsInner {
@@ -522,7 +385,7 @@
     }
     .sendPill {
       position: relative;
-      width: 44px;
+      width: 42px;
       height: 14px;
       border-radius: var(--radius-hairline);
       border: 1px solid var(--control-border);
@@ -588,17 +451,64 @@
       line-height: 1;
     }
 
-    /* Band 4: Full-Width Stereo VU Meter (NO separate fader rail; direct VU drag!) */
+    /* Band 4: Stacked S/M on Left + dB Scale + Skinny Stereo VU Meter (pixel-identical heights!) */
     .meterSection {
       flex: 1 1 0;
       min-height: 0;
       display: grid;
-      grid-template-columns: 20px 1fr;
-      gap: 4px;
-      padding: 6px 6px;
+      grid-template-columns: 20px 18px 1fr;
+      gap: 3px;
+      padding: 7px 5px;
       background: var(--panel-well);
       align-items: stretch;
     }
+
+    .smStack {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 4px;
+      padding-top: 1px;
+    }
+    .letterBtn {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: var(--radius-hairline);
+      border: 1px solid var(--control-border);
+      background: var(--panel-slot);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .letterBtn:hover { border-color: var(--text-muted); color: var(--text); }
+    .letterBtn[data-kind="M"][data-pressed="true"] {
+      background: var(--mark-orange);
+      border-color: var(--mark-orange);
+      color: var(--text-on-solid);
+    }
+    .letterBtn[data-kind="M"][data-inherited="true"][data-pressed="false"] {
+      background: transparent;
+      border-color: var(--mark-orange);
+      color: var(--mark-orange);
+    }
+    .letterBtn[data-kind="S"][data-pressed="true"] {
+      background: var(--mark-yellow);
+      border-color: var(--mark-yellow);
+      color: var(--text-on-solid);
+    }
+    .letterBtn[data-kind="S"][data-inherited="true"][data-pressed="false"] {
+      background: transparent;
+      border-color: var(--mark-yellow);
+      color: var(--mark-yellow);
+    }
+
     .dbScale {
       display: flex;
       flex-direction: column;
@@ -606,19 +516,20 @@
       align-items: flex-end;
       font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
       font-variant-numeric: tabular-nums;
-      font-size: 8.5px;
+      font-size: 8px;
       color: var(--text-subtle);
       padding: 1px 0;
       line-height: 1;
     }
     .dbScale .unity { color: var(--text-muted); font-weight: 700; }
 
+    /* Skinny Direct-Drag Stereo VU Meter */
     .vuPair {
       position: relative;
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 2px;
-      padding: 2px 5px;
+      padding: 2px 4px;
       border-radius: var(--radius-hairline);
       border: 1px solid var(--grid);
       background: var(--panel-inset);
@@ -669,7 +580,7 @@
       pointer-events: none;
     }
 
-    /* Direct-drag dB Gain Tick: broken edge ticks at rest, continuous line while dragging */
+    /* Direct-drag dB Gain Tick: broken left/right edge ticks at rest, solid cross-line on drag */
     .gainTick {
       position: absolute;
       left: -1px;
@@ -684,7 +595,7 @@
       content: "";
       position: absolute;
       top: 0;
-      width: 5px;
+      width: 4px;
       height: 2px;
       background: var(--text);
     }
@@ -693,13 +604,12 @@
     .gainTickLine {
       position: absolute;
       inset: 0;
-      background: var(--text);
+      background: var(--mark-orange);
       opacity: 0;
       transition: opacity 70ms ease;
     }
     .strip[data-dragging="true"] .gainTickLine {
       opacity: 0.95;
-      background: var(--mark-orange);
     }
     .strip[data-dragging="true"] .gainTick::before,
     .strip[data-dragging="true"] .gainTick::after {
@@ -711,79 +621,48 @@
       opacity: 0.55;
     }
 
-    /* Band 5 & 6: Fixed-height S/M + Draggable -x.xx dB Box */
-    .stripActions {
-      padding: 4px 5px;
+    /* REAPER-style 3-Row Bottom Hierarchy Footer (fixed uniform height across all strips) */
+    .reaperFooter {
+      flex: 0 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      border-top: 1px solid var(--grid);
-      background: var(--panel);
-      flex: 0 0 auto;
-    }
-    .smRow {
-      height: 20px;
-      display: flex;
-      justify-content: center;
-      gap: 3px;
-    }
-    .letterBtn {
-      flex: 1 1 0;
-      height: 20px;
-      border-radius: var(--radius-hairline);
-      border: 1px solid var(--control-border);
-      background: var(--panel-slot);
-      color: var(--text-muted);
-      font-size: 10px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .letterBtn:hover { border-color: var(--text-muted); color: var(--text); }
-    .letterBtn[data-kind="M"][data-pressed="true"] {
-      background: var(--mark-orange);
-      border-color: var(--mark-orange);
-      color: var(--text-on-solid);
-    }
-    .letterBtn[data-kind="M"][data-inherited="true"][data-pressed="false"] {
-      background: transparent;
-      border-color: var(--mark-orange);
-      color: var(--mark-orange);
-    }
-    .letterBtn[data-kind="S"][data-pressed="true"] {
-      background: var(--mark-yellow);
-      border-color: var(--mark-yellow);
-      color: var(--text-on-solid);
-    }
-    .letterBtn[data-kind="S"][data-inherited="true"][data-pressed="false"] {
-      background: transparent;
-      border-color: var(--mark-yellow);
-      color: var(--mark-yellow);
+      border-top: 1px solid var(--border);
     }
 
-    /* Draggable -x.xx dB Box */
-    .dbBlock {
+    /* Footer Row 1: Track Number + Draggable -x.xx dB Readout (22px) */
+    .dbFooterRow {
       position: relative;
       height: 22px;
-      border-radius: var(--radius-control);
-      border: 1px solid var(--control-border);
-      background: var(--panel-well);
-      overflow: hidden;
-      cursor: var(--cursor-scrub);
+      padding: 0 5px;
+      background: var(--panel-header);
+      border-bottom: 1px solid var(--grid);
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
+      cursor: var(--cursor-scrub);
+      overflow: hidden;
     }
-    .strip[data-dragging="true"] .dbBlock {
-      border-color: var(--accent);
+    .strip[data-dragging="true"] .dbFooterRow {
+      background: color-mix(in srgb, var(--accent) 16%, var(--panel-header));
       cursor: none;
     }
-    .dbBlockFill {
+    .dbFooterFill {
       position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: color-mix(in srgb, var(--accent) 26%, transparent);
-      border-top: 1px solid var(--accent);
+      inset: 0 auto 0 0;
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      pointer-events: none;
+    }
+    .trackNum {
+      position: relative;
+      z-index: 1;
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--mark-orange);
+    }
+    .strip[data-kind="master"] .trackNum {
+      color: var(--accent);
+      font-size: 9.5px;
     }
     .dbReadout {
       position: relative;
@@ -794,25 +673,73 @@
       font-weight: 600;
       color: var(--text);
     }
-    .dbBlock[data-boost="true"] .dbReadout { color: var(--mark-orange); }
-    .dbBlock[data-inf="true"] .dbReadout { color: var(--text-subtle); }
+    .dbFooterRow[data-boost="true"] .dbReadout { color: var(--mark-orange); }
+    .dbFooterRow[data-inf="true"] .dbReadout { color: var(--text-subtle); }
 
-    /* Band 7: Fixed-height Flush Colored Footer (20px) */
-    .stripFooter {
-      height: 20px;
-      flex: 0 0 20px;
+    /* Footer Row 2: Colored Track / Folder Title Bar (22px) */
+    .titleFooterRow {
+      height: 22px;
       padding: 0 5px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 20%, var(--panel-header));
-      border-top: 1px solid var(--grid);
-      border-bottom: 3px solid var(--group-bar-color, var(--strip-color, var(--border)));
-      font-size: 10px;
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 34%, var(--panel));
+      border-bottom: 1px solid var(--grid);
+      font-size: 10.5px;
       font-weight: 600;
+      color: var(--text);
+    }
+    .titleFooterRow span {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    /* Footer Row 3: REAPER Folder Start / Member / Folder End Row (20px, no inputs) */
+    .folderFooterRow {
+      height: 20px;
+      padding: 0 5px;
+      background: var(--panel-inset);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+    .folderBtn {
+      height: 16px;
+      padding: 0 3px;
+      border: none;
+      border-radius: var(--radius-hairline);
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+    .folderBtn:hover {
+      background: var(--panel-slot);
+    }
+    .folderEndMark {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 9.5px;
+    }
+    .folderThread {
+      flex: 1 1 auto;
+      height: 1px;
+      margin: 0 4px;
+      background: color-mix(in srgb, var(--folder-color, var(--control-border)) 55%, transparent);
+    }
+    .foldState {
+      font-size: 9.5px;
+      color: var(--text-subtle);
+      font-variant-numeric: tabular-nums;
     }
 
     .hintRow {
@@ -851,33 +778,33 @@
       </div>
 
       <div class="mixerViewport">
-        <div class="channelsGrid" id="channelsGrid"></div>
+        <div class="stripsRow" id="stripsRow"></div>
         <div class="masterDock" id="masterDock"></div>
       </div>
     </div>
 
     <div class="hintRow">
-      <span><strong>Try:</strong> Click &amp; drag directly on any <strong>VU meter</strong> or <strong><code>-x.xx dB</code> readout</strong> (dbl-click = 0.00 dB) — watch the horizontal gain tick unify across the meter while dragging and snap back to broken left/right edge ticks on release.</span>
+      <span><strong>REAPER folder row (bottom):</strong> Click bracketed <code>[📁]</code> icon to fold/unfold Collection · closing track shows <code>[📁↵]</code> folder-end · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters · drag VU meter or bottom <code>-x.xx dB</code> readout vertically.</span>
     </div>
   </div>
 
   <script>
     const TRACKS = [
-      { id: 'c-drums', kind: 'group', parentId: null, name: 'Drums', color: 'var(--mark-orange)', gainDb: -1.0, pan: 0, mute: false, solo: false, folded: false, send: 12, inserts: [{ name: 'BusComp', enabled: true }, { name: 'Saturation', enabled: false }], base: 0.72 },
-      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'Kick', color: 'var(--mark-orange)', gainDb: 0.0, pan: 0, mute: false, solo: false, send: 4, inserts: [{ name: 'EQ High', enabled: true }, { name: 'AirDist*', enabled: true }, { name: 'Limiter', enabled: true }], base: 0.88 },
-      { id: 'c-perc', kind: 'group', parentId: 'c-drums', name: 'Sub Perc', color: 'var(--mark-yellow)', gainDb: -3.2, pan: 0, mute: false, solo: false, folded: false, send: 28, inserts: [{ name: 'Chorus', enabled: true }], base: 0.52 },
-      { id: 't-snare', kind: 'track', parentId: 'c-perc', name: 'Snare', color: 'var(--mark-yellow)', gainDb: -2.4, pan: -0.18, mute: false, solo: false, send: 45, inserts: [{ name: 'Comp', enabled: true }, { name: 'EQ', enabled: true }], base: 0.74 },
-      { id: 't-hats', kind: 'track', parentId: 'c-perc', name: 'Hats 5:4', color: 'var(--mark-cyan)', gainDb: -5.5, pan: 0.34, mute: false, solo: false, send: 22, inserts: [{ name: 'Delay', enabled: true }], base: 0.62 },
-      { id: 'c-synths', kind: 'group', parentId: null, name: 'Synths', color: 'var(--mark-violet)', gainDb: -1.5, pan: 0, mute: false, solo: false, folded: false, send: 36, inserts: [{ name: 'Chorus', enabled: true }], base: 0.68 },
-      { id: 't-pad', kind: 'track', parentId: 'c-synths', name: '7-Lim Pad', color: 'var(--mark-violet)', gainDb: 2.1, pan: -0.28, mute: false, solo: false, send: 58, inserts: [{ name: 'Phaser', enabled: true }, { name: 'Stereo', enabled: true }, { name: 'Warmth*', enabled: true }, { name: 'LowCut', enabled: true }], base: 0.71 },
+      { id: 'c-drums', kind: 'group', parentId: null, name: 'Drums', color: 'var(--mark-green)', gainDb: -1.0, pan: 0, mute: false, solo: false, folded: false, send: 12, inserts: [{ name: 'BusComp', enabled: true }, { name: 'Saturation', enabled: false }], base: 0.72 },
+      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'Kick', color: 'var(--mark-green)', gainDb: 0.0, pan: 0, mute: false, solo: false, send: 4, inserts: [{ name: 'EQ High', enabled: true }, { name: 'AirDist*', enabled: true }, { name: 'Limiter', enabled: true }], base: 0.88 },
+      { id: 'c-perc', kind: 'group', parentId: 'c-drums', name: 'Sub Perc', color: 'var(--mark-green)', gainDb: -3.2, pan: 0, mute: false, solo: false, folded: false, send: 28, inserts: [{ name: 'Chorus', enabled: true }], base: 0.52 },
+      { id: 't-snare', kind: 'track', parentId: 'c-perc', name: 'Snare', color: 'var(--mark-green)', gainDb: -2.4, pan: -0.18, mute: false, solo: false, send: 45, inserts: [{ name: 'Comp', enabled: true }, { name: 'EQ', enabled: true }], base: 0.74 },
+      { id: 't-hats', kind: 'track', parentId: 'c-perc', name: 'Hats 5:4', color: 'var(--mark-green)', gainDb: -5.5, pan: 0.34, mute: false, solo: false, send: 22, inserts: [{ name: 'Delay', enabled: true }], base: 0.62 },
+      { id: 'c-synths', kind: 'group', parentId: null, name: 'Synths', color: 'var(--mark-cyan)', gainDb: -1.5, pan: 0, mute: false, solo: false, folded: false, send: 36, inserts: [{ name: 'Chorus', enabled: true }], base: 0.68 },
+      { id: 't-pad', kind: 'track', parentId: 'c-synths', name: '7-Lim Pad', color: 'var(--mark-cyan)', gainDb: 2.1, pan: -0.28, mute: false, solo: false, send: 58, inserts: [{ name: 'Phaser', enabled: true }, { name: 'Stereo', enabled: true }, { name: 'Warmth*', enabled: true }, { name: 'LowCut', enabled: true }], base: 0.71 },
       { id: 't-pluck', kind: 'track', parentId: 'c-synths', name: 'JI Pluck', color: 'var(--mark-cyan)', gainDb: -3.8, pan: 0.28, mute: false, solo: false, send: 40, inserts: [], base: 0.65 },
-      { id: 't-bass', kind: 'track', parentId: null, name: 'Sub Bass', color: 'var(--mark-blue)', gainDb: -0.8, pan: 0, mute: true, solo: false, send: 0, inserts: [{ name: 'SubEQ', enabled: true }], base: 0.8 },
+      { id: 't-bass', kind: 'track', parentId: null, name: 'Sub Bass', color: 'var(--mark-violet)', gainDb: -0.8, pan: 0, mute: true, solo: false, send: 0, inserts: [{ name: 'SubEQ', enabled: true }], base: 0.8 },
     ];
 
     const MASTER = { id: 'master', kind: 'master', name: 'Master', color: 'var(--accent)', gainDb: 0.0, mute: false };
 
-    let buses = TRACKS.map((b) => ({ ...b, vuL: 0, vuR: 0, peakL: 0, peakR: 0 }));
-    let masterState = { ...MASTER, vuL: 0, vuR: 0, peakL: 0, peakR: 0 };
+    let buses = TRACKS.map((b, i) => ({ ...b, num: i + 1, vuL: 0, vuR: 0, peakL: 0, peakR: 0 }));
+    let masterState = { ...MASTER, num: 'MST', vuL: 0, vuR: 0, peakL: 0, peakR: 0 };
     let playing = true;
     let selectedId = 't-pad';
 
@@ -911,16 +838,12 @@
       return false;
     }
 
-    function subtreeCount(groupId) {
-      const g = byId(groupId);
-      if (!g) return 0;
-      let total = 1;
-      if (!g.folded) {
-        for (const kid of childrenOf(groupId)) {
-          total += kid.kind === 'group' ? subtreeCount(kid.id) : 1;
-        }
+    function descendantCount(groupId) {
+      let n = 0;
+      for (const kid of childrenOf(groupId)) {
+        n += 1 + (kid.kind === 'group' ? descendantCount(kid.id) : 0);
       }
-      return total;
+      return n;
     }
 
     function computeRouting() {
@@ -987,109 +910,23 @@
       return Math.max(0, Math.min(100, ((db + 60) / 66) * 100));
     }
 
-    /* Stepped Bitwig-style 2-tier group header matrix aligned pixel-for-pixel above visible columns */
-    function renderHeaderMatrix(visible) {
-      const matrix = document.createElement('div');
-      matrix.className = 'headerMatrix';
-
-      // Tier 1: top-level (depth 0) Groups span their subtree; ungrouped tracks occupy single track-cap cell
-      const tier1 = document.createElement('div');
-      tier1.className = 'headerTier';
-      let i = 0;
-      while (i < visible.length) {
-        const b = visible[i];
-        if (b.kind === 'group' && depthOf(b) === 0) {
-          const spanCols = subtreeCount(b.id);
-          const cell = document.createElement('div');
-          cell.className = 'spanCell';
-          cell.dataset.group = 'true';
-          cell.style.width = `calc(${spanCols} * var(--strip-w))`;
-          cell.style.setProperty('--span-color', b.color);
-
-          const fold = document.createElement('button');
-          fold.className = 'foldBtn';
-          fold.textContent = b.folded ? '▸' : '▾';
-          fold.onclick = () => { b.folded = !b.folded; render(); };
-
-          const name = document.createElement('span');
-          name.className = 'spanName';
-          name.textContent = b.name;
-
-          const kind = document.createElement('span');
-          kind.className = 'spanKind';
-          kind.textContent = 'GRP';
-
-          cell.append(fold, name, kind);
-          tier1.appendChild(cell);
-          i += spanCols;
-        } else {
-          const cell = document.createElement('div');
-          cell.className = 'spanCell';
-          cell.dataset.trackCap = 'true';
-          cell.style.width = 'var(--strip-w)';
-          cell.style.setProperty('--span-color', b.color);
-          cell.innerHTML = `<span class="spanName">${b.name}</span><span class="spanKind">TRK</span>`;
-          tier1.appendChild(cell);
-          i += 1;
-        }
-      }
-
-      // Tier 2: depth-1 sub-groups & track labels underneath their parent group
-      const tier2 = document.createElement('div');
-      tier2.className = 'headerTier';
-      i = 0;
-      while (i < visible.length) {
-        const b = visible[i];
-        const depth = depthOf(b);
-        if (b.kind === 'group' && depth === 1) {
-          const spanCols = subtreeCount(b.id);
-          const cell = document.createElement('div');
-          cell.className = 'spanCell';
-          cell.dataset.group = 'true';
-          cell.style.width = `calc(${spanCols} * var(--strip-w))`;
-          cell.style.setProperty('--span-color', b.color);
-
-          const fold = document.createElement('button');
-          fold.className = 'foldBtn';
-          fold.textContent = b.folded ? '▸' : '▾';
-          fold.onclick = () => { b.folded = !b.folded; render(); };
-
-          const name = document.createElement('span');
-          name.className = 'spanName';
-          name.textContent = b.name;
-
-          const kind = document.createElement('span');
-          kind.className = 'spanKind';
-          kind.textContent = 'SUB';
-
-          cell.append(fold, name, kind);
-          tier2.appendChild(cell);
-          i += spanCols;
-        } else {
-          const cell = document.createElement('div');
-          cell.className = 'spanCell';
-          if (b.parentId === null && b.kind === 'track') {
-            cell.dataset.empty = 'true';
-            cell.style.width = 'var(--strip-w)';
-          } else {
-            cell.dataset.trackCap = b.kind === 'track' ? 'true' : undefined;
-            cell.dataset.empty = b.kind === 'group' ? 'true' : undefined;
-            cell.style.width = 'var(--strip-w)';
-            cell.style.setProperty('--span-color', b.color);
-            cell.innerHTML = b.kind === 'group'
-              ? `<span class="spanName" style="color:var(--text-subtle)">Bus Out</span>`
-              : `<span class="spanName">${b.name}</span>`;
-          }
-          tier2.appendChild(cell);
-          i += 1;
-        }
-      }
-
-      matrix.append(tier1, tier2);
-      return matrix;
+    /* Crisp REAPER folder glyphs: [📁] folder start vs [📁] folder end */
+    function folderStartSvg() {
+      return `<svg width="16" height="12" viewBox="0 0 18 13" fill="none" aria-hidden="true">
+        <path d="M3.5 1.5H1.5V11.5H3.5" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M14.5 1.5H16.5V11.5H14.5" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M4.5 3.5H7.8L8.9 4.8H13.5V10H4.5V3.5Z" fill="currentColor" opacity="0.82"/>
+      </svg>`;
     }
 
-    function buildStrip(b, routing, isMaster = false) {
+    function folderEndSvg() {
+      return `<svg width="14" height="12" viewBox="0 0 15 13" fill="none" aria-hidden="true">
+        <path d="M2.5 3.5H5.8L6.9 4.8H11.5V10H2.5V3.5Z" fill="currentColor" opacity="0.58"/>
+        <path d="M12.5 2V11H9.5" stroke="currentColor" stroke-width="1.15" stroke-linecap="square" opacity="0.8"/>
+      </svg>`;
+    }
+
+    function buildStrip(b, routing, folderInfo, isMaster = false) {
       const r = isMaster
         ? { inheritedMute: false, inheritedSolo: false, passThroughSolo: false, audible: !b.mute }
         : routing.get(b.id);
@@ -1100,14 +937,14 @@
       strip.dataset.audible = String(r.audible);
       strip.dataset.selected = String(selectedId === b.id);
       strip.style.setProperty('--strip-color', b.color);
-      strip.style.setProperty('--group-bar-color', isMaster ? 'var(--accent)' : rootColorOf(b));
+      strip.style.setProperty('--folder-color', isMaster ? 'var(--accent)' : rootColorOf(b));
       strip.onclick = (e) => {
-        if (e.target.closest('button, .dbBlock, .vuPair, .panTrack, .sendPill, .fxSlot')) return;
+        if (e.target.closest('button, .dbFooterRow, .vuPair, .panTrack, .sendPill, .fxSlot')) return;
         selectedId = b.id;
         render();
       };
 
-      // 1. Fixed-height Insert FX Rack (scrollable, never pushes VU meters)
+      // 1. Fixed-height Insert FX Rack (scrollable, never changes VU meter height)
       const ins = document.createElement('div');
       ins.className = 'insertsBox';
       const insInner = document.createElement('div');
@@ -1148,7 +985,7 @@
       const sendRow = document.createElement('div');
       sendRow.className = 'sendRow';
       if (isMaster) {
-        sendRow.innerHTML = `<span class="sendLabel">Reverb</span><span class="sendVal">Hall 22%</span>`;
+        sendRow.innerHTML = `<span class="sendLabel">Rev</span><span class="sendVal">Hall 22%</span>`;
       } else {
         const lbl = document.createElement('span');
         lbl.className = 'sendLabel';
@@ -1206,17 +1043,48 @@
       }
       strip.appendChild(panRow);
 
-      // 4. Uniform Tall Stereo VU Meter + Direct-Drag Gain Tick (NO fader rail)
+      // 4. Stacked S / M on Left + dB Scale + Skinny Direct-Drag Stereo VU Meter
       const meterSection = document.createElement('div');
       meterSection.className = 'meterSection';
 
+      const smStack = document.createElement('div');
+      smStack.className = 'smStack';
+      if (!isMaster) {
+        const soloBtn = document.createElement('button');
+        soloBtn.className = 'letterBtn';
+        soloBtn.dataset.kind = 'S';
+        soloBtn.dataset.pressed = String(b.solo);
+        soloBtn.dataset.inherited = String(r.inheritedSolo || r.passThroughSolo);
+        soloBtn.textContent = 'S';
+        soloBtn.title = 'Solo (Ctrl/Cmd+click for exclusive)';
+        soloBtn.onclick = (e) => {
+          const exclusive = e.ctrlKey || e.metaKey;
+          if (exclusive) buses.forEach((o) => { o.solo = o.id === b.id; });
+          else b.solo = !b.solo;
+          render();
+        };
+        smStack.appendChild(soloBtn);
+      }
+      const muteBtn = document.createElement('button');
+      muteBtn.className = 'letterBtn';
+      muteBtn.dataset.kind = 'M';
+      muteBtn.dataset.pressed = String(b.mute);
+      muteBtn.dataset.inherited = String(r.inheritedMute);
+      muteBtn.textContent = 'M';
+      muteBtn.title = 'Mute';
+      muteBtn.onclick = () => {
+        b.mute = !b.mute;
+        render();
+      };
+      smStack.appendChild(muteBtn);
+
       const scale = document.createElement('div');
       scale.className = 'dbScale';
-      scale.innerHTML = `<span>+6</span><span class="unity">0</span><span>-10</span><span>-24</span><span>-40</span><span>-∞</span>`;
+      scale.innerHTML = `<span>+6</span><span class="unity">0</span><span>-12</span><span>-24</span><span>-48</span><span>-∞</span>`;
 
       const vuPair = document.createElement('div');
       vuPair.className = 'vuPair';
-      vuPair.title = 'Drag vertically to adjust gain (-60..+6 dB, <-60 = -∞; dbl-click = 0.00 dB)';
+      vuPair.title = 'Drag vertically on VU meter or -x.xx dB readout (-60..+6 dB, dbl-click = 0.00 dB)';
       const unityRule = document.createElement('div');
       unityRule.className = 'unityRule';
       vuPair.appendChild(unityRule);
@@ -1243,76 +1111,80 @@
       gainTick.appendChild(tickLine);
       vuPair.appendChild(gainTick);
 
-      meterSection.append(scale, vuPair);
+      meterSection.append(smStack, scale, vuPair);
       strip.appendChild(meterSection);
 
-      // 5. Fixed-height S/M + Draggable -x.xx dB Box
-      const actions = document.createElement('div');
-      actions.className = 'stripActions';
-      const smRow = document.createElement('div');
-      smRow.className = 'smRow';
+      // 5. REAPER-style 3-Row Bottom Hierarchy Footer (uniform across all strips & Master)
+      const footer = document.createElement('div');
+      footer.className = 'reaperFooter';
 
-      if (!isMaster) {
-        const soloBtn = document.createElement('button');
-        soloBtn.className = 'letterBtn';
-        soloBtn.dataset.kind = 'S';
-        soloBtn.dataset.pressed = String(b.solo);
-        soloBtn.dataset.inherited = String(r.inheritedSolo || r.passThroughSolo);
-        soloBtn.textContent = 'S';
-        soloBtn.onclick = (e) => {
-          const exclusive = e.ctrlKey || e.metaKey;
-          if (exclusive) buses.forEach((o) => { o.solo = o.id === b.id; });
-          else b.solo = !b.solo;
-          render();
-        };
-        smRow.appendChild(soloBtn);
-      }
-
-      const muteBtn = document.createElement('button');
-      muteBtn.className = 'letterBtn';
-      muteBtn.dataset.kind = 'M';
-      muteBtn.dataset.pressed = String(b.mute);
-      muteBtn.dataset.inherited = String(r.inheritedMute);
-      muteBtn.textContent = 'M';
-      muteBtn.onclick = () => {
-        b.mute = !b.mute;
-        render();
-      };
-      smRow.appendChild(muteBtn);
-
-      const dbBlock = document.createElement('div');
-      dbBlock.className = 'dbBlock';
-      dbBlock.dataset.boost = String(b.gainDb !== null && b.gainDb > 0.005);
-      dbBlock.dataset.inf = String(b.gainDb === null);
+      // Row 1: Track number + Draggable -x.xx dB readout
+      const dbRow = document.createElement('div');
+      dbRow.className = 'dbFooterRow';
+      dbRow.dataset.boost = String(b.gainDb !== null && b.gainDb > 0.005);
+      dbRow.dataset.inf = String(b.gainDb === null);
 
       const dbFill = document.createElement('div');
-      dbFill.className = 'dbBlockFill';
-      dbFill.style.height = `${gainPct(b.gainDb)}%`;
+      dbFill.className = 'dbFooterFill';
+      dbFill.style.width = `${gainPct(b.gainDb)}%`;
+
+      const numSpan = document.createElement('span');
+      numSpan.className = 'trackNum';
+      numSpan.textContent = String(b.num);
 
       const dbReadout = document.createElement('span');
       dbReadout.className = 'dbReadout';
       dbReadout.textContent = formatDb(b.gainDb);
 
-      dbBlock.append(dbFill, dbReadout);
+      dbRow.append(dbFill, numSpan, dbReadout);
+
       const syncGainDom = () => {
         const pct = gainPct(b.gainDb);
         gainTick.style.bottom = `${pct}%`;
         gainTick.dataset.inf = String(b.gainDb === null);
-        dbFill.style.height = `${pct}%`;
+        dbFill.style.width = `${pct}%`;
         dbReadout.textContent = formatDb(b.gainDb);
-        dbBlock.dataset.boost = String(b.gainDb !== null && b.gainDb > 0.005);
-        dbBlock.dataset.inf = String(b.gainDb === null);
+        dbRow.dataset.boost = String(b.gainDb !== null && b.gainDb > 0.005);
+        dbRow.dataset.inf = String(b.gainDb === null);
       };
       attachVerticalGainScrub(vuPair, strip, b, syncGainDom);
-      attachVerticalGainScrub(dbBlock, strip, b, syncGainDom);
+      attachVerticalGainScrub(dbRow, strip, b, syncGainDom);
 
-      actions.append(smRow, dbBlock);
-      strip.appendChild(actions);
+      // Row 2: Colored Title Bar
+      const titleRow = document.createElement('div');
+      titleRow.className = 'titleFooterRow';
+      titleRow.innerHTML = `<span>${b.name}</span>`;
 
-      // 6. Fixed-height Flush Footer
-      const footer = document.createElement('div');
-      footer.className = 'stripFooter';
-      footer.textContent = b.name;
+      // Row 3: REAPER Folder Row (no inputs)
+      const folderRow = document.createElement('div');
+      folderRow.className = 'folderFooterRow';
+      if (isMaster) {
+        folderRow.innerHTML = `<span class="foldState">Out 1/2</span>`;
+      } else if (b.kind === 'group') {
+        const btn = document.createElement('button');
+        btn.className = 'folderBtn';
+        btn.title = b.folded ? 'Unfold collection tracks' : 'Fold collection tracks';
+        btn.innerHTML = `${folderStartSvg()}<span>${b.folded ? '▸' : '▾'}</span>`;
+        btn.onclick = () => { b.folded = !b.folded; render(); };
+        const info = document.createElement('span');
+        info.className = 'foldState';
+        info.textContent = b.folded ? `+${descendantCount(b.id)}` : (folderInfo.depth > 0 ? 'sub' : 'folder');
+        folderRow.append(btn, info);
+      } else if (folderInfo.closesCount > 0) {
+        const thread = document.createElement('span');
+        thread.className = 'folderThread';
+        const end = document.createElement('span');
+        end.className = 'folderEndMark';
+        end.title = `Closes ${folderInfo.closesCount} folder level(s)`;
+        end.innerHTML = `${folderEndSvg()}${folderInfo.closesCount > 1 ? `<span>×${folderInfo.closesCount}</span>` : ''}`;
+        folderRow.append(end, thread);
+      } else if (folderInfo.depth > 0) {
+        const thread = document.createElement('span');
+        thread.className = 'folderThread';
+        folderRow.appendChild(thread);
+      }
+
+      footer.append(dbRow, titleRow, folderRow);
       strip.appendChild(footer);
 
       return strip;
@@ -1322,23 +1194,23 @@
       const routing = computeRouting();
       const visible = buses.filter((b) => !isHidden(b));
 
-      const channelsGrid = document.getElementById('channelsGrid');
-      channelsGrid.innerHTML = '';
-      channelsGrid.appendChild(renderHeaderMatrix(visible));
+      const stripsRow = document.getElementById('stripsRow');
+      stripsRow.innerHTML = '';
 
-      const stripsRow = document.createElement('div');
-      stripsRow.className = 'stripsRow';
-      for (const b of visible) {
-        stripsRow.appendChild(buildStrip(b, routing));
+      for (let i = 0; i < visible.length; i++) {
+        const b = visible[i];
+        const depth = depthOf(b);
+        const next = visible[i + 1];
+        const nextDepth = next ? depthOf(next) : 0;
+        const myEndDepth = b.kind === 'group' ? depth + 1 : depth;
+        const closesCount = b.kind !== 'group' && depth > nextDepth ? myEndDepth - nextDepth : 0;
+
+        stripsRow.appendChild(buildStrip(b, routing, { depth, closesCount }));
       }
-      channelsGrid.appendChild(stripsRow);
 
       const masterDock = document.getElementById('masterDock');
       masterDock.innerHTML = '';
-      const masterTop = document.createElement('div');
-      masterTop.className = 'masterTopHeader';
-      masterTop.innerHTML = `<strong>Master</strong><span>Out 1/2</span>`;
-      masterDock.append(masterTop, buildStrip(masterState, routing, true));
+      masterDock.appendChild(buildStrip(masterState, routing, { depth: 0, closesCount: 0 }, true));
     }
 
     function attachVerticalGainScrub(el, stripEl, bus, syncDom) {
