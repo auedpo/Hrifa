@@ -1,0 +1,183 @@
+{
+  "walks": [
+    {
+      "a": 1,
+      "b": 2,
+      "total_sols": 14,
+      "non_triv_base": 8,
+      "max_base_span": 12,
+      "lifts": 4,
+      "max_lift_span": 19,
+      "matched": {
+        "#70": 2,
+        "#69": 2,
+        "F56": 2,
+        "F54": 2,
+        "F35": 2,
+        "F57": 2
+      },
+      "time_s": 0.387
+    },
+    {
+      "a": 1,
+      "b": 4,
+      "total_sols": 6,
+      "non_triv_base": 2,
+      "max_base_span": 12,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {
+        "F80": 2
+      },
+      "time_s": 0.079
+    },
+    {
+      "a": 1,
+      "b": 8,
+      "total_sols": 3,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 1,
+      "b": 16,
+      "total_sols": 3,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 1,
+      "b": 32,
+      "total_sols": 3,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 2,
+      "b": 4,
+      "total_sols": 2,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 2,
+      "b": 8,
+      "total_sols": 2,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 2,
+      "b": 16,
+      "total_sols": 2,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 2,
+      "b": 32,
+      "total_sols": 2,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 4,
+      "b": 8,
+      "total_sols": 1,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 4,
+      "b": 16,
+      "total_sols": 1,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 4,
+      "b": 32,
+      "total_sols": 1,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 8,
+      "b": 16,
+      "total_sols": 1,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 8,
+      "b": 32,
+      "total_sols": 1,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    },
+    {
+      "a": 16,
+      "b": 32,
+      "total_sols": 1,
+      "non_triv_base": 0,
+      "max_base_span": 0,
+      "lifts": 0,
+      "max_lift_span": 0,
+      "matched": {},
+      "time_s": 0.0
+    }
+  ],
+  "total_pairs": 14,
+  "unmatched_count": 0,
+  "new_classes": 0,
+  "new_maximal": [],
+  "sanity_missing": []
+}
