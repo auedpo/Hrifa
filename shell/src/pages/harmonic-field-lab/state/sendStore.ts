@@ -6,7 +6,8 @@
  * A hover source registers a GETTER, so the item (its pitches) is built when it is needed, from the then-current state. The
  * popup captures the item at open: the pointer may move on while it is open.
  */
-import { useSyncExternalStore } from 'react';
+import { createStore } from '../../../lib/core';
+import { useStore } from '../../../lib/core/react';
 import type { Note } from '../../../lib/harmonic-field';
 import { isTyping } from '../audio/keymap';
 import type { ItemDetail, ItemKind, ItemSource } from './composites';
@@ -54,25 +55,18 @@ export interface SendView {
   menu: { item: SendItem; x: number; y: number } | null;
 }
 
-let hover: { id: string; get: SendGetter; el?: Element } | null = null;
-let view: SendView = {
+const defaultView = (): SendView => ({
   popup: null,
   popupMode: 'field',
   popupAt: { x: 0, y: 0 },
   note: null,
   menu: null,
-};
-let pendingNote: string | null = null;
-const listeners = new Set<() => void>();
-const consumed = new WeakSet<Event>();
+});
 
-const emit = () => listeners.forEach((l) => l());
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
+let hover: { id: string; get: SendGetter; el?: Element } | null = null;
+const viewStore = createStore<SendView>(defaultView);
+let pendingNote: string | null = null;
+const consumed = new WeakSet<Event>();
 
 /**
  * The pointer is on a source (`id` is unique per source). `el` (optional) is the source's element: when it has left the page
@@ -102,51 +96,41 @@ export const hoveredSendAt = (target: EventTarget | null): SendItem | null =>
 export const hoveredSend = (): SendItem | null =>
   hover && !(hover.el && !hover.el.isConnected) ? hover.get() : null;
 
-export const isSendOpen = () => view.popup !== null;
+export const isSendOpen = () => viewStore.get().popup !== null;
 
 /** The current popup / menu state (for the key handler, which must not wait for a render). */
-export const sendView = (): SendView => view;
+export const sendView = (): SendView => viewStore.get();
 
 export function openSendPopup(
   item: SendItem,
   at: { x: number; y: number },
   mode: SendMode = 'field'
 ) {
-  view = { ...view, popup: item, popupAt: at, popupMode: mode };
-  emit();
+  viewStore.set((prev) => ({ ...prev, popup: item, popupAt: at, popupMode: mode }));
 }
 
 /** The popup's own mode (the slider, the E key). */
 export function setPopupMode(mode: SendMode) {
-  if (view.popup && view.popupMode !== mode) {
-    view = { ...view, popupMode: mode };
-    emit();
-  }
+  viewStore.set((prev) =>
+    prev.popup && prev.popupMode !== mode ? { ...prev, popupMode: mode } : prev
+  );
 }
 
 export function closeSendPopup() {
-  if (view.popup) {
-    view = { ...view, popup: null };
-    emit();
-  }
+  viewStore.set((prev) => (prev.popup ? { ...prev, popup: null } : prev));
 }
 
 export function openSendMenu(item: SendItem, x: number, y: number) {
-  view = { ...view, menu: { item, x, y } };
-  emit();
+  viewStore.set((prev) => ({ ...prev, menu: { item, x, y } }));
 }
 
 export function closeSendMenu() {
-  if (view.menu) {
-    view = { ...view, menu: null };
-    emit();
-  }
+  viewStore.set((prev) => (prev.menu ? { ...prev, menu: null } : prev));
 }
 
 /** Show a message on the confirmation line now. */
 export function showSendNote(text: string, alert = false) {
-  view = { ...view, note: { text, alert, n: (view.note?.n ?? 0) + 1 } };
-  emit();
+  viewStore.set((prev) => ({ ...prev, note: { text, alert, n: (prev.note?.n ?? 0) + 1 } }));
 }
 
 /** A message for the NEXT successful add to show instead of "Added X" (a multi-item send's summary). */
@@ -176,9 +160,8 @@ export const noteIsMouse = () => noteBy === 'mouse';
 /** Forget everything (unmount, tests). */
 export function resetSend() {
   hover = null;
-  view = { popup: null, popupMode: 'field', popupAt: { x: 0, y: 0 }, note: null, menu: null };
   pendingNote = null;
-  emit();
+  viewStore.reset();
 }
 
 /** A key event the popup took (so the melody and hold handlers, which may run after it, must ignore it). */
@@ -192,7 +175,7 @@ export function markSendKey(e: Event) {
  */
 export const sendHasKey = (e: KeyboardEvent): boolean =>
   consumed.has(e) ||
-  (view.popup !== null &&
+  (viewStore.get().popup !== null &&
     (/^[0-9]$/.test(e.key) ||
       (e.key.toLowerCase() === 'e' &&
         !e.ctrlKey &&
@@ -201,9 +184,4 @@ export const sendHasKey = (e: KeyboardEvent): boolean =>
         !e.shiftKey &&
         !isTyping(e.target))));
 
-export const useSendView = (): SendView =>
-  useSyncExternalStore(
-    subscribe,
-    () => view,
-    () => view
-  );
+export const useSendView = (): SendView => useStore(viewStore);

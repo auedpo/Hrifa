@@ -1,4 +1,6 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
+import { createPersistedStore } from '../../../lib/core';
+import { useStore } from '../../../lib/core/react';
 import {
   BEAT_PARTIAL_LIMIT_MAX,
   HE_LIMITS,
@@ -115,93 +117,75 @@ const defaults: LabDeveloperOptions = {
   heLimit: HE_LIMIT_DEFAULT,
 };
 
-const listeners = new Set<() => void>();
-let cache: { raw: string | null; value: LabDeveloperOptions } | null = null;
-
-function readRaw(): string | null {
-  try {
-    return localStorage.getItem(LAB_DEVELOPER_KEY);
-  } catch {
-    return null;
-  }
+function sanitizeOptionsObject(parsed: unknown): LabDeveloperOptions {
+  const o = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  return {
+    modeSignAlways:
+      typeof o.modeSignAlways === 'boolean' ? o.modeSignAlways : defaults.modeSignAlways,
+    keepModeRoot: typeof o.keepModeRoot === 'boolean' ? o.keepModeRoot : defaults.keepModeRoot,
+    tooltips: typeof o.tooltips === 'boolean' ? o.tooltips : defaults.tooltips,
+    tooltipDelay: sanitizeTooltipDelay(o.tooltipDelay),
+    linkedRootDefault: LINKED_ROOTS.includes(o.linkedRootDefault as LinkedRoot)
+      ? (o.linkedRootDefault as LinkedRoot)
+      : defaults.linkedRootDefault,
+    mergeTolerance: clampMergeTol(o.mergeTolerance),
+    mergeKeeps: o.mergeKeeps === 'recent' ? 'recent' : 'first',
+    intervalColor: o.intervalColor === 'rank' ? 'rank' : 'size',
+    intervalIntensity: o.intervalIntensity === 'faint' ? 'faint' : 'strong',
+    tintScale: o.tintScale === 'relative' ? 'relative' : 'fixed',
+    tintBand: o.tintBand === 'left' ? 'left' : 'center',
+    beatPartialLimit: sanitizeBeatPartialLimit(o.beatPartialLimit),
+    tileLook: sanitizeTileLook(o.tileLook),
+    tileOutline: typeof o.tileOutline === 'boolean' ? o.tileOutline : defaults.tileOutline,
+    cardNoteErrors:
+      typeof o.cardNoteErrors === 'boolean' ? o.cardNoteErrors : defaults.cardNoteErrors,
+    soundFollowsRoughness:
+      typeof o.soundFollowsRoughness === 'boolean'
+        ? o.soundFollowsRoughness
+        : defaults.soundFollowsRoughness,
+    relativeRingStep: cleanRingStep(o.relativeRingStep),
+    heLimit: HE_LIMITS.includes(o.heLimit as HeLimit) ? (o.heLimit as HeLimit) : HE_LIMIT_DEFAULT,
+  };
 }
 
 /** Sanitize a stored string: anything unreadable or of the wrong type falls back to the default for that option. */
 export function parseDeveloperOptions(raw: string | null): LabDeveloperOptions {
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : {};
-    const o = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
-    return {
-      modeSignAlways:
-        typeof o.modeSignAlways === 'boolean' ? o.modeSignAlways : defaults.modeSignAlways,
-      keepModeRoot: typeof o.keepModeRoot === 'boolean' ? o.keepModeRoot : defaults.keepModeRoot,
-      tooltips: typeof o.tooltips === 'boolean' ? o.tooltips : defaults.tooltips,
-      tooltipDelay: sanitizeTooltipDelay(o.tooltipDelay),
-      linkedRootDefault: LINKED_ROOTS.includes(o.linkedRootDefault as LinkedRoot)
-        ? (o.linkedRootDefault as LinkedRoot)
-        : defaults.linkedRootDefault,
-      mergeTolerance: clampMergeTol(o.mergeTolerance),
-      mergeKeeps: o.mergeKeeps === 'recent' ? 'recent' : 'first',
-      intervalColor: o.intervalColor === 'rank' ? 'rank' : 'size',
-      intervalIntensity: o.intervalIntensity === 'faint' ? 'faint' : 'strong',
-      tintScale: o.tintScale === 'relative' ? 'relative' : 'fixed',
-      tintBand: o.tintBand === 'left' ? 'left' : 'center',
-      beatPartialLimit: sanitizeBeatPartialLimit(o.beatPartialLimit),
-      tileLook: sanitizeTileLook(o.tileLook),
-      tileOutline: typeof o.tileOutline === 'boolean' ? o.tileOutline : defaults.tileOutline,
-      cardNoteErrors:
-        typeof o.cardNoteErrors === 'boolean' ? o.cardNoteErrors : defaults.cardNoteErrors,
-      soundFollowsRoughness:
-        typeof o.soundFollowsRoughness === 'boolean'
-          ? o.soundFollowsRoughness
-          : defaults.soundFollowsRoughness,
-      relativeRingStep: cleanRingStep(o.relativeRingStep),
-      heLimit: HE_LIMITS.includes(o.heLimit as HeLimit) ? (o.heLimit as HeLimit) : HE_LIMIT_DEFAULT,
-    };
+    return sanitizeOptionsObject(parsed);
   } catch {
     return defaults;
   }
 }
 
+const labDeveloperStore = createPersistedStore<LabDeveloperOptions>({
+  key: LAB_DEVELOPER_KEY,
+  defaultValue: () => ({ ...defaults }),
+  parse: sanitizeOptionsObject,
+});
+
 export function readDeveloperOptions(): LabDeveloperOptions {
-  const raw = readRaw();
-  if (cache && cache.raw === raw) {
-    return cache.value;
-  }
-  const value = parseDeveloperOptions(raw);
-  cache = { raw, value };
-  return value;
+  return labDeveloperStore.get();
 }
 
 export function writeDeveloperOptions(patch: Partial<LabDeveloperOptions>) {
-  const next = { ...readDeveloperOptions(), ...patch };
-  next.tooltipDelay = sanitizeTooltipDelay(next.tooltipDelay);
-  next.mergeTolerance = clampMergeTol(next.mergeTolerance);
-  next.beatPartialLimit = sanitizeBeatPartialLimit(next.beatPartialLimit);
-  next.relativeRingStep = cleanRingStep(next.relativeRingStep);
-  try {
-    localStorage.setItem(LAB_DEVELOPER_KEY, JSON.stringify(next));
-  } catch {
-    // kept in memory for this session when storage is unavailable
-  }
-  cache = { raw: readRaw(), value: next };
-  listeners.forEach((l) => l());
+  labDeveloperStore.set((prev) => {
+    const next = { ...prev, ...patch };
+    next.tooltipDelay = sanitizeTooltipDelay(next.tooltipDelay);
+    next.mergeTolerance = clampMergeTol(next.mergeTolerance);
+    next.beatPartialLimit = sanitizeBeatPartialLimit(next.beatPartialLimit);
+    next.relativeRingStep = cleanRingStep(next.relativeRingStep);
+    return next;
+  });
 }
 
 /** Forget the cached read (tests change storage behind the module's back). */
 export function resetDeveloperOptionsCache() {
-  cache = null;
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  labDeveloperStore.reload();
 }
 
 export function useLabDeveloperOptions() {
-  const options = useSyncExternalStore(subscribe, readDeveloperOptions, () => defaults);
+  const options = useStore(labDeveloperStore);
   const update = useCallback(
     (patch: Partial<LabDeveloperOptions>) => writeDeveloperOptions(patch),
     []

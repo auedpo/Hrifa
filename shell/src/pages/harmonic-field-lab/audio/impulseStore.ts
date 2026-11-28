@@ -3,7 +3,8 @@
  * popover (which shows its name and length) read the same one. Never stored here: `impulseStorage.ts` keeps it in
  * IndexedDB, this module reads that once per page load.
  */
-import { useSyncExternalStore } from 'react';
+import { createStore } from '../../../lib/core';
+import { useStore } from '../../../lib/core/react';
 import { loadImpulse } from './impulseStorage';
 import type { ImpulseData } from './reverb';
 
@@ -19,39 +20,28 @@ export interface ImpulseState {
 }
 
 const initial = (): ImpulseState => ({ loaded: false, data: null, note: null, busy: false });
-let state: ImpulseState = initial();
+const impulseStore = createStore<ImpulseState>(initial);
 let loading: Promise<void> | null = null;
-const listeners = new Set<() => void>();
 
-export const getImpulseState = (): ImpulseState => state;
+export const getImpulseState = (): ImpulseState => impulseStore.get();
 
 export function patchImpulse(patch: Partial<ImpulseState>): void {
-  state = { ...state, ...patch };
-  listeners.forEach((l) => l());
+  impulseStore.set((prev) => ({ ...prev, ...patch }));
 }
 
-function subscribe(l: () => void): () => void {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-}
-
-export const useImpulseState = (): ImpulseState =>
-  useSyncExternalStore(subscribe, getImpulseState, getImpulseState);
+export const useImpulseState = (): ImpulseState => useStore(impulseStore);
 
 /** Read the stored impulse once per page load (later calls wait for the same read). */
 export function ensureImpulseLoaded(): Promise<void> {
   loading ??= loadImpulse().then((data) => {
     // a file loaded while the read was running wins over the stored one
-    patchImpulse({ loaded: true, data: state.data ?? data });
+    patchImpulse({ loaded: true, data: impulseStore.get().data ?? data });
   });
   return loading;
 }
 
 /** Forget everything (tests). */
 export function resetImpulseStore(): void {
-  state = initial();
   loading = null;
-  listeners.forEach((l) => l());
+  impulseStore.reset();
 }

@@ -53,7 +53,7 @@ Unify six structural seams across `shell/` before Audio & DSP Arc 2 or new featu
 ### M3: Store & persistence unification (M3a UI+Workbench, M3b Lab+Pages)
 - Scope: Migrate hand-rolled stores and `localStorage` helpers onto `src/lib/core/store` / `createPersistedStore` keeping 100% key/API backwards compatibility.
 - Acceptance:
-  - [ ] `check:foundation`, `check:workbench`, `check:hfl`, `check:stage` pass
+  - [x] `check:foundation`, `check:workbench`, `check:hfl`, `check:stage` pass
 - Human checkpoint after: no
 
 ### M4: Focus-scoped command & keymap router (`src/lib/commands/`)
