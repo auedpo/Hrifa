@@ -1,0 +1,45 @@
+=== PART 1: All 22 proven integer (a, b) pairs for S_B = Phi_5 ===
+  (a= 1, b= 2): sols=14, non_triv= 8 (maxL=12), lifts= 4 (maxL=19), matched={'#70': 2, '#69': 2, 'F56': 2, 'F54': 2, 'F35': 2, 'F57': 2}, 0.37s
+  (a= 1, b= 3): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 1, b= 4): sols= 6, non_triv= 2 (maxL=12), lifts= 0 (maxL= 0), matched={'F80': 2}, 0.08s
+  (a= 1, b= 5): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 1, b= 6): sols= 3, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 1, b= 7): sols= 3, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 1, b= 8): sols= 3, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 1, b= 9): sols= 3, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 1, b=10): sols= 3, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b= 3): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b= 4): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b= 5): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b= 6): sols= 1, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b= 7): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b= 8): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b= 9): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b=10): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b=11): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b=12): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b=13): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b=14): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+  (a= 2, b=15): sols= 2, non_triv= 0 (maxL= 0), lifts= 0 (maxL= 0), matched={}, 0.00s
+
+=== PART 2a: Split (3, 6) S_A = Phi_3, S_B = (1+x^a) * Phi_9 ===
+  Phi_9 a=1: sols= 1, non_triv= 0, nodes=8, early_zero=0, tout=False, matched={}, 0.00s
+  Phi_9 a=2: sols= 1, non_triv= 0, nodes=7, early_zero=0, tout=False, matched={}, 0.00s
+  Phi_9 a=3: sols= 0, non_triv= 0, nodes=3, early_zero=0, tout=False, matched={}, 0.00s
+  Phi_9 a=4: sols= 1, non_triv= 0, nodes=8, early_zero=0, tout=False, matched={}, 0.00s
+  Phi_9 a=5: sols= 1, non_triv= 0, nodes=8, early_zero=0, tout=False, matched={}, 0.00s
+  Phi_9 a=6: sols= 0, non_triv= 0, nodes=4, early_zero=0, tout=False, matched={}, 0.00s
+  Phi_9 a=7: sols= 1, non_triv= 0, nodes=8, early_zero=0, tout=False, matched={}, 0.00s
+  Phi_9 a=8: sols= 1, non_triv= 0, nodes=8, early_zero=0, tout=False, matched={}, 0.00s
+
+=== PART 2b: Split (3, 6) S_A = Phi_3, S_B = (1+x^a) * (1 + x^2 + x^4) ===
+  1+x^2+x^4 a=1: sols= 2, non_triv= 0, nodes=15, early_zero=3, tout=False, matched={}, 0.00s
+  1+x^2+x^4 a=2: sols= 0, non_triv= 0, nodes=6, early_zero=1, tout=False, matched={}, 0.00s
+  1+x^2+x^4 a=3: sols= 1, non_triv= 0, nodes=7, early_zero=0, tout=False, matched={}, 0.00s
+  1+x^2+x^4 a=4: sols= 0, non_triv= 0, nodes=10, early_zero=1, tout=False, matched={}, 0.00s
+  1+x^2+x^4 a=5: sols= 1, non_triv= 0, nodes=18, early_zero=1, tout=False, matched={}, 0.00s
+  1+x^2+x^4 a=6: sols= 1, non_triv= 0, nodes=19, early_zero=1, tout=False, matched={}, 0.00s
+
+Total pairs (Part 1 + Part 2): 14, unmatched: 0
+New distinct classes: 0, NEW maximal shapes: 0
+Total time: 0.90 s
