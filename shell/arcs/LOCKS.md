@@ -17,5 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/pages/composition-workbench/ | foundation | 2026-11-28 | M4 migrate TransportBar shortcuts onto CommandRouter |
-| src/components/ | foundation | 2026-11-28 | M4 wire DockStage focus and Escape/drag listeners onto core/commands |
