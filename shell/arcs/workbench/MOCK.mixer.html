@@ -49,10 +49,14 @@
       --strip-w: 84px;
       --master-w: 92px;
       --fx-rack-h: 74px;
+      --sends-rack-h: 68px;
     }
 
     :root[data-fx-open="false"] {
       --fx-rack-h: 0px;
+    }
+    :root[data-sends-open="false"] {
+      --sends-rack-h: 0px;
     }
 
     :root[data-scheme="dark"] {
@@ -368,25 +372,31 @@
     }
     .fxAdd:hover { color: var(--text); border-color: var(--control-border); }
 
-    /* Band 2: Fixed-height Send Row (22px) */
-    .sendRow {
-      height: 22px;
-      flex: 0 0 22px;
-      padding: 0 5px;
+    /* Band 2: Fixed-Height Send FX Rack (2-5 sends, integrated left-to-right fill scrubbers) */
+    .sendsBox {
+      height: var(--sends-rack-h);
+      flex: 0 0 var(--sends-rack-h);
+      overflow-y: auto;
+      overflow-x: hidden;
       border-bottom: 1px solid var(--grid);
+      background: var(--panel);
+      scrollbar-width: thin;
+      scrollbar-color: var(--control-border) transparent;
+    }
+    :root[data-sends-open="false"] .sendsBox {
+      border-bottom-width: 0;
+    }
+    .sendsInner {
+      padding: 3px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
+      flex-direction: column;
+      gap: 2px;
     }
-    .sendLabel {
-      font-size: 9.5px;
-      color: var(--text-muted);
-    }
-    .sendPill {
+    .sendBar {
       position: relative;
-      width: 42px;
-      height: 14px;
+      height: 15px;
+      flex: 0 0 15px;
+      padding: 0 4px;
       border-radius: var(--radius-hairline);
       border: 1px solid var(--control-border);
       background: var(--panel-well);
@@ -394,18 +404,59 @@
       cursor: ew-resize;
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
+      gap: 3px;
+    }
+    /* Zero-level (unused but available) Send: quiet ghost state until hovered or dragged > 0% */
+    .sendBar[data-active="false"] {
+      background: transparent;
+      border: 1px dashed var(--grid);
+    }
+    .sendBar[data-active="false"]:hover {
+      border-style: solid;
+      border-color: var(--control-border);
+      background: var(--panel-slot);
     }
     .sendFill {
       position: absolute;
       inset: 0 auto 0 0;
-      background: color-mix(in srgb, var(--mark-violet) 38%, transparent);
+      background: color-mix(in srgb, var(--send-color, var(--mark-violet)) 30%, transparent);
+      border-right: 1.5px solid var(--send-color, var(--mark-violet));
+      pointer-events: none;
     }
+    .sendBar[data-active="false"] .sendFill {
+      border-right: none;
+    }
+    .sendName,
     .sendVal {
       position: relative;
+      z-index: 1;
       font-size: 9px;
-      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      pointer-events: none;
+    }
+    .sendName {
       color: var(--text);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sendVal {
+      font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      flex: 0 0 auto;
+    }
+    .sendBar[data-active="false"] .sendName {
+      color: var(--text-subtle);
+      font-weight: 400;
+    }
+    .sendBar[data-active="false"] .sendVal {
+      color: var(--text-subtle);
+    }
+    .sendBar[data-active="false"]:hover .sendName {
+      color: var(--text-muted);
     }
 
     /* Band 3: Fixed-height Pan Row (28px) */
@@ -793,6 +844,8 @@
             <span>Master Limiter -1.0 dB</span>
           </span>
           <button class="btn" id="fxRackBtn" aria-pressed="true">FX Slots</button>
+          <button class="btn" id="sendsRackBtn" aria-pressed="true">Sends</button>
+          <button class="btn" id="sendCountBtn">Sends: 4</button>
           <button class="btn" id="playBtn" aria-pressed="true">Pause Meters</button>
           <button class="btn" id="unfoldAllBtn">Unfold All</button>
           <button class="btn" id="clearSoloBtn">Clear Solos</button>
@@ -800,31 +853,40 @@
         </div>
       </div>
 
-      <div class="mixerViewport">
+      <div class="mixerViewport" style="height: 458px">
         <div class="stripsRow" id="stripsRow"></div>
         <div class="masterDock" id="masterDock"></div>
       </div>
     </div>
 
     <div class="hintRow">
-      <span><strong>REAPER-style group tabs:</strong> Open groups show <code>▾ NAME ||</code> (both bars matching well background so the color forms a small tab) · folded groups show <code>▸ NAME +N</code> · group-ending tracks snip a bottom-right triangle corner off the colored tab itself · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters.</span>
+      <span><strong>Inserts (top) &amp; Sends (below):</strong> Top rack holds serial Insert FX (<code>+ Insert</code>); rack below holds parallel Send FX bars (drag left/right, dbl-click = 0%) — unused <code>0%</code> sends appear as quiet ghost dashes until hovered or dragged.</span>
     </div>
   </div>
 
   <script>
+    const ALL_SEND_BUSES = [
+      { id: 'rev', label: 'Rev', color: 'var(--mark-violet)', ret: 100 },
+      { id: 'dly', label: 'Dly', color: 'var(--mark-cyan)', ret: 85 },
+      { id: 'shim', label: 'Shim', color: 'var(--mark-blue)', ret: 72 },
+      { id: 'tape', label: 'Tape', color: 'var(--mark-orange)', ret: 90 },
+      { id: 'gran', label: 'Gran', color: 'var(--mark-green)', ret: 65 },
+    ];
+    let visibleSendCount = 4;
+
     const TRACKS = [
-      { id: 'c-drums', kind: 'group', parentId: null, name: 'DRUMS', color: 'var(--mark-orange)', gainDb: -1.0, pan: 0, mute: false, solo: false, folded: false, send: 12, inserts: [{ name: 'BusComp', enabled: true }, { name: 'Saturation', enabled: false }], base: 0.72 },
-      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'kick', color: 'var(--mark-orange)', gainDb: 0.0, pan: 0, mute: false, solo: false, send: 4, inserts: [{ name: 'EQ High', enabled: true }, { name: 'AirDist*', enabled: true }, { name: 'Limiter', enabled: true }], base: 0.88 },
-      { id: 't-hats', kind: 'track', parentId: 'c-drums', name: 'hats', color: 'var(--mark-orange)', gainDb: -5.5, pan: 0.34, mute: false, solo: false, send: 22, inserts: [{ name: 'Delay', enabled: true }], base: 0.62 },
-      { id: 'c-synths', kind: 'group', parentId: null, name: 'SYNTHS', color: 'var(--mark-cyan)', gainDb: -1.5, pan: 0, mute: false, solo: false, folded: false, send: 36, inserts: [{ name: 'Chorus', enabled: true }], base: 0.68 },
-      { id: 'c-leads', kind: 'group', parentId: 'c-synths', name: 'LEADS', color: 'var(--mark-blue)', gainDb: -2.2, pan: 0, mute: false, solo: false, folded: false, send: 24, inserts: [{ name: 'Overdrive*', enabled: true }], base: 0.7 },
-      { id: 't-saw', kind: 'track', parentId: 'c-leads', name: 'saw beef', color: 'var(--mark-blue)', gainDb: -1.8, pan: -0.15, mute: false, solo: false, send: 18, inserts: [{ name: 'Filter', enabled: true }, { name: 'Comp', enabled: true }], base: 0.76 },
-      { id: 't-wiggle', kind: 'track', parentId: 'c-leads', name: 'wiggle 1', color: 'var(--mark-blue)', gainDb: -4.1, pan: 0.25, mute: false, solo: false, send: 30, inserts: [{ name: 'Phaser', enabled: true }], base: 0.64 },
-      { id: 'c-pads', kind: 'group', parentId: 'c-synths', name: 'PADS', color: 'var(--mark-violet)', gainDb: -2.0, pan: 0, mute: false, solo: false, folded: false, send: 48, inserts: [{ name: 'Stereo', enabled: true }], base: 0.65 },
-      { id: 't-halo', kind: 'track', parentId: 'c-pads', name: 'halonring', color: 'var(--mark-violet)', gainDb: 2.1, pan: -0.28, mute: false, solo: false, send: 58, inserts: [{ name: 'Phaser', enabled: true }, { name: 'Stereo', enabled: true }, { name: 'Warmth*', enabled: true }, { name: 'LowCut', enabled: true }], base: 0.71 },
-      { id: 't-pool', kind: 'track', parentId: 'c-pads', name: 'harmonic pool', color: 'var(--mark-violet)', gainDb: -3.2, pan: 0.14, mute: false, solo: false, send: 62, inserts: [{ name: 'Chorus', enabled: true }], base: 0.63 },
-      { id: 't-tines', kind: 'track', parentId: 'c-pads', name: 'soft tines', color: 'var(--mark-violet)', gainDb: -3.8, pan: 0.28, mute: false, solo: false, send: 40, inserts: [], base: 0.61 },
-      { id: 't-bass', kind: 'track', parentId: null, name: 'sub bass', color: 'var(--mark-green)', gainDb: -0.8, pan: 0, mute: true, solo: false, send: 0, inserts: [{ name: 'SubEQ', enabled: true }], base: 0.8 },
+      { id: 'c-drums', kind: 'group', parentId: null, name: 'DRUMS', color: 'var(--mark-orange)', gainDb: -1.0, pan: 0, mute: false, solo: false, folded: false, sends: { rev: 12, dly: 0, shim: 0, tape: 28, gran: 0 }, inserts: [{ name: 'BusComp', enabled: true }, { name: 'Saturation', enabled: false }], base: 0.72 },
+      { id: 't-kick', kind: 'track', parentId: 'c-drums', name: 'kick', color: 'var(--mark-orange)', gainDb: 0.0, pan: 0, mute: false, solo: false, sends: { rev: 0, dly: 0, shim: 0, tape: 18, gran: 0 }, inserts: [{ name: 'EQ High', enabled: true }, { name: 'AirDist*', enabled: true }, { name: 'Limiter', enabled: true }], base: 0.88 },
+      { id: 't-hats', kind: 'track', parentId: 'c-drums', name: 'hats', color: 'var(--mark-orange)', gainDb: -5.5, pan: 0.34, mute: false, solo: false, sends: { rev: 22, dly: 34, shim: 0, tape: 0, gran: 12 }, inserts: [{ name: 'Delay', enabled: true }], base: 0.62 },
+      { id: 'c-synths', kind: 'group', parentId: null, name: 'SYNTHS', color: 'var(--mark-cyan)', gainDb: -1.5, pan: 0, mute: false, solo: false, folded: false, sends: { rev: 36, dly: 20, shim: 15, tape: 0, gran: 0 }, inserts: [{ name: 'Chorus', enabled: true }], base: 0.68 },
+      { id: 'c-leads', kind: 'group', parentId: 'c-synths', name: 'LEADS', color: 'var(--mark-blue)', gainDb: -2.2, pan: 0, mute: false, solo: false, folded: false, sends: { rev: 24, dly: 42, shim: 0, tape: 14, gran: 0 }, inserts: [{ name: 'Overdrive*', enabled: true }], base: 0.7 },
+      { id: 't-saw', kind: 'track', parentId: 'c-leads', name: 'saw beef', color: 'var(--mark-blue)', gainDb: -1.8, pan: -0.15, mute: false, solo: false, sends: { rev: 18, dly: 28, shim: 0, tape: 32, gran: 0 }, inserts: [{ name: 'Filter', enabled: true }, { name: 'Comp', enabled: true }], base: 0.76 },
+      { id: 't-wiggle', kind: 'track', parentId: 'c-leads', name: 'wiggle 1', color: 'var(--mark-blue)', gainDb: -4.1, pan: 0.25, mute: false, solo: false, sends: { rev: 30, dly: 55, shim: 18, tape: 0, gran: 24 }, inserts: [{ name: 'Phaser', enabled: true }], base: 0.64 },
+      { id: 'c-pads', kind: 'group', parentId: 'c-synths', name: 'PADS', color: 'var(--mark-violet)', gainDb: -2.0, pan: 0, mute: false, solo: false, folded: false, sends: { rev: 48, dly: 0, shim: 40, tape: 10, gran: 0 }, inserts: [{ name: 'Stereo', enabled: true }], base: 0.65 },
+      { id: 't-halo', kind: 'track', parentId: 'c-pads', name: 'halonring', color: 'var(--mark-violet)', gainDb: 2.1, pan: -0.28, mute: false, solo: false, sends: { rev: 58, dly: 24, shim: 66, tape: 0, gran: 38 }, inserts: [{ name: 'Phaser', enabled: true }, { name: 'Stereo', enabled: true }, { name: 'Warmth*', enabled: true }, { name: 'LowCut', enabled: true }], base: 0.71 },
+      { id: 't-pool', kind: 'track', parentId: 'c-pads', name: 'harmonic pool', color: 'var(--mark-violet)', gainDb: -3.2, pan: 0.14, mute: false, solo: false, sends: { rev: 62, dly: 0, shim: 45, tape: 22, gran: 0 }, inserts: [{ name: 'Chorus', enabled: true }], base: 0.63 },
+      { id: 't-tines', kind: 'track', parentId: 'c-pads', name: 'soft tines', color: 'var(--mark-violet)', gainDb: -3.8, pan: 0.28, mute: false, solo: false, sends: { rev: 40, dly: 16, shim: 0, tape: 0, gran: 0 }, inserts: [], base: 0.61 },
+      { id: 't-bass', kind: 'track', parentId: null, name: 'sub bass', color: 'var(--mark-green)', gainDb: -0.8, pan: 0, mute: true, solo: false, sends: { rev: 0, dly: 0, shim: 0, tape: 15, gran: 0 }, inserts: [{ name: 'SubEQ', enabled: true }], base: 0.8 },
     ];
 
     const MASTER = { id: 'master', kind: 'master', name: 'Master', color: 'var(--accent)', gainDb: 0.0, mute: false };
@@ -959,7 +1021,7 @@
       strip.style.setProperty('--strip-color', b.color);
       strip.style.setProperty('--folder-color', isMaster ? 'var(--accent)' : rootColorOf(b));
       strip.onclick = (e) => {
-        if (e.target.closest('button, .dbFooterRow, .vuPair, .panTrack, .sendPill, .fxSlot')) return;
+        if (e.target.closest('button, .dbFooterRow, .vuPair, .panTrack, .sendBar, .fxSlot')) return;
         selectedId = b.id;
         render();
       };
@@ -1001,32 +1063,56 @@
       ins.appendChild(insInner);
       strip.appendChild(ins);
 
-      // 2. Fixed-height Send Row
-      const sendRow = document.createElement('div');
-      sendRow.className = 'sendRow';
-      if (isMaster) {
-        sendRow.innerHTML = `<span class="sendLabel">Rev</span><span class="sendVal">Hall 22%</span>`;
-      } else {
-        const lbl = document.createElement('span');
-        lbl.className = 'sendLabel';
-        lbl.textContent = 'Rev';
-        const pill = document.createElement('div');
-        pill.className = 'sendPill';
+      // 2. Fixed-height Send FX Rack (2-5 sends, integrated left-to-right fill scrubbers)
+      const sendsBox = document.createElement('div');
+      sendsBox.className = 'sendsBox';
+      const sendsInner = document.createElement('div');
+      sendsInner.className = 'sendsInner';
+      const activeBusDefs = ALL_SEND_BUSES.slice(0, visibleSendCount);
+      for (const sdef of activeBusDefs) {
+        const currentVal = isMaster ? sdef.ret : (b.sends[sdef.id] ?? 0);
+        const bar = document.createElement('div');
+        bar.className = 'sendBar';
+        bar.dataset.active = String(currentVal > 0);
+        bar.style.setProperty('--send-color', sdef.color);
+        bar.title = isMaster
+          ? `${sdef.label} Return level (${currentVal}%)`
+          : `Send to ${sdef.label} — drag left/right (dbl-click = 0%)`;
+
         const fill = document.createElement('div');
         fill.className = 'sendFill';
-        fill.style.width = `${b.send}%`;
-        const val = document.createElement('span');
-        val.className = 'sendVal';
-        val.textContent = `${b.send}%`;
-        pill.append(fill, val);
-        attachHorizontalScrub(pill, 0, 100, b.send, (v) => {
-          b.send = Math.round(v);
-          fill.style.width = `${b.send}%`;
-          val.textContent = `${b.send}%`;
-        }, 0);
-        sendRow.append(lbl, pill);
+        fill.style.width = `${currentVal}%`;
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'sendName';
+        nameEl.textContent = isMaster ? `${sdef.label} Ret` : sdef.label;
+
+        const valEl = document.createElement('span');
+        valEl.className = 'sendVal';
+        valEl.textContent = currentVal > 0 ? `${currentVal}%` : '—';
+
+        bar.append(fill, nameEl, valEl);
+        const updateSend = (v) => {
+          const rounded = Math.round(v);
+          if (isMaster) sdef.ret = rounded;
+          else b.sends[sdef.id] = rounded;
+          bar.dataset.active = String(rounded > 0);
+          fill.style.width = `${rounded}%`;
+          valEl.textContent = rounded > 0 ? `${rounded}%` : '—';
+        };
+        bar.onmouseenter = () => {
+          const cur = isMaster ? sdef.ret : (b.sends[sdef.id] ?? 0);
+          if (cur === 0) valEl.textContent = '0%';
+        };
+        bar.onmouseleave = () => {
+          const cur = isMaster ? sdef.ret : (b.sends[sdef.id] ?? 0);
+          if (cur === 0) valEl.textContent = '—';
+        };
+        attachHorizontalScrub(bar, 0, 100, currentVal, updateSend, 0);
+        sendsInner.appendChild(bar);
       }
-      strip.appendChild(sendRow);
+      sendsBox.appendChild(sendsInner);
+      strip.appendChild(sendsBox);
 
       // 3. Fixed-height Pan Row
       const panRow = document.createElement('div');
@@ -1273,7 +1359,10 @@
     }
 
     function attachHorizontalScrub(el, min, max, initial, onChange, dblVal) {
-      el.ondblclick = () => onChange(dblVal);
+      el.ondblclick = () => {
+        initial = dblVal;
+        onChange(dblVal);
+      };
       el.onpointerdown = (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -1374,6 +1463,17 @@
       const next = !open;
       document.documentElement.setAttribute('data-fx-open', String(next));
       e.target.setAttribute('aria-pressed', String(next));
+    };
+    document.getElementById('sendsRackBtn').onclick = (e) => {
+      const open = document.documentElement.getAttribute('data-sends-open') !== 'false';
+      const next = !open;
+      document.documentElement.setAttribute('data-sends-open', String(next));
+      e.target.setAttribute('aria-pressed', String(next));
+    };
+    document.getElementById('sendCountBtn').onclick = (e) => {
+      visibleSendCount = visibleSendCount >= 5 ? 2 : visibleSendCount + 1;
+      e.target.textContent = `Sends: ${visibleSendCount}`;
+      render();
     };
     document.getElementById('playBtn').onclick = (e) => {
       playing = !playing;
