@@ -754,6 +754,7 @@ const NotesLayer = memo(function NotesLayer({
           <span
             key={note.id}
             className={classes.note}
+            data-note-id={note.id}
             data-active={active || undefined}
             data-colored={note.color ? true : undefined}
             data-velocity-fill={fillColor ? true : undefined}
