@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -163,12 +164,16 @@ function estimateHandles(inlets: FlowCellPort[], outlets: FlowCellPort[]): NodeH
 type NodeCardData = { cell: Parameters<typeof FlowCell>[0] } & Record<string, unknown>;
 type NodeCard = Node<NodeCardData, 'node'>;
 
+function cellHandleSignature(cell: Parameters<typeof FlowCell>[0]): string {
+  return `${cell.inlets?.map((port) => port.id).join(',') ?? ''}|${
+    cell.outlets?.map((port) => port.id).join(',') ?? ''
+  }`;
+}
+
 const NodeCardView = memo(function NodeCardView({ id, data }: NodeProps<NodeCard>) {
   const updateNodeInternals = useUpdateNodeInternals();
-  const handleSignature = `${data.cell.inlets?.map((port) => port.id).join(',') ?? ''}|${
-    data.cell.outlets?.map((port) => port.id).join(',') ?? ''
-  }`;
-  useEffect(() => {
+  const handleSignature = cellHandleSignature(data.cell);
+  useLayoutEffect(() => {
     updateNodeInternals(id);
   }, [id, handleSignature, updateNodeInternals]);
   return <FlowCell {...data.cell} />;
@@ -548,8 +553,12 @@ function CanvasBody({
           dragging: old.dragging,
           position: old.dragging ? old.position : node.position,
         };
-        // Once a card is measured its real port positions win over the estimates.
-        if (old.measured?.width) {
+        // Once a card is measured its real port positions win over the estimates — unless its
+        // inlet/outlet list just changed, in which case keep estimates until the new DOM handles measure.
+        if (
+          old.measured?.width &&
+          cellHandleSignature(old.data.cell) === cellHandleSignature(node.data.cell)
+        ) {
           delete next.handles;
         }
         return next;
@@ -573,49 +582,62 @@ function CanvasBody({
     });
   }, []);
 
-  const edges = useMemo<RouteEdge[]>(
-    () =>
-      descriptors.flatMap((descriptor) => {
-        if (!descriptor.source || !descriptor.output) {
-          return [];
-        }
-        const receiverLabel = compositionInstanceLabel(descriptor.receiver, instances);
-        const sourceLabel = descriptor.output.label;
-        const portName =
-          inletsFor(descriptor.receiver.nodeId, routes[descriptor.receiver.id])?.find(
-            (candidate) => candidate.id === descriptor.port
-          )?.label ?? descriptor.port;
-        const isSelected =
-          selected.kind === 'route' &&
-          selected.instanceId === descriptor.receiver.id &&
-          selected.port === descriptor.port;
-        return [
-          {
-            id: descriptor.id,
-            type: 'route',
-            selectable: false,
-            source: descriptor.source.id,
-            sourceHandle: outputRefKey(descriptor.binding),
-            target: descriptor.receiver.id,
-            targetHandle: descriptor.port,
-            data: {
-              ariaLabel: `Select ${portName.toLowerCase()} route from ${sourceLabel} to ${receiverLabel}`,
-              selected: isSelected,
-              muted: descriptor.bypassed,
-              related: Boolean(
-                flowOfSelectedNode?.has(descriptor.receiver.id) &&
-                flowOfSelectedNode.has(descriptor.source.id)
-              ),
-              badge: descriptor.identity ? null : descriptor.summary,
-              category: categoryOfPacket(descriptor.output.packet),
-              onSelect: () =>
-                callbacksRef.current.onSelectRoute(descriptor.receiver.id, descriptor.port),
-            },
+  const edges = useMemo<RouteEdge[]>(() => {
+    const nodeHandles = new Map(
+      nodes.map((node) => [
+        node.id,
+        {
+          inlets: new Set(node.data.cell.inlets?.map((port) => port.id) ?? []),
+          outlets: new Set(node.data.cell.outlets?.map((port) => port.id) ?? []),
+        },
+      ])
+    );
+    return descriptors.flatMap((descriptor) => {
+      if (!descriptor.source || !descriptor.output) {
+        return [];
+      }
+      const sourceHandle = outputRefKey(descriptor.binding);
+      const sourcePorts = nodeHandles.get(descriptor.source.id);
+      const receiverPorts = nodeHandles.get(descriptor.receiver.id);
+      if (!sourcePorts?.outlets.has(sourceHandle) || !receiverPorts?.inlets.has(descriptor.port)) {
+        return [];
+      }
+      const receiverLabel = compositionInstanceLabel(descriptor.receiver, instances);
+      const sourceLabel = descriptor.output.label;
+      const portName =
+        inletsFor(descriptor.receiver.nodeId, routes[descriptor.receiver.id])?.find(
+          (candidate) => candidate.id === descriptor.port
+        )?.label ?? descriptor.port;
+      const isSelected =
+        selected.kind === 'route' &&
+        selected.instanceId === descriptor.receiver.id &&
+        selected.port === descriptor.port;
+      return [
+        {
+          id: descriptor.id,
+          type: 'route',
+          selectable: false,
+          source: descriptor.source.id,
+          sourceHandle,
+          target: descriptor.receiver.id,
+          targetHandle: descriptor.port,
+          data: {
+            ariaLabel: `Select ${portName.toLowerCase()} route from ${sourceLabel} to ${receiverLabel}`,
+            selected: isSelected,
+            muted: descriptor.bypassed,
+            related: Boolean(
+              flowOfSelectedNode?.has(descriptor.receiver.id) &&
+              flowOfSelectedNode.has(descriptor.source.id)
+            ),
+            badge: descriptor.identity ? null : descriptor.summary,
+            category: categoryOfPacket(descriptor.output.packet),
+            onSelect: () =>
+              callbacksRef.current.onSelectRoute(descriptor.receiver.id, descriptor.port),
           },
-        ];
-      }),
-    [instances, routes, selected, flowOfSelectedNode, descriptors]
-  );
+        },
+      ];
+    });
+  }, [nodes, instances, routes, selected, flowOfSelectedNode, descriptors]);
 
   // Frame the node tree whenever nodes are added or removed, so a new card is never off-screen.
   const instanceCount = useRef(instances.length);
