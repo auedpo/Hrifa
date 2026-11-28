@@ -1,90 +1,98 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
-import { AffineFocusPage } from './pages/AffineFocus.page';
-import { CompositionWorkbenchPage } from './pages/CompositionWorkbench.page';
-import { HarmonicFieldLabPage } from './pages/HarmonicFieldLab.page';
-import { HomePage } from './pages/Home.page';
-import { IntervalPlacementPage } from './pages/IntervalPlacement.page';
 import { NotFoundPage } from './pages/NotFound.page';
-import { PointConstructionPage } from './pages/PointConstruction.page';
-import { RadialGrowthTreePage } from './pages/RadialGrowthTree.page';
-import { RagaExplorerPage } from './pages/RagaExplorer.page';
-import { ScaleExplorerPage } from './pages/ScaleExplorer.page';
-import { SegmentTangentConstructionPage } from './pages/SegmentTangentConstruction.page';
-import { StagePage } from './pages/Stage.page';
-import { ThemeEditorPage } from './pages/ThemeEditor.page';
-import { UiShowcasePage } from './pages/UiShowcase.page';
-import { UsernameSeedsPage } from './pages/UsernameSeeds.page';
+
+function lazyPage<T extends object, K extends keyof T & string>(
+  loader: () => Promise<T>,
+  exportName: K
+) {
+  const LazyComponent = lazy(async () => {
+    const mod = await loader();
+    return { default: mod[exportName] as ComponentType };
+  });
+  return (
+    <Suspense fallback={null}>
+      <LazyComponent />
+    </Suspense>
+  );
+}
 
 const router = createBrowserRouter(
   [
     {
       path: '/',
-      element: <HomePage />,
+      element: lazyPage(() => import('./pages/Home.page'), 'HomePage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/username-seeds',
-      element: <UsernameSeedsPage />,
+      element: lazyPage(() => import('./pages/UsernameSeeds.page'), 'UsernameSeedsPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/interval-placement',
-      element: <IntervalPlacementPage />,
+      element: lazyPage(() => import('./pages/IntervalPlacement.page'), 'IntervalPlacementPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/composition-workbench',
-      element: <CompositionWorkbenchPage />,
+      element: lazyPage(
+        () => import('./pages/CompositionWorkbench.page'),
+        'CompositionWorkbenchPage'
+      ),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/point-construction',
-      element: <PointConstructionPage />,
+      element: lazyPage(() => import('./pages/PointConstruction.page'), 'PointConstructionPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/radial-growth-tree',
-      element: <RadialGrowthTreePage />,
+      element: lazyPage(() => import('./pages/RadialGrowthTree.page'), 'RadialGrowthTreePage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/segment-tangent-construction',
-      element: <SegmentTangentConstructionPage />,
+      element: lazyPage(
+        () => import('./pages/SegmentTangentConstruction.page'),
+        'SegmentTangentConstructionPage'
+      ),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/theme',
-      element: <ThemeEditorPage />,
+      element: lazyPage(() => import('./pages/ThemeEditor.page'), 'ThemeEditorPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/ui',
-      element: <UiShowcasePage />,
+      element: lazyPage(() => import('./pages/UiShowcase.page'), 'UiShowcasePage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/scale-explorer',
-      element: <ScaleExplorerPage />,
+      element: lazyPage(() => import('./pages/ScaleExplorer.page'), 'ScaleExplorerPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/raga-explorer',
-      element: <RagaExplorerPage />,
+      element: lazyPage(() => import('./pages/RagaExplorer.page'), 'RagaExplorerPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/harmonic-field-lab',
-      element: <HarmonicFieldLabPage />,
+      element: lazyPage(() => import('./pages/HarmonicFieldLab.page'), 'HarmonicFieldLabPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/affine-focus',
-      element: <AffineFocusPage />,
+      element: lazyPage(() => import('./pages/AffineFocus.page'), 'AffineFocusPage'),
       errorElement: <NotFoundPage />,
     },
     {
       path: '/stage',
-      element: <StagePage />,
+      element: lazyPage(() => import('./pages/Stage.page'), 'StagePage'),
       errorElement: <NotFoundPage />,
     },
     {
