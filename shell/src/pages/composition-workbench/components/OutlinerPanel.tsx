@@ -1,0 +1,634 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Popover, Text } from '@mantine/core';
+import { Button, MuteButton, Select, SoloButton } from '../../../ui';
+import { EnsureDataBlockOps } from '../dataBlockOps';
+import type { StoredDataBlock } from '../dataBlocks/registry';
+import type { OutlinerRow } from '../scene/outlinerRows';
+import {
+  addChildEmpty,
+  addCollection,
+  addEmpty,
+  collectionOf,
+  createScene,
+  deleteSummary,
+  renameBlock,
+  setMute,
+  setSolo,
+  type SceneOpResult,
+} from '../scene/sceneOps';
+import {
+  addTrack,
+  moveObjectToTrack,
+  reorderMemberInScene,
+  reorderObjectInScene,
+} from '../scene/trackOps';
+import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback';
+import { TRACK_COLOR, TabIcon, TrackIcon, tabColor } from './PropertiesTabs';
+import { NO_DESK, newSceneEnv, useSceneEditor } from './SceneEditorContext';
+import classes from './ScenePanels.module.css';
+
+export function OutlinerPanel() {
+  return (
+    <EnsureDataBlockOps>
+      <OutlinerBody />
+    </EnsureDataBlockOps>
+  );
+}
+
+function OutlinerBody() {
+  const editor = useSceneEditor();
+  const { blocks, scenes, scene, rows, selectedRow, writable, session, updateSession } = editor;
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [message, setMessage] = useState('');
+  // The row being dragged and the row it is over (a Track onto a Collection, an object onto a Track).
+  const dragRef = useRef<string | null>(null);
+  const [dropState, setDropState] = useState<{
+    id: string;
+    pos: 'before' | 'after' | 'into';
+  } | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+
+  // The evaluation and the one play controller are shared with the Arranger (scene/useScenePlayback.ts).
+  const evaluation = useSceneEvaluation(blocks, scene?.id ?? null);
+  const playback = useScenePlayback(scene?.id ?? null, evaluation);
+  const playRefusal = playback.refusal;
+  const togglePlay = playback.toggle;
+
+  function report(result: SceneOpResult) {
+    setMessage(result.ok ? '' : result.error);
+    return result;
+  }
+
+  function select(id: string | null) {
+    updateSession({ selectedId: id });
+  }
+
+  const visible = rows.filter((row) => {
+    let parent = row.parentRowId;
+    while (parent !== null) {
+      if (collapsed.has(parent)) {
+        return false;
+      }
+      parent = rows.find((candidate) => candidate.id === parent)?.parentRowId ?? null;
+    }
+    return true;
+  });
+
+  function addAndSelect(result: SceneOpResult) {
+    report(result);
+    if (result.ok && result.created[0]) {
+      select(result.created[0]);
+    }
+  }
+
+  const selectedCollection = selectedRow?.kind === 'collection' ? selectedRow.id : null;
+  // A new Track goes into the selected Collection, or the Collection of the selected Track.
+  const trackTarget =
+    selectedRow?.kind === 'track'
+      ? (collectionOf(blocks, selectedRow.id)?.id ?? null)
+      : selectedCollection;
+
+  /** Whether the row being dragged may be dropped on `target` (and what that would do). */
+  function dropAction(target: OutlinerRow, pos: 'before' | 'after' | 'into') {
+    const dragged = rows.find((candidate) => candidate.id === dragRef.current);
+    if (!dragged || !writable || dragged.id === target.id) {
+      return null;
+    }
+    if (dragged.kind === 'object' && target.kind === 'track') {
+      return (list: readonly StoredDataBlock[]) => moveObjectToTrack(list, dragged.id, target.id);
+    }
+    if (dragged.kind === 'object' && target.kind === 'object') {
+      const p = pos === 'after' ? 'after' : 'before';
+      return (list: readonly StoredDataBlock[]) =>
+        reorderObjectInScene(list, dragged.id, target.id, p);
+    }
+    if (
+      (dragged.kind === 'track' || dragged.kind === 'collection') &&
+      (target.kind === 'track' || target.kind === 'collection')
+    ) {
+      const effectivePos =
+        target.kind === 'collection' ? pos : pos === 'after' ? 'after' : 'before';
+      return (list: readonly StoredDataBlock[]) =>
+        reorderMemberInScene(list, dragged.id, target.id, effectivePos);
+    }
+    return null;
+  }
+  const noScene = 'Create or choose a scene first.';
+  const deskReason = writable ? null : NO_DESK;
+  const addReason = scene === null ? noScene : deskReason;
+  const childReason =
+    addReason ?? (selectedRow?.kind === 'object' ? null : 'Select an object to add a child to.');
+  const deleteReason =
+    deskReason ?? (selectedRow ? null : 'Select an object, a track or a collection first.');
+  const summary = selectedRow && confirming ? deleteSummary(blocks, selectedRow.id) : null;
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (renamingId !== null) {
+      return;
+    }
+    const index = visible.findIndex((row) => row.id === session.selectedId);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
+      const target = visible[Math.max(0, Math.min(visible.length - 1, index < 0 ? 0 : next))];
+      if (target) {
+        select(target.id);
+      }
+    } else if (event.key === 'F2' && selectedRow && writable) {
+      event.preventDefault();
+      setRenamingId(selectedRow.id);
+    } else if (event.key === 'Delete' && selectedRow && deleteReason === null) {
+      event.preventDefault();
+      setConfirming(true);
+    }
+  }
+
+  return (
+    <section className={`${classes.panel} ${classes.outliner}`} aria-label="Outliner">
+      <div className={classes.bar}>
+        {scenes.length === 0 ? (
+          <Text className={classes.sceneName}>No scene yet</Text>
+        ) : (
+          <Select
+            className={classes.picker}
+            aria-label="Scene"
+            placeholder="Choose a scene"
+            allowDeselect={false}
+            data={scenes.map((block) => ({ value: block.id, label: block.name }))}
+            value={scene?.id ?? null}
+            onChange={(id) => updateSession({ activeSceneId: id, selectedId: null })}
+            comboboxProps={{ transitionProps: { duration: 0 } }}
+          />
+        )}
+        <Button
+          variant="default"
+          disabled={!writable}
+          data-info={deskReason ?? 'Create a scene with an empty root collection and open it.'}
+          onClick={() => {
+            const result = report(editor.commit((list) => createScene(list, newSceneEnv())));
+            if (result.ok) {
+              updateSession({ activeSceneId: result.created[0], selectedId: null });
+            }
+          }}
+        >
+          New scene
+        </Button>
+        <Button
+          variant="default"
+          disabled={!playback.playing && playRefusal !== null}
+          data-info={
+            playback.playing
+              ? 'Stop the scene'
+              : (playRefusal ?? 'Play the scene once through on the transport')
+          }
+          onClick={togglePlay}
+        >
+          {playback.playing ? '■ Stop' : '▶ Play'}
+        </Button>
+      </div>
+      <div className={classes.bar}>
+        <Button
+          variant="default"
+          disabled={addReason !== null}
+          data-info={
+            addReason ??
+            'Add an empty object to the selected track, or to the first track of the selected collection or the scene.'
+          }
+          onClick={() =>
+            scene &&
+            addAndSelect(
+              editor.commit((list) =>
+                addEmpty(list, newSceneEnv(), scene.id, selectedRow?.id ?? null)
+              )
+            )
+          }
+        >
+          Add Empty
+        </Button>
+        <Button
+          variant="default"
+          disabled={childReason !== null}
+          data-info={childReason ?? 'Add an empty object placed under the selected object.'}
+          onClick={() =>
+            scene &&
+            selectedRow &&
+            addAndSelect(
+              editor.commit((list) => addChildEmpty(list, newSceneEnv(), scene.id, selectedRow.id))
+            )
+          }
+        >
+          Add Child Empty
+        </Button>
+        <Button
+          variant="default"
+          disabled={addReason !== null}
+          data-info={addReason ?? 'Add a collection inside the selected collection, or the scene.'}
+          onClick={() =>
+            scene &&
+            addAndSelect(
+              editor.commit((list) =>
+                addCollection(list, newSceneEnv(), scene.id, selectedCollection)
+              )
+            )
+          }
+        >
+          Add Collection
+        </Button>
+        <Button
+          variant="default"
+          disabled={addReason !== null}
+          data-info={addReason ?? 'Add a track inside the selected collection, or the scene.'}
+          onClick={() =>
+            scene &&
+            addAndSelect(
+              editor.commit((list) => addTrack(list, newSceneEnv(), scene.id, trackTarget))
+            )
+          }
+        >
+          Add Track
+        </Button>
+        <Popover
+          opened={confirming && deleteReason === null}
+          onChange={setConfirming}
+          position="bottom-end"
+          withinPortal={false}
+          transitionProps={{ duration: 0 }}
+        >
+          <Popover.Target>
+            <Button
+              variant="default"
+              disabled={deleteReason !== null}
+              data-info={
+                deleteReason ??
+                'Delete the selected item. Objects placed under it keep their place.'
+              }
+              onClick={() => setConfirming((current) => !current)}
+            >
+              Delete
+            </Button>
+          </Popover.Target>
+          <Popover.Dropdown>
+            {summary && (
+              <>
+                <Text fw={600}>{deleteLine(summary)}</Text>
+                <Button
+                  mt="xs"
+                  onClick={() => {
+                    setConfirming(false);
+                    if (selectedRow) {
+                      report(editor.remove(selectedRow.id));
+                      select(null);
+                    }
+                  }}
+                >
+                  Confirm delete
+                </Button>
+              </>
+            )}
+          </Popover.Dropdown>
+        </Popover>
+      </div>
+      <div
+        className={classes.line}
+        title={message || evaluation?.warnings.join(' ') || playback.status}
+        role="status"
+      >
+        {message || evaluation?.warnings.join(' ') || playback.status}
+      </div>
+      <div
+        ref={treeRef}
+        className={classes.tree}
+        role="tree"
+        aria-label="Scene"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+      >
+        {scene === null ? (
+          <Text className={classes.empty}>
+            {scenes.length === 0 ? 'No scene yet.' : 'Choose a scene.'}
+          </Text>
+        ) : rows.length === 0 ? (
+          <Text className={classes.empty}>Nothing in this scene yet.</Text>
+        ) : (
+          visible.map((row) => (
+            <OutlinerRowView
+              key={row.id}
+              row={row}
+              selected={row.id === session.selectedId}
+              collapsed={collapsed.has(row.id)}
+              renaming={renamingId === row.id}
+              writable={writable}
+              draggable={
+                writable &&
+                (row.kind === 'object' || row.kind === 'track' || row.kind === 'collection')
+              }
+              dropPos={dropState?.id === row.id ? dropState.pos : undefined}
+              onDragStart={() => {
+                dragRef.current = row.id;
+              }}
+              onDragOver={(pos) => {
+                const accepts = dropAction(row, pos) !== null;
+                setDropState((current) =>
+                  accepts ? { id: row.id, pos } : current?.id === row.id ? null : current
+                );
+                return accepts;
+              }}
+              onDrop={(pos) => {
+                const action = dropAction(row, pos);
+                dragRef.current = null;
+                setDropState(null);
+                if (action) {
+                  report(editor.commit(action));
+                }
+              }}
+              onDragEnd={() => {
+                dragRef.current = null;
+                setDropState(null);
+              }}
+              onSelectParent={(parentId) => {
+                select(parentId);
+                treeRef.current?.focus();
+              }}
+              onSelect={() => {
+                select(row.id);
+                treeRef.current?.focus();
+              }}
+              onToggle={() =>
+                setCollapsed((current) => {
+                  const next = new Set(current);
+                  if (!next.delete(row.id)) {
+                    next.add(row.id);
+                  }
+                  return next;
+                })
+              }
+              onStartRename={() => writable && setRenamingId(row.id)}
+              onRename={(name) => {
+                setRenamingId(null);
+                if (name !== null && name.trim() !== row.name) {
+                  report(editor.commit((list) => renameBlock(list, row.id, name)));
+                }
+                treeRef.current?.focus();
+              }}
+              onMute={() => report(editor.commit((list) => setMute(list, row.id, !row.mute)))}
+              onSolo={(exclusive) =>
+                scene &&
+                report(
+                  editor.commit((list) =>
+                    setSolo(list, scene.id, row.id, exclusive ? true : !row.solo, { exclusive })
+                  )
+                )
+              }
+            />
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
+
+function deleteLine(summary: NonNullable<ReturnType<typeof deleteSummary>>) {
+  if (summary.kind === 'track') {
+    const count = summary.objects ?? 0;
+    return `Delete Track ${summary.name} and its ${count} ${count === 1 ? 'object' : 'objects'}?`;
+  }
+  const placed =
+    summary.children === 0
+      ? ''
+      : ` ${summary.children} ${summary.children === 1 ? 'object' : 'objects'} placed under it keep their place.`;
+  if (summary.kind === 'collection') {
+    const moved =
+      summary.members === 0
+        ? ''
+        : summary.movesTo
+          ? ` Its ${summary.members} ${summary.members === 1 ? 'item moves' : 'items move'} up to ${summary.movesTo}.`
+          : '';
+    return `Delete ${summary.name}?${moved}`;
+  }
+  return `Delete ${summary.name}?${placed || ' Data-blocks stay on the desk.'}`;
+}
+
+function OutlinerRowView({
+  row,
+  selected,
+  collapsed,
+  renaming,
+  writable,
+  draggable,
+  dropPos,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onSelectParent,
+  onSelect,
+  onToggle,
+  onStartRename,
+  onRename,
+  onMute,
+  onSolo,
+}: {
+  row: OutlinerRow;
+  selected: boolean;
+  collapsed: boolean;
+  renaming: boolean;
+  writable: boolean;
+  draggable: boolean;
+  dropPos?: 'before' | 'after' | 'into';
+  onDragStart(): void;
+  /** True when the row accepts the drag (the drop is then allowed). */
+  onDragOver(pos: 'before' | 'after' | 'into'): boolean;
+  onDrop(pos: 'before' | 'after' | 'into'): void;
+  onDragEnd(): void;
+  onSelectParent(parentId: string): void;
+  onSelect(): void;
+  onToggle(): void;
+  onStartRename(): void;
+  onRename(name: string | null): void;
+  onMute(): void;
+  onSolo(exclusive: boolean): void;
+}) {
+  // Enter, Escape and blur all end a rename; only the first counts (focusing the tree on Enter blurs
+  // the input, which used to commit a second time and made Escape commit).
+  const settledRef = useRef(false);
+  useEffect(() => {
+    if (renaming) {
+      settledRef.current = false;
+    }
+  }, [renaming]);
+  const finishRename = (value: string | null) => {
+    if (!settledRef.current) {
+      settledRef.current = true;
+      onRename(value);
+    }
+  };
+  const dropClass =
+    dropPos === 'before'
+      ? classes.rowDropBefore
+      : dropPos === 'after'
+        ? classes.rowDropAfter
+        : dropPos === 'into'
+          ? classes.rowDrop
+          : '';
+  const resolveDropPos = (el: HTMLElement, clientY: number): 'before' | 'after' | 'into' => {
+    const rect = el.getBoundingClientRect();
+    if (rect.height <= 0) {
+      return row.kind === 'track' || row.kind === 'collection' ? 'into' : 'before';
+    }
+    const rel = (clientY - rect.top) / rect.height;
+    if (row.kind === 'collection' || row.kind === 'track') {
+      return rel < 0.28 ? 'before' : rel > 0.72 ? 'after' : 'into';
+    }
+    return rel < 0.5 ? 'before' : 'after';
+  };
+  return (
+    <div
+      className={`${classes.row} ${row.muted ? classes.rowMuted : ''} ${dropClass}`}
+      role="treeitem"
+      aria-level={row.depth + 1}
+      aria-selected={selected}
+      aria-expanded={row.hasChildren ? !collapsed : undefined}
+      style={{ paddingLeft: `${0.25 + row.depth * 1}rem` }}
+      tabIndex={-1}
+      onClick={onSelect}
+      onDoubleClick={onStartRename}
+      draggable={draggable}
+      onDragStart={(event) => {
+        event.dataTransfer?.setData('text/plain', row.id);
+        onDragStart();
+      }}
+      onDragOver={(event) => {
+        const pos = resolveDropPos(event.currentTarget, event.clientY);
+        if (onDragOver(pos)) {
+          event.preventDefault();
+        }
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        const pos = resolveDropPos(event.currentTarget, event.clientY);
+        onDrop(pos);
+      }}
+      onDragEnd={onDragEnd}
+    >
+      <button
+        type="button"
+        className={classes.toggle}
+        tabIndex={-1}
+        disabled={!row.hasChildren}
+        aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${row.name}`}
+        data-info={
+          row.hasChildren
+            ? collapsed
+              ? 'Show what is inside.'
+              : 'Hide what is inside.'
+            : undefined
+        }
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggle();
+        }}
+      >
+        {row.hasChildren ? (collapsed ? '▸' : '▾') : ''}
+      </button>
+      {row.kind === 'track' ? (
+        <span className={classes.glyphIcon} style={TRACK_COLOR} aria-hidden>
+          <TrackIcon />
+        </span>
+      ) : (
+        <span
+          className={classes.glyphIcon}
+          style={tabColor(row.kind === 'collection' ? 'collection' : 'object')}
+          aria-hidden
+        >
+          <TabIcon tab={row.kind === 'collection' ? 'collection' : 'object'} />
+        </span>
+      )}
+      {renaming ? (
+        <input
+          className={classes.rowInput}
+          aria-label={`Rename ${row.name}`}
+          defaultValue={row.name}
+          // eslint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus
+          onFocus={(event) => event.currentTarget.select()}
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onBlur={(event) => finishRename(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === 'Enter') {
+              finishRename(event.currentTarget.value);
+            } else if (event.key === 'Escape') {
+              finishRename(null);
+            }
+          }}
+        />
+      ) : (
+        <span className={classes.rowName}>{row.name}</span>
+      )}
+      {row.childOf && (
+        <button
+          type="button"
+          className={classes.toggle}
+          tabIndex={-1}
+          aria-label={`Child of ${row.childOf.name}: select the parent`}
+          title={`Child of ${row.childOf.name}. Click to select the parent.`}
+          data-info={`Child of ${row.childOf.name}. Click to select the parent.`}
+          draggable={false}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectParent(row.childOf!.id);
+          }}
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+            <path
+              d="M2 1v6h7M6 4l3 3-3 3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
+      <span className={classes.rowData}>{row.data}</span>
+      {(row.kind === 'track' || row.kind === 'collection') && (
+        <SoloButton
+          tabIndex={-1}
+          disabled={!writable}
+          pressed={row.solo}
+          inherited={row.inheritedSolo || row.passThroughSolo}
+          label={`Solo ${row.name}`}
+          info={
+            row.inheritedSolo
+              ? 'Soloed because a collection around it is soloed.'
+              : row.passThroughSolo
+                ? 'Passing through a soloed child.'
+                : row.solo
+                  ? 'Unsolo (Ctrl/Cmd+click for exclusive)'
+                  : 'Solo (Ctrl/Cmd+click for exclusive)'
+          }
+          onToggle={(_next, event) => onSolo(event.ctrlKey || event.metaKey)}
+        />
+      )}
+      <MuteButton
+        tabIndex={-1}
+        disabled={!writable}
+        pressed={row.mute}
+        inherited={row.inheritedMute}
+        label={`Mute ${row.name}`}
+        info={
+          row.inheritedMute
+            ? 'Silent because a collection around it is muted.'
+            : row.mute
+              ? 'Unmute'
+              : 'Mute'
+        }
+        onToggle={onMute}
+      />
+    </div>
+  );
+}
