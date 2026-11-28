@@ -676,25 +676,53 @@
     .dbFooterRow[data-boost="true"] .dbReadout { color: var(--mark-orange); }
     .dbFooterRow[data-inf="true"] .dbReadout { color: var(--text-subtle); }
 
-    /* Footer Row 2: Colored Track / Folder Title Bar with REAPER > / || / ) notation (24px) */
-    .titleFooterRow {
-      position: relative;
+    /* Footer Row 2: Colored Track / Folder Title Tab inside well (REAPER || on header + rounded tab end) */
+    .titleFooterWell {
       height: 24px;
       flex: 0 0 24px;
+      background: var(--panel-well);
+      display: flex;
+      align-items: stretch;
+    }
+    .titleFooterRow {
+      position: relative;
+      flex: 1 1 auto;
       padding: 0 5px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 3px;
-      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 32%, var(--panel));
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 34%, var(--panel));
       font-size: 10.5px;
       font-weight: 600;
       color: var(--text);
+      min-width: 0;
     }
     .strip[data-kind="group"] .titleFooterRow {
       justify-content: flex-start;
       padding-left: 3px;
-      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 42%, var(--panel));
+      background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 44%, var(--panel));
+    }
+    /* Double bar "||" ONLY on the colored title header when an open Group Bus opens its children */
+    .titleFooterRow[data-group-open="true"] {
+      padding-right: 7px;
+    }
+    .titleFooterRow[data-group-open="true"]::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 2px;
+      width: 1.5px;
+      background: var(--control-border);
+    }
+    /* Slightly rounded bottom-right edge directly on the colored title tab at the end of a group */
+    .titleFooterRow[data-group-end="true"] {
+      border-bottom-right-radius: 10px;
+    }
+    .titleFooterRow[data-group-end-multi="true"] {
+      border-right: 4px solid color-mix(in srgb, var(--outer-group-color, var(--strip-color)) 44%, var(--panel));
+      border-bottom-right-radius: 11px;
     }
     .titleName {
       white-space: nowrap;
@@ -733,42 +761,6 @@
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
       flex: 0 0 auto;
-    }
-
-    /* Double-bar vertical seam (||) after an open Group Bus */
-    .strip[data-group-open="true"] {
-      border-right-color: var(--control-border);
-    }
-    .strip[data-group-open="true"]::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      right: 2px;
-      width: 1px;
-      background: var(--control-border);
-      z-index: 3;
-      pointer-events: none;
-    }
-
-    /* REAPER rounded closing bar(s) ")" at the right edge of group-ending strips */
-    .groupEndCaps {
-      position: absolute;
-      right: 2px;
-      top: 2px;
-      bottom: 2px;
-      display: inline-flex;
-      align-items: stretch;
-      gap: 1.5px;
-      pointer-events: none;
-    }
-    .groupEndCap {
-      width: 4px;
-      border-top: 1.5px solid var(--cap-color, var(--text));
-      border-right: 2px solid var(--cap-color, var(--text));
-      border-bottom: 1.5px solid var(--cap-color, var(--text));
-      border-radius: 0 5px 5px 0;
-      opacity: 0.88;
     }
 
     .hintRow {
@@ -813,7 +805,7 @@
     </div>
 
     <div class="hintRow">
-      <span><strong>REAPER-style group notation:</strong> Open groups show <code>▾ NAME ||</code> · folded groups show <code>▸ NAME +N</code> · group-ending tracks show rounded closing bar <code>)</code> (or <code>))</code> when closing nested groups) · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters · drag VU meter or <code>-x.xx dB</code> vertically.</span>
+      <span><strong>REAPER-style group tabs:</strong> Open groups show <code>▾ NAME ||</code> (double bar only on the title tab) · folded groups show <code>▸ NAME +N</code> · group-ending tracks round off the bottom-right corner of the colored title tab itself · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters.</span>
     </div>
   </div>
 
@@ -960,9 +952,6 @@
       strip.className = 'strip';
       strip.dataset.kind = b.kind;
       strip.dataset.depth = String(isMaster ? 0 : depthOf(b));
-      strip.dataset.groupOpen = String(
-        !isMaster && b.kind === 'group' && !b.folded && childrenOf(b.id).length > 0
-      );
       strip.dataset.audible = String(r.audible);
       strip.dataset.selected = String(selectedId === b.id);
       strip.style.setProperty('--strip-color', b.color);
@@ -1179,9 +1168,27 @@
       attachVerticalGainScrub(vuPair, strip, b, syncGainDom);
       attachVerticalGainScrub(dbRow, strip, b, syncGainDom);
 
-      // Row 2: Colored Title Bar with REAPER disclosure (▾/▸), double seam (||), and rounded end bar ")"
+      // Row 2: Colored Title Tab inside well (double bar "||" on open group header, rounded color tab end on closing track)
+      const titleWell = document.createElement('div');
+      titleWell.className = 'titleFooterWell';
+
       const titleRow = document.createElement('div');
       titleRow.className = 'titleFooterRow';
+      const groupOpen = !isMaster && b.kind === 'group' && !b.folded && childrenOf(b.id).length > 0;
+      if (groupOpen) {
+        titleRow.dataset.groupOpen = 'true';
+      }
+      if (!isMaster && folderInfo.closingGroups.length > 0) {
+        titleRow.dataset.groupEnd = 'true';
+        titleRow.title = `Ends group: ${folderInfo.closingGroups.map((g) => g.name).join(' · ')}`;
+        if (folderInfo.closingGroups.length > 1) {
+          titleRow.dataset.groupEndMulti = 'true';
+          titleRow.style.setProperty(
+            '--outer-group-color',
+            folderInfo.closingGroups[folderInfo.closingGroups.length - 1].color
+          );
+        }
+      }
 
       if (b.kind === 'group') {
         const btn = document.createElement('button');
@@ -1203,21 +1210,8 @@
         titleRow.appendChild(span);
       }
 
-      if (!isMaster && folderInfo.closingGroups.length > 0) {
-        titleRow.style.paddingRight = `${folderInfo.closingGroups.length * 6 + 6}px`;
-        const caps = document.createElement('span');
-        caps.className = 'groupEndCaps';
-        caps.title = `Ends group: ${folderInfo.closingGroups.map((g) => g.name).join(' · ')}`;
-        for (const cg of folderInfo.closingGroups) {
-          const cap = document.createElement('span');
-          cap.className = 'groupEndCap';
-          cap.style.setProperty('--cap-color', cg.color);
-          caps.appendChild(cap);
-        }
-        titleRow.appendChild(caps);
-      }
-
-      footer.append(dbRow, titleRow);
+      titleWell.appendChild(titleRow);
+      footer.append(dbRow, titleWell);
       strip.appendChild(footer);
 
       return strip;
