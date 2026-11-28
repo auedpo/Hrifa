@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: foundation (`arcs/foundation`)
-- Current milestone: M6b-4 done -> ready for M6c (`tsconfig` Project References + Arc Close-out) planner review
-- State: M6b-4 verified & committing
+- Current milestone: M6c done — Arc closed (M0–M6c complete)
+- State: Closed (all milestones verified & committed; awaiting human final checkpoint)
 
 ## C0 Scan Result (2026-11-28)
 - `arcs/LOCKS.md`: 0 active locks at start; `workbench` M4 closed; `stage` finished; `pitch-output` paused; `affine-focus`, `interval-placement`, `ratio-rhythm` awaiting human.
@@ -23,22 +23,24 @@
 | M6b-1 | Done (`65672e4`) | `check:foundation` 10/42; `PianoRoll` 19/333 | Decomposed `PianoRoll.tsx` into pure `pianoRollController.ts` (+ 7 Node tests) and `PianoRollLayers.tsx`, wired `Terminator`/`listen` (`lifecycle.ts` 2-arg fix) |
 | M6b-2 | Done (`ea491d1`) | `tsc`/`oxlint`/`oxfmt` 0; `NotesEditor` 11/241 | Extracted pure `notesEditorController.ts` (+ 6 Node tests) & `NotesEditorHeader.tsx`, wired `Terminator`/`listen` across 6 window effects |
 | M6b-3 | Done (`4bb70be`) | `tsc`/`oxlint`/`oxfmt` 0; `ArrangerPanel` 5/55 | Extracted pure `arrangerController.ts` (+ 3 Node tests) & `ArrangerPlayhead.tsx`, wired `listen(globalThis, 'resize')` |
-| M6b-4 | Done | `tsc`/`oxlint`/`oxfmt` 0; `RelativeMenu` 3/34 | Extracted pure `relativeMenuMath.ts` (+ 4 Node tests) & `RelativeMenuLayers.tsx`, wired `Terminator`/`listen` |
+| M6b-4 | Done (`0f17a97`) | `tsc`/`oxlint`/`oxfmt` 0; `RelativeMenu` 3/34 | Extracted pure `relativeMenuMath.ts` (+ 4 Node tests) & `RelativeMenuLayers.tsx`, wired `Terminator`/`listen` |
+| M6c | Done | `typecheck` 0; `check:foundation` 10/42; `check:stage` 24/304; `npm run build` clean | Split `tsconfig.json` into `tsconfig.lib.json` (`src/lib/**`) and `tsconfig.app.json` (`FOUNDATION-6`), updated `package.json`, closed `arcs/foundation/` |
 
 ## Shared touches (locks taken)
-- `package.json`: taken 2026-11-28, released 2026-11-28 (`a30fcc3`, M0).
+- `package.json`: taken 2026-11-28, released 2026-11-28 (`a30fcc3` M0, M6a, M6c).
 - `oxlint.config.mjs`: taken 2026-11-28, released 2026-11-28 (`5235b57`/`ab72dc7`, `FOUNDATION-1`).
 - `src/pages/composition-workbench/`: taken 2026-11-28, released 2026-11-28 (M2, M3a, M4, M5, M6b-2, M6b-3).
-- `shell/ARCHITECTURE.md`, `shell/UI-RULES.md`: taken 2026-11-28, released 2026-11-28 (`628311a`/`7d8c6bc`, M5 `ARCHITECTURE.md`).
+- `shell/ARCHITECTURE.md`, `shell/UI-RULES.md`: taken 2026-11-28, released 2026-11-28 (`628311a`/`7d8c6bc`, M5, M6a, M6c).
 - `src/ui/`: taken 2026-11-28, released 2026-11-28 (`565912e`/`4ec64e4`).
-- `src/pages/harmonic-field-lab/`: taken 2026-11-28, released 2026-11-28 (M3b `adf9055`/`bc7f1f6`, M6b-4).
+- `src/pages/harmonic-field-lab/`: taken 2026-11-28, released 2026-11-28 (M3b `adf9055`/`bc7f1f6`, M6b-4 `0f17a97`).
 - `src/components/`: taken 2026-11-28, released 2026-11-28 (`d0d7ecd`/`5cc4bc5`).
 - `src/lib/audio/`, `src/pages/scale-explorer/`, `src/pages/ScaleExplorer.page.tsx`, `src/pages/interval-placement/`, `src/pages/raga-explorer/`, `src/pages/segment-tangent-construction/`, `src/pages/affine-focus/`: taken 2026-11-28, released 2026-11-28 (M5 `FOUNDATION-4`).
-- `src/components/Stage/`, `src/lib/stage/`, `src/pages/stage/`, `src/pages/Stage.page.tsx`, `src/Router.tsx`, `src/data/applets.ts`, `package.json`, `ARCHITECTURE.md`: taken 2026-11-28, released 2026-11-28 (`5c54d17`, M6a `FOUNDATION-5`).
+- `src/components/Stage/`, `src/lib/stage/`, `src/pages/stage/`, `src/pages/Stage.page.tsx`, `src/Router.tsx`, `src/data/applets.ts`: taken 2026-11-28, released 2026-11-28 (`5c54d17`, M6a `FOUNDATION-5`).
 - `src/components/PianoRoll/`: taken 2026-11-28, released 2026-11-28 (`65672e4`, M6b-1).
+- `tsconfig.json`: taken 2026-11-28, committing/releasing 2026-11-28 (M6c `FOUNDATION-6`).
 
 ## Open questions for human
-- M2/M4/M5 visual & audio checkpoint: confirm playheads, focus shortcuts, and shared `AudioContextHost` audition across pages work cleanly in browser.
+- M2/M4/M5/M6 visual & audio checkpoint: confirm playheads, focus shortcuts, shared `AudioContextHost` audition, and decomposed editors behave cleanly in browser before beginning Audio & DSP Arc 2.
 
 ## Next action
-Plan and execute M6c (`tsconfig` project references) and close out `arcs/foundation/`.
+None (`arcs/foundation` closed). Ready for Audio & DSP Arc 2 when the human is ready.

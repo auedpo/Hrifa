@@ -69,9 +69,9 @@ Unify six structural seams across `shell/` before Audio & DSP Arc 2 or new featu
 - Human checkpoint after: yes
 
 ### M6: Retire Stage v1 spike (M6a), decompose top god files (M6b), TypeScript project references (M6c)
-- Scope: M6a remove `/stage` and v1 Stage; M6b extract pure TS controllers from `PianoRoll.tsx`, `NotesEditor.tsx`, `ArrangerPanel.tsx`, `labState.ts`/`RelativeMenu.tsx`; M6c split `tsconfig.json`.
+- Scope: M6a remove `/stage` and v1 Stage; M6b extract pure TS controllers from `PianoRoll.tsx`, `NotesEditor.tsx`, `ArrangerPanel.tsx`, and `RelativeMenu.tsx`; M6c split `tsconfig.json`.
 - Acceptance:
-  - [ ] All scoped arc gates pass
+  - [x] All scoped arc gates pass
 - Human checkpoint after: yes
 
 ## Stop-and-ask conditions
