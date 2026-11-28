@@ -1,0 +1,21 @@
+{
+  "k": 9,
+  "total_hits": 3226,
+  "true_kinds": {
+    "palindromic": 3124,
+    "coupled": 102
+  },
+  "matched_known": {
+    "#70": 8,
+    "#69": 9,
+    "F80": 5,
+    "F35": 7,
+    "F57": 3,
+    "F54": 5,
+    "F56": 3,
+    "3 x 3 product": 3084,
+    "#23": 102
+  },
+  "new_classes": 0,
+  "new_maximal": []
+}

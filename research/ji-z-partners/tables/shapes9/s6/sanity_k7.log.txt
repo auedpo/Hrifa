@@ -1,0 +1,15 @@
+k=7 L= 1:          0 kept sets,     0 pairs, 0.02 s
+k=7 L= 2:          0 kept sets,     0 pairs, 0.02 s
+k=7 L= 3:          2 kept sets,     0 pairs, 0.02 s
+k=7 L= 4:         28 kept sets,     0 pairs, 0.02 s
+k=7 L= 5:        140 kept sets,     0 pairs, 0.02 s
+k=7 L= 6:        499 kept sets,     1 pairs, 0.02 s
+k=7 L= 7:       1339 kept sets,     1 pairs, 0.02 s
+k=7 L= 8:       3100 kept sets,     1 pairs, 0.02 s
+DONE k=7 L=1..8: 3 total pairs in 0.16 s
+Loaded 3 hits for k=7; true_kind: palindromic=3, coupled=0
+After dim-2 known check: matched={'type 19': 3}, remaining=0
+After dim>=3 known check: matched={'type 19': 3}, remaining=0
+New distinct classes: 0
+NEW maximal two-row shapes: 0
+Wrote cls_k7.json

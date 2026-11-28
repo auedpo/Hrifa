@@ -1,0 +1,15 @@
+{
+  "k": 8,
+  "total_hits": 25,
+  "true_kinds": {
+    "palindromic": 25,
+    "coupled": 0
+  },
+  "matched_known": {
+    "type 94": 12,
+    "s1": 7,
+    "c3": 6
+  },
+  "new_classes": 0,
+  "new_maximal": []
+}

@@ -1,0 +1,13 @@
+{
+  "k": 7,
+  "total_hits": 3,
+  "true_kinds": {
+    "palindromic": 3,
+    "coupled": 0
+  },
+  "matched_known": {
+    "type 19": 3
+  },
+  "new_classes": 0,
+  "new_maximal": []
+}

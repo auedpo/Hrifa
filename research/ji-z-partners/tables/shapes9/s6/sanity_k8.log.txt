@@ -1,0 +1,21 @@
+k=8 L= 1:          0 kept sets,     0 pairs, 0.03 s
+k=8 L= 2:          0 kept sets,     0 pairs, 0.03 s
+k=8 L= 3:          1 kept sets,     0 pairs, 0.03 s
+k=8 L= 4:         14 kept sets,     0 pairs, 0.03 s
+k=8 L= 5:        110 kept sets,     0 pairs, 0.03 s
+k=8 L= 6:        532 kept sets,     0 pairs, 0.03 s
+k=8 L= 7:       1871 kept sets,     2 pairs, 0.03 s
+k=8 L= 8:       5302 kept sets,     1 pairs, 0.03 s
+k=8 L= 9:      12893 kept sets,     3 pairs, 0.03 s
+k=8 L=10:      27964 kept sets,     2 pairs, 0.03 s
+k=8 L=11:      55519 kept sets,     2 pairs, 0.03 s
+k=8 L=12:     102746 kept sets,     2 pairs, 0.03 s
+k=8 L=13:     179555 kept sets,     7 pairs, 0.03 s
+k=8 L=14:     299225 kept sets,     6 pairs, 0.04 s
+DONE k=8 L=1..14: 25 total pairs in 0.40 s
+Loaded 25 hits for k=8; true_kind: palindromic=25, coupled=0
+After dim-2 known check: matched={'type 94': 12, 's1': 7, 'c3': 6}, remaining=0
+After dim>=3 known check: matched={'type 94': 12, 's1': 7, 'c3': 6}, remaining=0
+New distinct classes: 0
+NEW maximal two-row shapes: 0
+Wrote cls_k8.json

@@ -1,0 +1,20 @@
+k=9 L= 1:          0 kept sets,     0 pairs, 0.03 s
+k=9 L= 2:          0 kept sets,     0 pairs, 0.03 s
+k=9 L= 3:          0 kept sets,     0 pairs, 0.03 s
+k=9 L= 4:          3 kept sets,     0 pairs, 0.03 s
+k=9 L= 5:         50 kept sets,     0 pairs, 0.03 s
+k=9 L= 6:        401 kept sets,     3 pairs, 0.03 s
+k=9 L= 7:       1916 kept sets,     9 pairs, 0.03 s
+k=9 L= 8:       6963 kept sets,    16 pairs, 0.03 s
+k=9 L= 9:      20540 kept sets,    32 pairs, 0.03 s
+k=9 L=10:      52584 kept sets,    43 pairs, 0.03 s
+k=9 L=11:     120104 kept sets,    79 pairs, 0.03 s
+k=9 L=12:     251720 kept sets,   100 pairs, 0.03 s
+k=9 L=13:     490942 kept sets,   153 pairs, 0.04 s
+DONE k=9 L=1..13: 435 total pairs in 0.37 s
+Loaded 435 hits for k=9; true_kind: palindromic=414, coupled=21
+After dim-2 known check: matched={'#69': 7, '#70': 6, 'F35': 3, 'F54': 2, 'F80': 2, 'F56': 4}, remaining=411
+After dim>=3 known check: matched={'#69': 7, '#70': 6, 'F35': 3, 'F54': 2, 'F80': 2, 'F56': 4, '3 x 3 product': 390, '#23': 21}, remaining=0
+New distinct classes: 0
+NEW maximal two-row shapes: 0
+Wrote cls_k9_1_13.json
