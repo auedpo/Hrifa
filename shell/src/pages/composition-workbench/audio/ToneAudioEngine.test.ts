@@ -848,5 +848,48 @@ describe('ToneAudioEngine', () => {
       expect(base.instruments[1].triggerAttackRelease).toHaveBeenCalledOnce();
       engine.dispose();
     });
+
+    it('updates same-kind synthPatch params in place without releasing or disposing the playing voice', async () => {
+      const base = createFakeTone();
+      const setCalls: unknown[] = [];
+      class FakeFMSynth {}
+      const customPoly = class extends (base.tone.PolySynth as new () => {
+        triggerAttackRelease: ReturnType<typeof vi.fn>;
+        releaseAll: ReturnType<typeof vi.fn>;
+        dispose: ReturnType<typeof vi.fn>;
+        connect: () => unknown;
+      }) {
+        set = vi.fn((opts: unknown) => {
+          setCalls.push(opts);
+        });
+      };
+      const tone = {
+        ...base.tone,
+        PolySynth: customPoly,
+        FMSynth: FakeFMSynth,
+      };
+      const engine = new ToneAudioEngine(async () => tone as never);
+      await engine.ensureReady();
+
+      const fmBase = {
+        kind: 'fm' as const,
+        harmonicity: 1.5,
+        modulationIndex: 4,
+        carrierType: 'sine' as const,
+        modulatorType: 'triangle' as const,
+        envelope: { attack: 0.01, decay: 0.1, sustain: 0.6, release: 0.2 },
+      };
+      engine.configureChannel('t1', { synthPatch: fmBase });
+      engine.triggerAt('t1', { pitch: centsPitch(0), durationSeconds: 0.25, velocity: 0.8 }, 10.5);
+      expect(base.instruments).toHaveLength(1);
+
+      // Dragging mod index updates the active voice in place without cutting notes or disposing it
+      engine.configureChannel('t1', { synthPatch: { ...fmBase, modulationIndex: 14 } });
+      expect(base.instruments[0].releaseAll).not.toHaveBeenCalled();
+      expect(base.instruments[0].dispose).not.toHaveBeenCalled();
+      expect(setCalls).toHaveLength(1);
+      expect(setCalls[0]).toMatchObject({ modulationIndex: 14 });
+      engine.dispose();
+    });
   });
 });

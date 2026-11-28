@@ -116,12 +116,22 @@ export function syncSceneToAudioEngine(
   }
 }
 
+const lastSyncedByEngine = new WeakMap<
+  object,
+  { blocks: readonly StoredDataBlock[]; sceneId: string | null }
+>();
+
 export function useSceneAudioSync(
   blocks: readonly StoredDataBlock[],
   sceneId: string | null
 ): void {
   const engine = useAudioEngine();
   useEffect(() => {
+    const prev = lastSyncedByEngine.get(engine);
+    if (prev && prev.blocks === blocks && prev.sceneId === sceneId) {
+      return;
+    }
+    lastSyncedByEngine.set(engine, { blocks, sceneId });
     syncSceneToAudioEngine(engine, blocks, sceneId);
   }, [engine, blocks, sceneId]);
 }

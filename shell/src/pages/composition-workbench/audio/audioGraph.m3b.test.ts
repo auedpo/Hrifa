@@ -220,4 +220,38 @@ describe('M3b AudioGraph + ToneAudioEngine expansions', () => {
     );
     engine.dispose();
   });
+
+  it('updates insert params in place and avoids rebuilding reverb buffer when preset is unchanged', async () => {
+    const fake = createM3bFakeTone();
+    const engine = new ToneAudioEngine(async () => fake.tone as never);
+    engine.configureChannel('track-1', { gain: 1 });
+    await engine.ensureReady();
+
+    const slot = createInsertFxSlot('fx-1', 'filter');
+    engine.setChannelInserts('track-1', [slot]);
+    expect(fake.filters).toHaveLength(1);
+    const disconnectCallsBefore = fake.gains.reduce(
+      (sum, g) => sum + g.disconnect.mock.calls.length,
+      0
+    );
+
+    // Updating a param on the same slot structure must update in place without disposing/rebuilding
+    engine.setChannelInserts('track-1', [{ ...slot, params: { ...slot.params, cutoffHz: 640 } }]);
+    expect(fake.filters).toHaveLength(1);
+    expect(fake.filters[0].dispose).not.toHaveBeenCalled();
+    expect(fake.filters[0].frequency.rampTo).toHaveBeenCalledWith(640, 0.008);
+    const disconnectCallsAfter = fake.gains.reduce(
+      (sum, g) => sum + g.disconnect.mock.calls.length,
+      0
+    );
+    expect(disconnectCallsAfter).toBe(disconnectCallsBefore);
+
+    // Setting reverb to the same preset adjusts wet mix only and does not rebuild impulse buffer
+    engine.setReverbPreset('hall', 0.4);
+    const firstBuf = fake.convolvers[0].buffer;
+    expect(firstBuf).not.toBeNull();
+    engine.setReverbPreset('hall', 0.25);
+    expect(fake.convolvers[0].buffer).toBe(firstBuf);
+    engine.dispose();
+  });
 });

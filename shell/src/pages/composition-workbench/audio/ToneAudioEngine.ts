@@ -69,11 +69,37 @@ interface Voice {
   ): void;
   releaseAll(): void;
   dispose(): void;
+  updatePatch?(patch: SynthPatch): void;
   /**
    * Sampled voices keep ringing after their last note ends. When a session finishes on its own, its buses
    * stay up this long so a note's release plays out instead of being cut at the plan's end.
    */
   tailSeconds?: number;
+}
+
+function sameSynthPatch(a: SynthPatch | undefined, b: SynthPatch | undefined): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b || a.kind !== b.kind) {
+    return false;
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function wrapPolyVoice(poly: PolySynth, onUpdatePatch?: (next: SynthPatch) => void): Voice {
+  try {
+    (poly as unknown as { maxPolyphony?: number }).maxPolyphony = 12;
+  } catch {
+    // Ignore read-only maxPolyphony on minimal test fakes.
+  }
+  return {
+    triggerAttackRelease: (frequency, durationSeconds, time, velocity) =>
+      poly.triggerAttackRelease(frequency, durationSeconds, time, velocity),
+    releaseAll: () => poly.releaseAll(),
+    dispose: () => poly.dispose(),
+    ...(onUpdatePatch ? { updatePatch: onUpdatePatch } : {}),
+  };
 }
 
 interface MonoSynthLike {
@@ -191,12 +217,16 @@ export class ToneAudioEngine implements AudioEngine {
   configureChannel(busId: string, config: Partial<ChannelConfig>): void {
     const prevPatch = this.graph.getChannelConfig(busId).synthPatch;
     this.graph.configureChannel(busId, config);
-    if (config.synthPatch !== undefined && config.synthPatch !== prevPatch) {
+    if (config.synthPatch !== undefined && !sameSynthPatch(prevPatch, config.synthPatch)) {
       for (const [key, entry] of this.channelVoices.entries()) {
         if (entry.busId === busId && key.includes('\0patch')) {
-          entry.voice.releaseAll();
-          entry.voice.dispose();
-          this.channelVoices.delete(key);
+          if (prevPatch && prevPatch.kind === config.synthPatch.kind && entry.voice.updatePatch) {
+            entry.voice.updatePatch(config.synthPatch);
+          } else {
+            entry.voice.releaseAll();
+            entry.voice.dispose();
+            this.channelVoices.delete(key);
+          }
         }
       }
     }
@@ -620,6 +650,17 @@ export class ToneAudioEngine implements AudioEngine {
     }
     this.readyPromise ??= (async () => {
       const tone = await this.loadTone();
+      const toneCtx = tone as unknown as {
+        Context?: new (opts: { latencyHint: 'balanced' | 'interactive' | 'playback' }) => unknown;
+        setContext?: (ctx: unknown) => void;
+      };
+      if (typeof toneCtx.Context === 'function' && typeof toneCtx.setContext === 'function') {
+        try {
+          toneCtx.setContext(new toneCtx.Context({ latencyHint: 'balanced' }));
+        } catch {
+          // Preserve default context if browser/test fake rejects custom context.
+        }
+      }
       await tone.start();
       this.tone = tone;
       this.graph.attach(tone);
@@ -968,7 +1009,7 @@ export class ToneAudioEngine implements AudioEngine {
         }
       }
       if (patch.kind === 'fm' && t.FMSynth) {
-        return new tone.PolySynth(
+        const poly = new tone.PolySynth(
           t.FMSynth as never,
           {
             harmonicity: patch.harmonicity,
@@ -977,10 +1018,21 @@ export class ToneAudioEngine implements AudioEngine {
             modulation: { type: patch.modulatorType },
             envelope: patch.envelope,
           } as never
-        ).connect(destination) as PolySynth;
+        ).connect(destination) as PolySynth & { set?: (options: unknown) => void };
+        return wrapPolyVoice(poly, (next) => {
+          if (next.kind === 'fm') {
+            poly.set?.({
+              harmonicity: next.harmonicity,
+              modulationIndex: next.modulationIndex,
+              oscillator: { type: next.carrierType },
+              modulation: { type: next.modulatorType },
+              envelope: next.envelope,
+            });
+          }
+        });
       }
       if (patch.kind === 'am' && t.AMSynth) {
-        return new tone.PolySynth(
+        const poly = new tone.PolySynth(
           t.AMSynth as never,
           {
             harmonicity: patch.harmonicity,
@@ -988,10 +1040,23 @@ export class ToneAudioEngine implements AudioEngine {
             modulation: { type: patch.modulatorType },
             envelope: patch.envelope,
           } as never
-        ).connect(destination) as PolySynth;
+        ).connect(destination) as PolySynth & { set?: (options: unknown) => void };
+        return wrapPolyVoice(poly, (next) => {
+          if (next.kind === 'am') {
+            poly.set?.({
+              harmonicity: next.harmonicity,
+              oscillator: { type: next.carrierType },
+              modulation: { type: next.modulatorType },
+              envelope: next.envelope,
+            });
+          }
+        });
       }
       if (patch.kind === 'pluck' && t.PluckSynth) {
         const pluck = new (t.PluckSynth as new (opts: unknown) => Voice & {
+          attackNoise: number;
+          dampening: number;
+          resonance: number;
           connect(dest: unknown): unknown;
           triggerAttack(freq: number, time?: number): void;
         })({
@@ -1008,17 +1073,38 @@ export class ToneAudioEngine implements AudioEngine {
           },
           releaseAll: () => undefined,
           dispose: () => pluck.dispose(),
+          updatePatch: (next) => {
+            if (next.kind === 'pluck') {
+              pluck.attackNoise = next.attackNoise;
+              pluck.dampening = next.dampeningHz;
+              pluck.resonance = next.resonance;
+            }
+          },
         };
       }
       if (patch.kind === 'additive') {
-        return new tone.PolySynth(tone.Synth, {
+        const poly = new tone.PolySynth(tone.Synth, {
           oscillator: { type: 'custom', partials: patch.partials } as never,
           envelope: patch.envelope,
-        }).connect(destination) as PolySynth;
+        }).connect(destination) as PolySynth & { set?: (options: unknown) => void };
+        return wrapPolyVoice(poly, (next) => {
+          if (next.kind === 'additive') {
+            poly.set?.({
+              oscillator: { type: 'custom', partials: next.partials },
+              envelope: next.envelope,
+            });
+          }
+        });
       }
       if (patch.kind === 'subtractive') {
         const filterCtor = t.Filter as
-          | (new (opts: unknown) => { connect(dest: unknown): unknown; dispose(): void })
+          | (new (opts: unknown) => {
+              frequency?: { rampTo?: (v: number, t: number) => void; value?: number };
+              Q?: { rampTo?: (v: number, t: number) => void; value?: number };
+              type?: string;
+              connect(dest: unknown): unknown;
+              dispose(): void;
+            })
           | undefined;
         const filterNode = filterCtor
           ? new filterCtor({
@@ -1030,7 +1116,7 @@ export class ToneAudioEngine implements AudioEngine {
         const poly = new tone.PolySynth(tone.Synth, {
           oscillator: { type: patch.oscillator },
           envelope: patch.envelope,
-        }) as unknown as PolySynth;
+        }) as unknown as PolySynth & { set?: (options: unknown) => void };
         if (filterNode) {
           poly.connect(filterNode as never);
           filterNode.connect(destination);
@@ -1044,6 +1130,29 @@ export class ToneAudioEngine implements AudioEngine {
           dispose: () => {
             poly.dispose();
             filterNode?.dispose();
+          },
+          updatePatch: (next) => {
+            if (next.kind !== 'subtractive') {
+              return;
+            }
+            poly.set?.({
+              detune: next.detuneCents,
+              oscillator: { type: next.oscillator },
+              envelope: next.envelope,
+            });
+            if (filterNode) {
+              filterNode.type = next.filterType;
+              if (typeof filterNode.frequency?.rampTo === 'function') {
+                filterNode.frequency.rampTo(next.filterCutoffHz, 0.008);
+              } else if (filterNode.frequency) {
+                filterNode.frequency.value = next.filterCutoffHz;
+              }
+              if (typeof filterNode.Q?.rampTo === 'function') {
+                filterNode.Q.rampTo(next.filterQ, 0.008);
+              } else if (filterNode.Q) {
+                filterNode.Q.value = next.filterQ;
+              }
+            }
           },
         };
       }

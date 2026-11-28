@@ -139,6 +139,42 @@ function disposeBusNodes(nodes: BusNodes | undefined) {
   nodes.sendNodes.clear();
 }
 
+function sameInsertStructure(
+  prev: readonly InsertFxSlot[],
+  next: readonly InsertFxSlot[]
+): boolean {
+  if (prev.length !== next.length) {
+    return false;
+  }
+  return prev.every((slot, i) => slot.id === next[i].id && slot.type === next[i].type);
+}
+
+function applyInsertDiffs(
+  nodes: BusNodes,
+  prev: readonly InsertFxSlot[],
+  next: readonly InsertFxSlot[]
+): void {
+  for (let i = 0; i < next.length; i += 1) {
+    const prevSlot = prev[i];
+    const nextSlot = next[i];
+    const instance = nodes.insertInstances[i];
+    if (!instance) {
+      continue;
+    }
+    if (nextSlot.enabled !== prevSlot.enabled) {
+      instance.setEnabled(nextSlot.enabled, DEFAULT_RAMP_SECONDS);
+    }
+    if (nextSlot.mix !== prevSlot.mix && nextSlot.mix !== undefined) {
+      instance.setParam('mix', nextSlot.mix, DEFAULT_RAMP_SECONDS);
+    }
+    for (const [key, value] of Object.entries(nextSlot.params)) {
+      if (prevSlot.params[key] !== value) {
+        instance.setParam(key, value, DEFAULT_RAMP_SECONDS);
+      }
+    }
+  }
+}
+
 /**
  * Persistent DAW-style audio bus hierarchy:
  * - Track ChannelStrip (input -> InsertFx[] -> Panner -> Gain + Meter) -> optional nested GroupBus(es)
@@ -154,6 +190,7 @@ export class PersistentAudioGraph {
   private masterGainDb: number | null = 0;
   private masterMuted = false;
   private reverbPreset: 'dry' | 'room' | 'hall' = 'dry';
+  private appliedReverbPreset: 'dry' | 'room' | 'hall' | null = null;
   private reverbMix = DEFAULT_WET_MIX;
   private reverbNodes?: ReverbSendNodes;
   private channels = new Map<string, ChannelStripRecord>();
@@ -263,38 +300,66 @@ export class PersistentAudioGraph {
 
   configureChannel(busId: string, patch: Partial<ChannelConfig>): void {
     const record = this.ensureChannelRecord(busId);
-    const prevGroupId = record.config.groupId;
+    const prev = record.config;
+    const prevGroupId = prev.groupId;
     const nextGroupId = patch.groupId === undefined ? prevGroupId : patch.groupId;
     if (nextGroupId !== null && !this.groups.has(nextGroupId)) {
       this.ensureGroupRecord(nextGroupId);
     }
+    const nextGain = clampGain(patch.gain ?? prev.gain);
+    const nextPan = clampPan(patch.pan ?? prev.pan);
+    const nextMuted = patch.muted ?? prev.muted;
+    const nextSolo = patch.solo ?? prev.solo;
     record.config = {
-      ...record.config,
+      ...prev,
       ...patch,
-      gain: clampGain(patch.gain ?? record.config.gain),
-      pan: clampPan(patch.pan ?? record.config.pan),
+      gain: nextGain,
+      pan: nextPan,
       groupId: nextGroupId,
     };
     if (record.nodes && nextGroupId !== prevGroupId) {
       this.connectChannelOutput(record);
     }
-    this.applyBusPan(record.nodes, record.config.pan, DEFAULT_RAMP_SECONDS);
-    this.recomputeAllEffectiveGains(DEFAULT_RAMP_SECONDS);
+    if (nextPan !== prev.pan) {
+      this.applyBusPan(record.nodes, nextPan, DEFAULT_RAMP_SECONDS);
+    }
+    if (
+      nextGain !== prev.gain ||
+      nextMuted !== prev.muted ||
+      nextSolo !== prev.solo ||
+      nextGroupId !== prevGroupId
+    ) {
+      this.recomputeAllEffectiveGains(DEFAULT_RAMP_SECONDS);
+    }
   }
 
   setChannelInserts(busId: string, inserts: InsertFxSlot[]): void {
     const record = this.ensureChannelRecord(busId);
-    record.inserts = inserts.map((s) => ({ ...s, params: { ...s.params } }));
-    if (record.nodes) {
-      this.rebuildInsertChain(record.nodes, record.inserts);
+    const prev = record.inserts;
+    const next = inserts.map((s) => ({ ...s, params: { ...s.params } }));
+    record.inserts = next;
+    if (!record.nodes) {
+      return;
+    }
+    if (sameInsertStructure(prev, next) && record.nodes.insertInstances.length === next.length) {
+      applyInsertDiffs(record.nodes, prev, next);
+    } else {
+      this.rebuildInsertChain(record.nodes, next);
     }
   }
 
   setGroupInserts(groupId: string, inserts: InsertFxSlot[]): void {
     const record = this.ensureGroupRecord(groupId);
-    record.inserts = inserts.map((s) => ({ ...s, params: { ...s.params } }));
-    if (record.nodes) {
-      this.rebuildInsertChain(record.nodes, record.inserts);
+    const prev = record.inserts;
+    const next = inserts.map((s) => ({ ...s, params: { ...s.params } }));
+    record.inserts = next;
+    if (!record.nodes) {
+      return;
+    }
+    if (sameInsertStructure(prev, next) && record.nodes.insertInstances.length === next.length) {
+      applyInsertDiffs(record.nodes, prev, next);
+    } else {
+      this.rebuildInsertChain(record.nodes, next);
     }
   }
 
@@ -313,7 +378,8 @@ export class PersistentAudioGraph {
 
   configureGroupBus(groupId: string, patch: Partial<GroupBusConfig>): void {
     const record = this.ensureGroupRecord(groupId);
-    const prevParentId = record.config.parentGroupId;
+    const prev = record.config;
+    const prevParentId = prev.parentGroupId;
     let nextParentId = patch.parentGroupId === undefined ? prevParentId : patch.parentGroupId;
     if (nextParentId !== null) {
       if (!this.groups.has(nextParentId)) {
@@ -323,18 +389,31 @@ export class PersistentAudioGraph {
         nextParentId = prevParentId;
       }
     }
+    const nextGain = clampGain(patch.gain ?? prev.gain);
+    const nextPan = clampPan(patch.pan ?? prev.pan);
+    const nextMuted = patch.muted ?? prev.muted;
+    const nextSolo = patch.solo ?? prev.solo;
     record.config = {
-      ...record.config,
+      ...prev,
       ...patch,
-      gain: clampGain(patch.gain ?? record.config.gain),
-      pan: clampPan(patch.pan ?? record.config.pan),
+      gain: nextGain,
+      pan: nextPan,
       parentGroupId: nextParentId,
     };
     if (record.nodes && nextParentId !== prevParentId) {
       this.connectGroupOutput(record);
     }
-    this.applyBusPan(record.nodes, record.config.pan, DEFAULT_RAMP_SECONDS);
-    this.recomputeAllEffectiveGains(DEFAULT_RAMP_SECONDS);
+    if (nextPan !== prev.pan) {
+      this.applyBusPan(record.nodes, nextPan, DEFAULT_RAMP_SECONDS);
+    }
+    if (
+      nextGain !== prev.gain ||
+      nextMuted !== prev.muted ||
+      nextSolo !== prev.solo ||
+      nextParentId !== prevParentId
+    ) {
+      this.recomputeAllEffectiveGains(DEFAULT_RAMP_SECONDS);
+    }
   }
 
   removeGroupBus(groupId: string): void {
@@ -444,6 +523,7 @@ export class PersistentAudioGraph {
       this.reverbNodes.wetGain.dispose();
       this.reverbNodes.convolver?.dispose();
       this.reverbNodes = undefined;
+      this.appliedReverbPreset = null;
     }
     this.masterMeter?.dispose();
     this.masterMeter = undefined;
@@ -479,15 +559,17 @@ export class PersistentAudioGraph {
     }
     connectNodes(tone, wetGain, this.masterGain);
     this.reverbNodes = { input, wetGain, convolver };
+    this.appliedReverbPreset = null;
     this.applyReverbState(tone, this.reverbNodes);
   }
 
   private applyReverbState(tone: ToneModule, nodes: ReverbSendNodes): void {
     if (this.reverbPreset === 'dry') {
+      this.appliedReverbPreset = 'dry';
       setParamValue(nodes.wetGain.gain, 0, DEFAULT_RAMP_SECONDS);
       return;
     }
-    if (nodes.convolver) {
+    if (nodes.convolver && this.appliedReverbPreset !== this.reverbPreset) {
       try {
         const ctx = tone.getContext();
         const sampleRate = ctx?.sampleRate ?? 48000;
@@ -501,6 +583,7 @@ export class PersistentAudioGraph {
       } catch {
         // Minimal fake contexts without createBuffer stay silent on convolver buffer assignment.
       }
+      this.appliedReverbPreset = this.reverbPreset;
     }
     setParamValue(nodes.wetGain.gain, this.reverbMix, DEFAULT_RAMP_SECONDS);
   }
