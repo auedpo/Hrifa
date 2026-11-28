@@ -777,6 +777,7 @@ describe('the Notes editor tools', () => {
       'Knife5',
       'Eraser6',
       'Chords7',
+      'Ratio8',
     ]);
     await user.click(screen.getByRole('menuitem', { name: /Knife/ }));
     expect(tool('Knife')).toBeChecked();

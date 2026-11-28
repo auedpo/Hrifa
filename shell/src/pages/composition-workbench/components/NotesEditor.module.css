@@ -16,6 +16,7 @@
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
+  position: relative;
 }
 
 /* The roll fills the Notes editor panel with one crisp outer edge; the chord picker is its own panel. */
@@ -98,11 +99,11 @@
   padding: 0 0.45rem;
 }
 
-.segmentedButton:hover:not([aria-pressed="true"]) {
+.segmentedButton:hover:not([aria-pressed='true']) {
   color: var(--text);
 }
 
-.segmentedButton[aria-pressed="true"] {
+.segmentedButton[aria-pressed='true'] {
   background: var(--chrome);
   color: var(--text);
 }

@@ -32,18 +32,8 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 - M1 PianoRoll DAW / Blender fluidity (`W-90`, no `Space+drag`, Bitwig ruler/gutter zoom + `invertZoomDrag`, `pitchZoomRange` `12..96` in `NotesEditor`, live `Shift` snap bypass): done, commits `273d3da` / `86c9617`, human approved 2026-11-27.
 - M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, commit `b4341d2`.
 - M3 School A tuning-aware Field/Subset roll (`W-92`, `tuningRows.ts`, `moveNotesOnRows`/`copyNotesOnRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, read-only `tabs.v1`, empty-subset fallback, `ratio (+/- octave)` + `unfoldedRatioLabels`): done, commit `4cf6869`.
-- M4 Bitwig-style Rhythm Roll & ratio grid (`W-93`, `rhythmRollModel.ts`, `moveNotesOnRhythmRows`/`copyNotesOnRhythmRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, smart default + `Pitch | Rhythm`, `+ Voice`, `P:Q` `bar | beat` grid): done.
-
-### M5: School B — Additive Radial Ratio Menu
-- *Pre-build checkpoint:* Scenario table + static HTML mock (`arcs/workbench/MOCK.radial-ratio.html`).
-- **M5a — Pure radial ring layout & gesture state machine** (`radialRatioModel.ts`):
-  - Reuses `src/lib/harmonic-field/` (`relativeRingAt`, `landingPitch`, `monzoLanding`, `mulNotes`, `oddLimit`). Unfolded pitch-space (`mulNotes` up/down), hub clock dot mod 1200c (`600c` = 6 o'clock), viewport clamping, 2–4 auto-sized concentric rings, evenly spread wedges with inner true-cent ticks, ~20 px deadzone flick-to-commit vs click-to-pin state machine.
-- **M5b — Cursor-anchored SVG overlay & `NotesEditor` integration** (`RadialRatioMenu.tsx`, `NotesEditor.tsx`):
-  - Trigger via `R+pointerdown` or `Ratio` tool (`8`), non-modal SVG overlay, live roll `ghostNotes`, captures `Alt` (`--mark-orange` / `--mark-cyan`), wheel & `2`/`3` limit stepping, `Esc`/center-click cancel, one-undo commit (stack at clicked note's onset).
-- Acceptance:
-  - [ ] `check:workbench` passes; scenario tests verify flick, pin, `Alt` flip, `Esc`/center cancel, exact `monzo` emission, and single undo step.
-  - [ ] `DECISIONS.md` row recorded for Radial Ratio Menu contract.
-- Human checkpoint after: yes
+- M4 Bitwig-style Rhythm Roll & ratio grid (`W-93`, `W-94`, `rhythmRollModel.ts`, `rhythmPacketEdits.ts`, `RhythmRollEditor.tsx`, `PianoRoll.snapQuarters`, `NotesEditor.tsx`): done, commits `ba0244b` / `8b0c5b2` / `5f87337`.
+- M5 School B — Additive Radial Ratio Menu (`W-96`, `MOCK.radial-ratio.html`, `radialRatioModel.ts`, `RadialRatioMenu.tsx`, `PianoRoll` `data-note-id`, `NotesEditor.tsx`): built, awaiting human checkpoint.
 
 ### M6: Docs & Closeout
 - Update `shell/ARCHITECTURE.md`, affected `shell/docs/` pages, `arcs/workbench/DIGEST.md`, and `shell/BACKLOG.md` (retire completed items).
