@@ -1,6 +1,4 @@
 import {
-  Fragment,
-  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -10,34 +8,23 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { Menu, Text, Title, VisuallyHidden } from '@mantine/core';
-import type { EditorAction, EditorTool } from '../../../components/EditorPalette';
+import type { EditorAction } from '../../../components/EditorPalette';
 import {
   adaptiveSubdivision,
-  defaultPianoRollView,
   formatGridLevel,
-  gridDensity,
   gridLevel,
   PianoRoll,
   VelocityLane,
   VelocityLaneToggle,
   type PianoRollGhostNote,
-  type PianoRollGridSource,
   type PianoRollNewNote,
-  type PianoRollNote,
   type PianoRollRange,
-  type PianoRollViewState,
   type VelocityRamp,
 } from '../../../components/PianoRoll';
+import { listen, Terminator } from '../../../lib/core';
 import type { Note as HarmonicNote } from '../../../lib/harmonic-field';
-import {
-  NOTATION_ROOTS,
-  NOTATION_SYSTEMS,
-  type NotationId,
-  type NotationRoot,
-} from '../../../lib/pitch-output/notation';
-import { pitchFromMidicents, pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
-import { Button } from '../../../ui';
+import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
+import { pitchFromMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { useLiveAudition } from '../audio/liveAudition';
 import { transportStore } from '../audio/transportStore';
 import { PREVIEW_BUS_ID } from '../audio/types';
@@ -80,7 +67,6 @@ import {
   moveNotesInPitch,
   moveNotesInTime,
   navigateSelection,
-  navigationOrder,
   noteKeyEdit,
   resizeNotesByGrid,
 } from '../noteKeyboard';
@@ -93,7 +79,6 @@ import {
   notesExtent,
   notesRollDuration,
   deleteNotes,
-  isNoteItem,
   mapMergedIds,
   moveNotes,
   moveNotesOnRows,
@@ -123,10 +108,8 @@ import {
   selectIds,
   selectTime,
   type NoteSelection,
-  type TimeRange,
 } from '../noteSelection';
 import { freezeNotesProperties, readNotesProperties } from '../notesProperties';
-import { barBeatText } from '../positionWording';
 import {
   RADIAL_DEADZONE_PX,
   computeRadialGeometry,
@@ -138,20 +121,16 @@ import {
   placeRadialMenuBesideNote,
   ringGroupsFor,
   type RadialNoteBox,
-  type RadialOffsetHit,
   type RadialViewport,
 } from '../radialRatioModel';
 import {
-  MAX_RHYTHM_VOICE_COUNT,
-  RATIO_GRID_PRESETS,
   buildRhythmRollRows,
   defaultEditorModeForPacket,
   parseRatioGrid,
   ratioGridSourceFor,
   withRhythmVoiceProvenance,
 } from '../rhythmRollModel';
-import { selectionKeyOf, type RotationSessionCore } from '../rotationSession';
-import { pitchLabel } from '../routeTreatments';
+import { selectionKeyOf } from '../rotationSession';
 import { scaleDegreeColor } from '../scaleDegreeColor';
 import { parseMeter } from '../transport';
 import {
@@ -161,155 +140,31 @@ import {
   readLabActiveField,
   type LabActiveFieldSnapshot,
 } from '../tuningRows';
+import {
+  baseTools,
+  currentSelection,
+  DEFAULT_RADIAL_VIEWPORT,
+  describeNote,
+  gridSourceFor,
+  MAX_BAND_MOVES,
+  mergedSelection,
+  NOTE_EDITOR_ID,
+  NOTE_EDITOR_TIME_ZOOM,
+  noteAtCell,
+  openingView,
+  pitchTools,
+  VELOCITY_STEP,
+  type ActiveRamp,
+  type ActiveRotation,
+  type BandMove,
+  type RadialSessionState,
+  type SelectionState,
+} from './notesEditorController';
+import { NotesEditorHeader } from './NotesEditorHeader';
 import { RadialRatioMenu } from './RadialRatioMenu';
 import classes from './NotesEditor.module.css';
 
-/** The editor id the Notes data-block type names (dataBlockTypes.ts). */
-export const NOTE_EDITOR_ID = 'note-roll';
-
-const VELOCITY_STEP = 0.1;
-
-/**
- * The tools, in Bitwig's order. The digit is the shortcut, matched only while the roll has focus
- * (the roll handles the key, so a digit typed into a text field is never taken).
- */
-const baseTools: EditorTool[] = [
-  { id: 'pointer', label: 'Pointer', shortcut: '1' },
-  { id: 'time', label: 'Time', shortcut: '2' },
-  { id: 'pencil', label: 'Pencil', shortcut: '3' },
-  { id: 'paint', label: 'Paint', shortcut: '4' },
-  { id: 'knife', label: 'Knife', shortcut: '5' },
-  { id: 'eraser', label: 'Eraser', shortcut: '6' },
-  { id: 'chords', label: 'Chords', shortcut: '7' },
-];
-const pitchTools: EditorTool[] = [...baseTools, { id: 'ratio', label: 'Ratio', shortcut: '8' }];
-
-/**
- * The editor's time zoom, in pixels per quarter note. The roll's own range stops at 16, which is a
- * few bars wide; a notes data-block can be 72000 bars, so this one zooms out to a quarter of a pixel per
- * quarter note (a 1500 px view then shows 1500 bars, the far levels of the grid's bar thinning).
- */
-export const NOTE_EDITOR_TIME_ZOOM = { min: 0.25, max: 524_288 };
-
-/**
- * The grid of a meter and grid unit for the time range the roll asks for (quarter notes): every
- * decision (which lines exist, which bar numbers print) is gridDensity.ts's, shared by the roll, the
- * velocity lane and the ruler. The count is bounded by the width on screen, never by the length.
- */
-export function gridSourceFor(meter: string, gridUnit?: number): PianoRollGridSource {
-  const { numerator, denominator } = parseMeter(meter);
-  return (from, to, pixelsPerQuarter, extent) =>
-    gridDensity({
-      meter: { numerator, denominator },
-      gridUnit,
-      pixelsPerQuarter,
-      from,
-      to,
-      extent,
-      subLabels: true,
-    });
-}
-
-/** A blank data-block opens centered on middle C; a data-block with notes is fitted to them by the roll. */
-function openingView(packet: DataPacket): PianoRollViewState {
-  if (packet.items.length > 0) {
-    return defaultPianoRollView;
-  }
-  return {
-    ...defaultPianoRollView,
-    framed: true,
-    scrollTop: (127 - 72) * defaultPianoRollView.pixelsPerSemitone,
-  };
-}
-
-/**
- * One committed time-selection move: the note lists either side of it and the band either side of it.
- * Editor-side only (never in the packet or the history): an undo or redo that lands on one of these
- * packets puts the band where it was then.
- */
-interface BandMove {
-  beforeItems: DataPacket['items'];
-  afterItems: DataPacket['items'];
-  before: TimeRange;
-  after: TimeRange;
-}
-
-const MAX_BAND_MOVES = 50;
-
-interface SelectionState {
-  selection: NoteSelection;
-  /** The packet the selection's range was computed against. */
-  basis: DataPacket;
-  /** Recent time-selection moves, newest last. */
-  moves: BandMove[];
-}
-
-/**
- * The selection once same-pitch overlaps were resolved: merged-away ids become their survivors (each once), notes an edit covered completely drop out, split pieces are never added. A
- * time selection keeps its span; a note selection's span is recomputed from the survivors.
- */
-function mergedSelection(
-  selection: NoteSelection,
-  merged: DataPacket,
-  survivorOf: ReadonlyMap<string, string>
-): NoteSelection {
-  const present = new Set(merged.items.map((item) => item.id));
-  const ids = [...mapMergedIds(selection.ids, survivorOf)].filter((id) => present.has(id));
-  return selection.kind === 'time' ? { ...selection, ids } : selectIds(merged, ids);
-}
-
-function sameRange(a: TimeRange, b: TimeRange): boolean {
-  return Math.abs(a.start - b.start) < 1e-9 && Math.abs(a.end - b.end) < 1e-9;
-}
-
-/**
- * Where the band belongs when the packet changed under it: an undo of a recorded move (the packet is
- * the move's "before" while the band still sits at its "after") returns it to the move's start, a
- * redo (the packet is the "after" while the band sits at the "before") to its destination. Both the
- * notes and the band must match, so any other edit leaves a stale record unused.
- */
-function bandAfterHistory(moves: BandMove[], packet: DataPacket, band: TimeRange): TimeRange {
-  for (let index = moves.length - 1; index >= 0; index -= 1) {
-    const move = moves[index];
-    if (sameRange(band, move.after) && jsonEqual(move.beforeItems, packet.items)) {
-      return move.before;
-    }
-    if (sameRange(band, move.before) && jsonEqual(move.afterItems, packet.items)) {
-      return move.after;
-    }
-  }
-  return band;
-}
-
-/** The furthest a time selection may reach: what the roll shows (the data-block, any note past it, a bar). */
-function selectionLimit(packet: DataPacket): number {
-  const { numerator, denominator } = parseMeter(readNotesProperties(packet).timeSignature);
-  return notesRollDuration(packet) + (numerator * 4) / denominator;
-}
-
-/**
- * The selection against the packet on screen: pruned, and re-ranged if the packet is not its basis.
- * A time selection keeps its kind and its span through any change (undo, redo, deletes, outside
- * edits), held to the data-block; when the notes changed, the notes it holds are the ones now overlapping
- * the span, and an undo or redo of a band move puts the band back with it.
- */
-function currentSelection(state: SelectionState, packet: DataPacket): NoteSelection {
-  const pruned = pruneSelection(state.selection, packet, selectionLimit(packet));
-  // A change that leaves the notes alone (the data-block's length, loop, ...) keeps the range too.
-  // Identity first: a packet that only changed its length or loop shares its item list.
-  const sameNotes =
-    state.basis === packet ||
-    state.basis.items === packet.items ||
-    jsonEqual(state.basis.items, packet.items);
-  if (sameNotes) {
-    return pruned;
-  }
-  if (pruned.kind === 'time' && pruned.range) {
-    const range = bandAfterHistory(state.moves, packet, pruned.range);
-    return { ids: notesOverlapping(packet, range), range, kind: 'time' };
-  }
-  return selectIds(packet, pruned.ids);
-}
+export { gridSourceFor, NOTE_EDITOR_ID, NOTE_EDITOR_TIME_ZOOM, noteAtCell };
 
 /**
  * Whether a press on `pressed` (the roll, ruler or lane element it landed in) starts moving the time
@@ -346,102 +201,6 @@ function startsBandMove(pressed: Element, target: Element, clientX: number, tool
   const x = clientX - pressed.getBoundingClientRect().left;
   const left = parseFloat(band.style.left);
   return x >= left && x <= left + parseFloat(band.style.width);
-}
-
-/**
- * The rotation session kept after a "rotate in time" press (rotationSession.ts). Editor-side
- * transient state only. It is live while the packet still holds the items the press committed and
- * the selection is the one it left.
- */
-interface ActiveRotation {
-  core: RotationSessionCore;
-  items: DataPacket['items'];
-  selectionKey: string;
-}
-
-/**
- * The velocity ramp kept after a Paint-can edit, as a secondary selection. Editor-side transient
- * state only (never in the packet or the history). It is live while the packet still holds the notes
- * the ramp wrote (`items`), the Paint tool is active and the selection is the one it was made under.
- * A left press in the lane in Paint ends it at once (a new ramp starts from scratch).
- */
-interface ActiveRamp {
-  ramp: VelocityRamp;
-  items: DataPacket['items'];
-  selectionKey: string;
-}
-
-interface RadialSessionState {
-  noteId: string;
-  anchorPitch: Pitch;
-  anchorLabel: string;
-  start: number;
-  duration: number;
-  velocity?: number;
-  pinned: boolean;
-  flicking: boolean;
-  anchorClientX: number;
-  anchorClientY: number;
-  anchorBox: RadialNoteBox | null;
-  viewport: RadialViewport;
-  center: { cx: number; cy: number };
-  userMoved: boolean;
-  baseDir: 'above' | 'below';
-  ringStart: number;
-  hover: RadialOffsetHit | null;
-  flickOffset: { dx: number; dy: number } | null;
-  typedRaw: string;
-}
-
-const DEFAULT_RADIAL_VIEWPORT: RadialViewport = { width: 820, height: 480 };
-
-/**
- * What a screen reader hears when Alt+arrow lands on a note: its pitch name, where it starts (bar
- * and beat in the data-block's meter), and its place in the navigation order.
- */
-function describeNote(
-  packet: DataPacket,
-  id: string,
-  meter: string,
-  notation: NotationId = 'default',
-  notationRoot: NotationRoot = 'C'
-): string {
-  const item = packet.items.find((entry) => entry.id === id);
-  if (!item || !isNoteItem(item)) {
-    return '';
-  }
-  const onset = rationalToNumber(item.value.onset.quarterNotes);
-  const order = navigationOrder(packet);
-  const name = item.value.pitches
-    .map((pitch) => pitchLabel(pitchToMidicents(pitch), notation, notationRoot))
-    .join(' ');
-  return `${name} at ${barBeatText(onset, meter)}, selected, ${order.indexOf(id) + 1} of ${order.length}`;
-}
-
-/**
- * The note a click on a grid cell means: among notes within 50 midicents of the cell's row whose
- * span overlaps the cell, the one starting nearest the cell (the one with the smaller start on a
- * tie, whatever the packet order).
- */
-export function noteAtCell(
-  notes: readonly PianoRollNote[],
-  cell: { pitchMidicents: number; start: number; step: number }
-): PianoRollNote | undefined {
-  let best: PianoRollNote | undefined;
-  for (const note of notes) {
-    if (
-      Math.abs(note.pitchMidicents - cell.pitchMidicents) <= 50 &&
-      note.start < cell.start + cell.step - 1e-9 &&
-      note.start + note.duration > cell.start + 1e-9 &&
-      (!best ||
-        Math.abs(note.start - cell.start) < Math.abs(best.start - cell.start) - 1e-9 ||
-        (Math.abs(Math.abs(note.start - cell.start) - Math.abs(best.start - cell.start)) <= 1e-9 &&
-          note.start < best.start))
-    ) {
-      best = note;
-    }
-  }
-  return best;
 }
 
 function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
@@ -593,16 +352,20 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     if (!rampActive) {
       return undefined;
     }
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
+    const sub = listen(window, 'keydown', (event) => {
+      const keyboardEvent = event as KeyboardEvent;
+      const target = keyboardEvent.target as HTMLElement | null;
       const typing = isTyping(target);
       // Only while the focus or the pointer is in the editor: not from an unrelated control.
-      if (event.key === 'Escape' && !typing && (inputScope.pointerInside || inInputScope(target))) {
+      if (
+        keyboardEvent.key === 'Escape' &&
+        !typing &&
+        (inputScope.pointerInside || inInputScope(target))
+      ) {
         setRampState(null);
       }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    });
+    return () => sub.terminate();
   }, [rampActive, inputScope]);
 
   // The rotation session is live while the notes and the selection are exactly what the last press
@@ -632,23 +395,28 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     if (!picking) {
       return undefined;
     }
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (isTyping(target) || event.ctrlKey || event.metaKey || event.altKey) {
+    const sub = listen(window, 'keydown', (event) => {
+      const keyboardEvent = event as KeyboardEvent;
+      const target = keyboardEvent.target as HTMLElement | null;
+      if (
+        isTyping(target) ||
+        keyboardEvent.ctrlKey ||
+        keyboardEvent.metaKey ||
+        keyboardEvent.altKey
+      ) {
         return;
       }
-      if (event.key === 'Escape') {
-        event.preventDefault();
+      if (keyboardEvent.key === 'Escape') {
+        keyboardEvent.preventDefault();
         setPick(null);
-      } else if (event.key === 'Enter' && pick?.onDefault && inInputScope(target, true)) {
-        event.preventDefault();
+      } else if (keyboardEvent.key === 'Enter' && pick?.onDefault && inInputScope(target, true)) {
+        keyboardEvent.preventDefault();
         const apply = pick.onDefault;
         setPick(null);
         apply();
       }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    });
+    return () => sub.terminate();
   }, [picking, pick]);
 
   // One band at a time: the cyan time band for a time selection, otherwise the faint neutral band
@@ -700,13 +468,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   );
   useEffect(() => {
     setLabField(readLabActiveField());
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === LAB_TABS_STORAGE_KEY) {
+    const sub = listen(window, 'storage', (event) => {
+      const storageEvent = event as StorageEvent;
+      if (storageEvent.key === null || storageEvent.key === LAB_TABS_STORAGE_KEY) {
         setLabField(readLabActiveField());
       }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    });
+    return () => sub.terminate();
   }, [preferences.tuningRowSource]);
   const pitchSetBlocks = useMemo(
     () => dataBlocks.filter((block) => block.typeId === PITCH_SET_TYPE_ID),
@@ -1382,30 +1150,33 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       rHeldRef.current = false;
       return undefined;
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-      if (event.key === 'r' || event.key === 'R') {
-        rHeldRef.current = true;
-      }
-    };
-    const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key === 'r' || event.key === 'R') {
+    const life = new Terminator();
+    life.ownAll(
+      listen(window, 'keydown', (event) => {
+        const keyboardEvent = event as KeyboardEvent;
+        if (
+          isTyping(keyboardEvent.target) ||
+          keyboardEvent.ctrlKey ||
+          keyboardEvent.metaKey ||
+          keyboardEvent.altKey
+        ) {
+          return;
+        }
+        if (keyboardEvent.key === 'r' || keyboardEvent.key === 'R') {
+          rHeldRef.current = true;
+        }
+      }),
+      listen(window, 'keyup', (event) => {
+        const keyboardEvent = event as KeyboardEvent;
+        if (keyboardEvent.key === 'r' || keyboardEvent.key === 'R') {
+          rHeldRef.current = false;
+        }
+      }),
+      listen(window, 'blur', () => {
         rHeldRef.current = false;
-      }
-    };
-    const onBlur = () => {
-      rHeldRef.current = false;
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
-    };
+      })
+    );
+    return () => life.terminate();
   }, [isRhythmMode]);
 
   const radialEffectiveDir: 'above' | 'below' = radialSession
@@ -1453,57 +1224,70 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       setRadialAltHeld(false);
       return undefined;
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Alt') {
-        event.preventDefault();
-        setRadialAltHeld(true);
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setRadialSession(null);
-        setRadialAltHeld(false);
-        return;
-      }
-      if (isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-      if (event.code === 'Digit2' || event.code === 'Digit3') {
-        event.preventDefault();
-        event.stopPropagation();
-        const dir = event.code === 'Digit3' ? 1 : -1;
-        setRadialSession((prev) => {
-          if (!prev) {
-            return null;
+    const life = new Terminator();
+    life.ownAll(
+      listen(
+        window,
+        'keydown',
+        (event) => {
+          const keyboardEvent = event as KeyboardEvent;
+          if (keyboardEvent.key === 'Alt') {
+            keyboardEvent.preventDefault();
+            setRadialAltHeld(true);
+            return;
           }
-          const nextRingStart = event.shiftKey
-            ? jumpPrimeRing(prev.ringStart, dir)
-            : Math.max(0, prev.ringStart + dir);
-          lastRadialRingStartRef.current = nextRingStart;
-          return {
-            ...prev,
-            ringStart: nextRingStart,
-            hover: null,
-          };
-        });
-      }
-    };
-    const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key === 'Alt') {
-        event.preventDefault();
-        setRadialAltHeld(false);
-      }
-    };
-    const onBlur = () => setRadialAltHeld(false);
-    window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('keyup', onKeyUp, true);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('keyup', onKeyUp, true);
-      window.removeEventListener('blur', onBlur);
-    };
+          if (keyboardEvent.key === 'Escape') {
+            keyboardEvent.preventDefault();
+            keyboardEvent.stopPropagation();
+            setRadialSession(null);
+            setRadialAltHeld(false);
+            return;
+          }
+          if (
+            isTyping(keyboardEvent.target) ||
+            keyboardEvent.ctrlKey ||
+            keyboardEvent.metaKey ||
+            keyboardEvent.altKey
+          ) {
+            return;
+          }
+          if (keyboardEvent.code === 'Digit2' || keyboardEvent.code === 'Digit3') {
+            keyboardEvent.preventDefault();
+            keyboardEvent.stopPropagation();
+            const dir = keyboardEvent.code === 'Digit3' ? 1 : -1;
+            setRadialSession((prev) => {
+              if (!prev) {
+                return null;
+              }
+              const nextRingStart = keyboardEvent.shiftKey
+                ? jumpPrimeRing(prev.ringStart, dir)
+                : Math.max(0, prev.ringStart + dir);
+              lastRadialRingStartRef.current = nextRingStart;
+              return {
+                ...prev,
+                ringStart: nextRingStart,
+                hover: null,
+              };
+            });
+          }
+        },
+        true
+      ),
+      listen(
+        window,
+        'keyup',
+        (event) => {
+          const keyboardEvent = event as KeyboardEvent;
+          if (keyboardEvent.key === 'Alt') {
+            keyboardEvent.preventDefault();
+            setRadialAltHeld(false);
+          }
+        },
+        true
+      ),
+      listen(window, 'blur', () => setRadialAltHeld(false))
+    );
+    return () => life.terminate();
   }, [radialOpen]);
 
   // Offset flick pointermove / pointerup while dragging from an anchor note press.
@@ -1512,55 +1296,55 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     if (!radialFlicking) {
       return undefined;
     }
-    const onMove = (event: PointerEvent) => {
-      const current = radialSessionRef.current;
-      if (!current || !current.flicking) {
-        return;
-      }
-      const dx = event.clientX - current.anchorClientX;
-      const dy = event.clientY - current.anchorClientY;
-      const geo = computeRadialGeometry(current.viewport);
-      const groups = ringGroupsFor(current.ringStart, geo.ringCount);
-      const hit = hitTestRadialOffset(dx, dy, geo.bands, groups, geo.scale, RADIAL_DEADZONE_PX);
-      setRadialSession((prev) =>
-        prev
-          ? {
-              ...prev,
-              flickOffset: { dx, dy },
-              hover: hit,
-            }
-          : null
-      );
-    };
-    const onUp = (event: PointerEvent) => {
-      const current = radialSessionRef.current;
-      if (!current || !current.flicking) {
-        return;
-      }
-      const dx = event.clientX - current.anchorClientX;
-      const dy = event.clientY - current.anchorClientY;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= RADIAL_DEADZONE_PX) {
+    const life = new Terminator();
+    life.ownAll(
+      listen(window, 'pointermove', (event) => {
+        const pointerEvent = event as PointerEvent;
+        const current = radialSessionRef.current;
+        if (!current || !current.flicking) {
+          return;
+        }
+        const dx = pointerEvent.clientX - current.anchorClientX;
+        const dy = pointerEvent.clientY - current.anchorClientY;
+        const geo = computeRadialGeometry(current.viewport);
+        const groups = ringGroupsFor(current.ringStart, geo.ringCount);
+        const hit = hitTestRadialOffset(dx, dy, geo.bands, groups, geo.scale, RADIAL_DEADZONE_PX);
         setRadialSession((prev) =>
-          prev ? { ...prev, pinned: true, flicking: false, flickOffset: null, hover: null } : null
+          prev
+            ? {
+                ...prev,
+                flickOffset: { dx, dy },
+                hover: hit,
+              }
+            : null
         );
-        return;
-      }
-      const geo = computeRadialGeometry(current.viewport);
-      const groups = ringGroupsFor(current.ringStart, geo.ringCount);
-      const hit = hitTestRadialOffset(dx, dy, geo.bands, groups, geo.scale, RADIAL_DEADZONE_PX);
-      if (hit) {
-        commitRadialRef.current(current, hit.ratio.note, false);
-      } else {
-        setRadialSession(null);
-      }
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
+      }),
+      listen(window, 'pointerup', (event) => {
+        const pointerEvent = event as PointerEvent;
+        const current = radialSessionRef.current;
+        if (!current || !current.flicking) {
+          return;
+        }
+        const dx = pointerEvent.clientX - current.anchorClientX;
+        const dy = pointerEvent.clientY - current.anchorClientY;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= RADIAL_DEADZONE_PX) {
+          setRadialSession((prev) =>
+            prev ? { ...prev, pinned: true, flicking: false, flickOffset: null, hover: null } : null
+          );
+          return;
+        }
+        const geo = computeRadialGeometry(current.viewport);
+        const groups = ringGroupsFor(current.ringStart, geo.ringCount);
+        const hit = hitTestRadialOffset(dx, dy, geo.bands, groups, geo.scale, RADIAL_DEADZONE_PX);
+        if (hit) {
+          commitRadialRef.current(current, hit.ratio.note, false);
+        } else {
+          setRadialSession(null);
+        }
+      })
+    );
+    return () => life.terminate();
   }, [radialFlicking]);
 
   const radialPreview = useMemo(() => {
@@ -2125,340 +1909,6 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     </div>
   );
 }
-
-interface NotesEditorHeaderProps {
-  name: string;
-  itemCount: number;
-  announcement: string;
-  notice: string;
-  isRhythmMode: boolean;
-  rhythmVoiceCount: number;
-  tuningSummary: string;
-  tuningEffectiveFolded: boolean;
-  hasTuningRows: boolean;
-  edo: number;
-  projectNotation: NotationId;
-  projectNotationRoot: NotationRoot;
-  preferences: ReturnType<typeof useNoteEditorPreferences>[0];
-  labField: LabActiveFieldSnapshot | null;
-  pitchSetBlocks: ReturnType<typeof useDesk>['dataBlocks'];
-  selectedDeskPitchSetId: string | null;
-  activeRatioGridLabel: string | null;
-  gridOption: (typeof GRID_OPTIONS)[number];
-  customRatioText: string;
-  tool: string;
-  onModeChange: (mode: 'pitch' | 'rhythm') => void;
-  onAddRhythmVoice: () => void;
-  onRefreshLabField: () => void;
-  onCustomRatioTextChange: (text: string) => void;
-  onUpdatePreferences: ReturnType<typeof useNoteEditorPreferences>[1];
-  onToolChange: (id: string) => void;
-}
-
-const NotesEditorHeader = memo(function NotesEditorHeader({
-  name,
-  itemCount,
-  announcement,
-  notice,
-  isRhythmMode,
-  rhythmVoiceCount,
-  tuningSummary,
-  tuningEffectiveFolded,
-  hasTuningRows,
-  edo,
-  projectNotation,
-  projectNotationRoot,
-  preferences,
-  labField,
-  pitchSetBlocks,
-  selectedDeskPitchSetId,
-  activeRatioGridLabel,
-  gridOption,
-  customRatioText,
-  tool,
-  onModeChange,
-  onAddRhythmVoice,
-  onRefreshLabField,
-  onCustomRatioTextChange,
-  onUpdatePreferences,
-  onToolChange,
-}: NotesEditorHeaderProps) {
-  return (
-    <div className={classes.header}>
-      <div className={classes.title}>
-        <Title order={2} size="xs">
-          {name}
-        </Title>
-        <span className={classes.count}>{itemCount} notes</span>
-      </div>
-      <VisuallyHidden role="status" aria-live="polite" data-testid="note-announcement">
-        {announcement}
-      </VisuallyHidden>
-      <Text className={classes.notice} c="dimmed" aria-live="polite">
-        {notice}
-      </Text>
-      <div className={classes.controls}>
-        <div className={classes.segmented} role="group" aria-label="Editor mode">
-          <button
-            type="button"
-            className={classes.segmentedButton}
-            aria-pressed={!isRhythmMode}
-            onClick={() => onModeChange('pitch')}
-          >
-            Pitch
-          </button>
-          <button
-            type="button"
-            className={classes.segmentedButton}
-            aria-pressed={isRhythmMode}
-            onClick={() => onModeChange('rhythm')}
-          >
-            Rhythm
-          </button>
-        </div>
-        {isRhythmMode ? (
-          <Button
-            variant="default"
-            disabled={rhythmVoiceCount >= MAX_RHYTHM_VOICE_COUNT}
-            onClick={onAddRhythmVoice}
-          >
-            + Voice
-          </Button>
-        ) : (
-          <>
-            <Menu position="bottom-end" withinPortal>
-              <Menu.Target>
-                <Button variant="default">Rows: {tuningSummary}</Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item
-                  leftSection={preferences.tuningRowSource === '12-edo' ? '✓' : undefined}
-                  onClick={() => onUpdatePreferences({ tuningRowSource: '12-edo' })}
-                >
-                  12-EDO (default)
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={preferences.tuningRowSource === 'project-edo' ? '✓' : undefined}
-                  onClick={() => onUpdatePreferences({ tuningRowSource: 'project-edo' })}
-                >
-                  Project EDO ({edo}-EDO)
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={preferences.tuningRowSource === 'lab-field' ? '✓' : undefined}
-                  rightSection={labField ? labField.tabName : undefined}
-                  onClick={() => {
-                    onRefreshLabField();
-                    onUpdatePreferences({ tuningRowSource: 'lab-field' });
-                  }}
-                >
-                  Lab Active Field
-                </Menu.Item>
-                <Menu.Divider />
-                <Menu.Label>Desk Pitch sets</Menu.Label>
-                {pitchSetBlocks.length === 0 ? (
-                  <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>
-                ) : (
-                  pitchSetBlocks.map((block) => (
-                    <Menu.Item
-                      key={block.id}
-                      leftSection={
-                        preferences.tuningRowSource === 'desk-pitch-set' &&
-                        selectedDeskPitchSetId === block.id
-                          ? '✓'
-                          : undefined
-                      }
-                      onClick={() =>
-                        onUpdatePreferences({
-                          tuningRowSource: 'desk-pitch-set',
-                          tuningDeskBlockId: block.id,
-                        })
-                      }
-                    >
-                      {block.name}
-                    </Menu.Item>
-                  ))
-                )}
-              </Menu.Dropdown>
-            </Menu>
-            {hasTuningRows && (
-              <div className={classes.segmented} role="group" aria-label="Tuning row scope">
-                <button
-                  type="button"
-                  className={classes.segmentedButton}
-                  aria-pressed={!tuningEffectiveFolded}
-                  onClick={() => onUpdatePreferences({ tuningFolded: false })}
-                >
-                  Full
-                </button>
-                <button
-                  type="button"
-                  className={classes.segmentedButton}
-                  aria-pressed={tuningEffectiveFolded}
-                  onClick={() => onUpdatePreferences({ tuningFolded: true })}
-                >
-                  Folded
-                </button>
-              </div>
-            )}
-          </>
-        )}
-        <Menu position="bottom-end" withinPortal>
-          <Menu.Target>
-            <Button variant="default">
-              Tool:{' '}
-              {(isRhythmMode ? baseTools : pitchTools).find((entry) => entry.id === tool)?.label}
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {(isRhythmMode ? baseTools : pitchTools).map((entry) => (
-              <Menu.Item
-                key={entry.id}
-                leftSection={entry.id === tool ? '✓' : undefined}
-                rightSection={entry.shortcut}
-                onClick={() => onToolChange(entry.id)}
-              >
-                {entry.label}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-        <Menu position="bottom-end" withinPortal>
-          <Menu.Target>
-            <Button variant="default">
-              Grid:{' '}
-              {activeRatioGridLabel
-                ? `${activeRatioGridLabel} (${preferences.ratioGridScope})`
-                : gridOption.label}
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {GRID_OPTIONS.map((option, index) => (
-              <Fragment key={option.id}>
-                {(index === 1 || option.id === '1/2T') && <Menu.Divider />}
-                <Menu.Item
-                  leftSection={
-                    !activeRatioGridLabel && option.id === gridOption.id ? '✓' : undefined
-                  }
-                  onClick={() => onUpdatePreferences({ grid: option.id, ratioGrid: null })}
-                >
-                  {option.label}
-                </Menu.Item>
-              </Fragment>
-            ))}
-            <Menu.Divider />
-            <Menu.Label>Polyrhythm ratio</Menu.Label>
-            {RATIO_GRID_PRESETS.map((preset) => (
-              <Menu.Item
-                key={preset.label}
-                leftSection={activeRatioGridLabel === preset.label ? '✓' : undefined}
-                onClick={() => {
-                  onCustomRatioTextChange(preset.label);
-                  onUpdatePreferences({ ratioGrid: preset.label });
-                }}
-              >
-                Ratio {preset.label}
-              </Menu.Item>
-            ))}
-            <Menu.Item
-              closeMenuOnClick={false}
-              onClick={() =>
-                onUpdatePreferences({
-                  ratioGridScope: preferences.ratioGridScope === 'bar' ? 'beat' : 'bar',
-                })
-              }
-            >
-              Ratio scope: {preferences.ratioGridScope === 'bar' ? 'Per bar' : 'Per beat'}
-            </Menu.Item>
-            <div
-              className={classes.ratioForm}
-              role="presentation"
-              onClick={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-            >
-              <input
-                type="text"
-                className={classes.ratioInput}
-                aria-label="Custom ratio grid"
-                placeholder="P:Q (e.g. 7:4)"
-                value={customRatioText}
-                onChange={(event) => onCustomRatioTextChange(event.currentTarget.value)}
-              />
-              <Button
-                size="xs"
-                variant="default"
-                disabled={parseRatioGrid(customRatioText) === null}
-                onClick={() => {
-                  const parsed = parseRatioGrid(customRatioText);
-                  if (parsed) {
-                    onUpdatePreferences({ ratioGrid: parsed.label });
-                  }
-                }}
-              >
-                Apply
-              </Button>
-            </div>
-          </Menu.Dropdown>
-        </Menu>
-        <Menu position="bottom-end" withinPortal>
-          <Menu.Target>
-            <Button variant="default">View</Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item
-              leftSection={preferences.invertZoomDrag ? '✓' : undefined}
-              onClick={() => onUpdatePreferences({ invertZoomDrag: !preferences.invertZoomDrag })}
-            >
-              Invert zoom drag
-            </Menu.Item>
-            <Menu.Item
-              leftSection={preferences.unfoldedRatioLabels ? '✓' : undefined}
-              onClick={() =>
-                onUpdatePreferences({ unfoldedRatioLabels: !preferences.unfoldedRatioLabels })
-              }
-            >
-              Unfolded ratio labels
-            </Menu.Item>
-            <Menu.Divider />
-            <Menu.Label>Notation</Menu.Label>
-            <Menu.Item
-              leftSection={preferences.notationOverride === null ? '✓' : undefined}
-              onClick={() => onUpdatePreferences({ notationOverride: null })}
-            >
-              Follow project (
-              {NOTATION_SYSTEMS.find((s) => s.id === projectNotation)?.label ?? 'Default'})
-            </Menu.Item>
-            {NOTATION_SYSTEMS.map((sys) => (
-              <Menu.Item
-                key={sys.id}
-                leftSection={preferences.notationOverride === sys.id ? '✓' : undefined}
-                onClick={() => onUpdatePreferences({ notationOverride: sys.id })}
-              >
-                {sys.label}
-              </Menu.Item>
-            ))}
-            <Menu.Divider />
-            <Menu.Label>1/1 root</Menu.Label>
-            <Menu.Item
-              leftSection={preferences.notationRootOverride === null ? '✓' : undefined}
-              onClick={() => onUpdatePreferences({ notationRootOverride: null })}
-            >
-              Follow project ({projectNotationRoot})
-            </Menu.Item>
-            {NOTATION_ROOTS.map((root) => (
-              <Menu.Item
-                key={root}
-                leftSection={preferences.notationRootOverride === root ? '✓' : undefined}
-                onClick={() => onUpdatePreferences({ notationRootOverride: root })}
-              >
-                {root}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-      </div>
-    </div>
-  );
-});
 
 /** The piano-roll editor for notes data-blocks. Keyed by data-block, so switching data-blocks resets the view state. */
 export function NotesEditor({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
