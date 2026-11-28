@@ -1,11 +1,9 @@
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
@@ -23,13 +21,12 @@ import {
 import { HorizontalScrollbar } from '../../../components/PianoRoll/HorizontalScrollbar';
 import { clampScrollLeft, scrollRange } from '../../../components/PianoRoll/scrollSync';
 import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelineLayout';
-import { subscribeFrame } from '../../../lib/core';
+import { listen } from '../../../lib/core';
 import { Button, MuteButton, SoloButton } from '../../../ui';
-import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
-import { compareRational, rationalToNumber, subtractRational, type Rational } from '../musicalTime';
+import { compareRational, rationalToNumber, type Rational } from '../musicalTime';
 import { applyDrop, dropLanding, laneAtY } from '../scene/arrangerDrop';
 import {
   DRAG_THRESHOLD_PX,
@@ -43,7 +40,6 @@ import {
   dragRelease,
   dragStart,
   dragStep,
-  playheadQuarters,
   quartersToPx,
   sceneLengthQuarters,
   sharedEdgeOutcome,
@@ -51,19 +47,12 @@ import {
   type DragState,
 } from '../scene/arrangerGeometry';
 import { arrangerEntries, touchingPairs } from '../scene/arrangerLanes';
+import { PREVIEW_HEIGHT } from '../scene/arrangerPreview';
 import {
-  PREVIEW_HEIGHT,
-  groupEventsByObject,
-  previewRects,
-  rectsToPath,
-  toPreviewNotes,
-} from '../scene/arrangerPreview';
-import {
-  childTicks,
   connectorPath,
+  childTicks,
   laneBoxes,
   linkedIds,
-  relationLinks,
   selectedLinks,
   subLaneBottom,
   subLaneTop,
@@ -79,14 +68,7 @@ import {
   type SceneOpResult,
 } from '../scene/sceneOps';
 import { ROW_HEIGHT_MAX_REM, ROW_HEIGHT_MIN_REM, rowHeightRem } from '../scene/sceneSession';
-import {
-  TRACK_COLORS,
-  chainPlacement,
-  objectChain,
-  objectDataOf,
-  type ObjectData,
-  type ObjectMapping,
-} from '../scene/sceneTypes';
+import { TRACK_COLORS } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
@@ -96,6 +78,28 @@ import {
   useScenePreviewEvaluation,
 } from '../scene/useScenePlayback';
 import { isValidMeter, parseMeter } from '../transport';
+import {
+  BAND_REM,
+  BLOCK_GAP_REM,
+  buildDataNameMap,
+  buildParentNameMap,
+  buildPlacedObjects,
+  buildPreviewPaths,
+  buildRelationLinks,
+  computeBlockGeometry,
+  computeFreeShiftPx,
+  computeLiveEndPx,
+  isMoveDragActive,
+  NAME_REM,
+  PREVIEW_PX_PER_QUARTER,
+  WHEEL_ZOOM_COMMIT_MS,
+  ZOOM_DRAG_SENSITIVITY,
+  ZOOM_WHEEL_SENSITIVITY,
+  type MoveExtra,
+  type PlacedRowObject,
+  type SharedDrag,
+} from './arrangerController';
+import { ArrangerPlayhead } from './ArrangerPlayhead';
 import { useSceneEditor } from './ScenePanels';
 import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
@@ -109,59 +113,6 @@ import classes from './ArrangerPanel.module.css';
  * through the same editor as the Outliner and Properties (`useSceneEditor`): a drag shows from local
  * state and is ONE commit on release.
  */
-
-/** The name column's width in rem (the CSS uses the same). */
-const NAME_REM = 14;
-
-/** The gap above and below a block inside its sub-lane, in rem (the same value the CSS had). */
-const BLOCK_GAP_REM = 0.15;
-
-/** The height of a Collection band in rem. */
-const BAND_REM = 1.5;
-
-/** Sensitivity for vertical ruler drag-zoom (matching PianoRoll). */
-const ZOOM_DRAG_SENSITIVITY = 0.008;
-const ZOOM_WHEEL_SENSITIVITY = 0.002;
-/** Fixed SVG coordinate scale for block previews (viewBox scales vectors on zoom without recomputing paths). */
-const PREVIEW_PX_PER_QUARTER = 128;
-const WHEEL_ZOOM_COMMIT_MS = 150;
-
-/** One object's placement: world start and duration, plus the objects from itself up its parents. */
-interface PlacedRowObject {
-  key: string;
-  world: Rational;
-  relative: Rational;
-  duration: Rational;
-  offset: Rational;
-  mapping: ObjectMapping;
-  chain: { id: string; data: ObjectData }[];
-}
-
-/** A block's pixel box. */
-interface Geometry {
-  left: number;
-  width: number;
-}
-
-/** A body drag's vertical part: where it began, where the pointer is, and the lane under it. */
-interface MoveExtra {
-  startY: number;
-  y: number;
-  over: string | null;
-}
-
-/** A drag of the edge two touching blocks share. */
-interface SharedDrag {
-  leftId: string;
-  rightId: string;
-  edge: Rational;
-  leftStart: Rational;
-  rightEnd: Rational;
-  startX: number;
-  deltaPx: number;
-  shift: boolean;
-  moved: boolean;
-}
 
 function newEnv() {
   return { newId: newDataBlockId, now: new Date().toISOString() };
@@ -238,8 +189,8 @@ function ArrangerBody() {
       setRem((current) => (current === next ? current : next));
     };
     readRem();
-    globalThis.addEventListener('resize', readRem);
-    return () => globalThis.removeEventListener('resize', readRem);
+    const sub = listen(globalThis, 'resize', readRem);
+    return () => sub.terminate();
   }, []);
 
   useEffect(
@@ -294,55 +245,17 @@ function ArrangerBody() {
   }, [lanes]);
 
   /** Each object's placement. */
-  const placed = useMemo(() => {
-    const out = new Map<string, PlacedRowObject>();
-    for (const lane of lanes) {
-      for (const object of lane.objects) {
-        const data = objectDataOf(byId.get(object.id));
-        const chain = data ? objectChain(byId, object.id) : null;
-        if (!data || chain === null || chain.length === 0) {
-          continue;
-        }
-        out.set(object.id, {
-          key: object.id,
-          world: chainPlacement(chain).start,
-          relative: data.timeSpan.start,
-          duration: data.timeSpan.duration,
-          offset: data.contentOffset,
-          mapping: data.mapping,
-          chain,
-        });
-      }
-    }
-    return out;
-  }, [lanes, byId]);
+  const placed = useMemo(() => buildPlacedObjects(lanes, byId), [lanes, byId]);
 
   /**
    * Each object's note preview as one SVG path, from the committed placement. It reads the evaluation
    * that includes muted objects (they are drawn ghosted, not left empty), and depends on that and the
    * placement only (a live drag or zoom never recomputes it; SVG viewBox scales vectors smoothly).
    */
-  const previews = useMemo(() => {
-    const out = new Map<string, string>();
-    if (!previewEvaluation) {
-      return out;
-    }
-    const groups = groupEventsByObject(previewEvaluation.plan.events);
-    for (const item of placed.values()) {
-      const events = groups.get(item.key);
-      if (!events || events.length === 0) {
-        continue;
-      }
-      const notes = toPreviewNotes(events, rationalToNumber(item.world));
-      const path = rectsToPath(
-        previewRects(notes, rationalToNumber(item.duration), PREVIEW_PX_PER_QUARTER)
-      );
-      if (path !== '') {
-        out.set(item.key, path);
-      }
-    }
-    return out;
-  }, [previewEvaluation, placed]);
+  const previews = useMemo(
+    () => buildPreviewPaths(placed, previewEvaluation),
+    [previewEvaluation, placed]
+  );
 
   const touchingByLane = useMemo(() => {
     const out = new Map<string, ReturnType<typeof touchingPairs>>();
@@ -353,16 +266,7 @@ function ArrangerBody() {
   }, [lanes]);
 
   /** Parent display: every parent to child link between blocks, and the ones the selection touches. */
-  const links = useMemo(() => {
-    const parentOf = new Map<string, string>();
-    for (const item of placed.values()) {
-      const parentId = item.chain[0].data.parentRef?.id;
-      if (parentId !== undefined) {
-        parentOf.set(item.key, parentId);
-      }
-    }
-    return relationLinks(lanes, parentOf);
-  }, [lanes, placed]);
+  const links = useMemo(() => buildRelationLinks(lanes, placed), [lanes, placed]);
   const shownLinks = useMemo(
     () => selectedLinks(links, session.selectedId),
     [links, session.selectedId]
@@ -383,41 +287,13 @@ function ArrangerBody() {
     [sharing, session.selectedId]
   );
   /** The name of each object's primary data-block, for the title bar. */
-  const dataNameOf = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const lane of lanes) {
-      for (const object of lane.objects) {
-        const dataId = objectDataOf(byId.get(object.id))?.primaryDataRef?.id;
-        const name = dataId === undefined ? undefined : byId.get(dataId)?.name;
-        if (name !== undefined) {
-          names.set(object.id, name);
-        }
-      }
-    }
-    return names;
-  }, [lanes, byId]);
-  const parentNameOf = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const link of links) {
-      const parent = byId.get(link.parentId);
-      if (parent) {
-        names.set(link.childId, parent.name);
-      }
-    }
-    return names;
-  }, [links, byId]);
+  const dataNameOf = useMemo(() => buildDataNameMap(lanes, byId), [lanes, byId]);
+  const parentNameOf = useMemo(() => buildParentNameMap(links, byId), [links, byId]);
 
   // The live result of the drag in progress (local state only: nothing is written until release).
   const live = drag ? dragLive(drag, meter, pxPerQuarter) : null;
-  const movedAny =
-    drag !== null &&
-    drag.kind === 'move' &&
-    (drag.moved ||
-      (moveExtra !== null && Math.abs(moveExtra.y - moveExtra.startY) >= DRAG_THRESHOLD_PX));
-  const freeShiftPx =
-    drag && movedAny
-      ? Math.max(drag.deltaPx, -quartersToPx(drag.base.worldStart, pxPerQuarter))
-      : 0;
+  const movedAny = isMoveDragActive(drag, moveExtra);
+  const freeShiftPx = computeFreeShiftPx(drag, movedAny, pxPerQuarter);
   const sharedEdge = shared
     ? sharedEdgeOutcome(
         shared.edge,
@@ -430,69 +306,28 @@ function ArrangerBody() {
       )
     : null;
 
+  const geometryContext = {
+    drag,
+    live,
+    movedAny,
+    freeShiftPx,
+    shared,
+    sharedEdge,
+    pxPerQuarter,
+  };
+
   /**
    * An object's block: its world start and full width. While a resize is live, the chain is re-placed
    * with the dragged object's live span, so a moved parent carries its children, from local state only. A body drag is FREE:
    * the dragged block and the blocks under it follow the pointer by its exact distance.
    */
-  function geometryOf(item: PlacedRowObject): Geometry {
-    const base = (() => {
-      if (drag && drag.kind === 'move' && movedAny && item.chain.some((l) => l.id === drag.id)) {
-        let start = 0;
-        for (let index = item.chain.length - 1; index >= 0; index -= 1) {
-          const link = item.chain[index];
-          start +=
-            quartersToPx(link.data.timeSpan.start, pxPerQuarter) +
-            (link.id === drag.id ? freeShiftPx : 0);
-        }
-        const width = quartersToPx(item.chain[0].data.timeSpan.duration, pxPerQuarter);
-        return { left: start, width };
-      }
-      const chain =
-        drag && live && drag.kind !== 'move' && item.chain.some((link) => link.id === drag.id)
-          ? item.chain.map((link) =>
-              link.id === drag.id
-                ? {
-                    ...link,
-                    data: {
-                      ...link.data,
-                      timeSpan: { start: live.start, duration: live.duration },
-                    },
-                  }
-                : link
-            )
-          : item.chain;
-      const { start } = chainPlacement(chain);
-      const { duration } = chain[0].data.timeSpan;
-      return {
-        left: quartersToPx(start, pxPerQuarter),
-        width: quartersToPx(duration, pxPerQuarter),
-      };
-    })();
-    if (shared && sharedEdge) {
-      if (item.key === shared.leftId) {
-        const width = quartersToPx(subtractRational(sharedEdge, item.world), pxPerQuarter);
-        return { ...base, width };
-      }
-      if (item.key === shared.rightId) {
-        const left = quartersToPx(sharedEdge, pxPerQuarter);
-        const width = quartersToPx(subtractRational(shared.rightEnd, sharedEdge), pxPerQuarter);
-        return { left, width };
-      }
-    }
-    return base;
-  }
+  const geometryOf = (item: PlacedRowObject) => computeBlockGeometry(item, geometryContext);
 
-  const liveEnd = useMemo(() => {
-    let maxEnd = 0;
-    for (const item of placed.values()) {
-      const g = geometryOf(item);
-      maxEnd = Math.max(maxEnd, g.left + g.width);
-    }
-    return maxEnd;
-    // `geometryOf` reads `placed`, `pxPerQuarter`, `drag`, `moveExtra`, `shared`, `sharedEdge`, `live`.
+  const liveEnd = useMemo(
+    () => computeLiveEndPx(placed, geometryContext),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placed, pxPerQuarter, drag, moveExtra, shared, sharedEdge, live]);
+    [placed, pxPerQuarter, drag, moveExtra, shared, sharedEdge, live]
+  );
   const lengthQuarters = sceneLengthQuarters(planQuarters, meter);
   const visibleLaneWidth = Math.max(0, viewportWidth - NAME_REM * rem);
   const lanePx = Math.max(
@@ -2053,94 +1888,5 @@ function ArrangerBody() {
         </Menu.Dropdown>
       </Menu>
     </section>
-  );
-}
-
-/**
- * A line over the rows at the scene's play position, driven by the audio clock of the scene's play
- * session (source id = the scene's block id, started from either Play button). It moves by `transform` from a frame loop that touches only this element,
- * so it costs no layout and re-renders nothing.
- */
-function ArrangerPlayhead({
-  sceneId,
-  tempo,
-  pxPerQuarter,
-  origin,
-  timelineWidth,
-  playheadQuartersValue,
-  isPlaying,
-}: {
-  sceneId: string;
-  tempo: number;
-  pxPerQuarter: number;
-  origin: number;
-  timelineWidth: number;
-  playheadQuartersValue: number;
-  isPlaying: boolean;
-}) {
-  const engine = useAudioEngine();
-  const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
-  const startedAt = useSyncExternalStore(subscribe, () => engine.clock?.(sceneId)?.startedAtMs);
-  const ref = useRef<HTMLSpanElement>(null);
-  // The tempo the scheduled audio was started with: read once when playback starts, so a tempo change
-  // mid-play cannot move the line away from the audio.
-  const tempoRef = useRef(tempo);
-  const pxRef = useRef(pxPerQuarter);
-  const originRef = useRef(origin);
-  const widthRef = useRef(timelineWidth);
-  useEffect(() => {
-    tempoRef.current = tempo;
-    pxRef.current = pxPerQuarter;
-    originRef.current = origin;
-    widthRef.current = timelineWidth;
-  });
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || startedAt === undefined) {
-      return undefined;
-    }
-    const fixedTempo = tempoRef.current;
-    const sub = subscribeFrame((time) => {
-      const quarters = playheadQuarters(time, startedAt, fixedTempo);
-      if (quarters === null) {
-        element.style.visibility = 'hidden';
-      } else {
-        const x = quarters * pxRef.current - originRef.current;
-        if (x < 0 || x > widthRef.current) {
-          element.style.visibility = 'hidden';
-        } else {
-          element.style.visibility = 'visible';
-          element.style.transform = `translateX(${x}px)`;
-        }
-      }
-    });
-    return () => {
-      sub.terminate();
-      element.style.visibility = 'hidden';
-    };
-  }, [startedAt]);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || startedAt !== undefined) {
-      return;
-    }
-    if (!isPlaying && playheadQuartersValue <= 0) {
-      element.style.visibility = 'hidden';
-      return;
-    }
-    const x = playheadQuartersValue * pxPerQuarter - origin;
-    if (x < 0 || x > timelineWidth) {
-      element.style.visibility = 'hidden';
-    } else {
-      element.style.visibility = 'visible';
-      element.style.transform = `translateX(${x}px)`;
-    }
-  }, [startedAt, isPlaying, playheadQuartersValue, pxPerQuarter, origin, timelineWidth]);
-
-  return (
-    <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden>
-      <span className={classes.playheadCap} />
-    </span>
   );
 }

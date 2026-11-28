@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: foundation (`arcs/foundation`)
-- Current milestone: M6b-2 done -> ready for M6b-3 (`ArrangerPanel.tsx`) planner review
-- State: M6b-2 verified & committing
+- Current milestone: M6b-3 done -> ready for M6b-4 (`labState.ts` / `RelativeMenu.tsx`) planner review
+- State: M6b-3 verified & committing
 
 ## C0 Scan Result (2026-11-28)
 - `arcs/LOCKS.md`: 0 active locks at start; `workbench` M4 closed; `stage` finished; `pitch-output` paused; `affine-focus`, `interval-placement`, `ratio-rhythm` awaiting human.
@@ -21,12 +21,13 @@
 | M5 | Done (`905c9d5`) | `check:foundation` 10/42; audio pages 23/176 | Built `AudioContextHost` (`FOUNDATION-4`), promoted 7 pure audio/SoundFont/InsertFx modules to `src/lib/audio/`, shimmed workbench, updated `scale-explorer` & 4 page `AudioContext`s |
 | M6a | Done (`5c54d17`) | `check:foundation` 10/42; `check:stage` 24/304; `desk` + `ChordLibrary` 2/36 | Retired `/stage` spike & Stage v1 (`FOUNDATION-5`), slimmed `Stage/stageOps.ts`/`icons.tsx`/`index.ts`, split `splitter.module.css`, delegated `Stage/persistence.ts` to `src/lib/core`, moved `stageOps.tree.test.ts` to `src/components/Stage/`, cleaned `ARCHITECTURE.md`/`BACKLOG.md` |
 | M6b-1 | Done (`65672e4`) | `check:foundation` 10/42; `PianoRoll` 19/333 | Decomposed `PianoRoll.tsx` into pure `pianoRollController.ts` (+ 7 Node tests) and `PianoRollLayers.tsx`, wired `Terminator`/`listen` (`lifecycle.ts` 2-arg fix) |
-| M6b-2 | Done | `tsc`/`oxlint`/`oxfmt` 0; `NotesEditor` 11/241 | Extracted pure `notesEditorController.ts` (+ 6 Node tests) & `NotesEditorHeader.tsx`, wired `Terminator`/`listen` across 6 window effects |
+| M6b-2 | Done (`ea491d1`) | `tsc`/`oxlint`/`oxfmt` 0; `NotesEditor` 11/241 | Extracted pure `notesEditorController.ts` (+ 6 Node tests) & `NotesEditorHeader.tsx`, wired `Terminator`/`listen` across 6 window effects |
+| M6b-3 | Done | `tsc`/`oxlint`/`oxfmt` 0; `ArrangerPanel` 5/55 | Extracted pure `arrangerController.ts` (+ 3 Node tests) & `ArrangerPlayhead.tsx`, wired `listen(globalThis, 'resize')` |
 
 ## Shared touches (locks taken)
 - `package.json`: taken 2026-11-28, released 2026-11-28 (`a30fcc3`, M0).
 - `oxlint.config.mjs`: taken 2026-11-28, released 2026-11-28 (`5235b57`/`ab72dc7`, `FOUNDATION-1`).
-- `src/pages/composition-workbench/`: taken 2026-11-28, released 2026-11-28 (M2, M3a, M4, M5, M6b-2).
+- `src/pages/composition-workbench/`: taken 2026-11-28, released 2026-11-28 (M2, M3a, M4, M5, M6b-2, M6b-3).
 - `shell/ARCHITECTURE.md`, `shell/UI-RULES.md`: taken 2026-11-28, released 2026-11-28 (`628311a`/`7d8c6bc`, M5 `ARCHITECTURE.md`).
 - `src/ui/`: taken 2026-11-28, released 2026-11-28 (`565912e`/`4ec64e4`).
 - `src/pages/harmonic-field-lab/`: taken 2026-11-28, released 2026-11-28 (`adf9055`/`bc7f1f6`).
