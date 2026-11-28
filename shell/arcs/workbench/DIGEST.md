@@ -18,11 +18,11 @@ Builders: read this file and your milestone section in `arcs/workbench/ARC.md`. 
   - `ratioGridSourceFor` returns `{ gridLines, gridUnit, snapQuarters }` snapping to both `{ i/P } U { j/Q }` guides with `Per bar | Per beat` scope.
 - M5 School B Radial Ratio Menu (`pw/radialRatioModel.ts`, `pw/components/RadialRatioMenu.tsx`, `pw/components/NotesEditor.tsx`, `W-96`):
   - Pitch mode only: `Ratio` tool (`8`) or `R+pointerdown` on `[data-note-id]`; disabled/closed in Rhythm mode.
-  - Non-modal overlay placed beside anchor's column (`placeRadialMenuBesideNote`) with dashed hairline leader and draggable hub; floating ratio/cents bar above menu for direct `p/q` / `c` preview & Enter commit.
-  - Reuses `src/lib/harmonic-field/` (`relativeRingAt`, `mulNotes`, `parseTypedStep`) in **unfolded** pitch-space (`computeUnfoldedLanding`), emitting exact `monzoPitch` (plus `centsPitch` fallback), live roll `ghostNotes`, hub clock dot mod 1200c (`600c` = 6 o'clock), radial rotated labels `< 36 px` arc, `Alt` Above/Below (`--mark-orange`/`--mark-cyan`), scroll up = more complex (`40 px` threshold) + `2`/`3` ring steps.
+  - Non-modal overlay placed beside anchor's column (`placeRadialMenuBesideNote`) with dashed hairline leader and draggable hub; floating 2-row bar above menu holds ratio/cents input (`p/q` / `c`) plus per-viewer `Keep limit` (`radialKeepLimit`) and `Anchor as 1/1` (`radialAnchorAsUnison`) toggles.
+  - Reuses `src/lib/harmonic-field/` (`relativeRingAt`, `primeRingIndex`, `mulNotes`, `parseTypedStep`) in **unfolded** pitch-space (`computeUnfoldedLanding`), emitting exact `monzoPitch` (plus `centsPitch` fallback), live roll `ghostNotes`, hub clock dot mod 1200c (`600c` = 6 o'clock, or relative to anchor when `Anchor as 1/1` is on), radial rotated labels `< 36 px` arc, `Alt` Above/Below (`--mark-orange`/`--mark-cyan`), wheel (`scroll up` = more complex) + `2`/`3` ring steps, and `Shift+Wheel`/`Shift+2/3` prime-limit jumps (`jumpPrimeRing`).
   - Gesture: `> 20 px` drag offset flick commits once and closes; `<= 20 px` pins open for multi-add stacking at clicked note's onset (`W-22`) until `Esc`, `×`, or hub click.
 - Canonical `Pitch` (`src/lib/pitch-output/pitch.ts`, `W-87`..`W-89`): `{ kind: 'monzo'; monzo } | { kind: 'edo'; edo; step } | { kind: 'cents'; cents }`, `0 = C4 (1/1)`.
-- Per-viewer prefs (`pw/noteEditorPreferences.ts`, key `hrifa.note-editor.v1`, `W-10`): `invertZoomDrag`, `tuningRowSource`, `tuningFolded`, `tuningDeskBlockId`, `unfoldedRatioLabels`, `ratioGrid`, `ratioGridScope`.
+- Per-viewer prefs (`pw/noteEditorPreferences.ts`, key `hrifa.note-editor.v1`, `W-10`): `invertZoomDrag`, `tuningRowSource`, `tuningFolded`, `tuningDeskBlockId`, `unfoldedRatioLabels`, `ratioGrid`, `ratioGridScope`, `radialKeepLimit`, `radialAnchorAsUnison`.
 
 ## 2. Boundaries
 - **Owned:** `src/pages/composition-workbench/**` (`pw/`), `arcs/workbench/`.

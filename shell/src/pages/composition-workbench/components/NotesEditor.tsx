@@ -123,6 +123,7 @@ import {
   computeUnfoldedLanding,
   formatAnchorPitch,
   hitTestRadialOffset,
+  jumpPrimeRing,
   parseRadialTypedInput,
   placeRadialMenuBesideNote,
   ringGroupsFor,
@@ -654,6 +655,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
   const [radialSession, setRadialSession] = useState<RadialSessionState | null>(null);
   const [radialAltHeld, setRadialAltHeld] = useState(false);
+  const lastRadialRingStartRef = useRef(0);
   const rHeldRef = useRef(false);
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
   const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
@@ -1399,16 +1401,21 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       if (event.code === 'Digit2' || event.code === 'Digit3') {
         event.preventDefault();
         event.stopPropagation();
-        const delta = event.code === 'Digit3' ? 1 : -1;
-        setRadialSession((prev) =>
-          prev
-            ? {
-                ...prev,
-                ringStart: Math.max(0, prev.ringStart + delta),
-                hover: null,
-              }
-            : null
-        );
+        const dir = event.code === 'Digit3' ? 1 : -1;
+        setRadialSession((prev) => {
+          if (!prev) {
+            return null;
+          }
+          const nextRingStart = event.shiftKey
+            ? jumpPrimeRing(prev.ringStart, dir)
+            : Math.max(0, prev.ringStart + dir);
+          lastRadialRingStartRef.current = nextRingStart;
+          return {
+            ...prev,
+            ringStart: nextRingStart,
+            hover: null,
+          };
+        });
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
@@ -1500,20 +1507,24 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     const landing = computeUnfoldedLanding(
       radialSession.anchorPitch,
       activeStep,
-      radialEffectiveDir
+      radialEffectiveDir,
+      { anchorAsUnison: preferences.radialAnchorAsUnison }
     );
+    const anchorDisplay = preferences.radialAnchorAsUnison ? '1/1' : radialSession.anchorLabel;
     const ghost: PianoRollGhostNote = {
       pitchMidicents: landing.pitchMidicents,
       pitch: landing.pitch,
       start: radialSession.start,
       duration: radialSession.duration,
       variant: radialSession.pinned ? 'pinned' : 'hover',
-      label: landing.label,
+      label: preferences.radialAnchorAsUnison ? landing.relativeLabel : landing.label,
       labelPlacement: 'side',
     };
-    const readout = `${stepLabel} ${radialEffectiveDir} ${radialSession.anchorLabel} = ${landing.label} (${landing.pitchMidicents.toFixed(1)} c · ${landing.monzoText})`;
+    const readout = preferences.radialAnchorAsUnison
+      ? `${stepLabel} ${radialEffectiveDir} 1/1 = ${landing.relativeLabel} (${landing.pitchMidicents.toFixed(1)} c · ${landing.monzoText})`
+      : `${stepLabel} ${radialEffectiveDir} ${anchorDisplay} = ${landing.label} (${landing.pitchMidicents.toFixed(1)} c · ${landing.monzoText})`;
     return { ghosts: [ghost], readout };
-  }, [radialSession, isRhythmMode, radialEffectiveDir]);
+  }, [radialSession, isRhythmMode, radialEffectiveDir, preferences.radialAnchorAsUnison]);
 
   /**
    * Places a chord (the session's default notes, one per voice) in one commit, so one undo step and one
@@ -1752,7 +1763,9 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
                 center: prev?.userMoved ? prev.center : placed,
                 userMoved: prev?.userMoved ?? false,
                 baseDir: prev?.baseDir ?? 'above',
-                ringStart: prev?.ringStart ?? 0,
+                ringStart:
+                  prev?.ringStart ??
+                  (preferences.radialKeepLimit ? lastRadialRingStartRef.current : 0),
                 hover: null,
                 flickOffset: { dx: 0, dy: 0 },
                 typedRaw: prev?.typedRaw ?? '',
@@ -1931,6 +1944,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           center={radialSession.center}
           direction={radialEffectiveDir}
           ringStart={radialSession.ringStart}
+          keepLimit={preferences.radialKeepLimit}
+          anchorAsUnison={preferences.radialAnchorAsUnison}
           hover={radialSession.hover}
           flickOffset={radialSession.flickOffset}
           typedRaw={radialSession.typedRaw}
@@ -1940,10 +1955,24 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
               prev ? { ...prev, baseDir: prev.baseDir === 'above' ? 'below' : 'above' } : null
             )
           }
-          onRingStartStep={(delta) =>
-            setRadialSession((prev) =>
-              prev ? { ...prev, ringStart: Math.max(0, prev.ringStart + delta), hover: null } : null
-            )
+          onKeepLimitToggle={() =>
+            updatePreferences({ radialKeepLimit: !preferences.radialKeepLimit })
+          }
+          onAnchorAsUnisonToggle={() =>
+            updatePreferences({ radialAnchorAsUnison: !preferences.radialAnchorAsUnison })
+          }
+          onRingStartStep={(delta, prime) =>
+            setRadialSession((prev) => {
+              if (!prev) {
+                return null;
+              }
+              const dir: 1 | -1 = delta >= 0 ? 1 : -1;
+              const nextRingStart = prime
+                ? jumpPrimeRing(prev.ringStart, dir, Math.max(1, Math.abs(delta)))
+                : Math.max(0, prev.ringStart + delta);
+              lastRadialRingStartRef.current = nextRingStart;
+              return { ...prev, ringStart: nextRingStart, hover: null };
+            })
           }
           onCenterChange={(center) =>
             setRadialSession((prev) => (prev ? { ...prev, center, userMoved: true } : null))

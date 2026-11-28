@@ -6,6 +6,7 @@ import {
   mod,
   mulNotes,
   parseTypedStep,
+  primeRingIndex,
   relativeRingAt,
   type Direction,
   type Note,
@@ -38,7 +39,7 @@ export const RADIAL_COMPACT_ARC_PX = 24;
 export const RADIAL_WHEEL_STEP_PX = 40;
 /** Floating ratio/cents bar dimensions above the radial menu. */
 export const RADIAL_BAR_WIDTH = 304;
-export const RADIAL_BAR_HEIGHT = 34;
+export const RADIAL_BAR_HEIGHT = 56;
 
 export type RadialBandSpan = readonly [number, number];
 
@@ -69,6 +70,7 @@ export interface UnfoldedLanding {
   pitch: Pitch;
   pitchMidicents: number;
   label: string;
+  relativeLabel: string;
   monzoText: string;
   clockCents: number;
   clockDegrees: number;
@@ -134,27 +136,44 @@ export function formatMonzoText(monzo: Record<string, number> | null | undefined
 /**
  * Unfolded pitch-space landing (`mulNotes` without repeat folding): above multiplies by `step`,
  * below divides by `step`. Returns canonical `Pitch` (exact `monzo` when both sides are exact) and
- * hub clock angle mod 1200c (`600c` = 6 o'clock).
+ * hub clock angle mod 1200c (`600c` = 6 o'clock). When `anchorAsUnison` is true, projects the
+ * clock angle and `relativeLabel` relative to the clicked note as `1/1`.
  */
-export function computeUnfoldedLanding(anchor: Pitch, step: Note, dir: Direction): UnfoldedLanding {
+export function computeUnfoldedLanding(
+  anchor: Pitch,
+  step: Note,
+  dir: Direction,
+  options?: { anchorAsUnison?: boolean }
+): UnfoldedLanding {
   const from = pitchToHarmonicNote(anchor);
   const sign = dir === 'above' ? 1 : -1;
   const landed = mulNotes(from, step, sign);
+  const relative = mulNotes(mkNote({}), step, sign);
   const pitch: Pitch = landed.m ? monzoPitch(landed.m) : centsPitch(landed.c);
   const pitchMidicents = pitchToMidicents(pitch);
-  const clockCents = mod(landed.c, 1200);
+  const clockSourceCents = options?.anchorAsUnison ? relative.c : landed.c;
+  const clockCents = mod(clockSourceCents, 1200);
   const clockDegrees = (clockCents / 1200) * 360;
   const label = landed.m ? fmtRatio(landed) : `${Number(landed.c.toFixed(1))} c`;
+  const relativeLabel = relative.m
+    ? fmtRatio(relative)
+    : `${sign < 0 ? '-' : '+'}${Number(Math.abs(relative.c).toFixed(1))} c`;
   return {
     note: landed,
     pitch,
     pitchMidicents,
     label,
+    relativeLabel,
     monzoText: formatMonzoText(landed.m),
     clockCents,
     clockDegrees,
     ratioCentsDelta: sign * step.c,
   };
+}
+
+/** Jumps to the next (`dir = 1`) or previous (`dir = -1`) prime odd-limit ring start index. */
+export function jumpPrimeRing(currentRingStart: number, dir: 1 | -1, count = 1): number {
+  return primeRingIndex(RELATIVE_RING_STEP, currentRingStart, dir, count);
 }
 
 function buildBandsForCount(count: 2 | 3 | 4): { bands: RadialBandSpan[]; outerR: number } {

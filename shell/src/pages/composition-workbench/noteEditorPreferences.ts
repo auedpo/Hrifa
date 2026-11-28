@@ -69,6 +69,10 @@ export interface NoteEditorPreferences {
   ratioGrid: string | null;
   /** Whether a polyrhythmic ratio grid divides each bar or each beat. */
   ratioGridScope: RhythmGridScope;
+  /** Preserve the radial ratio menu's odd-limit window (`ringStart`) across open/close. */
+  radialKeepLimit: boolean;
+  /** Treat the clicked anchor pitch as 1/1 for radial hub clock projection & relative readout. */
+  radialAnchorAsUnison: boolean;
 }
 
 const defaults: NoteEditorPreferences = {
@@ -85,6 +89,8 @@ const defaults: NoteEditorPreferences = {
   unfoldedRatioLabels: false,
   ratioGrid: null,
   ratioGridScope: 'bar',
+  radialKeepLimit: false,
+  radialAnchorAsUnison: false,
 };
 
 const listeners = new Set<() => void>();
@@ -160,6 +166,8 @@ export function readNoteEditorPreferences(): NoteEditorPreferences {
           ? (parseRatioGrid(parsed.ratioGrid)?.label ?? null)
           : null,
       ratioGridScope: parsed.ratioGridScope === 'beat' ? 'beat' : 'bar',
+      radialKeepLimit: parsed.radialKeepLimit === true,
+      radialAnchorAsUnison: parsed.radialAnchorAsUnison === true,
     };
   } catch {
     // A damaged value reads as the defaults.

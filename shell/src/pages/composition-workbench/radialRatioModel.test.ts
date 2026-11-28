@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ratioNote } from '../../lib/harmonic-field';
 import { edoPitch, monzoPitch, pitchToMidicents } from '../../lib/pitch-output/pitch';
 import {
+  RADIAL_BAR_HEIGHT,
   RADIAL_BELOW_ARC_PX,
   RADIAL_DEADZONE_PX,
   RADIAL_HUB_R,
@@ -10,6 +11,7 @@ import {
   computeRadialGeometry,
   computeUnfoldedLanding,
   hitTestRadialOffset,
+  jumpPrimeRing,
   parseRadialTypedInput,
   pitchToHarmonicNote,
   placeRadialMenuBesideNote,
@@ -113,7 +115,25 @@ describe('radialRatioModel', () => {
 
     const clamped = clampRadialCenter(895, 5, vp, 150);
     expect(clamped.cx).toBeLessThanOrEqual(900 - 160);
-    expect(clamped.cy).toBeGreaterThanOrEqual(150 + 34 + 10);
+    expect(clamped.cy).toBeGreaterThanOrEqual(150 + RADIAL_BAR_HEIGHT + 10);
+  });
+
+  it('jumps cleanly across prime odd-limit rings and projects clock relative to anchor when enabled', () => {
+    const firstPrime = jumpPrimeRing(0, 1);
+    expect(ringGroupsFor(firstPrime, 1)[0].label).toBe('17');
+    const secondPrime = jumpPrimeRing(firstPrime, 1);
+    expect(ringGroupsFor(secondPrime, 1)[0].label).toBe('19');
+    expect(jumpPrimeRing(firstPrime, -1)).toBe(0);
+
+    const g4 = monzoPitch({ '2': -1, '3': 1 });
+    const majThird = ratioNote(5, 4);
+    const abs = computeUnfoldedLanding(g4, majThird, 'above');
+    expect(abs.clockCents).toBeCloseTo(1088.2687, 2);
+
+    const rel = computeUnfoldedLanding(g4, majThird, 'above', { anchorAsUnison: true });
+    expect(rel.pitch).toEqual(monzoPitch({ '2': -3, '3': 1, '5': 1 }));
+    expect(rel.relativeLabel).toBe('5/4');
+    expect(rel.clockCents).toBeCloseTo(386.3137, 2);
   });
 
   it('rotates dense band labels along the radial spoke without rendering upside down', () => {

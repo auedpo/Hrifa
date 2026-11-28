@@ -32,12 +32,16 @@ export interface RadialRatioMenuProps {
   center: { cx: number; cy: number };
   direction: Direction;
   ringStart: number;
+  keepLimit: boolean;
+  anchorAsUnison: boolean;
   hover: RadialOffsetHit | null;
   flickOffset: { dx: number; dy: number } | null;
   typedRaw: string;
   onHoverChange(hover: RadialOffsetHit | null): void;
   onDirectionToggle(): void;
-  onRingStartStep(delta: number): void;
+  onKeepLimitToggle(): void;
+  onAnchorAsUnisonToggle(): void;
+  onRingStartStep(delta: number, prime?: boolean): void;
   onCenterChange(center: { cx: number; cy: number }): void;
   onTypedRawChange(raw: string): void;
   onCommitStep(step: Note, keepOpen: boolean): void;
@@ -54,11 +58,15 @@ export function RadialRatioMenu({
   center,
   direction,
   ringStart,
+  keepLimit,
+  anchorAsUnison,
   hover,
   flickOffset,
   typedRaw,
   onHoverChange,
   onDirectionToggle,
+  onKeepLimitToggle,
+  onAnchorAsUnisonToggle,
   onRingStartStep,
   onCenterChange,
   onTypedRawChange,
@@ -85,8 +93,11 @@ export function RadialRatioMenu({
   const parsedTyped = useMemo(() => parseRadialTypedInput(typedRaw), [typedRaw]);
   const activeStep = hover?.ratio.note ?? (parsedTyped.status === 'ok' ? parsedTyped.note : null);
   const landing = useMemo(
-    () => (activeStep ? computeUnfoldedLanding(anchorPitch, activeStep, direction) : null),
-    [activeStep, anchorPitch, direction]
+    () =>
+      activeStep
+        ? computeUnfoldedLanding(anchorPitch, activeStep, direction, { anchorAsUnison })
+        : null,
+    [activeStep, anchorPitch, direction, anchorAsUnison]
   );
 
   useEffect(() => {
@@ -130,7 +141,7 @@ export function RadialRatioMenu({
     const stepped = stepWheelAccumulator(wheelAccumRef.current, event.deltaY);
     wheelAccumRef.current = stepped.accum;
     if (stepped.steps !== 0) {
-      onRingStartStep(stepped.steps);
+      onRingStartStep(stepped.steps, event.shiftKey);
     }
   };
 
@@ -160,6 +171,7 @@ export function RadialRatioMenu({
       data-dir={direction}
       data-pinned={pinned ? 'true' : 'false'}
       data-ring-start={ringStart}
+      data-anchor-unison={anchorAsUnison ? 'true' : 'false'}
       onWheel={handleWheel}
     >
       {anchorBox && (
@@ -185,62 +197,87 @@ export function RadialRatioMenu({
         style={{ left: barLeft, top: barTop, width: barWidth }}
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <span className={classes.anchorPill} data-testid="radial-anchor-pill">
-          From {anchorLabel}
-        </span>
-        <button
-          type="button"
-          className={classes.dirButton}
-          data-testid="radial-dir-toggle"
-          data-dir={direction}
-          aria-label={direction === 'above' ? 'Direction: Above' : 'Direction: Below'}
-          title="Toggle Above / Below (Alt)"
-          onClick={onDirectionToggle}
-        >
-          {direction === 'above' ? '▲' : '▼'}
-        </button>
-        <input
-          type="text"
-          className={classes.input}
-          data-testid="radial-ratio-input"
-          aria-label="Ratio or cents"
-          placeholder="ratio 7/6 or 350c"
-          value={typedRaw}
-          data-invalid={parsedTyped.status === 'invalid' ? 'true' : undefined}
-          onChange={(event) => onTypedRawChange(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
+        <div className={classes.barRow}>
+          <span className={classes.anchorPill} data-testid="radial-anchor-pill">
+            {anchorAsUnison ? `From 1/1 (${anchorLabel})` : `From ${anchorLabel}`}
+          </span>
+          <button
+            type="button"
+            className={classes.dirButton}
+            data-testid="radial-dir-toggle"
+            data-dir={direction}
+            aria-label={direction === 'above' ? 'Direction: Above' : 'Direction: Below'}
+            title="Toggle Above / Below (Alt)"
+            onClick={onDirectionToggle}
+          >
+            {direction === 'above' ? '▲' : '▼'}
+          </button>
+          <input
+            type="text"
+            className={classes.input}
+            data-testid="radial-ratio-input"
+            aria-label="Ratio or cents"
+            placeholder="ratio 7/6 or 350c"
+            value={typedRaw}
+            data-invalid={parsedTyped.status === 'invalid' ? 'true' : undefined}
+            onChange={(event) => onTypedRawChange(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                event.stopPropagation();
+                commitTyped();
+                return;
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                onClose();
+                return;
+              }
               event.stopPropagation();
-              commitTyped();
-              return;
-            }
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              onClose();
-              return;
-            }
-            event.stopPropagation();
-          }}
-        />
-        <button
-          type="button"
-          className={classes.addButton}
-          disabled={parsedTyped.status !== 'ok'}
-          onClick={commitTyped}
-        >
-          Add
-        </button>
-        <button
-          type="button"
-          className={classes.closeButton}
-          aria-label="Close radial ratio menu"
-          title="Close (Esc)"
-          onClick={onClose}
-        >
-          ×
-        </button>
+            }}
+          />
+          <button
+            type="button"
+            className={classes.addButton}
+            disabled={parsedTyped.status !== 'ok'}
+            onClick={commitTyped}
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            className={classes.closeButton}
+            aria-label="Close radial ratio menu"
+            title="Close (Esc)"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+        <div className={classes.barOptions}>
+          <div style={{ display: 'flex', gap: '0.25rem' }}>
+            <button
+              type="button"
+              className={classes.optionToggle}
+              aria-pressed={keepLimit}
+              title="Keep odd-limit ring position when closing and reopening"
+              onClick={onKeepLimitToggle}
+            >
+              Keep limit
+            </button>
+            <button
+              type="button"
+              className={classes.optionToggle}
+              aria-pressed={anchorAsUnison}
+              title="Project hub clock angle and relative readout from the clicked pitch as 1/1"
+              onClick={onAnchorAsUnisonToggle}
+            >
+              Anchor as 1/1
+            </button>
+          </div>
+          <span className={classes.barHint}>Shift+Wheel: primes</span>
+        </div>
       </div>
 
       <svg
@@ -375,7 +412,7 @@ export function RadialRatioMenu({
         <circle className={classes.hubDeadzone} cx={C} cy={C} r={deadzoneSvgR} />
         <circle className={classes.hubAnchorDot} cx={anchorDotPt.x} cy={anchorDotPt.y} r={3.5} />
         <text className={classes.hubText} x={C} y={C - 4} textAnchor="middle">
-          {anchorLabel}
+          {anchorAsUnison ? '1/1' : anchorLabel}
         </text>
         <text className={classes.hubSub} x={C} y={C + 9} textAnchor="middle">
           {pinned ? 'drag / Esc' : 'flick…'}

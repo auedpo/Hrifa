@@ -27,18 +27,62 @@
 }
 
 .bar {
-  align-items: center;
   background: var(--panel-raised);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   display: flex;
-  gap: 0.375rem;
-  height: 2rem;
-  padding: 0.2rem 0.375rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
   pointer-events: auto;
   position: absolute;
   z-index: 14;
+}
+
+.barRow {
+  align-items: center;
+  display: flex;
+  gap: 0.375rem;
+  height: 1.375rem;
+}
+
+.barOptions {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+  justify-content: space-between;
+}
+
+.barHint {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-xs);
+  white-space: nowrap;
+}
+
+.optionToggle {
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+  font-family: inherit;
+  font-size: var(--mantine-font-size-xs);
+  height: 1.25rem;
+  line-height: 1;
+  padding: 0 0.4rem;
+}
+
+.optionToggle[aria-pressed='true'] {
+  background: var(--chrome);
+  border-color: var(--control-border);
+  color: var(--text);
+}
+
+.optionToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .anchorPill {

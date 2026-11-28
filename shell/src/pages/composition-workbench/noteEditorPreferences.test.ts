@@ -27,6 +27,8 @@ describe('note editor preferences', () => {
       unfoldedRatioLabels: false,
       ratioGrid: null,
       ratioGridScope: 'bar',
+      radialKeepLimit: false,
+      radialAnchorAsUnison: false,
     });
   });
 
@@ -46,6 +48,8 @@ describe('note editor preferences', () => {
       unfoldedRatioLabels: false,
       ratioGrid: null,
       ratioGridScope: 'bar',
+      radialKeepLimit: false,
+      radialAnchorAsUnison: false,
     });
     expect(NOTE_EDITOR_PREFERENCES_KEY.startsWith('hrifa.composition-workbench.')).toBe(false);
     localStorage.setItem(
@@ -66,6 +70,8 @@ describe('note editor preferences', () => {
       unfoldedRatioLabels: false,
       ratioGrid: null,
       ratioGridScope: 'bar',
+      radialKeepLimit: false,
+      radialAnchorAsUnison: false,
     });
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, '{nope');
     expect(readNoteEditorPreferences()).toEqual({
@@ -82,6 +88,24 @@ describe('note editor preferences', () => {
       unfoldedRatioLabels: false,
       ratioGrid: null,
       ratioGridScope: 'bar',
+      radialKeepLimit: false,
+      radialAnchorAsUnison: false,
+    });
+  });
+
+  it('remembers radialKeepLimit and radialAnchorAsUnison booleans strictly', () => {
+    writeNoteEditorPreferences({ radialKeepLimit: true, radialAnchorAsUnison: true });
+    expect(readNoteEditorPreferences()).toMatchObject({
+      radialKeepLimit: true,
+      radialAnchorAsUnison: true,
+    });
+    localStorage.setItem(
+      NOTE_EDITOR_PREFERENCES_KEY,
+      JSON.stringify({ radialKeepLimit: 1, radialAnchorAsUnison: 'yes' })
+    );
+    expect(readNoteEditorPreferences()).toMatchObject({
+      radialKeepLimit: false,
+      radialAnchorAsUnison: false,
     });
   });
 
@@ -120,6 +144,24 @@ describe('note editor preferences', () => {
       unfoldedRatioLabels: false,
       ratioGrid: null,
       ratioGridScope: 'bar',
+      radialKeepLimit: false,
+      radialAnchorAsUnison: false,
+    });
+  });
+
+  it('remembers radialKeepLimit and radialAnchorAsUnison booleans strictly', () => {
+    writeNoteEditorPreferences({ radialKeepLimit: true, radialAnchorAsUnison: true });
+    expect(readNoteEditorPreferences()).toMatchObject({
+      radialKeepLimit: true,
+      radialAnchorAsUnison: true,
+    });
+    localStorage.setItem(
+      NOTE_EDITOR_PREFERENCES_KEY,
+      JSON.stringify({ radialKeepLimit: 1, radialAnchorAsUnison: 'yes' })
+    );
+    expect(readNoteEditorPreferences()).toMatchObject({
+      radialKeepLimit: false,
+      radialAnchorAsUnison: false,
     });
   });
 

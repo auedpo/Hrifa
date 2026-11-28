@@ -262,4 +262,64 @@ describe('NotesEditor Radial Ratio Menu (M5)', () => {
     expect(items).toHaveLength(2);
     expect(pitchToMidicents(items[1].value.pitches[0])).toBeCloseTo(6901.955, 2);
   });
+
+  it('supports Keep limit persistence across open/close, Shift+Wheel/Shift+2/3 prime jumps, and Anchor as 1/1 clock projection', async () => {
+    const roll = await open([seedMonzoNote('g4', 0, { '2': -1, '3': 1 })]);
+    const user = userEvent.setup();
+    roll.focus();
+    await user.keyboard('8');
+
+    const noteEl = document.querySelector('[data-note-id="g4:pitch:0"]') as HTMLElement;
+    fireEvent.pointerDown(noteEl, { button: 0, clientX: 200, clientY: 220 });
+    fireEvent.pointerUp(window, { clientX: 200, clientY: 220 });
+
+    const menu = screen.getByTestId('radial-ratio-menu');
+    expect(menu).toHaveAttribute('data-ring-start', '0');
+
+    // Shift + Wheel up jumps straight to the first prime odd limit (17 -> ringStart 3)
+    fireEvent.wheel(menu, { deltaY: -40, shiftKey: true });
+    expect(menu).toHaveAttribute('data-ring-start', '3');
+    expect(screen.getAllByTestId('radial-ring-tag')[0]).toHaveAttribute('data-ring', '17');
+
+    // Shift + 3 jumps to next prime (19 -> ringStart 4); Shift + 2 jumps back (17 -> ringStart 3)
+    fireEvent.keyDown(window, { code: 'Digit3', key: '#', shiftKey: true });
+    expect(menu).toHaveAttribute('data-ring-start', '4');
+    fireEvent.keyDown(window, { code: 'Digit2', key: '@', shiftKey: true });
+    expect(menu).toHaveAttribute('data-ring-start', '3');
+
+    // Enable Keep limit -> close and reopen preserves ringStart = 3
+    await user.click(screen.getByRole('button', { name: 'Keep limit' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('radial-ratio-menu')).toBeNull();
+
+    fireEvent.pointerDown(noteEl, { button: 0, clientX: 200, clientY: 220 });
+    fireEvent.pointerUp(window, { clientX: 200, clientY: 220 });
+    expect(screen.getByTestId('radial-ratio-menu')).toHaveAttribute('data-ring-start', '3');
+
+    // Step back to 0 so 5/4 is visible, enable Anchor as 1/1, hover 5/4 above G4 (3/2):
+    // clock dot sits at 5/4 (~115.9 deg) rather than 15/8 (~326.5 deg), while commit still emits 15/8
+    fireEvent.keyDown(window, { code: 'Digit2', key: '@', shiftKey: true });
+    expect(screen.getByTestId('radial-ratio-menu')).toHaveAttribute('data-ring-start', '0');
+    await user.click(screen.getByRole('button', { name: 'Anchor as 1/1' }));
+    expect(screen.getByTestId('radial-ratio-menu')).toHaveAttribute('data-anchor-unison', 'true');
+    expect(screen.getByTestId('radial-anchor-pill')).toHaveTextContent('From 1/1 (3/2)');
+
+    const thirdWedge = screen
+      .getByTestId('radial-ratio-menu')
+      .querySelector('[data-ratio="5/4"]') as Element;
+    fireEvent.pointerEnter(thirdWedge);
+    const clockDot = screen.getByTestId('radial-clock-dot');
+    const cx = Number(clockDot.getAttribute('cx'));
+    const cy = Number(clockDot.getAttribute('cy'));
+    // Clock dot at ~115.9 deg (5/4 = 386.3c) sits in the lower-right quadrant (x > center, y > center)
+    const center = Number(screen.getByTestId('radial-hub').getAttribute('cx'));
+    expect(cx).toBeGreaterThan(center);
+    expect(cy).toBeGreaterThan(center);
+
+    fireEvent.pointerDown(thirdWedge, { button: 0 });
+    const items = desk.dataBlocks[0].payload.packet.items as DataItem<NoteEventValue>[];
+    expect(items).toHaveLength(2);
+    // True unfolded roll pitch is 3/2 * 5/4 = 15/8
+    expect(items[1].value.pitches[0]).toEqual(monzoPitch({ '2': -3, '3': 1, '5': 1 }));
+  });
 });
