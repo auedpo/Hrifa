@@ -1,46 +1,75 @@
-# ARC: PianoRoll Fluidity, Tuning/Rhythm Rows, and Radial Ratio Menu (workbench)
+# ARC: Rolling Playback, Persistent Channels & Tone.js Synthesis (workbench)
 
 ## Goal
-Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-in `RollRows` / `PitchAxis` abstraction (defaulting to the existing 128-row 12-EDO mapper so `MelodicizationModule`, `MixerNode`, and `pages/stage/` stay unchanged per `W-11`). On top of `RollRows` and canonical `Pitch` (`W-87`..`W-89`), deliver three workbench capabilities in `NotesEditor`: (1) School A tuning-aware Field/Subset rows with custom prime/simplicity key-strip markers, exact `Pitch` labels, and row-snapped exact-`Pitch` editing; (2) a Bitwig-style Rhythm Roll mode in `NotesEditor` pairing named voice/generator rows with polyrhythmic/ratio `PianoRollGridSource` grid lines and the bottom `VelocityLane`; and (3) School B, a cursor-anchored SVG Additive Radial Ratio Menu reusing `src/lib/harmonic-field/` math with live clock-angle preview, live roll ghost note, `Alt` Above/Below flip, and flick-to-commit / click-to-pin interaction.
+Replace per-session disposable synths and frozen tick-0 `PerformancePlan` scheduling in `composition-workbench` with a persistent DAW-style audio graph (1 Track = 1 `ChannelStrip`, 1 Collection = 1 Group Bus, plus a Preview bus and Master bus with safety limiter), a seekable rolling lookahead scheduler querying live `evaluateScene`, and expanded Tone.js synthesis, insert/send FX, and `Curve` automation — while preserving pure TS evaluation, canonical `Pitch` (`W-87`..`W-89`), exact `Rational` time (`W-2`), and `ScaleExplorer` compatibility.
 
 ## Parameters
-- **Workstream & prefix:** `arcs/workbench/` (2B arc archived to `old/ARC.pitch-stream.md` / `old/PROGRESS.pitch-stream.md`; `old/DRAFT.node-trees.md` stays parked). `DECISIONS.md` prefix `W-`.
+- **Workstream & prefix:** `arcs/workbench/`, `DECISIONS.md` prefix `W-`.
 - **Owned paths:** `src/pages/composition-workbench/**`, `arcs/workbench/`.
-- **Shared paths it may touch (lock in `arcs/LOCKS.md` before edit; release only after path-scoped commit):** `src/components/PianoRoll/`, `shell/ARCHITECTURE.md`, `shell/docs/`. Read-only imports from `src/lib/harmonic-field/` and `src/lib/pitch-output/` (no edits planned). `DECISIONS.md`, `BACKLOG.md`, and `arcs/LOCKS.md` need no lock for own rows.
-- **Check command:** `corepack yarn check:workbench` (plus `corepack yarn check:stage` whenever `src/components/PianoRoll/` changes, per `W-11` and `shell/ARCHITECTURE.md` "Who consumes what").
-- **Concurrency & workflow:** Path-scoped `git add` and `git commit -- <paths>` only; `UI-RULES.md` + scenario tables before UI/gesture milestones; static HTML mocks before M3/M4/M5 visual slices; single-concern builder runs capped per `shell/CLAUDE.md` Workflow cost rules 7–9.
-- **Confirmed arc decisions (human, 2026-11-27):**
-  - M1 zoom drag defaults to Bitwig/Ableton (drag down on ruler = zoom X in, drag right on gutter = zoom Y in), with a per-viewer `invertZoomDrag` preference in `noteEditorPreferences.ts`.
-  - M3 School A Field/Subset source lives in `noteEditorPreferences.ts` (`12-EDO` | `Project EDO & Pitch Set` | `Lab Active Field` read-only from `hrifa.harmonic-field-lab.tabs.v1` | `Desk Pitch Set block`) + Full Field / Folded toggle; log reading `hrifa.harmonic-field-lab.tabs.v1` read-only in `DECISIONS.md` as a deliberate exception to `shell/ARCHITECTURE.md`'s cross-page storage rule. Pre-build checkpoint refinements: (a) empty subset / missing or empty Lab or Desk source falls back cleanly (to Full Field or 12-EDO) with a quiet status note rather than 0 rows; (b) vertical drag off-row snaps to target row's exact `monzo`/`edo` while horizontal drag leaves off-row `Pitch` untouched; (c) octave-shifted JI labels default to `ratio (+/- octave)` with a per-viewer `unfoldedRatioLabels` toggle for unfolded fractions.
-  - M4 Rhythm Roll uses Rhythm / Voice Rows mode on existing `Notes` blocks (no new packet schema; `DataItem.provenance` tracks generator/interference/`rhythm-voice` origin) inside `NotesEditor`, smart-defaulting to `Rhythm` vs `Pitch` with a `Pitch | Rhythm` toggle. Confirmed pre-build refinements (2026-11-27): (a) keep dedicated `Gen 1 + 2` coincidence rows for merged multi-generator `interference-resultant` hits (1:1 per `NoteItem`); (b) never fold empty voice rows away (always show present + default numbered slots `1..4` + `+ Voice`); (c) stamp `rhythm-voice` provenance independently of `Pitch` and assign distinct default pitches (`3600`, `3800`, `4200`, `4600`, ...) to unpitched rows with generic labels (pitch shown on key sublabel); (d) ratio grids `3:4`, `5:4`, `7:4`, `5:3` + custom `P:Q` with `Per bar | Per beat` scope toggle.
-  - M5 Radial Ratio Menu uses unfolded pitch-space (`mulNotes` up/down, hub clock dot mod 1200c), stacks at clicked note's onset (`W-22`), and triggers via `R+pointerdown` + `Ratio` tool (`8`).
+- **Shared paths it may touch (lock in `arcs/LOCKS.md` before edit; release only after path-scoped commit):**
+  - `src/components/PianoRoll/` (opt-in seek/loop ruler props per `W-11`; run `corepack yarn check:stage` + `check:workbench`).
+  - `src/lib/audio/` (new shared pure helper promoting `src/pages/harmonic-field-lab/audio/reverb.ts`).
+  - `src/ui/` (adding `SoloButton` beside `MuteButton` per `W-86`).
+  - `shell/ARCHITECTURE.md`, `shell/docs/`.
+  - Cross-page consumer: `src/pages/scale-explorer/` imports `composition-workbench/audio/*` and must stay green at every milestone via a backwards-compatible `AudioEngine.play(PlaybackRequest)` adapter.
+- **Check command:** `corepack yarn check:workbench` (plus `corepack yarn check:stage` whenever `src/components/PianoRoll/` changes).
+- **Concurrency & workflow:** Path-scoped `git add` and `git commit -- <paths>` only; `UI-RULES.md`, scenario tables, consumer checks, and static HTML mocks before schema/UI milestones; single-concern builder runs capped per `shell/CLAUDE.md` Workflow cost rules 7–9.
+- **Confirmed decisions (human, 2026-11-27):**
+  - Queued as `DRAFT.audio-playback.md` until active workbench M5–M6 completes; Arc 1 covers M1–M3, while M4 (`AudioWorklet` live SF2 + custom microtonal DSP) and M5 (`@csound/browser` WASM + offline WAV bounce) are deferred to Arc 2.
+  - Bitwig/Ableton bus hierarchy (refines `W-82`; log `W-` row in `DECISIONS.md`): **1 Track = 1 persistent `ChannelStrip`** (voice host + insert FX + gain/pan/mute/solo + sends), **1 Collection = 1 persistent Group Bus** (summing member Tracks and nested Collections, with insert FX + gain/pan/mute/solo + sends to Master), plus a dedicated **Preview Bus** for Desk/NotesEditor/ChordsPanel audition and a **Master Bus** with safety limiter.
+  - Transport/playhead/loop state lives in an external `useSyncExternalStore` store outside undo history (`W-7`).
+  - Tone.js / `smplr` remain behind lazy injected loaders so Vitest Node/jsdom tests run fast with fake clocks and fake `AudioContext`s.
 
 ## Preconditions
-- `check:workbench` and `check:stage` are green before M1a.
-- Setup archives 2B into `arcs/workbench/old/` and commits `ARC.md`, `PROGRESS.md`, and refreshed `DIGEST.md`.
+- Previous workbench arc (PianoRoll Fluidity, Tuning/Rhythm Rows, and Radial Ratio Menu) archived to `arcs/workbench/old/ARC.roll-fluidity.md` and `old/PROGRESS.roll-fluidity.md`.
+- `corepack yarn check:workbench` is green before C0/M1.
 
 ## Non-goals
-- No breaking changes to default 12-EDO `PianoRoll` behavior (`MelodicizationModule`, `MixerNode`, `pages/stage/spike/RollModule.tsx`).
-- No edits to `src/lib/harmonic-field/` or writes to `hrifa.harmonic-field-lab.*` localStorage keys.
-- No changes to `DataPacket` / `NoteEventValue` stored schemas.
-- No node-tree O4a–O4c work (`old/DRAFT.node-trees.md` stays parked).
+- No M4 (`AudioWorklet` live `SpessaSynthProcessor` SF2 / JI modal resonator / granular) or M5 (`@csound/browser` WASM / offline WAV bounce) — deferred to Arc 2.
+- No breaking changes to `ScaleExplorer` (`play()` adapter preserved) or default `PianoRoll` consumers (`MelodicizationModule`, `MixerNode`, `pages/stage/`).
+- No changes to canonical `Pitch` (`W-87`..`W-89`) or exact `Rational` time (`W-2`) contracts.
 
 ## Milestones
 
 ### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
-- C0 context scan: done, commit `0ff41a6`.
-- M1 PianoRoll DAW / Blender fluidity (`W-90`, no `Space+drag`, Bitwig ruler/gutter zoom + `invertZoomDrag`, `pitchZoomRange` `12..96` in `NotesEditor`, live `Shift` snap bypass): done, commits `273d3da` / `86c9617`, human approved 2026-11-27.
-- M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, commit `b4341d2`.
-- M3 School A tuning-aware Field/Subset roll (`W-92`, `tuningRows.ts`, `moveNotesOnRows`/`copyNotesOnRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, read-only `tabs.v1`, empty-subset fallback, `ratio (+/- octave)` + `unfoldedRatioLabels`): done, commit `4cf6869`.
-- M4 Bitwig-style Rhythm Roll & ratio grid (`W-93`, `W-94`, `rhythmRollModel.ts`, `rhythmPacketEdits.ts`, `RhythmRollEditor.tsx`, `PianoRoll.snapQuarters`, `NotesEditor.tsx`): done, commits `ba0244b` / `8b0c5b2` / `5f87337`.
-- M5 School B — Additive Radial Ratio Menu (`W-96`, `MOCK.radial-ratio.html`, `radialRatioModel.ts`, `RadialRatioMenu.tsx`, `PianoRoll` `data-note-id`, `NotesEditor.tsx`, `noteEditorPreferences.ts`): done, commits `ca45f43` / `2bf94e9` / `63f876c`, human approved 2026-11-28.
-- M6 Docs & Closeout (`shell/ARCHITECTURE.md` `523b701`, `shell/BACKLOG.md`, `DIGEST.md`, `PROGRESS.md`): done (`check:stage` 31/31, 391/391; workbench `stylelint`, `typecheck`, 154/154 test files, 2,256/2,256 tests passed; 0 active locks).
+- C0 Context scan: done (2026-11-28; `PROGRESS.md` records other arcs, locks, and `ScaleExplorer` touchpoints).
+
+### M1: Persistent Channel Graph & Group Buses
+- **M1a — Persistent engine graph:** Refactor `ToneAudioEngine` so Track `ChannelStrip`s, Collection `GroupBus`es (nested summing into Master + `Tone.Limiter`), and the Preview bus outlive Play/Stop; add `noteOn`, `noteOff`, `glideVoice`, `triggerAt`, and `setChannelParam`; keep `play(PlaybackRequest)` working for `ScaleExplorer` and one-shot previews.
+- **M1b — Live audition wiring:** Wire `PianoRoll` note click/drag and `ChordsPanel` auditions into persistent channels without starting transport; FX/release tails survive Stop.
+- Acceptance:
+  - [ ] `check:workbench` passes; fake-clock tests verify persistent bus routing, nested Group Bus summing, and `ScaleExplorer` `play()` compatibility.
+  - [ ] `DECISIONS.md` `W-` row recorded for the persistent channel/group-bus audio contract.
+- Human checkpoint after: yes (ear/feel)
+
+### M2: Seekable Playhead & Rolling Lookahead Scheduler
+- **M2a — Pure transport store & rolling lookahead:** External transport store (`playing`, `playheadQuarters`, `loop: { enabled, startQuarters, endQuarters }`) outside undo history (`W-7`); 25–40 ms scheduler with 120–200 ms lookahead querying live `evaluateScene`; active-note tracking for instant stop/seek/mute/edit cleanup.
+- **M2b — Transport, Arranger & PianoRoll UI:** Wire `useScenePlayback`, `ArrangerPanel` ruler click-to-seek + draggable loop range + playhead, opt-in `PianoRoll` seek/loop ruler props (`src/components/PianoRoll/` lock + `check:stage`), and Spacebar play/pause from cursor. Live note edits, mutes, and modifier tweaks update mid-playback.
+- Acceptance:
+  - [ ] `check:workbench` and `check:stage` pass; scenario tests verify seek, loop wrap, and live edit/mute/modifier pickup mid-playback.
+  - [ ] `DECISIONS.md` `W-` row recorded for transport store & opt-in `PianoRoll` cursor props.
+- Human checkpoint after: yes (UI + ear)
+
+### M3: Tone.js Synths, Bus FX, Group Routing & Curve Automation
+- *Pre-build checkpoint:* Scenario table + **Consumer check** table for stored `TrackData` / `CollectionData` audio fields (Outliner, Properties, Arranger, `evaluateScene`, `sceneOps`, `sceneMigration`, `projects.ts`) + static HTML mock (`arcs/workbench/MOCK.channel-strip.html`) before UI work.
+- **M3a — Schema, validation & migration:** Add `SynthPatch`, `InsertFx`, and `Send` fields on `TrackData` and Group Bus fields on `CollectionData`; update `sceneMigration.ts`; log `W-` decision row refining `W-82`.
+- **M3b — Synths, FX, Reverb & Curves:** Expand `instrumentRegistry` (Subtractive, `FMSynth` with JI ratios, `AMSynth`, `PluckSynth`, `PeriodicWave` additive, `Sampler`), per-track/group insert FX, shared `Convolver` reverb (promoting Lab's pure `reverb.ts` to `src/lib/audio/reverb.ts`), open note expression channels (`W-95`), and `Curve` automation in the lookahead window.
+- **M3c — Channel Strip & Group Bus UI:** Inspector/Properties controls (`ScrubNumber`, `MuteButton` + `SoloButton` per `UI-RULES.md`) for live knob tweaking stopped or playing.
+- Acceptance:
+  - [ ] `check:workbench` passes; scenario tests verify schema migration, group bus summing, reverb send, open note channels, and `Curve` ramps.
+- Human checkpoint after: yes (UI + ear)
+
+### M4: Docs & Closeout
+- Update `shell/ARCHITECTURE.md`, affected `shell/docs/` pages, `arcs/workbench/DIGEST.md`, and `shell/BACKLOG.md` (retire completed items).
+- Acceptance:
+  - [ ] `check:workbench` and `check:stage` pass with zero active locks remaining.
+- Human checkpoint after: no
 
 ## Stop-and-ask conditions
 - A criterion cannot be met after 2 builder attempts.
 - A shared path needed is locked by another arc in `arcs/LOCKS.md`.
-- Any change outside Owned/Shared paths or requiring a `DataPacket` schema change.
-- Any visual, cursor, or musical behavior ambiguity not settled by a scenario table or static mock.
+- Any breaking change required to `ScaleExplorer`, default `PianoRoll`, canonical `Pitch`, or `Rational` time contracts.
+- Any sound, mixing, or UI layout choice not settled by the scenario table or static mock.
 
 ## Budget
 Per `shell/CLAUDE.md` Workflow cost rules 7–9: max 2 builder attempts per milestone; hard token cap 100k per single-concern run (60k look-only, never >150k); tool-call target 50 (30 look-only).

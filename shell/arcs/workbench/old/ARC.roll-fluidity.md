@@ -1,0 +1,46 @@
+# ARC: PianoRoll Fluidity, Tuning/Rhythm Rows, and Radial Ratio Menu (workbench)
+
+## Goal
+Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-in `RollRows` / `PitchAxis` abstraction (defaulting to the existing 128-row 12-EDO mapper so `MelodicizationModule`, `MixerNode`, and `pages/stage/` stay unchanged per `W-11`). On top of `RollRows` and canonical `Pitch` (`W-87`..`W-89`), deliver three workbench capabilities in `NotesEditor`: (1) School A tuning-aware Field/Subset rows with custom prime/simplicity key-strip markers, exact `Pitch` labels, and row-snapped exact-`Pitch` editing; (2) a Bitwig-style Rhythm Roll mode in `NotesEditor` pairing named voice/generator rows with polyrhythmic/ratio `PianoRollGridSource` grid lines and the bottom `VelocityLane`; and (3) School B, a cursor-anchored SVG Additive Radial Ratio Menu reusing `src/lib/harmonic-field/` math with live clock-angle preview, live roll ghost note, `Alt` Above/Below flip, and flick-to-commit / click-to-pin interaction.
+
+## Parameters
+- **Workstream & prefix:** `arcs/workbench/` (2B arc archived to `old/ARC.pitch-stream.md` / `old/PROGRESS.pitch-stream.md`; `old/DRAFT.node-trees.md` stays parked). `DECISIONS.md` prefix `W-`.
+- **Owned paths:** `src/pages/composition-workbench/**`, `arcs/workbench/`.
+- **Shared paths it may touch (lock in `arcs/LOCKS.md` before edit; release only after path-scoped commit):** `src/components/PianoRoll/`, `shell/ARCHITECTURE.md`, `shell/docs/`. Read-only imports from `src/lib/harmonic-field/` and `src/lib/pitch-output/` (no edits planned). `DECISIONS.md`, `BACKLOG.md`, and `arcs/LOCKS.md` need no lock for own rows.
+- **Check command:** `corepack yarn check:workbench` (plus `corepack yarn check:stage` whenever `src/components/PianoRoll/` changes, per `W-11` and `shell/ARCHITECTURE.md` "Who consumes what").
+- **Concurrency & workflow:** Path-scoped `git add` and `git commit -- <paths>` only; `UI-RULES.md` + scenario tables before UI/gesture milestones; static HTML mocks before M3/M4/M5 visual slices; single-concern builder runs capped per `shell/CLAUDE.md` Workflow cost rules 7–9.
+- **Confirmed arc decisions (human, 2026-11-27):**
+  - M1 zoom drag defaults to Bitwig/Ableton (drag down on ruler = zoom X in, drag right on gutter = zoom Y in), with a per-viewer `invertZoomDrag` preference in `noteEditorPreferences.ts`.
+  - M3 School A Field/Subset source lives in `noteEditorPreferences.ts` (`12-EDO` | `Project EDO & Pitch Set` | `Lab Active Field` read-only from `hrifa.harmonic-field-lab.tabs.v1` | `Desk Pitch Set block`) + Full Field / Folded toggle; log reading `hrifa.harmonic-field-lab.tabs.v1` read-only in `DECISIONS.md` as a deliberate exception to `shell/ARCHITECTURE.md`'s cross-page storage rule. Pre-build checkpoint refinements: (a) empty subset / missing or empty Lab or Desk source falls back cleanly (to Full Field or 12-EDO) with a quiet status note rather than 0 rows; (b) vertical drag off-row snaps to target row's exact `monzo`/`edo` while horizontal drag leaves off-row `Pitch` untouched; (c) octave-shifted JI labels default to `ratio (+/- octave)` with a per-viewer `unfoldedRatioLabels` toggle for unfolded fractions.
+  - M4 Rhythm Roll uses Rhythm / Voice Rows mode on existing `Notes` blocks (no new packet schema; `DataItem.provenance` tracks generator/interference/`rhythm-voice` origin) inside `NotesEditor`, smart-defaulting to `Rhythm` vs `Pitch` with a `Pitch | Rhythm` toggle. Confirmed pre-build refinements (2026-11-27): (a) keep dedicated `Gen 1 + 2` coincidence rows for merged multi-generator `interference-resultant` hits (1:1 per `NoteItem`); (b) never fold empty voice rows away (always show present + default numbered slots `1..4` + `+ Voice`); (c) stamp `rhythm-voice` provenance independently of `Pitch` and assign distinct default pitches (`3600`, `3800`, `4200`, `4600`, ...) to unpitched rows with generic labels (pitch shown on key sublabel); (d) ratio grids `3:4`, `5:4`, `7:4`, `5:3` + custom `P:Q` with `Per bar | Per beat` scope toggle.
+  - M5 Radial Ratio Menu uses unfolded pitch-space (`mulNotes` up/down, hub clock dot mod 1200c), stacks at clicked note's onset (`W-22`), and triggers via `R+pointerdown` + `Ratio` tool (`8`).
+
+## Preconditions
+- `check:workbench` and `check:stage` are green before M1a.
+- Setup archives 2B into `arcs/workbench/old/` and commits `ARC.md`, `PROGRESS.md`, and refreshed `DIGEST.md`.
+
+## Non-goals
+- No breaking changes to default 12-EDO `PianoRoll` behavior (`MelodicizationModule`, `MixerNode`, `pages/stage/spike/RollModule.tsx`).
+- No edits to `src/lib/harmonic-field/` or writes to `hrifa.harmonic-field-lab.*` localStorage keys.
+- No changes to `DataPacket` / `NoteEventValue` stored schemas.
+- No node-tree O4a–O4c work (`old/DRAFT.node-trees.md` stays parked).
+
+## Milestones
+
+### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
+- C0 context scan: done, commit `0ff41a6`.
+- M1 PianoRoll DAW / Blender fluidity (`W-90`, no `Space+drag`, Bitwig ruler/gutter zoom + `invertZoomDrag`, `pitchZoomRange` `12..96` in `NotesEditor`, live `Shift` snap bypass): done, commits `273d3da` / `86c9617`, human approved 2026-11-27.
+- M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, commit `b4341d2`.
+- M3 School A tuning-aware Field/Subset roll (`W-92`, `tuningRows.ts`, `moveNotesOnRows`/`copyNotesOnRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, read-only `tabs.v1`, empty-subset fallback, `ratio (+/- octave)` + `unfoldedRatioLabels`): done, commit `4cf6869`.
+- M4 Bitwig-style Rhythm Roll & ratio grid (`W-93`, `W-94`, `rhythmRollModel.ts`, `rhythmPacketEdits.ts`, `RhythmRollEditor.tsx`, `PianoRoll.snapQuarters`, `NotesEditor.tsx`): done, commits `ba0244b` / `8b0c5b2` / `5f87337`.
+- M5 School B — Additive Radial Ratio Menu (`W-96`, `old/MOCK.radial-ratio.html`, `radialRatioModel.ts`, `RadialRatioMenu.tsx`, `PianoRoll` `data-note-id`, `NotesEditor.tsx`, `noteEditorPreferences.ts`): done, commits `ca45f43` / `2bf94e9` / `63f876c`, human approved 2026-11-28.
+- M6 Docs & Closeout (`shell/ARCHITECTURE.md` `523b701`, `shell/BACKLOG.md`, `DIGEST.md`, `PROGRESS.md`): done (`check:stage` 31/31, 391/391; workbench `stylelint`, `typecheck`, 154/154 test files, 2,256/2,256 tests passed; 0 active locks).
+
+## Stop-and-ask conditions
+- A criterion cannot be met after 2 builder attempts.
+- A shared path needed is locked by another arc in `arcs/LOCKS.md`.
+- Any change outside Owned/Shared paths or requiring a `DataPacket` schema change.
+- Any visual, cursor, or musical behavior ambiguity not settled by a scenario table or static mock.
+
+## Budget
+Per `shell/CLAUDE.md` Workflow cost rules 7–9: max 2 builder attempts per milestone; hard token cap 100k per single-concern run (60k look-only, never >150k); tool-call target 50 (30 look-only).

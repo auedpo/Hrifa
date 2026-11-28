@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mock — School A: Tuning-Aware Field / Subset Roll</title>
+    <style>
+      :root {
+        --panel: #252423;
+        --panel-raised: #2d2b2a;
+        --panel-inset: #1b1a19;
+        --panel-slot: #333130;
+        --border: #3d3a38;
+        --text: #ece9e6;
+        --text-muted: #9e9790;
+        --accent: #4c8dff;
+        --mark-blue: #4c8dff;
+        --mark-green: #42b883;
+        --mark-orange: #e68a38;
+        --mark-violet: #9e6ce6;
+        --mark-cyan: #3ab7bf;
+        --font-sans: system-ui, -apple-system, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      html[data-theme='light'] {
+        --panel: #f5f3f0;
+        --panel-raised: #ffffff;
+        --panel-inset: #ebe7e1;
+        --panel-slot: #e2ddd6;
+        --border: #cfc9c0;
+        --text: #1f1d1b;
+        --text-muted: #6c665f;
+        --accent: #276ef1;
+        --mark-blue: #276ef1;
+        --mark-green: #1e8e5c;
+        --mark-orange: #c96814;
+        --mark-violet: #7644c4;
+        --mark-cyan: #14858d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--panel-inset);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 13px;
+      }
+      .shell {
+        max-width: 1020px;
+        margin: 0 auto;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--panel);
+        overflow: hidden;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel-raised);
+        flex-wrap: wrap;
+      }
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .badge {
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        padding: 2px 6px;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .seg {
+        display: inline-flex;
+        background: var(--panel-slot);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 2px;
+        gap: 2px;
+      }
+      .seg button,
+      .btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-muted);
+        font: inherit;
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 2px;
+        cursor: pointer;
+      }
+      .seg button.active {
+        background: var(--panel-raised);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      .btn {
+        background: var(--panel-slot);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      select {
+        background: var(--panel-slot);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 4px 8px;
+        font: inherit;
+        font-size: 12px;
+      }
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+        font-size: 11px;
+        color: var(--text-muted);
+        flex-wrap: wrap;
+      }
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .pip {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .pip.root {
+        background: var(--mark-blue);
+        border-radius: 1px;
+        transform: rotate(45deg);
+      }
+      .pip.p3 {
+        background: var(--mark-green);
+      }
+      .pip.p5 {
+        background: var(--mark-orange);
+        border-radius: 1px;
+      }
+      .pip.p7 {
+        background: var(--mark-violet);
+        border-radius: 1px;
+        transform: rotate(45deg);
+      }
+      .pip.edo {
+        background: var(--accent);
+      }
+      .roll-wrap {
+        display: flex;
+        height: 430px;
+        background: var(--panel-inset);
+      }
+      .gutter {
+        width: 112px;
+        flex: 0 0 auto;
+        border-right: 1px solid var(--border);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+      }
+      .gutter-corner {
+        height: 28px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel-raised);
+        display: flex;
+        align-items: center;
+        padding: 0 8px;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+      }
+      .keys {
+        flex: 1 1 auto;
+        overflow: hidden;
+      }
+      .key {
+        height: 36px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 7px;
+        border-bottom: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .key.root {
+        background: color-mix(in srgb, var(--mark-blue) 16%, var(--panel));
+        font-weight: 600;
+        border-bottom-color: var(--text-muted);
+      }
+      .key.subset {
+        background: color-mix(in srgb, var(--panel-raised) 82%, var(--panel));
+      }
+      .key.field {
+        background: var(--panel-inset);
+        color: var(--text-muted);
+      }
+      .key .sub {
+        margin-left: auto;
+        font-size: 10px;
+        color: var(--text-muted);
+      }
+      .timeline {
+        flex: 1 1 auto;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .ruler {
+        height: 28px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel-raised);
+        position: relative;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .ruler span {
+        position: absolute;
+        top: 6px;
+        padding-left: 4px;
+      }
+      .grid {
+        flex: 1 1 auto;
+        position: relative;
+      }
+      .row-band {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 36px;
+        border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+      }
+      .row-band.root {
+        background: color-mix(in srgb, var(--mark-blue) 7%, transparent);
+      }
+      .row-band.field {
+        background: color-mix(in srgb, var(--panel) 30%, transparent);
+      }
+      .vline {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+      }
+      .vline.bar {
+        border-left: 2px solid color-mix(in srgb, var(--text) 45%, transparent);
+      }
+      .note {
+        position: absolute;
+        height: 26px;
+        border-radius: 2px;
+        background: var(--accent);
+        border: 1px solid color-mix(in srgb, var(--accent) 70%, black);
+        color: white;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        display: flex;
+        align-items: center;
+        padding: 0 6px;
+        white-space: nowrap;
+      }
+      .note.offgrid {
+        background: color-mix(in srgb, var(--mark-orange) 88%, var(--panel));
+        border-style: dashed;
+      }
+      .foot {
+        padding: 8px 12px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--text-muted);
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="header">
+        <div class="title">
+          <span>JI Melody Study</span>
+          <span class="badge">5 notes</span>
+        </div>
+        <div class="controls">
+          <label>
+            Rows:
+            <select id="sourceSelect">
+              <option value="ji">Lab Active Field (7-limit)</option>
+              <option value="edo19">Project EDO (19-EDO)</option>
+            </select>
+          </label>
+          <div class="seg" role="group" aria-label="Field row display">
+            <button id="btnFull" class="active" type="button">Full Field (Subset highlighted)</button>
+            <button id="btnFold" type="button">Folded to Subset</button>
+          </div>
+          <button id="btnTheme" class="btn" type="button">Light / Dark</button>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span>Key-strip markers:</span>
+        <span class="legend-item"><i class="pip root"></i> Root (1/1 / step 0)</span>
+        <span class="legend-item"><i class="pip p3"></i> 3-limit</span>
+        <span class="legend-item"><i class="pip p5"></i> 5-limit</span>
+        <span class="legend-item"><i class="pip p7"></i> 7-limit</span>
+        <span class="legend-item"><i class="pip edo"></i> EDO step</span>
+        <span style="margin-left: auto">Row-snapped entry & drag preserve exact Pitch</span>
+      </div>
+
+      <div class="roll-wrap">
+        <div class="gutter">
+          <div class="gutter-corner" id="cornerLabel">JI 7-lim</div>
+          <div class="keys" id="keys"></div>
+        </div>
+        <div class="timeline">
+          <div class="ruler">
+            <span style="left: 0">1</span>
+            <span style="left: 256px">2</span>
+            <span style="left: 512px">3</span>
+          </div>
+          <div class="grid" id="grid"></div>
+        </div>
+      </div>
+
+      <div class="foot">
+        <span id="statusText">Showing all 11 active field rows; 6 subset rows highlighted.</span>
+        <span>Zoom: 36 px/row (up to 96 px/row via gutter drag)</span>
+      </div>
+    </div>
+
+    <script>
+      const datasets = {
+        ji: {
+          corner: 'JI 7-lim',
+          rows: [
+            { label: '2/1', sub: 'C5', tone: 'root', marker: 'root', subset: true },
+            { label: '15/8', sub: '1088c', tone: 'field', marker: 'p5', subset: false },
+            { label: '7/4', sub: '969c', tone: 'subset', marker: 'p7', subset: true },
+            { label: '5/3', sub: '884c', tone: 'field', marker: 'p5', subset: false },
+            { label: '3/2', sub: '702c', tone: 'subset', marker: 'p3', subset: true },
+            { label: '7/5', sub: '583c', tone: 'field', marker: 'p7', subset: false },
+            { label: '4/3', sub: '498c', tone: 'subset', marker: 'p3', subset: true },
+            { label: '5/4', sub: '386c', tone: 'subset', marker: 'p5', subset: true },
+            { label: '6/5', sub: '316c', tone: 'field', marker: 'p5', subset: false },
+            { label: '9/8', sub: '204c', tone: 'subset', marker: 'p3', subset: true },
+            { label: '1/1', sub: 'C4', tone: 'root', marker: 'root', subset: true },
+          ],
+          notes: [
+            { label: '1/1', rowFull: 10, startPx: 16, widthPx: 112 },
+            { label: '5/4', rowFull: 7, startPx: 128, widthPx: 112 },
+            { label: '3/2', rowFull: 4, startPx: 256, widthPx: 112 },
+            { label: '7/4', rowFull: 2, startPx: 384, widthPx: 112 },
+            { label: 'C♯4 +14c (off-row)', rowFull: 8.6, startPx: 512, widthPx: 140, offgrid: true },
+          ],
+        },
+        edo19: {
+          corner: '19-EDO',
+          rows: [
+            { label: 'step 19', sub: 'C5', tone: 'root', marker: 'root', subset: true },
+            { label: 'step 17', sub: '1074c', tone: 'subset', marker: 'edo', subset: true },
+            { label: 'step 14', sub: '884c', tone: 'field', marker: 'edo', subset: false },
+            { label: 'step 11', sub: '695c', tone: 'subset', marker: 'edo', subset: true },
+            { label: 'step 8', sub: '505c', tone: 'subset', marker: 'edo', subset: true },
+            { label: 'step 6', sub: '379c', tone: 'subset', marker: 'edo', subset: true },
+            { label: 'step 5', sub: '316c', tone: 'field', marker: 'edo', subset: false },
+            { label: 'step 3', sub: '189c', tone: 'subset', marker: 'edo', subset: true },
+            { label: 'step 0', sub: 'C4', tone: 'root', marker: 'root', subset: true },
+          ],
+          notes: [
+            { label: 'step 0', rowFull: 8, startPx: 16, widthPx: 112 },
+            { label: 'step 6', rowFull: 5, startPx: 128, widthPx: 112 },
+            { label: 'step 11', rowFull: 3, startPx: 256, widthPx: 112 },
+            { label: 'step 17', rowFull: 1, startPx: 384, widthPx: 112 },
+          ],
+        },
+      };
+
+      let source = 'ji';
+      let folded = false;
+
+      function render() {
+        const ds = datasets[source];
+        const visibleRows = folded ? ds.rows.filter((r) => r.subset) : ds.rows;
+        document.getElementById('cornerLabel').textContent = ds.corner;
+        const keysEl = document.getElementById('keys');
+        const gridEl = document.getElementById('grid');
+        keysEl.innerHTML = '';
+        gridEl.innerHTML = '';
+
+        visibleRows.forEach((r, idx) => {
+          const k = document.createElement('div');
+          k.className = `key ${r.tone}`;
+          k.innerHTML = `<i class="pip ${r.marker}"></i><span>${r.label}</span><span class="sub">${r.sub}</span>`;
+          keysEl.appendChild(k);
+
+          const band = document.createElement('div');
+          band.className = `row-band ${r.tone}`;
+          band.style.top = `${idx * 36}px`;
+          gridEl.appendChild(band);
+        });
+
+        for (let x = 0; x <= 768; x += 64) {
+          const line = document.createElement('div');
+          line.className = `vline ${x % 256 === 0 ? 'bar' : ''}`;
+          line.style.left = `${x}px`;
+          gridEl.appendChild(line);
+        }
+
+        ds.notes.forEach((n) => {
+          let rowIdx = n.rowFull;
+          if (folded && Number.isInteger(n.rowFull)) {
+            const target = ds.rows[n.rowFull];
+            const mapped = visibleRows.indexOf(target);
+            rowIdx = mapped >= 0 ? mapped : n.rowFull;
+          } else if (folded) {
+            rowIdx = 5.4;
+          }
+          const el = document.createElement('div');
+          el.className = `note ${n.offgrid ? 'offgrid' : ''}`;
+          el.style.left = `${n.startPx}px`;
+          el.style.width = `${n.widthPx}px`;
+          el.style.top = `${rowIdx * 36 + 5}px`;
+          el.textContent = n.label;
+          gridEl.appendChild(el);
+        });
+
+        document.getElementById('statusText').textContent = folded
+          ? `Folded to Subset: ${visibleRows.length} rows shown.`
+          : `Full Field: ${visibleRows.length} rows (${ds.rows.filter((r) => r.subset).length} subset highlighted).`;
+      }
+
+      document.getElementById('sourceSelect').addEventListener('change', (e) => {
+        source = e.target.value;
+        render();
+      });
+      document.getElementById('btnFull').addEventListener('click', () => {
+        folded = false;
+        document.getElementById('btnFull').classList.add('active');
+        document.getElementById('btnFold').classList.remove('active');
+        render();
+      });
+      document.getElementById('btnFold').addEventListener('click', () => {
+        folded = true;
+        document.getElementById('btnFold').classList.add('active');
+        document.getElementById('btnFull').classList.remove('active');
+        render();
+      });
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        const html = document.documentElement;
+        html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+      });
+      render();
+    </script>
+  </body>
+</html>
