@@ -17,4 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/pages/harmonic-field-lab/ | foundation | 2026-11-28 | M3b migrate lab stores onto src/lib/core |
