@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { Pitch } from '../../lib/pitch-output/pitch';
 import type { OperatorResult, OperatorSelection } from './dataBlockOperators';
 import type { DataPacket } from './model';
 import type { RotationSessionCore } from './rotationSession';
@@ -23,7 +24,7 @@ export interface PickPitchRequest {
   /** The registry action the pick belongs to (shown as active in the panel). */
   actionId: string;
   hint: string;
-  onPick(midi: number): void;
+  onPick(midi: number, picked?: { pitchMidicents: number; pitch?: Pitch }): void;
   onDefault?(): void;
 }
 

@@ -132,6 +132,14 @@ describe('valuesOperators & listOperators', () => {
       rational(3, 4),
       rational(9, 8),
     ]);
+
+    // Array items (e.g. Swirling Mists chord rows) scale/offset elementwise and drop stale labels.
+    const mist = packet('list', 'integer', [
+      { id: 'm1', value: [60, 64, 67], label: '[60 64 67]', provenance: [] },
+    ]);
+    const shifted = run(valuesOperators, 'offset', mist, { amount: 2 });
+    expect(shifted.ok && shifted.packet.items[0].value).toEqual([62, 66, 69]);
+    expect(shifted.ok && shifted.packet.items[0].label).toBeUndefined();
   });
 
   it('reverses, rotates, and duplicates generic lists', () => {
@@ -140,5 +148,7 @@ describe('valuesOperators & listOperators', () => {
     expect(rev.ok && rev.packet.items.map((i) => i.value)).toEqual(['c', 'b', 'a']);
     const rot = run(listOperators, 'rotate-values', list, { amount: -1 });
     expect(rot.ok && rot.packet.items.map((i) => i.value)).toEqual(['b', 'c', 'a']);
+    const singleRefused = run(listOperators, 'reverse-order', list, {}, ['s1']);
+    expect(singleRefused.ok).toBe(false);
   });
 });

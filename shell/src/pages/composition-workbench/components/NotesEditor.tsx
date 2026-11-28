@@ -1409,9 +1409,9 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           pick
             ? {
                 hint: pick.hint,
-                onPick: (midi) => {
+                onPick: (midi, picked) => {
                   setPick(null);
-                  pick.onPick(midi);
+                  pick.onPick(midi, picked);
                 },
               }
             : null

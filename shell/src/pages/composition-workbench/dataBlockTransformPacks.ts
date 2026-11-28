@@ -108,6 +108,14 @@ function withPatternBits(packet: DataPacket, bits: number[]): DataPacket {
   };
 }
 
+function withItemValue(item: DataItem, value: unknown): DataItem {
+  const next: DataItem = { ...item, value };
+  if (next.label !== undefined) {
+    delete next.label;
+  }
+  return next;
+}
+
 function listReverseOperator(group: string, applies: (packet: DataPacket) => boolean): Operator {
   return {
     id: 'reverse-order',
@@ -128,7 +136,9 @@ function listReverseOperator(group: string, applies: (packet: DataPacket) => boo
         return refuse(indices);
       }
       if (indices.length < 2) {
-        return { ok: true, packet };
+        return context.selection.ids.length > 0
+          ? refuse('Select at least 2 items (or clear selection) to reverse order.')
+          : { ok: true, packet };
       }
       const nextItems = [...packet.items];
       for (let i = 0; i < indices.length; i += 1) {
@@ -163,7 +173,12 @@ function listRotateOperator(group: string, applies: (packet: DataPacket) => bool
       if (typeof indices === 'string') {
         return refuse(indices);
       }
-      if (indices.length < 2 || amount % indices.length === 0) {
+      if (indices.length < 2) {
+        return context.selection.ids.length > 0
+          ? refuse('Select at least 2 items (or clear selection) to rotate.')
+          : { ok: true, packet };
+      }
+      if (amount % indices.length === 0) {
         return { ok: true, packet };
       }
       const nextItems = [...packet.items];
@@ -377,7 +392,7 @@ export const pitchSetOperators: readonly Operator[] = [
         if (mapped.outOfRange) {
           return refuse('That transposition would leave the MIDI pitch range.');
         }
-        nextItems.push({ ...item, value: mapped.value });
+        nextItems.push(withItemValue(item, mapped.value));
       }
       return { ok: true, packet: { ...packet, items: nextItems } };
     },
@@ -398,6 +413,11 @@ export const pitchSetOperators: readonly Operator[] = [
         const all = indices.flatMap((idx) =>
           pitchGroupToArray(packet.items[idx].value as PitchItemValue)
         );
+        if (context.selection.ids.length > 0 && all.length < 2) {
+          return refuse(
+            'Select at least 2 pitches (or clear selection) to invert around the middle.'
+          );
+        }
         axisMc = (Math.min(...all) + Math.max(...all)) / 2;
       } else {
         const parsed = parseNumericInput(params.axis, 'inversion axis');
@@ -418,7 +438,7 @@ export const pitchSetOperators: readonly Operator[] = [
         if (mapped.outOfRange) {
           return refuse('That inversion would leave the MIDI pitch range.');
         }
-        nextItems.push({ ...item, value: mapped.value });
+        nextItems.push(withItemValue(item, mapped.value));
       }
       return { ok: true, packet: { ...packet, items: nextItems } };
     },
@@ -445,14 +465,14 @@ function mapPitchClassPacket(
     }
     if (packet.kind === 'events') {
       const val = item.value as { pitchClasses: number[] };
-      return {
-        ...item,
-        value: { ...val, pitchClasses: val.pitchClasses.map((pc) => wrapMod(fn(pc, edo), edo)) },
-      };
+      return withItemValue(item, {
+        ...val,
+        pitchClasses: val.pitchClasses.map((pc) => wrapMod(fn(pc, edo), edo)),
+      });
     }
     const raw = item.value as PitchClassItemValue;
     const mapped = pitchClassGroupToArray(raw).map((pc) => wrapMod(fn(pc, edo), edo));
-    return { ...item, value: Array.isArray(raw) ? mapped : mapped[0] };
+    return withItemValue(item, Array.isArray(raw) ? mapped : mapped[0]);
   });
   return { ...packet, items: nextItems };
 }
@@ -537,6 +557,37 @@ function asRational(value: unknown): Rational | null {
   return null;
 }
 
+function mapNumericValue(
+  value: unknown,
+  fn: (n: Rational) => Rational,
+  domain: DataPacket['domain']
+): { value: unknown; changed: boolean } {
+  if (Array.isArray(value)) {
+    let anyChanged = false;
+    const mapped = value.map((entry) => {
+      const sub = mapNumericValue(entry, fn, domain);
+      if (sub.changed) {
+        anyChanged = true;
+      }
+      return sub.value;
+    });
+    return { value: anyChanged ? mapped : value, changed: anyChanged };
+  }
+  const current = asRational(value);
+  if (!current) {
+    return { value, changed: false };
+  }
+  const nextRational = fn(current);
+  const nextValue =
+    domain === 'rational' ? nextRational : Math.round(rationalToNumber(nextRational));
+  const changed =
+    domain === 'rational'
+      ? nextRational.numerator !== current.numerator ||
+        nextRational.denominator !== current.denominator
+      : nextValue !== value;
+  return { value: changed ? nextValue : value, changed };
+}
+
 const isValuesPacket = (packet: DataPacket) =>
   (packet.kind === 'list' || packet.kind === 'value') &&
   (packet.domain === 'integer' || packet.domain === 'rational');
@@ -558,21 +609,25 @@ export const valuesOperators: readonly Operator[] = [
         return refuse(indices);
       }
       const chosen = new Set(indices);
+      let anyChanged = false;
       const nextItems = packet.items.map((item, idx) => {
         if (!chosen.has(idx)) {
           return item;
         }
-        const current = asRational(item.value);
-        if (!current) {
+        const mapped = mapNumericValue(
+          item.value,
+          (current) => multiplyRational(current, factor),
+          packet.domain
+        );
+        if (!mapped.changed) {
           return item;
         }
-        const scaled = multiplyRational(current, factor);
-        return {
-          ...item,
-          value: packet.domain === 'rational' ? scaled : Math.round(rationalToNumber(scaled)),
-        };
+        anyChanged = true;
+        return withItemValue(item, mapped.value);
       });
-      return { ok: true, packet: { ...packet, items: nextItems } };
+      return anyChanged
+        ? { ok: true, packet: { ...packet, items: nextItems } }
+        : { ok: true, packet };
     },
   },
   {
@@ -595,21 +650,25 @@ export const valuesOperators: readonly Operator[] = [
         return refuse(indices);
       }
       const chosen = new Set(indices);
+      let anyChanged = false;
       const nextItems = packet.items.map((item, idx) => {
         if (!chosen.has(idx)) {
           return item;
         }
-        const current = asRational(item.value);
-        if (!current) {
+        const mapped = mapNumericValue(
+          item.value,
+          (current) => addRational(current, amount),
+          packet.domain
+        );
+        if (!mapped.changed) {
           return item;
         }
-        const shifted = addRational(current, amount);
-        return {
-          ...item,
-          value: packet.domain === 'rational' ? shifted : Math.round(rationalToNumber(shifted)),
-        };
+        anyChanged = true;
+        return withItemValue(item, mapped.value);
       });
-      return { ok: true, packet: { ...packet, items: nextItems } };
+      return anyChanged
+        ? { ok: true, packet: { ...packet, items: nextItems } }
+        : { ok: true, packet };
     },
   },
   listReverseOperator('Values', (packet) => packet.kind === 'list' && packet.items.length > 1),

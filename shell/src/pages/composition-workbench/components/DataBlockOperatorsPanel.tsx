@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Accordion, Group, Stack, Text } from '@mantine/core';
+import type { Pitch } from '../../../lib/pitch-output/pitch';
 import { Button, SegmentedControl, TextInput } from '../../../ui';
 import type { PacketBlock } from '../dataBlock';
 import { runOperator } from '../dataBlockOperatorRunner';
@@ -110,7 +111,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
   function pick(
     id: string,
     hint: string,
-    apply: (midi: number) => OperatorParams,
+    apply: (midi: number, picked?: { pitchMidicents: number; pitch?: Pitch }) => OperatorParams,
     withDefault: boolean
   ) {
     const channel = readNoteEditor(dataBlock.id);
@@ -122,11 +123,22 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       }
       return;
     }
+    // If focus was sitting outside the editor/inspector scope (e.g. on a Desk card after double-click)
+    // or in a text field, clear it so Enter immediately applies the default middle axis.
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      (!active.closest('[data-note-editor-scope]') ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))
+    ) {
+      active.blur();
+    }
     setNotice(null);
     channel.beginPick({
       actionId: id,
       hint,
-      onPick: (midi) => run(id, apply(midi)),
+      onPick: (midi, picked) => run(id, apply(midi, picked)),
       onDefault: withDefault ? () => run(id) : undefined,
     });
   }
@@ -258,7 +270,10 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
               pick(
                 op.id,
                 `Click a pitch row for ${op.label}. Escape cancels.`,
-                (midi) => ({ ...genericParamsPayload(op), [pickParam.id]: midi * 100 }),
+                (midi, picked) => ({
+                  ...genericParamsPayload(op),
+                  [pickParam.id]: picked?.pitchMidicents ?? midi * 100,
+                }),
                 Boolean(pickParam.optional)
               )
             )}
@@ -521,7 +536,10 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
                     ? pick(
                         'invert',
                         'Click a pitch to mirror the notes around it, or press Enter to mirror around the middle of the notes. Escape cancels.',
-                        (midi) => ({ axis: midi * 100 }),
+                        (midi, picked) => ({
+                          axis: picked?.pitchMidicents ?? midi * 100,
+                          ...(picked?.pitch ? { axisPitch: JSON.stringify(picked.pitch) } : {}),
+                        }),
                         true
                       )
                     : run('invert')
@@ -536,7 +554,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
                 pick(
                   'equal-pitch',
                   'Click a pitch to give every note that pitch (a chord becomes that single pitch). Escape cancels.',
-                  (midi) => ({ pitch: midi * 100 }),
+                  (midi, picked) => ({ pitch: picked?.pitchMidicents ?? midi * 100 }),
                   false
                 )
               )}

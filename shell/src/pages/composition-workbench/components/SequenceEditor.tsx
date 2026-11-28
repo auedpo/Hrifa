@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { Text } from '@mantine/core';
+import { isPitch, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button, TextInput } from '../../../ui';
 import { dataBlockTypeOf } from '../dataBlocks/registry';
+import { edoOf } from '../dataBlocks/types/pitchClasses';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 import type { DataItem, DataPacket } from '../model';
@@ -12,6 +14,8 @@ import {
   type NoteEditorChannelState,
 } from '../noteEditorChannel';
 import { newNoteItemId } from '../notesEdits';
+import { pitchClassGroupLabel, type PitchClassItemValue } from '../pitch';
+import { pitchLabel } from '../routeTreatments';
 import classes from './SequenceEditor.module.css';
 
 const SEQUENCE_EDIT_OPERATION = 'edit-sequence';
@@ -198,6 +202,43 @@ function defaultNewItemValue(packet: DataPacket): unknown {
   }
 }
 
+function rowDisplayHint(packet: DataPacket, item: DataItem, formatted: string): string | null {
+  if (packet.domain === 'pitch') {
+    const entries = Array.isArray(item.value) ? item.value : [item.value];
+    const labels = entries.map((entry) => {
+      if (isPitch(entry)) {
+        return pitchLabel(pitchToMidicents(entry));
+      }
+      const mc = Number(entry);
+      return Number.isFinite(mc) ? pitchLabel(mc) : formatScalar(entry);
+    });
+    return labels.join(' ');
+  }
+  if (packet.domain === 'pitchClass') {
+    const edo = edoOf(packet);
+    if (
+      typeof item.value === 'object' &&
+      item.value !== null &&
+      'pitchClasses' in item.value &&
+      Array.isArray((item.value as { pitchClasses?: unknown }).pitchClasses)
+    ) {
+      return pitchClassGroupLabel(
+        (item.value as { pitchClasses: PitchClassItemValue }).pitchClasses,
+        edo
+      );
+    }
+    return pitchClassGroupLabel(item.value as PitchClassItemValue, edo);
+  }
+  if (
+    item.label &&
+    item.label !== formatted &&
+    item.label !== `[${formatted.replace(/,\s*/g, ' ')}]`
+  ) {
+    return item.label;
+  }
+  return null;
+}
+
 interface SequenceRowProps {
   index: number;
   item: DataItem;
@@ -221,6 +262,7 @@ function SequenceRow({
   const [draft, setDraft] = useState(formatted);
   const [seen, setSeen] = useState(formatted);
   const [error, setError] = useState<string | null>(null);
+  const hint = rowDisplayHint(packet, item, formatted);
 
   if (seen !== formatted) {
     setSeen(formatted);
@@ -265,11 +307,6 @@ function SequenceRow({
           value={draft}
           error={error ?? undefined}
           disabled={disabled}
-          onFocus={() => {
-            if (!selected) {
-              onSelect(item.id, false);
-            }
-          }}
           onChange={(event) => {
             setDraft(event.currentTarget.value);
             if (error) {
@@ -286,7 +323,7 @@ function SequenceRow({
             }
           }}
         />
-        {item.label && <span className={classes.rowSublabel}>{item.label}</span>}
+        {hint && <span className={classes.rowSublabel}>{hint}</span>}
       </div>
     </div>
   );
@@ -334,7 +371,7 @@ export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
   function selectItem(itemId: string, additive: boolean) {
     setSelectedIds((current) => {
       if (!additive) {
-        return [itemId];
+        return current.length === 1 && current[0] === itemId ? [] : [itemId];
       }
       return current.includes(itemId)
         ? current.filter((id) => id !== itemId)
@@ -354,9 +391,16 @@ export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
 
   function handleCommitValue(itemId: string, nextValue: unknown): string | null {
     const latest = latestDataBlockById(dataBlock.id)?.payload.packet ?? packet;
-    const nextItems = latest.items.map((item) =>
-      item.id === itemId ? { ...item, value: nextValue } : item
-    );
+    const nextItems = latest.items.map((item) => {
+      if (item.id !== itemId) {
+        return item;
+      }
+      const next: DataItem = { ...item, value: nextValue };
+      if (next.label !== undefined) {
+        delete next.label;
+      }
+      return next;
+    });
     return commitPacket({ ...latest, items: nextItems });
   }
 

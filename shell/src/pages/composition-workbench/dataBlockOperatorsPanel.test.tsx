@@ -732,6 +732,24 @@ describe('pick-pitch mode (Invert and Make all pitches equal)', () => {
     ]);
   });
 
+  it('clears stale outside focus when Invert is clicked so Enter applies the middle default', async () => {
+    await open(oldDataBlock());
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    try {
+      outside.focus();
+      await userEvent.click(button('Invert'));
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter' });
+      expect(['n1', 'n2', 'n3'].map(pitchOf)).toEqual([[6700], [6300], [6000]]);
+      expect(versions().map((version) => version.operation)).toEqual([
+        'original',
+        'transform-invert',
+      ]);
+    } finally {
+      outside.remove();
+    }
+  });
+
   it('Enter during a pick is ignored from an unrelated control outside the editor and panel', async () => {
     const roll = await open(oldDataBlock());
     await userEvent.click(button('Invert'));

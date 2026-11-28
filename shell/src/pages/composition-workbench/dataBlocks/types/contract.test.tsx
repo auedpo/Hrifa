@@ -387,4 +387,36 @@ describe('zero-drift 5-container data-block contract (W-95)', () => {
     expect(desk.dataBlocks[0].payload.packet.items[0].value).toEqual([1]);
     expect(desk.dataBlocks[0].payload.packet.items[2].value).toEqual([4, 1]);
   });
+
+  it('toggles explicit selection, updates live pitch hints, and offsets nested values arrays', async () => {
+    const pitchBlock = filledSamplePacket('pitch-set');
+    await renderWithDesk(pitchBlock);
+    expect(screen.getByText('C4')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Select item 1' }));
+    expect(readEditorChannel(pitchBlock.id)?.selection.ids).toEqual(['p1']);
+    // Clicking an input does not alter explicit selection; clicking #1 again clears it.
+    await userEvent.click(screen.getByRole('textbox', { name: 'Item 2 value' }));
+    expect(readEditorChannel(pitchBlock.id)?.selection.ids).toEqual(['p1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Select item 1' }));
+    expect(readEditorChannel(pitchBlock.id)?.selection.ids).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Octave up' }));
+    expect(screen.getByText('C5')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '+ Add item' }));
+    expect(screen.getByText('C4')).toBeInTheDocument();
+  });
+
+  it('offsets nested values arrays (e.g. Swirling Mists chords) inside SequenceEditor', async () => {
+    const mistValuesBlock: PacketBlock = {
+      ...filledSamplePacket('values'),
+      id: 'val-arr',
+      payload: {
+        kind: 'packet',
+        packet: packet('list', 'integer', [{ id: 'm1', value: [60, 64, 67], provenance: [] }]),
+      },
+    };
+    await renderWithDesk(mistValuesBlock);
+    await userEvent.click(screen.getByRole('button', { name: 'Offset plus 1' }));
+    expect(desk.dataBlocks[0].payload.packet.items[0].value).toEqual([61, 65, 68]);
+  });
 });

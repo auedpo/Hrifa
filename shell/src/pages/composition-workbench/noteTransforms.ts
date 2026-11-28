@@ -1,9 +1,14 @@
 import { MIN_NOTE_QUARTERS } from '../../components/PianoRoll';
 import {
+  MIDICENTS_C4,
+  edoPitch,
+  isPitch,
+  monzoPitch,
   pitchAddCents,
   pitchEquals,
   pitchFromMidicents,
   pitchToMidicents,
+  type Pitch,
 } from '../../lib/pitch-output/pitch';
 import type {
   Operator,
@@ -1015,18 +1020,60 @@ export function duplicateNotes(
 
 // --- Inversion and make equal ------------------------------------------------------------------
 
+function invertMonzoPair(
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>,
+  target: Readonly<Record<string, number>>
+): Pitch {
+  const primes = new Set([...Object.keys(a), ...Object.keys(b), ...Object.keys(target)]);
+  const out: Record<string, number> = {};
+  for (const prime of primes) {
+    const exp = (a[prime] ?? 0) + (b[prime] ?? 0) - (target[prime] ?? 0);
+    if (exp !== 0) {
+      out[prime] = exp;
+    }
+  }
+  return monzoPitch(out);
+}
+
+function invertPitch(
+  pitch: Pitch,
+  twiceAxisMc: number,
+  axisPitch?: Pitch,
+  defaultMonzoBounds?: readonly [Readonly<Record<string, number>>, Readonly<Record<string, number>>]
+): Pitch {
+  if (pitch.kind === 'monzo') {
+    if (axisPitch?.kind === 'monzo') {
+      return invertMonzoPair(axisPitch.monzo, axisPitch.monzo, pitch.monzo);
+    }
+    if (axisPitch === undefined && defaultMonzoBounds) {
+      return invertMonzoPair(defaultMonzoBounds[0], defaultMonzoBounds[1], pitch.monzo);
+    }
+  }
+  if (pitch.kind === 'edo') {
+    if (axisPitch?.kind === 'edo' && axisPitch.edo === pitch.edo) {
+      return edoPitch(pitch.edo, 2 * axisPitch.step - pitch.step);
+    }
+    const twiceStepsFloat = ((twiceAxisMc - 2 * MIDICENTS_C4) * pitch.edo) / 1200;
+    const twiceSteps = Math.round(twiceStepsFloat);
+    if (Math.abs(twiceStepsFloat - twiceSteps) < 1e-5) {
+      return edoPitch(pitch.edo, twiceSteps - pitch.step);
+    }
+  }
+  return pitchFromMidicents(twiceAxisMc - pitchToMidicents(pitch));
+}
+
 /**
- * Inversion: every pitch mirrors around an axis, `new = 2 * axis - pitch` in midicents, so
- * microtonal offsets survive (a pitch 30 cents above the axis lands 30 cents below it). The default
- * axis is the tonal middle of the target set: the midpoint of its lowest and highest pitch. A picked
- * axis (a whole semitone, `midi * 100`) may be any pitch on the keyboard. Every pitch of a chord is
- * mirrored (a chord that was listed low to high stays listed low to high). Refuses, changing nothing,
- * when any result would leave the keyboard (0 to 12700 midicents).
+ * Mirrors each note's pitch around the axis (`2 * axis - pitch`), preserving exact EDO steps,
+ * Just Intonation monzos, and microtonal cents offsets symmetrically. The default axis is the
+ * tonal middle of the target set: the midpoint of its lowest and highest pitch. Refuses, changing
+ * nothing, when any result would leave the keyboard (0 to 12700 midicents).
  */
 export function invertNotes(
   packet: DataPacket,
   selection: Selection,
-  axisMidicents?: number
+  axisMidicents?: number,
+  axisPitch?: Pitch
 ): OperatorResult {
   const targets = targetsOf(packet, selection);
   if (typeof targets === 'string') {
@@ -1035,16 +1082,32 @@ export function invertNotes(
   if (axisMidicents !== undefined && !Number.isFinite(axisMidicents)) {
     return refuse('The axis must be a pitch.');
   }
-  const all = targets.items.flatMap((item) => item.value.pitches.map(pitchToMidicents));
-  // Twice the axis, so a midpoint between two midicents is still an integer sum.
+  const allPitches = targets.items.flatMap((item) => item.value.pitches);
+  const allMc = allPitches.map(pitchToMidicents);
   const twiceAxis =
-    axisMidicents === undefined
-      ? Math.min(...all) + Math.max(...all)
-      : Math.round(axisMidicents * 2);
+    axisMidicents === undefined ? Math.min(...allMc) + Math.max(...allMc) : axisMidicents * 2;
+  let defaultMonzoBounds:
+    | readonly [Readonly<Record<string, number>>, Readonly<Record<string, number>>]
+    | undefined;
+  if (axisPitch === undefined && allPitches.every((p) => p.kind === 'monzo')) {
+    let low = allPitches[0];
+    let high = allPitches[0];
+    for (const p of allPitches) {
+      if (pitchToMidicents(p) < pitchToMidicents(low)) {
+        low = p;
+      }
+      if (pitchToMidicents(p) > pitchToMidicents(high)) {
+        high = p;
+      }
+    }
+    if (low.kind === 'monzo' && high.kind === 'monzo') {
+      defaultMonzoBounds = [low.monzo, high.monzo];
+    }
+  }
   const next = new Map<string, NoteItem>();
   for (const item of targets.items) {
     const mirrored = item.value.pitches.map((pitch) =>
-      pitchFromMidicents(twiceAxis - pitchToMidicents(pitch))
+      invertPitch(pitch, twiceAxis, axisPitch, defaultMonzoBounds)
     );
     if (
       mirrored.some((pitch) => {
@@ -1483,13 +1546,24 @@ export const notesOperators: readonly Operator[] = [
     params: [{ id: 'axis', label: 'Axis', type: 'pick-pitch', optional: true }],
     applies: hasNotesProperties,
     run: (packet, context, params) => {
+      let axisPitch: Pitch | undefined;
+      if (typeof params.axisPitch === 'string' && params.axisPitch !== '') {
+        try {
+          const candidate = JSON.parse(params.axisPitch);
+          if (isPitch(candidate)) {
+            axisPitch = candidate;
+          }
+        } catch {
+          axisPitch = undefined;
+        }
+      }
       const text = String(params.axis ?? '').trim();
-      if (text === '') {
+      if (text === '' && !axisPitch) {
         return invertNotes(packet, context.selection);
       }
-      const axis = Number(text);
+      const axis = text !== '' ? Number(text) : pitchToMidicents(axisPitch!);
       return Number.isFinite(axis) && axis >= MIN_MIDICENTS && axis <= MAX_MIDICENTS
-        ? invertNotes(packet, context.selection, axis)
+        ? invertNotes(packet, context.selection, axis, axisPitch)
         : refuse('The axis must be a pitch on the keyboard.');
     },
   },

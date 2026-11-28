@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { pitchFromMidicents, pitchToMidicents } from '../../lib/pitch-output/pitch';
+import {
+  edoPitch,
+  monzoPitch,
+  pitchFromMidicents,
+  pitchToMidicents,
+} from '../../lib/pitch-output/pitch';
 import { operatorOperation, type OperatorResult } from './dataBlockOperators';
 import { operatorById, operatorsOf } from './dataBlockTypes';
 import type { NoteEventValue } from './melodicization';
@@ -1084,6 +1089,70 @@ describe('invert', () => {
       invertNotes(dataBlock([item('m', 0, 1, [6050]), item('n', 1, 1, [6131])]), none)
     );
     expect([pitches(odd, 'm'), pitches(odd, 'n')]).toEqual([[6131], [6050]]);
+  });
+
+  it('preserves exact EDO steps and Just Intonation monzos across reflection (C4 E4 G4 around C4 -> C4 Ab3 F3)', () => {
+    const triad = dataBlock([
+      item('c', 0, 1, [6000]),
+      item('e', 1, 1, [6400]),
+      item('g', 2, 1, [6700]),
+    ]);
+    const invertedTriad = ok(invertNotes(triad, none, 6000));
+    expect([
+      pitches(invertedTriad, 'c'),
+      pitches(invertedTriad, 'e'),
+      pitches(invertedTriad, 'g'),
+    ]).toEqual([[6000], [5600], [5300]]);
+
+    const edoPacket = packet('events', 'note', [
+      {
+        id: 'e1',
+        value: {
+          onset: musicalPosition(0),
+          interOnset: musicalDuration(1),
+          duration: musicalDuration(1),
+          pitches: [edoPitch(19, 0), edoPitch(19, 6), edoPitch(19, 11)],
+          velocity: 1,
+        },
+        provenance: [],
+      },
+    ]);
+    const edoInv = ok(invertNotes(edoPacket, none, 6000, edoPitch(19, 0)));
+    expect((edoInv.items[0].value as NoteEventValue).pitches).toEqual([
+      edoPitch(19, -11),
+      edoPitch(19, -6),
+      edoPitch(19, 0),
+    ]);
+
+    const jiPacket = packet('events', 'note', [
+      {
+        id: 'j1',
+        value: {
+          onset: musicalPosition(0),
+          interOnset: musicalDuration(1),
+          duration: musicalDuration(1),
+          pitches: [
+            monzoPitch({}),
+            monzoPitch({ 2: -2, 5: 1 }), // 5/4
+            monzoPitch({ 2: -1, 3: 1 }), // 3/2
+          ],
+          velocity: 1,
+        },
+        provenance: [],
+      },
+    ]);
+    const jiAroundRoot = ok(invertNotes(jiPacket, none, 6000, monzoPitch({})));
+    expect((jiAroundRoot.items[0].value as NoteEventValue).pitches).toEqual([
+      monzoPitch({ 2: 1, 3: -1 }), // 2/3
+      monzoPitch({ 2: 2, 5: -1 }), // 4/5
+      monzoPitch({}), // 1/1
+    ]);
+    const jiDefaultMiddle = ok(invertNotes(jiPacket, none));
+    expect((jiDefaultMiddle.items[0].value as NoteEventValue).pitches).toEqual([
+      monzoPitch({}), // 1/1
+      monzoPitch({ 2: 1, 3: 1, 5: -1 }), // 6/5
+      monzoPitch({ 2: -1, 3: 1 }), // 3/2
+    ]);
   });
 
   it('acts on the selected notes only, and the middle is theirs', () => {

@@ -286,15 +286,17 @@ export interface PianoRollProps {
     | null;
   /**
    * Pick-pitch mode (opt-in, with selection): the owner is waiting for the user to choose a pitch
-   * row. While set, the roll shows `hint` as a banner, highlights the row (and key) under the
-   * pointer with a crosshair cursor, and the next primary press on a pitch row in the roll (a note
-   * included) or on a key calls `onPick` with that row's midi number (0 to 127). That press is a
+   * Press on a pitch row calls `onPick` with that row's midi number (or continuous midi equivalent
+   * on non-12-EDO rows) and the optional exact row `{ pitchMidicents, pitch }`. That press is a
    * pick only: it selects nothing, starts no draw, marquee or move, and never changes the selection.
    * Escape and Enter are left to the owner (the roll's Escape does not clear the selection while
    * this is set); the other roll shortcuts are off except the tool shortcuts. The owner clears the
    * prop to leave the mode.
    */
-  pickPitch?: { hint: string; onPick(midi: number): void } | null;
+  pickPitch?: {
+    hint: string;
+    onPick(midi: number, picked?: { pitchMidicents: number; pitch?: Pitch }): void;
+  } | null;
   /**
    * Tool cursors (opt-in): the note body shows a move cursor, its edges a horizontal-resize cursor,
    * Alt over a note the vertical-resize (velocity) cursor, Ctrl/Cmd the copy cursor, a drag the
@@ -1569,7 +1571,14 @@ export function PianoRoll({
     doubleDrewAt.current = timeStamp;
     lastPickAt.current = timeStamp;
     const row = axis.rowAt(rowIndex);
-    pickPitch?.onPick(row.midi ?? rowIndex);
+    if (customRows) {
+      pickPitch?.onPick(row.pitchMidicents / 100, {
+        pitchMidicents: row.pitchMidicents,
+        pitch: row.pitch,
+      });
+    } else {
+      pickPitch?.onPick(row.midi ?? rowIndex);
+    }
   }
 
   function beginMarquee(event: ReactPointerEvent<HTMLDivElement>) {
