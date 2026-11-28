@@ -26,6 +26,16 @@ const BY_LETTER = new Map<NotationRoot, NaturalNominal>(
 
 const BY_FIFTH = new Map<number, NaturalNominal>(PYTHAGOREAN_NATURALS.map((n) => [n.fifth, n]));
 
+const C_NATURAL: NaturalNominal = PYTHAGOREAN_NATURALS[1];
+
+function letterRef(root: NotationRoot): NaturalNominal {
+  return BY_LETTER.get(root) ?? C_NATURAL;
+}
+
+function fifthRef(naturalFifth: number): NaturalNominal {
+  return BY_FIFTH.get(naturalFifth) ?? C_NATURAL;
+}
+
 const APOTOME_CENTS = 1200 * Math.log2(2187 / 2048); // ~113.685c
 
 interface SagittalBand {
@@ -127,23 +137,25 @@ function spellCents(
       }
     }
   }
-  const chosen = best!;
+  if (!best) {
+    return { letter: 'C', glyph: '', octave: 4 + baseOctave };
+  }
   return {
-    letter: chosen.letter,
-    glyph: glyphFromBands(chosen.delta, bands),
-    octave: 4 + chosen.octave,
+    letter: best.letter,
+    glyph: glyphFromBands(best.delta, bands),
+    octave: 4 + best.octave,
   };
 }
 
 function format12EdoPitch(step: number, root: NotationRoot): string {
-  const shifted = step + BY_LETTER.get(root)!.semitone;
+  const shifted = step + letterRef(root).semitone;
   const oct = Math.floor(shifted / 12);
   const pc = ((shifted % 12) + 12) % 12;
   return `${SAGITTAL_12EDO_PCS[pc]}${4 + oct}`;
 }
 
 function format12EdoPitchClass(pc: number, root: NotationRoot): string {
-  const shifted = pc + BY_LETTER.get(root)!.semitone;
+  const shifted = pc + letterRef(root).semitone;
   const normalized = ((shifted % 12) + 12) % 12;
   return SAGITTAL_12EDO_PCS[normalized];
 }
@@ -152,16 +164,13 @@ function modFloor(value: number, divisor: number): number {
   return value - divisor * Math.floor(value / divisor);
 }
 
-function spellMonzo13(
-  pitch: Extract<Pitch, { kind: 'monzo' }>,
-  root: NotationRoot
-): string | null {
+function spellMonzo13(pitch: Extract<Pitch, { kind: 'monzo' }>, root: NotationRoot): string | null {
   for (const [primeStr, exp] of Object.entries(pitch.monzo)) {
     if (exp !== 0 && Number(primeStr) > 13) {
       return null;
     }
   }
-  const ref = BY_LETTER.get(root)!;
+  const ref = letterRef(root);
   const e3 = pitch.monzo['3'] ?? 0;
   const e5 = pitch.monzo['5'] ?? 0;
   const e7 = pitch.monzo['7'] ?? 0;
@@ -171,7 +180,7 @@ function spellMonzo13(
   const fifth = ref.fifth + e3 + 4 * e5 - 2 * e7 - e11 + 3 * e13;
   const accidentalCount = Math.floor((fifth + 1) / 7);
   const naturalFifth = modFloor(fifth + 1, 7) - 1;
-  const natural = BY_FIFTH.get(naturalFifth)!;
+  const natural = fifthRef(naturalFifth);
 
   const totalCents = pitchToCents(pitch) + ref.cents;
   const expectedDelta = accidentalCount * APOTOME_CENTS;
@@ -198,7 +207,7 @@ export function formatSpartanPitch(pitch: Pitch, root: NotationRoot = 'C'): stri
   if (pitch.kind === 'edo' && pitch.edo === 12) {
     return format12EdoPitch(pitch.step, root);
   }
-  const refCents = BY_LETTER.get(root)!.cents;
+  const refCents = letterRef(root).cents;
   const { letter, glyph, octave } = spellCents(pitchToCents(pitch) + refCents, SPARTAN_BANDS);
   return `${letter}${glyph}${octave}`;
 }
@@ -212,7 +221,7 @@ export function formatSpartanPitchClass(pc: number, edo: number, root: NotationR
   if (safeEdo === 12) {
     return format12EdoPitchClass(step, root);
   }
-  const refCents = BY_LETTER.get(root)!.cents;
+  const refCents = letterRef(root).cents;
   const { letter, glyph } = spellCents((step * 1200) / safeEdo + refCents, SPARTAN_BANDS);
   return `${letter}${glyph}`;
 }
@@ -231,7 +240,7 @@ export function formatSagittal13Pitch(pitch: Pitch, root: NotationRoot = 'C'): s
       return monzoSpelled;
     }
   }
-  const refCents = BY_LETTER.get(root)!.cents;
+  const refCents = letterRef(root).cents;
   const { letter, glyph, octave } = spellCents(pitchToCents(pitch) + refCents, SAGITTAL_13_BANDS);
   return `${letter}${glyph}${octave}`;
 }
@@ -249,7 +258,7 @@ export function formatSagittal13PitchClass(
   if (safeEdo === 12) {
     return format12EdoPitchClass(step, root);
   }
-  const refCents = BY_LETTER.get(root)!.cents;
+  const refCents = letterRef(root).cents;
   const { letter, glyph } = spellCents((step * 1200) / safeEdo + refCents, SAGITTAL_13_BANDS);
   return `${letter}${glyph}`;
 }

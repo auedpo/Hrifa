@@ -80,9 +80,17 @@ export function computeStronglyConnectedOrbits(
     for (const w of neighbors) {
       if (!indices.has(w)) {
         strongConnect(w);
-        lowlink.set(v, Math.min(lowlink.get(v)!, lowlink.get(w)!));
+        const lv = lowlink.get(v);
+        const lw = lowlink.get(w);
+        if (lv !== undefined && lw !== undefined) {
+          lowlink.set(v, Math.min(lv, lw));
+        }
       } else if (onStack.has(w)) {
-        lowlink.set(v, Math.min(lowlink.get(v)!, indices.get(w)!));
+        const lv = lowlink.get(v);
+        const iw = indices.get(w);
+        if (lv !== undefined && iw !== undefined) {
+          lowlink.set(v, Math.min(lv, iw));
+        }
       }
     }
 
@@ -90,7 +98,11 @@ export function computeStronglyConnectedOrbits(
       const group: string[] = [];
       let w: string;
       do {
-        w = stack.pop()!;
+        const popped = stack.pop();
+        if (popped === undefined) {
+          break;
+        }
+        w = popped;
         onStack.delete(w);
         group.push(w);
       } while (w !== v);
@@ -209,8 +221,8 @@ export function computeClosure(
         nodeByKey.set(targetId, nextNode);
         queue.push(nextNode);
       } else {
-        const existing = nodeByKey.get(targetId)!;
-        if (current.id !== targetId && !existing.parents.includes(current.id)) {
+        const existing = nodeByKey.get(targetId);
+        if (existing && current.id !== targetId && !existing.parents.includes(current.id)) {
           existing.parents.push(current.id);
         }
       }
@@ -302,7 +314,10 @@ export function findShortestTransformPath(
           const path: ClosureEdge[] = [];
           let stepNode = toNodeId;
           while (stepNode !== fromNodeId) {
-            const pe = prevEdge.get(stepNode)!;
+            const pe = prevEdge.get(stepNode);
+            if (!pe) {
+              break;
+            }
             path.unshift(pe);
             stepNode = pe.source;
           }

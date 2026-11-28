@@ -1,5 +1,5 @@
-import { defineConfig } from 'oxlint';
 import { oxlint } from 'oxc-config-mantine';
+import { defineConfig } from 'oxlint';
 
 export default defineConfig({
   ...oxlint,
@@ -39,7 +39,7 @@ export default defineConfig({
       },
     },
     {
-      files: ['src/lib/core/**/*.ts', 'src/lib/commands/**/*.ts', 'src/lib/audio/**/*.ts'],
+      files: ['src/lib/**/*.{ts,tsx}'],
       rules: {
         'typescript/no-explicit-any': 'error',
         'typescript/no-non-null-assertion': 'error',
@@ -55,7 +55,13 @@ export default defineConfig({
       },
     },
     {
-      files: ['src/lib/core/react.ts'],
+      files: ['src/lib/**/*.test.{ts,tsx}'],
+      rules: {
+        'typescript/no-non-null-assertion': 'off',
+      },
+    },
+    {
+      files: ['src/lib/core/react.ts', 'src/lib/core/react.test.tsx'],
       rules: {
         'no-restricted-imports': 'off',
       },

@@ -82,9 +82,11 @@ export class DynamicVoiceSlotAllocator {
           oldest = entry;
         }
       }
-      // Blocked everywhere means a candidate exists, so oldest is defined.
-      stolenVoiceId = oldest![0];
-      best = oldest![1].channel;
+      if (!oldest) {
+        throw new Error('VoiceSlotAllocator: no candidate voice to steal');
+      }
+      stolenVoiceId = oldest[0];
+      best = oldest[1].channel;
       this.voices.delete(stolenVoiceId);
     }
 
