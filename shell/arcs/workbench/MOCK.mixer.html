@@ -695,51 +695,89 @@
       text-overflow: ellipsis;
     }
 
-    /* Footer Row 3: REAPER Folder Start / Member / Folder End Row (20px, no inputs) */
-    .folderFooterRow {
-      height: 20px;
-      padding: 0 5px;
+    /* Footer Row 3: Musical Grouping Bracket Hierarchy Row (fixed 26px across every column) */
+    .bracketFooterRow {
+      height: 26px;
+      flex: 0 0 26px;
+      padding: 2px 0;
       background: var(--panel-inset);
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 9.5px;
+      flex-direction: column-reverse; /* depth 0 outer bracket at bottom, nested depth 1 above */
+      justify-content: flex-start;
+      gap: 2px;
+      font-size: 9px;
       color: var(--text-muted);
     }
-    .folderBtn {
-      height: 16px;
+    .bracketLane {
+      position: relative;
+      height: 9px;
+      flex: 0 0 9px;
+    }
+    .bracketSeg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      --bcol: color-mix(in srgb, var(--bracket-color, var(--control-border)) 80%, var(--text-muted));
+    }
+    .bracketSeg::after {
+      content: "";
+      position: absolute;
+      bottom: 1px;
+      height: 1.5px;
+      background: var(--bcol);
+      left: 0;
+      right: -1px; /* bridges across column divider cleanly */
+    }
+    .bracketSeg[data-start="true"]::after {
+      left: 6px;
+    }
+    .bracketSeg[data-end="true"]::after {
+      right: 6px;
+    }
+    .bracketHookL,
+    .bracketHookR {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      width: 1.5px;
+      background: var(--bcol);
+    }
+    .bracketHookL { left: 6px; }
+    .bracketHookR { right: 6px; }
+
+    .bracketFoldBtn {
+      position: absolute;
+      left: 9px;
+      top: -2px;
+      max-width: calc(var(--strip-w) - 17px);
+      height: 11px;
       padding: 0 3px;
       border: none;
       border-radius: var(--radius-hairline);
-      background: transparent;
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
+      background: var(--panel-inset);
+      color: var(--bcol);
+      font-size: 8.5px;
+      font-weight: 700;
+      line-height: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       cursor: pointer;
-      font-size: 9.5px;
-      font-weight: 600;
-    }
-    .folderBtn:hover {
-      background: var(--panel-slot);
-    }
-    .folderEndMark {
+      pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      color: var(--text-muted);
-      font-size: 9.5px;
-    }
-    .folderThread {
-      flex: 1 1 auto;
-      height: 1px;
-      margin: 0 4px;
-      background: color-mix(in srgb, var(--folder-color, var(--control-border)) 55%, transparent);
-    }
-    .foldState {
-      font-size: 9.5px;
-      color: var(--text-subtle);
+      gap: 2px;
       font-variant-numeric: tabular-nums;
+    }
+    .bracketFoldBtn:hover {
+      background: var(--panel-slot);
+      color: var(--text);
+    }
+    .masterRouteNote {
+      padding: 0 5px;
+      font-size: 9px;
+      color: var(--text-subtle);
+      align-self: flex-start;
     }
 
     .hintRow {
@@ -784,7 +822,7 @@
     </div>
 
     <div class="hintRow">
-      <span><strong>REAPER folder row (bottom):</strong> Click bracketed <code>[📁]</code> icon to fold/unfold Collection · closing track shows <code>[📁↵]</code> folder-end · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters · drag VU meter or bottom <code>-x.xx dB</code> readout vertically.</span>
+      <span><strong>Grouping brackets (bottom):</strong> Nested score-style <code>└──────┘</code> brackets span each Collection and its Tracks · click <code>▾/▸</code> on any group bracket to fold/unfold · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters · drag VU meter or bottom <code>-x.xx dB</code> readout vertically.</span>
     </div>
   </div>
 
@@ -910,20 +948,14 @@
       return Math.max(0, Math.min(100, ((db + 60) / 66) * 100));
     }
 
-    /* Crisp REAPER folder glyphs: [📁] folder start vs [📁] folder end */
-    function folderStartSvg() {
-      return `<svg width="16" height="12" viewBox="0 0 18 13" fill="none" aria-hidden="true">
-        <path d="M3.5 1.5H1.5V11.5H3.5" stroke="currentColor" stroke-width="1.2"/>
-        <path d="M14.5 1.5H16.5V11.5H14.5" stroke="currentColor" stroke-width="1.2"/>
-        <path d="M4.5 3.5H7.8L8.9 4.8H13.5V10H4.5V3.5Z" fill="currentColor" opacity="0.82"/>
-      </svg>`;
-    }
-
-    function folderEndSvg() {
-      return `<svg width="14" height="12" viewBox="0 0 15 13" fill="none" aria-hidden="true">
-        <path d="M2.5 3.5H5.8L6.9 4.8H11.5V10H2.5V3.5Z" fill="currentColor" opacity="0.58"/>
-        <path d="M12.5 2V11H9.5" stroke="currentColor" stroke-width="1.15" stroke-linecap="square" opacity="0.8"/>
-      </svg>`;
+    function enclosingGroupsOf(b) {
+      const groups = [];
+      let cur = b.kind === 'group' ? b : (b.parentId ? byId(b.parentId) : null);
+      while (cur) {
+        if (cur.kind === 'group') groups.unshift(cur); // depth 0 at index 0 (bottom), deeper levels above
+        cur = cur.parentId ? byId(cur.parentId) : null;
+      }
+      return groups;
     }
 
     function buildStrip(b, routing, folderInfo, isMaster = false) {
@@ -1155,36 +1187,55 @@
       titleRow.className = 'titleFooterRow';
       titleRow.innerHTML = `<span>${b.name}</span>`;
 
-      // Row 3: REAPER Folder Row (no inputs)
-      const folderRow = document.createElement('div');
-      folderRow.className = 'folderFooterRow';
+      // Row 3: Stacked Musical Grouping Brackets (fixed height across all strips & Master)
+      const bracketRow = document.createElement('div');
+      bracketRow.className = 'bracketFooterRow';
       if (isMaster) {
-        folderRow.innerHTML = `<span class="foldState">Out 1/2</span>`;
-      } else if (b.kind === 'group') {
-        const btn = document.createElement('button');
-        btn.className = 'folderBtn';
-        btn.title = b.folded ? 'Unfold collection tracks' : 'Fold collection tracks';
-        btn.innerHTML = `${folderStartSvg()}<span>${b.folded ? '▸' : '▾'}</span>`;
-        btn.onclick = () => { b.folded = !b.folded; render(); };
-        const info = document.createElement('span');
-        info.className = 'foldState';
-        info.textContent = b.folded ? `+${descendantCount(b.id)}` : (folderInfo.depth > 0 ? 'sub' : 'folder');
-        folderRow.append(btn, info);
-      } else if (folderInfo.closesCount > 0) {
-        const thread = document.createElement('span');
-        thread.className = 'folderThread';
-        const end = document.createElement('span');
-        end.className = 'folderEndMark';
-        end.title = `Closes ${folderInfo.closesCount} folder level(s)`;
-        end.innerHTML = `${folderEndSvg()}${folderInfo.closesCount > 1 ? `<span>×${folderInfo.closesCount}</span>` : ''}`;
-        folderRow.append(end, thread);
-      } else if (folderInfo.depth > 0) {
-        const thread = document.createElement('span');
-        thread.className = 'folderThread';
-        folderRow.appendChild(thread);
+        const note = document.createElement('span');
+        note.className = 'masterRouteNote';
+        note.textContent = 'Out 1/2';
+        bracketRow.appendChild(note);
+      } else {
+        for (let laneIdx = 0; laneIdx < folderInfo.maxLanes; laneIdx++) {
+          const lane = document.createElement('div');
+          lane.className = 'bracketLane';
+          const grp = folderInfo.groups[laneIdx];
+          if (grp) {
+            const isStart = b.id === grp.id;
+            const isEnd = !folderInfo.nextGroups.some((g) => g.id === grp.id);
+            const seg = document.createElement('div');
+            seg.className = 'bracketSeg';
+            seg.dataset.start = String(isStart);
+            seg.dataset.end = String(isEnd);
+            seg.style.setProperty('--bracket-color', grp.color);
+            if (isStart) {
+              const hookL = document.createElement('span');
+              hookL.className = 'bracketHookL';
+              const btn = document.createElement('button');
+              btn.className = 'bracketFoldBtn';
+              btn.title = grp.folded ? `Unfold ${grp.name}` : `Fold ${grp.name}`;
+              btn.textContent = grp.folded
+                ? `▸ ${grp.name} +${descendantCount(grp.id)}`
+                : `▾ ${grp.name}`;
+              btn.onclick = (e) => {
+                e.stopPropagation();
+                grp.folded = !grp.folded;
+                render();
+              };
+              seg.append(hookL, btn);
+            }
+            if (isEnd) {
+              const hookR = document.createElement('span');
+              hookR.className = 'bracketHookR';
+              seg.appendChild(hookR);
+            }
+            lane.appendChild(seg);
+          }
+          bracketRow.appendChild(lane);
+        }
       }
 
-      footer.append(dbRow, titleRow, folderRow);
+      footer.append(dbRow, titleRow, bracketRow);
       strip.appendChild(footer);
 
       return strip;
@@ -1193,24 +1244,28 @@
     function render() {
       const routing = computeRouting();
       const visible = buses.filter((b) => !isHidden(b));
+      const groupsPerCol = visible.map((b) => enclosingGroupsOf(b));
+      const maxLanes = Math.max(2, ...groupsPerCol.map((g) => g.length));
 
       const stripsRow = document.getElementById('stripsRow');
       stripsRow.innerHTML = '';
 
       for (let i = 0; i < visible.length; i++) {
         const b = visible[i];
-        const depth = depthOf(b);
-        const next = visible[i + 1];
-        const nextDepth = next ? depthOf(next) : 0;
-        const myEndDepth = b.kind === 'group' ? depth + 1 : depth;
-        const closesCount = b.kind !== 'group' && depth > nextDepth ? myEndDepth - nextDepth : 0;
-
-        stripsRow.appendChild(buildStrip(b, routing, { depth, closesCount }));
+        stripsRow.appendChild(
+          buildStrip(b, routing, {
+            groups: groupsPerCol[i],
+            nextGroups: groupsPerCol[i + 1] ?? [],
+            maxLanes,
+          })
+        );
       }
 
       const masterDock = document.getElementById('masterDock');
       masterDock.innerHTML = '';
-      masterDock.appendChild(buildStrip(masterState, routing, { depth: 0, closesCount: 0 }, true));
+      masterDock.appendChild(
+        buildStrip(masterState, routing, { groups: [], nextGroups: [], maxLanes }, true)
+      );
     }
 
     function attachVerticalGainScrub(el, stripEl, bus, syncDom) {
