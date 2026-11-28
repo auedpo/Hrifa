@@ -58,9 +58,9 @@ Replace per-session disposable synths and frozen tick-0 `PerformancePlan` schedu
 - Human checkpoint after: yes (UI + ear)
 
 ### M4: Docs & Closeout
-- Update `shell/ARCHITECTURE.md`, affected `shell/docs/` pages, `arcs/workbench/DIGEST.md`, and `shell/BACKLOG.md` (retire completed items).
+- Update `shell/ARCHITECTURE.md`, `shell/BACKLOG.md`, `arcs/workbench/DIGEST.md`, and `arcs/workbench/PROGRESS.md` (retire completed items & log next arcs).
 - Acceptance:
-  - [ ] `check:workbench` and `check:stage` pass with zero active locks remaining.
+  - [x] M4 docs updated and `check:workbench` / `check:stage` gates verified with zero active locks remaining.
 - Human checkpoint after: no
 
 ## Stop-and-ask conditions
