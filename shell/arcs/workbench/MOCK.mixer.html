@@ -703,26 +703,28 @@
       padding-left: 3px;
       background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 44%, var(--panel));
     }
-    /* Double bar "||" ONLY on the colored title header when an open Group Bus opens its children */
+    /* Double bar "||" ONLY on the colored title header: same color for both bars framing a little color tab */
     .titleFooterRow[data-group-open="true"] {
-      padding-right: 7px;
+      padding-right: 11px;
+      border-right: 2px solid var(--panel-well);
     }
     .titleFooterRow[data-group-open="true"]::after {
       content: "";
       position: absolute;
       top: 0;
       bottom: 0;
-      right: 2px;
-      width: 1.5px;
-      background: var(--control-border);
+      right: 4px;
+      width: 2px;
+      background: var(--panel-well);
     }
-    /* Slightly rounded bottom-right edge directly on the colored title tab at the end of a group */
+    /* Snipped triangle (chamfered) bottom-right corner directly on the colored title tab at group end */
     .titleFooterRow[data-group-end="true"] {
-      border-bottom-right-radius: 10px;
+      padding-right: 10px;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
     }
     .titleFooterRow[data-group-end-multi="true"] {
       border-right: 4px solid color-mix(in srgb, var(--outer-group-color, var(--strip-color)) 44%, var(--panel));
-      border-bottom-right-radius: 11px;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
     }
     .titleName {
       white-space: nowrap;
@@ -805,7 +807,7 @@
     </div>
 
     <div class="hintRow">
-      <span><strong>REAPER-style group tabs:</strong> Open groups show <code>▾ NAME ||</code> (double bar only on the title tab) · folded groups show <code>▸ NAME +N</code> · group-ending tracks round off the bottom-right corner of the colored title tab itself · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters.</span>
+      <span><strong>REAPER-style group tabs:</strong> Open groups show <code>▾ NAME ||</code> (both bars matching well background so the color forms a small tab) · folded groups show <code>▸ NAME +N</code> · group-ending tracks snip a bottom-right triangle corner off the colored tab itself · stacked <code>S</code>/<code>M</code> sit left of skinny stereo VU meters.</span>
     </div>
   </div>
 
