@@ -3,6 +3,7 @@ import {
   validateGainDb,
   validateInsertFxList,
   validatePan,
+  validateReturnBusList,
   validateSendList,
   validateSynthPatch,
   type InsertFxSlot,
@@ -53,12 +54,25 @@ const MODIFIER_SLOT_PREFIX = 'modifier:';
 const modifierSlot = (modifierId: string, slot: string) =>
   `${MODIFIER_SLOT_PREFIX}${modifierId}:${slot}`;
 
+export interface ReturnBusData {
+  id: string;
+  name: string;
+  color?: TrackColor | null;
+  gainDb?: number | null;
+  pan?: number;
+  mute?: boolean;
+  solo?: boolean;
+  inserts?: InsertFxSlot[];
+  reverbPreset?: 'dry' | 'room' | 'hall';
+}
+
 export interface SceneData {
   rootCollectionRef: Ref | null;
   /** Reserved (validated as an array, nothing uses it yet). */
   markers: unknown[];
   masterGainDb?: number | null;
   masterMute?: boolean;
+  returnBuses?: ReturnBusData[];
 }
 
 export interface CollectionData {
@@ -272,6 +286,10 @@ function validateSceneData(data: unknown): string | null {
   }
   if (data.masterMute !== undefined && typeof data.masterMute !== 'boolean') {
     return 'Scene master mute must be a boolean.';
+  }
+  const returnErr = validateReturnBusList(data.returnBuses, isTrackColor);
+  if (returnErr) {
+    return returnErr;
   }
   return null;
 }

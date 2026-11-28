@@ -14,6 +14,7 @@ import type { PanelKind } from '../../../components/Stage/dock';
 import { HEIGHT_CLASSES, WIDTH_CLASSES, type SlotSize } from '../../../lib/stage';
 import { ChordsPanel } from '../chordInput/ChordsPanel';
 import { ArrangerPanel } from '../components/ArrangerPanel';
+import { DeviceChainPanel } from '../components/DeviceChainPanel';
 import { MixerPanel } from '../components/MixerPanel';
 import { OutlinerPanel, PropertiesPanel } from '../components/ScenePanels';
 import {
@@ -21,6 +22,7 @@ import {
   CHORDS_PANEL,
   DATA_BLOCK_EDITOR_PANEL,
   DESK_PANEL,
+  DEVICE_CHAIN_PANEL,
   INSPECTOR_PANEL,
   MIXER_PANEL,
   NODE_DETAIL_PANEL,
@@ -144,5 +146,13 @@ export const WORKBENCH_KINDS: readonly PanelKind[] = [
     minSize: MIN_SIZE,
     home: 'Bottom',
     render: () => <MixerPanel />,
+  },
+  {
+    id: DEVICE_CHAIN_PANEL,
+    title: 'Device Chain',
+    sizes: SIZES,
+    minSize: MIN_SIZE,
+    home: 'Bottom',
+    render: () => <DeviceChainPanel />,
   },
 ];

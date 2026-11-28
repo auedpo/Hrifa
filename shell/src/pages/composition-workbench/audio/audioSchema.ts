@@ -313,3 +313,66 @@ export function validateSendList(value: unknown): string | null {
   }
   return null;
 }
+
+export function validateReturnBusList(
+  value: unknown,
+  isValidColor?: (color: unknown) => boolean
+): string | null {
+  if (value === undefined) {
+    return null;
+  }
+  if (!Array.isArray(value)) {
+    return 'Return buses must be a list.';
+  }
+  const ids = new Set<string>();
+  for (const item of value) {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== 'string' ||
+      item.id === '' ||
+      typeof item.name !== 'string' ||
+      item.name.trim() === ''
+    ) {
+      return 'Each return bus requires an id and name.';
+    }
+    if (ids.has(item.id)) {
+      return 'Return bus ids must be unique.';
+    }
+    ids.add(item.id);
+    if (
+      item.color !== undefined &&
+      item.color !== null &&
+      isValidColor &&
+      !isValidColor(item.color)
+    ) {
+      return 'Return bus color must be a theme hue or neutral.';
+    }
+    const gainErr = validateGainDb(item.gainDb);
+    if (gainErr) {
+      return gainErr;
+    }
+    const panErr = validatePan(item.pan);
+    if (panErr) {
+      return panErr;
+    }
+    if (item.mute !== undefined && typeof item.mute !== 'boolean') {
+      return 'Return bus mute must be boolean.';
+    }
+    if (item.solo !== undefined && typeof item.solo !== 'boolean') {
+      return 'Return bus solo must be boolean.';
+    }
+    const insertsErr = validateInsertFxList(item.inserts);
+    if (insertsErr) {
+      return insertsErr;
+    }
+    if (
+      item.reverbPreset !== undefined &&
+      item.reverbPreset !== 'dry' &&
+      item.reverbPreset !== 'room' &&
+      item.reverbPreset !== 'hall'
+    ) {
+      return 'Invalid return reverb preset.';
+    }
+  }
+  return null;
+}

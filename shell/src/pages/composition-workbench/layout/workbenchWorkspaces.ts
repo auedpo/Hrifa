@@ -27,6 +27,8 @@ export const PROPERTIES_PANEL = 'properties';
 export const ARRANGER_PANEL = 'arranger';
 /** The dockable Mixer console (M3c): persistent tracks, nested collections, FX/sends & Master. */
 export const MIXER_PANEL = 'mixer';
+/** Ableton/Bitwig-style horizontal Synth + Insert FX chain panel with drag-to-reorder. */
+export const DEVICE_CHAIN_PANEL = 'device-chain';
 /** The Inspector (canvas and cables, the active node's setup controls): a dock panel since U3, open in `Tools` by default. */
 export const INSPECTOR_PANEL = 'inspector';
 
@@ -42,6 +44,7 @@ export const WORKBENCH_PANEL_IDS = [
   PROPERTIES_PANEL,
   ARRANGER_PANEL,
   MIXER_PANEL,
+  DEVICE_CHAIN_PANEL,
 ] as const;
 
 /** Ids a stored workspace may name (a place or a tab for an id outside this set is dropped on every parse). */

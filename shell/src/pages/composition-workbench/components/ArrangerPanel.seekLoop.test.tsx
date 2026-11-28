@@ -143,4 +143,49 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     expect(solo1).toHaveAttribute('aria-pressed', 'true');
     expect(solo2).toHaveAttribute('aria-pressed', 'false');
   });
+
+  it('reorders tracks via drag-and-drop on Arranger track headers', async () => {
+    await seedDesk([
+      claveBlock(),
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['t1', 't2']),
+      trackBlock('t1', false, 'Alpha'),
+      trackBlock('t2', false, 'Beta'),
+      objectBlock(
+        'o1',
+        { start: 0, duration: 4, primaryDataRef: { id: 'clave' }, trackRef: { id: 't1' } },
+        'Clip A'
+      ),
+      objectBlock(
+        'o2',
+        { start: 0, duration: 4, primaryDataRef: { id: 'clave' }, trackRef: { id: 't2' } },
+        'Clip B'
+      ),
+    ]);
+    writeSceneSession({ activeSceneId: 'scene-1', selectedId: null });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <ArrangerPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+
+    const alphaHeader = await screen.findByRole('rowheader', { name: /Alpha/i });
+    const betaHeader = screen.getByRole('rowheader', { name: /Beta/i });
+    expect(screen.getAllByRole('rowheader').map((el) => el.textContent)).toEqual([
+      expect.stringContaining('Alpha'),
+      expect.stringContaining('Beta'),
+    ]);
+
+    fireEvent.dragStart(betaHeader);
+    fireEvent.dragOver(alphaHeader, { clientY: 0 });
+    fireEvent.drop(alphaHeader, { clientY: 0 });
+
+    await waitFor(() => {
+      const headers = screen.getAllByRole('rowheader');
+      expect(headers[0].textContent).toContain('Beta');
+      expect(headers[1].textContent).toContain('Alpha');
+    });
+  });
 });

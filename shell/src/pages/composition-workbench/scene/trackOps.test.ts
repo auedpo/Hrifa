@@ -79,6 +79,9 @@ const events = (blocks: StoredDataBlock[], options?: { includeMuted?: boolean })
     : evaluateScene(blocks, 'scene')
   ).plan.events;
 
+const withoutBus = (list: ReturnType<typeof events>) =>
+  list.map((event) => ({ ...event, busId: undefined }));
+
 describe('addTrack', () => {
   it('lists a new uniquely named Track at the end of the target collection and returns its id', () => {
     const env = makeEnv();
@@ -146,13 +149,15 @@ describe('scenarios 2 and 3: moving an object between Tracks and collections', (
     expect(
       compareRational(data.timeSpan.start, objectDataOf(get(blocks, 'bass'))!.timeSpan.start)
     ).toBe(0);
-    expect(events(moved)).toEqual(events(blocks));
+    expect(withoutBus(events(moved))).toEqual(withoutBus(events(blocks)));
+    expect(events(moved).every((event) => event.busId === 'rh')).toBe(true);
   });
 
   it('scenario 3: bass moves to Violin; playback is now under the Strings mute', () => {
     const blocks = scene();
     const moved = ok(moveObjectToTrack(blocks, 'bass', 'violin')).blocks;
-    expect(events(moved)).toEqual(events(blocks));
+    expect(withoutBus(events(moved))).toEqual(withoutBus(events(blocks)));
+    expect(events(moved).some((event) => event.busId === 'violin')).toBe(true);
     const muted = ok(setMute(moved, 'strings', true)).blocks;
     expect(events(muted)).toHaveLength(5);
     expect(events(ok(setMute(blocks, 'strings', true)).blocks)).toHaveLength(10);

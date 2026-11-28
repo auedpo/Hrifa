@@ -271,3 +271,134 @@ export function duplicateTrack(blocks: Blocks, env: OpEnv, trackId: string): Sce
   );
   return done([...next, track, ...copies], created);
 }
+
+function isDescendantCollection(blocks: Blocks, ancestorId: string, candidateId: string): boolean {
+  const byId = new Map(blocks.map((b) => [b.id, b]));
+  const seen = new Set<string>();
+  const stack = [ancestorId];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    if (seen.has(cur)) {
+      continue;
+    }
+    seen.add(cur);
+    const col = collectionDataOf(byId.get(cur));
+    if (!col) {
+      continue;
+    }
+    for (const member of col.memberRefs) {
+      if (member.id === candidateId) {
+        return true;
+      }
+      if (collectionDataOf(byId.get(member.id))) {
+        stack.push(member.id);
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Moves/reorders a Track or sub-Collection (`draggedId`) relative to `targetId` (`before` | `after`
+ * sibling position in `targetId`'s parent Collection, or `into` when `targetId` is a Collection),
+ * with cycle prevention for nested Collections.
+ */
+export function reorderMemberInScene(
+  blocks: Blocks,
+  draggedId: string,
+  targetId: string,
+  position: 'before' | 'after' | 'into'
+): SceneOpResult {
+  if (draggedId === targetId) {
+    return done(blocks as StoredDataBlock[]);
+  }
+  const draggedBlock = blocks.find((b) => b.id === draggedId);
+  const targetBlock = blocks.find((b) => b.id === targetId);
+  if (!draggedBlock || (!trackDataOf(draggedBlock) && !collectionDataOf(draggedBlock))) {
+    return fail('Only a track or collection can be reordered.');
+  }
+  if (!targetBlock || (!trackDataOf(targetBlock) && !collectionDataOf(targetBlock))) {
+    return fail('Drop onto a track or collection.');
+  }
+  const destCollectionId =
+    position === 'into'
+      ? collectionDataOf(targetBlock)
+        ? targetBlock.id
+        : null
+      : (collectionOf(blocks, targetId)?.id ?? null);
+  if (!destCollectionId) {
+    return fail('Target has no parent collection.');
+  }
+  if (
+    collectionDataOf(draggedBlock) &&
+    (draggedId === destCollectionId || isDescendantCollection(blocks, draggedId, destCollectionId))
+  ) {
+    return fail('Cannot move a collection into itself.');
+  }
+
+  // Remove `draggedId` from its current owning collection.
+  const without = blocks.map((block) =>
+    collectionDataOf(block)?.memberRefs.some((m) => m.id === draggedId)
+      ? mapData<CollectionData>(block, (col) => ({
+          ...col,
+          memberRefs: col.memberRefs.filter((m) => m.id !== draggedId),
+        }))
+      : block
+  );
+
+  return done(
+    update(without, destCollectionId, (block) =>
+      mapData<CollectionData>(block, (col) => {
+        if (col.memberRefs.some((m) => m.id === draggedId)) {
+          return col;
+        }
+        const memberRefs = [...col.memberRefs];
+        if (position === 'into') {
+          memberRefs.push(ref(draggedId));
+        } else {
+          const targetIdx = memberRefs.findIndex((m) => m.id === targetId);
+          const insertAt =
+            targetIdx < 0 ? memberRefs.length : position === 'before' ? targetIdx : targetIdx + 1;
+          memberRefs.splice(insertAt, 0, ref(draggedId));
+        }
+        return { ...col, memberRefs };
+      })
+    )
+  );
+}
+
+/**
+ * Reorders an Object before or after `targetObjectId` (also moving it onto `targetObjectId`'s Track
+ * if they differ) in one undo step.
+ */
+export function reorderObjectInScene(
+  blocks: Blocks,
+  objectId: string,
+  targetObjectId: string,
+  position: 'before' | 'after'
+): SceneOpResult {
+  if (objectId === targetObjectId) {
+    return done(blocks as StoredDataBlock[]);
+  }
+  const source = blocks.find((b) => b.id === objectId);
+  const target = blocks.find((b) => b.id === targetObjectId);
+  const sourceData = objectDataOf(source);
+  const targetData = objectDataOf(target);
+  if (!source || !sourceData || !target || !targetData) {
+    return fail('Select two objects to reorder.');
+  }
+
+  const updatedSource: StoredDataBlock =
+    sourceData.trackRef?.id === targetData.trackRef?.id
+      ? source
+      : mapData<ObjectData>(source, (data) => ({ ...data, trackRef: targetData.trackRef }));
+
+  const remaining = blocks.filter((b) => b.id !== objectId);
+  const targetIdx = remaining.findIndex((b) => b.id === targetObjectId);
+  if (targetIdx < 0) {
+    return done(blocks as StoredDataBlock[]);
+  }
+  const insertAt = position === 'before' ? targetIdx : targetIdx + 1;
+  remaining.splice(insertAt, 0, updatedSource);
+  return done(remaining);
+}

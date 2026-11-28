@@ -2,7 +2,14 @@ import type { InsertFxSlot, SendConfig } from '../audio/audioSchema';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { DEFAULT_TRACK_PALETTE } from './arrangerLanes';
 import { computeSceneMixRouting } from './mixRouting';
-import { collectionDataOf, sceneDataOf, trackDataOf, type TrackColor } from './sceneTypes';
+import { effectiveReturnBuses } from './sceneOps';
+import {
+  collectionDataOf,
+  sceneDataOf,
+  trackDataOf,
+  type ReturnBusData,
+  type TrackColor,
+} from './sceneTypes';
 
 export interface SendBusDefinition {
   id: string;
@@ -48,6 +55,7 @@ export interface MixerStripItem {
 
 export interface SceneMixerSnapshot {
   strips: MixerStripItem[];
+  returnBuses: ReturnBusData[];
   masterGainDb: number | null;
   masterMute: boolean;
   sendBuses: SendBusDefinition[];
@@ -74,7 +82,8 @@ interface RawStripEntry {
 
 /**
  * Builds the DockStage Mixer snapshot (flat left-to-right channel strips, REAPER-style open `||`
- * and snipped closing-tab markers, and Master bus state), separate from legacy `MixerNode.tsx`.
+ * and snipped closing-tab markers, right-aligned Return Tracks, and Master bus state), separate from
+ * legacy `MixerNode.tsx`.
  */
 export function buildSceneMixerSnapshot(
   blocks: readonly StoredDataBlock[],
@@ -84,6 +93,7 @@ export function buildSceneMixerSnapshot(
   if (!sceneId) {
     return {
       strips: [],
+      returnBuses: effectiveReturnBuses(undefined),
       masterGainDb: 0,
       masterMute: false,
       sendBuses: [...DEFAULT_SEND_BUSES],
@@ -92,12 +102,20 @@ export function buildSceneMixerSnapshot(
   const byId = new Map(blocks.map((block) => [block.id, block]));
   const scene = sceneDataOf(byId.get(sceneId));
   const rootId = scene?.rootCollectionRef?.id;
+  const returnBuses = effectiveReturnBuses(scene);
+  const baseSendBuses: SendBusDefinition[] = returnBuses.map((rb, idx) => ({
+    id: rb.id,
+    label: rb.name.length > 7 ? rb.name.slice(0, 6) : rb.name,
+    colorHue: rb.color ?? DEFAULT_TRACK_PALETTE[(idx + 3) % DEFAULT_TRACK_PALETTE.length],
+  }));
+
   if (!scene || !rootId || !collectionDataOf(byId.get(rootId))) {
     return {
       strips: [],
+      returnBuses,
       masterGainDb: scene?.masterGainDb ?? 0,
       masterMute: scene?.masterMute ?? false,
-      sendBuses: [...DEFAULT_SEND_BUSES],
+      sendBuses: baseSendBuses,
     };
   }
 
@@ -128,7 +146,6 @@ export function buildSceneMixerSnapshot(
       return sends ?? [];
     };
 
-    let entryRef: RawStripEntry | undefined;
     let groupColor: TrackColor | null = null;
 
     if (colId !== rootId) {
@@ -137,7 +154,7 @@ export function buildSceneMixerSnapshot(
       colorCounter += 1;
       const folded = foldedIds.has(colId);
       if (!hiddenByFold) {
-        entryRef = {
+        rawEntries.push({
           id: colBlock.id,
           num: colNum,
           kind: 'group',
@@ -154,8 +171,7 @@ export function buildSceneMixerSnapshot(
           folded,
           childIds: col.memberRefs.map((r) => r.id),
           ancestors: [...ancestors, { id: colBlock.id, name: colBlock.name, color: groupColor }],
-        };
-        rawEntries.push(entryRef);
+        });
       }
     }
 
@@ -211,7 +227,6 @@ export function buildSceneMixerSnapshot(
     return descendants;
   };
 
-  // Pre-compute descendant counts cleanly including folded subtrees.
   const descendantCountMap = new Map<string, number>();
   const countSubtree = (colId: string, visited = new Set<string>()): number => {
     if (visited.has(colId)) {
@@ -282,7 +297,7 @@ export function buildSceneMixerSnapshot(
     };
   });
 
-  const sendBuses: SendBusDefinition[] = [...DEFAULT_SEND_BUSES];
+  const sendBuses: SendBusDefinition[] = [...baseSendBuses];
   for (const id of extraSendIds) {
     if (!sendBuses.some((s) => s.id === id)) {
       sendBuses.push({
@@ -295,6 +310,7 @@ export function buildSceneMixerSnapshot(
 
   return {
     strips,
+    returnBuses,
     masterGainDb: scene.masterGainDb === undefined ? 0 : scene.masterGainDb,
     masterMute: scene.masterMute ?? false,
     sendBuses,

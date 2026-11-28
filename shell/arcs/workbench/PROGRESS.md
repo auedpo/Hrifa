@@ -5,7 +5,7 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 ## Status
 - Arc: Rolling Playback, Persistent Channels & Tone.js Synthesis (`arcs/workbench`)
 - Current milestone: M3c complete; awaiting human UI + ear sign-off before M4 docs & closeout
-- State: M3c (`Arranger` VU/dB header, DockStage `mixer` panel, Properties Channel Strip / `InsertFx` inspector, `useSceneAudioSync`, `W-100`) verified & committed; 0 active locks in `arcs/LOCKS.md`.
+- State: M3c (`dafa548`) + M3c+ follow-ups (Return Tracks beside Master, `device-chain` panel, Outliner & Arranger drag-reorder, `W-101`) verified; 0 active locks in `arcs/LOCKS.md`.
 
 ## C0 context scan (2026-11-28)
 - **Other arcs:** `affine-focus` (M3+M4 awaiting human), `interval-placement` (M3 layout question), `pitch-output` (paused, 0 locks), `ratio-rhythm` (M3 not started), `stage` & `structure` (done), `harmonic-field-lab` (no active arc). None edit `composition-workbench/` or `src/components/PianoRoll/`.
@@ -20,7 +20,8 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 | M2a–M2b (2026-11-28) | `transportStore.ts`, `rollingScheduler.ts`, `useScenePlayback.ts`, `ArrangerPanel` seek/loop/Space, opt-in `PianoRoll` seek/loop; `W-98`. Commits `5bfeb24`, `ebf107b`. | `tsc`, `oxfmt`, `oxlint`, `stylelint` 0 errors; 10 files, 118/118 tests. | `src/components/PianoRoll/` lock released cleanly after commit. |
 | M3a (2026-11-28) | Added M3 Consumer Check (`ARC.md`), backend-agnostic `insertFxRegistry.ts` + `audioSchema.ts`, updated `sceneTypes.ts`/`sceneMigration.ts`/`sceneOps.ts`. Commit `3147445`. | `tsc`, `oxfmt`, `oxlint` 0 errors; 8 files, 68/68 tests. | `gainDb` `-60..+6` (`null` = `-∞`), flat numeric FX params, additive/exclusive `setSolo`. |
 | M3b (2026-11-28) | Promoted `src/lib/audio/reverb.ts`, built `insertFxFactory.ts`, `Tone.Meter` readers, `+6 dB` limit, `curveAutomation.ts`, `mixRouting.ts`, `SoloButton` in `LetterToggle` + Outliner + Arranger (`W-99`). Commit `84d4e9d`. | `tsc`, `oxfmt`, `oxlint` 0 errors; 24/24 test files (247 tests). | `Solo` additive on click, Ctrl/Cmd+click exclusive; shared `wetGain` return feeds Master. |
-| M3c (2026-11-28) | Approved `MOCK.arranger-header.html` & `MOCK.mixer.html`; built `VuGainPill` in Arranger, DockStage `mixer` panel (`MixerPanel`), generic `ChannelStripInspector` & live `useSceneAudioSync` (`W-100`). | `tsc`, `oxfmt`, `oxlint`, `stylelint` 0 errors; 15/15 test files (137 tests). | All UI panels pull rAF meters into DOM refs & sync edits live to `PersistentAudioGraph`. |
+| M3c (2026-11-28) | Approved `MOCK.arranger-header.html` & `MOCK.mixer.html`; built `VuGainPill` in Arranger, DockStage `mixer` panel (`MixerPanel`), generic `ChannelStripInspector` & live `useSceneAudioSync` (`W-100`). Commit `dafa548`. | `tsc`, `oxfmt`, `oxlint`, `stylelint` 0 errors; 15/15 test files (137 tests). | All UI panels pull rAF meters into DOM refs & sync edits live to `PersistentAudioGraph`. |
+| M3c+ (2026-11-28) | Return Tracks right-aligned beside Master (`SceneData.returnBuses?`), horizontal `device-chain` DockStage panel, and cycle-safe Outliner/Arranger drag-reorder (`W-101`). | `tsc`, `oxfmt`, `oxlint`, `stylelint` 0 errors; 18/18 test files (183 tests). | Return sends dynamic per scene; `device-chain` supports Track/Collection/`return:<id>`. |
 
 ## Shared touches (locks taken)
 - `src/components/PianoRoll/`: taken & released 2026-11-28 (`ebf107b`).

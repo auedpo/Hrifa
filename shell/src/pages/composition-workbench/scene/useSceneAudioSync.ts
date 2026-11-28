@@ -3,12 +3,13 @@ import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
 import type { AudioEngine } from '../audio/types';
 import type { StoredDataBlock } from '../dataBlocks/registry';
+import { effectiveReturnBuses } from './sceneOps';
 import { collectionDataOf, sceneDataOf, trackDataOf } from './sceneTypes';
 
 /**
- * Pushes the active scene's Master, Collection (Group Bus), and Track mix state (`gainDb`, `pan`,
- * `mute`, `solo`, `synthPatch`, `inserts`, `sends`) into the persistent `AudioEngine` so live UI
- * edits apply immediately whether transport is stopped or playing. Safe with partial mocked engines.
+ * Pushes the active scene's Master, Return Buses, nested Collection Group Buses, and Track mix state
+ * (`gainDb`, `pan`, `mute`, `solo`, `synthPatch`, `inserts`, `sends`) into the persistent
+ * `AudioEngine` so live UI edits apply immediately whether transport is stopped or playing.
  */
 export function syncSceneToAudioEngine(
   engine: Partial<AudioEngine>,
@@ -91,8 +92,27 @@ export function syncSceneToAudioEngine(
   };
 
   walk(rootId, null);
-  if (hasReverbSend) {
-    engine.setReverbPreset?.('hall', 1);
+
+  const returnBuses = effectiveReturnBuses(scene);
+  for (const rb of returnBuses) {
+    engine.configureGroupBus?.(rb.id, {
+      parentGroupId: null,
+      gain: dbToLinearGain(rb.gainDb === undefined ? 0 : rb.gainDb),
+      pan: rb.pan ?? 0,
+      muted: rb.mute ?? false,
+      solo: rb.solo ?? false,
+    });
+    engine.setGroupInserts?.(rb.id, rb.inserts ?? []);
+    if (rb.id === 'reverb') {
+      const wet = rb.mute
+        ? 0
+        : Math.min(1, dbToLinearGain(rb.gainDb === undefined ? 0 : rb.gainDb));
+      if (rb.mute) {
+        engine.setReverbPreset?.('dry', 0);
+      } else if (hasReverbSend || rb.reverbPreset) {
+        engine.setReverbPreset?.(rb.reverbPreset ?? 'hall', wet);
+      }
+    }
   }
 }
 

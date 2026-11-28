@@ -75,7 +75,12 @@ import {
   type RegisterMapping,
 } from '../scene/sceneTypes';
 import { sharedUsersTable } from '../scene/sharedUsersTable';
-import { addTrack, moveObjectToTrack, moveTrackToCollection } from '../scene/trackOps';
+import {
+  addTrack,
+  moveObjectToTrack,
+  reorderMemberInScene,
+  reorderObjectInScene,
+} from '../scene/trackOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
 import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback';
 import { layerSound } from '../sounds';
@@ -188,7 +193,10 @@ function OutlinerBody() {
   const [message, setMessage] = useState('');
   // The row being dragged and the row it is over (a Track onto a Collection, an object onto a Track).
   const dragRef = useRef<string | null>(null);
-  const [dropId, setDropId] = useState<string | null>(null);
+  const [dropState, setDropState] = useState<{
+    id: string;
+    pos: 'before' | 'after' | 'into';
+  } | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
 
   // The evaluation and the one play controller are shared with the Arranger (scene/useScenePlayback.ts).
@@ -232,17 +240,27 @@ function OutlinerBody() {
       : selectedCollection;
 
   /** Whether the row being dragged may be dropped on `target` (and what that would do). */
-  function dropAction(target: OutlinerRow) {
+  function dropAction(target: OutlinerRow, pos: 'before' | 'after' | 'into') {
     const dragged = rows.find((candidate) => candidate.id === dragRef.current);
-    if (!dragged || !writable) {
+    if (!dragged || !writable || dragged.id === target.id) {
       return null;
     }
     if (dragged.kind === 'object' && target.kind === 'track') {
       return (list: readonly StoredDataBlock[]) => moveObjectToTrack(list, dragged.id, target.id);
     }
-    if (dragged.kind === 'track' && target.kind === 'collection') {
+    if (dragged.kind === 'object' && target.kind === 'object') {
+      const p = pos === 'after' ? 'after' : 'before';
       return (list: readonly StoredDataBlock[]) =>
-        moveTrackToCollection(list, dragged.id, target.id);
+        reorderObjectInScene(list, dragged.id, target.id, p);
+    }
+    if (
+      (dragged.kind === 'track' || dragged.kind === 'collection') &&
+      (target.kind === 'track' || target.kind === 'collection')
+    ) {
+      const effectivePos =
+        target.kind === 'collection' ? pos : pos === 'after' ? 'after' : 'before';
+      return (list: readonly StoredDataBlock[]) =>
+        reorderMemberInScene(list, dragged.id, target.id, effectivePos);
     }
     return null;
   }
@@ -445,27 +463,32 @@ function OutlinerBody() {
               collapsed={collapsed.has(row.id)}
               renaming={renamingId === row.id}
               writable={writable}
-              draggable={writable && (row.kind === 'object' || row.kind === 'track')}
-              dropActive={dropId === row.id}
+              draggable={
+                writable &&
+                (row.kind === 'object' || row.kind === 'track' || row.kind === 'collection')
+              }
+              dropPos={dropState?.id === row.id ? dropState.pos : undefined}
               onDragStart={() => {
                 dragRef.current = row.id;
               }}
-              onDragOver={() => {
-                const accepts = dropAction(row) !== null;
-                setDropId((current) => (accepts ? row.id : current === row.id ? null : current));
+              onDragOver={(pos) => {
+                const accepts = dropAction(row, pos) !== null;
+                setDropState((current) =>
+                  accepts ? { id: row.id, pos } : current?.id === row.id ? null : current
+                );
                 return accepts;
               }}
-              onDrop={() => {
-                const action = dropAction(row);
+              onDrop={(pos) => {
+                const action = dropAction(row, pos);
                 dragRef.current = null;
-                setDropId(null);
+                setDropState(null);
                 if (action) {
                   report(editor.commit(action));
                 }
               }}
               onDragEnd={() => {
                 dragRef.current = null;
-                setDropId(null);
+                setDropState(null);
               }}
               onSelectParent={(parentId) => {
                 select(parentId);
@@ -541,7 +564,7 @@ function OutlinerRowView({
   renaming,
   writable,
   draggable,
-  dropActive,
+  dropPos,
   onDragStart,
   onDragOver,
   onDrop,
@@ -560,11 +583,11 @@ function OutlinerRowView({
   renaming: boolean;
   writable: boolean;
   draggable: boolean;
-  dropActive: boolean;
+  dropPos?: 'before' | 'after' | 'into';
   onDragStart(): void;
   /** True when the row accepts the drag (the drop is then allowed). */
-  onDragOver(): boolean;
-  onDrop(): void;
+  onDragOver(pos: 'before' | 'after' | 'into'): boolean;
+  onDrop(pos: 'before' | 'after' | 'into'): void;
   onDragEnd(): void;
   onSelectParent(parentId: string): void;
   onSelect(): void;
@@ -588,11 +611,28 @@ function OutlinerRowView({
       onRename(value);
     }
   };
+  const dropClass =
+    dropPos === 'before'
+      ? classes.rowDropBefore
+      : dropPos === 'after'
+        ? classes.rowDropAfter
+        : dropPos === 'into'
+          ? classes.rowDrop
+          : '';
+  const resolveDropPos = (el: HTMLElement, clientY: number): 'before' | 'after' | 'into' => {
+    const rect = el.getBoundingClientRect();
+    if (rect.height <= 0) {
+      return row.kind === 'track' || row.kind === 'collection' ? 'into' : 'before';
+    }
+    const rel = (clientY - rect.top) / rect.height;
+    if (row.kind === 'collection' || row.kind === 'track') {
+      return rel < 0.28 ? 'before' : rel > 0.72 ? 'after' : 'into';
+    }
+    return rel < 0.5 ? 'before' : 'after';
+  };
   return (
     <div
-      className={`${classes.row} ${row.muted ? classes.rowMuted : ''} ${
-        dropActive ? classes.rowDrop : ''
-      }`}
+      className={`${classes.row} ${row.muted ? classes.rowMuted : ''} ${dropClass}`}
       role="treeitem"
       aria-level={row.depth + 1}
       aria-selected={selected}
@@ -607,13 +647,15 @@ function OutlinerRowView({
         onDragStart();
       }}
       onDragOver={(event) => {
-        if (onDragOver()) {
+        const pos = resolveDropPos(event.currentTarget, event.clientY);
+        if (onDragOver(pos)) {
           event.preventDefault();
         }
       }}
       onDrop={(event) => {
         event.preventDefault();
-        onDrop();
+        const pos = resolveDropPos(event.currentTarget, event.clientY);
+        onDrop(pos);
       }}
       onDragEnd={onDragEnd}
     >

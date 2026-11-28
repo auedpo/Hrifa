@@ -108,6 +108,10 @@
   background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 7%, var(--panel-header));
 }
 
+.strip[data-kind='return'] {
+  background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 8%, var(--panel-header));
+}
+
 .strip[data-depth='1'] {
   background: color-mix(in srgb, var(--strip-color, var(--panel)) 3%, var(--panel));
 }
@@ -125,15 +129,40 @@
   z-index: 4;
 }
 
+.rightDock {
+  align-items: stretch;
+  background: var(--panel-header);
+  border-left: 2px solid var(--border);
+  display: flex;
+  flex: 0 0 auto;
+  position: sticky;
+  right: 0;
+  z-index: 5;
+}
+
+.returnDock {
+  align-items: stretch;
+  display: flex;
+  flex: 0 0 auto;
+}
+
 .masterDock {
   background: var(--chrome);
   border-left: 2px solid var(--border);
   display: flex;
   flex: 0 0 var(--master-w);
-  position: sticky;
-  right: 0;
   width: var(--master-w);
-  z-index: 5;
+}
+
+.returnBadge {
+  align-items: center;
+  color: var(--text-subtle);
+  display: flex;
+  font-size: var(--mantine-font-size-xs);
+  height: 100%;
+  justify-content: center;
+  padding: 0 4px;
+  text-align: center;
 }
 
 .strip[data-kind='master'] {

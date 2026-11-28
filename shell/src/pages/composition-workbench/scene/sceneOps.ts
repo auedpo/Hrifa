@@ -2,6 +2,7 @@ import {
   validateGainDb,
   validateInsertFxList,
   validatePan,
+  validateReturnBusList,
   validateSendList,
   validateSynthPatch,
   type InsertFxSlot,
@@ -48,6 +49,7 @@ import {
   type ObjectData,
   type ObjectMapping,
   type RegisterMapping,
+  type ReturnBusData,
   type SceneData,
   type TrackData,
 } from './sceneTypes';
@@ -1268,12 +1270,116 @@ export function setBusSends(blocks: Blocks, id: string, sends: SendConfig[]): Sc
       update(blocks, id, (target) => mapData<TrackData>(target, (data) => ({ ...data, sends })))
     );
   }
-  if (collectionDataOf(block)) {
-    return done(
-      update(blocks, id, (target) =>
-        mapData<CollectionData>(target, (data) => ({ ...data, sends }))
-      )
-    );
+  return done(
+    update(blocks, id, (target) =>
+      collectionDataOf(target)
+        ? mapData<CollectionData>(target, (data) => ({ ...data, sends }))
+        : mapData<TrackData>(target, (data) => ({ ...data, sends }))
+    )
+  );
+}
+
+export const DEFAULT_RETURN_BUSES: readonly ReturnBusData[] = [
+  {
+    id: 'reverb',
+    name: 'Reverb',
+    color: 'violet',
+    gainDb: 0,
+    pan: 0,
+    mute: false,
+    solo: false,
+    inserts: [],
+    reverbPreset: 'hall',
+  },
+  {
+    id: 'delay',
+    name: 'Delay',
+    color: 'cyan',
+    gainDb: 0,
+    pan: 0,
+    mute: false,
+    solo: false,
+    inserts: [],
+  },
+];
+
+export function effectiveReturnBuses(scene: SceneData | null | undefined): ReturnBusData[] {
+  return [...(scene?.returnBuses ?? DEFAULT_RETURN_BUSES)];
+}
+
+export function addReturnBus(
+  blocks: Blocks,
+  env: OpEnv,
+  sceneId: string,
+  name?: string
+): SceneOpResult {
+  const sceneBlock = blocks.find((candidate) => candidate.id === sceneId);
+  const scene = sceneDataOf(sceneBlock);
+  if (!sceneBlock || !scene) {
+    return fail('Select a scene first.');
   }
-  return fail('Only a track or a collection holds sends.');
+  const existing = effectiveReturnBuses(scene);
+  const id = `ret-${env.newId()}`;
+  const label = (name?.trim() || `Return ${existing.length + 1}`).trim();
+  const nextReturn: ReturnBusData = {
+    id,
+    name: label,
+    color: 'blue',
+    gainDb: 0,
+    pan: 0,
+    mute: false,
+    solo: false,
+    inserts: [],
+  };
+  const nextReturns = [...existing, nextReturn];
+  const err = validateReturnBusList(nextReturns);
+  if (err) {
+    return fail(err);
+  }
+  return done(
+    update(blocks, sceneId, (target) =>
+      mapData<SceneData>(target, (data) => ({ ...data, returnBuses: nextReturns }))
+    ),
+    [id]
+  );
+}
+
+export function updateReturnBus(
+  blocks: Blocks,
+  sceneId: string,
+  returnId: string,
+  patch: Partial<ReturnBusData>
+): SceneOpResult {
+  const scene = sceneDataOf(blocks.find((candidate) => candidate.id === sceneId));
+  if (!scene) {
+    return fail('Select a scene first.');
+  }
+  const existing = effectiveReturnBuses(scene);
+  if (!existing.some((r) => r.id === returnId)) {
+    return fail('Return bus not found.');
+  }
+  const nextReturns = existing.map((r) => (r.id === returnId ? { ...r, ...patch } : r));
+  const err = validateReturnBusList(nextReturns);
+  if (err) {
+    return fail(err);
+  }
+  return done(
+    update(blocks, sceneId, (target) =>
+      mapData<SceneData>(target, (data) => ({ ...data, returnBuses: nextReturns }))
+    )
+  );
+}
+
+export function removeReturnBus(blocks: Blocks, sceneId: string, returnId: string): SceneOpResult {
+  const scene = sceneDataOf(blocks.find((candidate) => candidate.id === sceneId));
+  if (!scene) {
+    return fail('Select a scene first.');
+  }
+  const existing = effectiveReturnBuses(scene);
+  const nextReturns = existing.filter((r) => r.id !== returnId);
+  return done(
+    update(blocks, sceneId, (target) =>
+      mapData<SceneData>(target, (data) => ({ ...data, returnBuses: nextReturns }))
+    )
+  );
 }

@@ -87,7 +87,7 @@ import {
   type ObjectMapping,
 } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
-import { setTrackColor } from '../scene/trackOps';
+import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
 import {
   useSceneEvaluation,
@@ -186,6 +186,11 @@ function ArrangerBody() {
   const [message, setMessage] = useState('');
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [colorTrackId, setColorTrackId] = useState<string | null>(null);
+  const headerDragRef = useRef<string | null>(null);
+  const [headerDrop, setHeaderDrop] = useState<{
+    id: string;
+    pos: 'before' | 'after' | 'into';
+  } | null>(null);
   const [liveZoom, setLiveZoom] = useState<number | null>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
   const [logicalScrollLeft, setLogicalScrollLeft] = useState(0);
@@ -1017,6 +1022,32 @@ function ArrangerBody() {
     report(editor.commit((list) => setGainDb(list, id, gainDb), `${id}:gain`));
   }
 
+  function resolveHeaderDropPos(
+    element: HTMLElement,
+    clientY: number,
+    isCollection: boolean
+  ): 'before' | 'after' | 'into' {
+    const rect = element.getBoundingClientRect();
+    if (rect.height <= 0) {
+      return isCollection ? 'into' : 'before';
+    }
+    const rel = (clientY - rect.top) / rect.height;
+    if (isCollection) {
+      return rel < 0.28 ? 'before' : rel > 0.72 ? 'after' : 'into';
+    }
+    return rel < 0.5 ? 'before' : 'after';
+  }
+
+  function handleHeaderDrop(targetId: string, pos: 'before' | 'after' | 'into') {
+    const draggedId = headerDragRef.current;
+    headerDragRef.current = null;
+    setHeaderDrop(null);
+    if (!writable || !draggedId || draggedId === targetId) {
+      return;
+    }
+    report(editor.commit((list) => reorderMemberInScene(list, draggedId, targetId, pos)));
+  }
+
   function openMenu(event: MouseEvent<HTMLElement>, id: string) {
     event.preventDefault();
     updateSession({ selectedId: id });
@@ -1388,8 +1419,43 @@ function ArrangerBody() {
                       <div
                         className={classes.name}
                         role="rowheader"
+                        data-drop-pos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
+                        draggable={writable}
                         style={{ paddingLeft: `${0.35 + band.depth * 0.9}rem` }}
                         onClick={() => updateSession({ selectedId: band.id })}
+                        onDragStart={(event) => {
+                          event.dataTransfer?.setData('text/plain', band.id);
+                          headerDragRef.current = band.id;
+                        }}
+                        onDragOver={(event) => {
+                          if (
+                            !writable ||
+                            !headerDragRef.current ||
+                            headerDragRef.current === band.id
+                          ) {
+                            return;
+                          }
+                          event.preventDefault();
+                          const pos = resolveHeaderDropPos(
+                            event.currentTarget,
+                            event.clientY,
+                            true
+                          );
+                          setHeaderDrop({ id: band.id, pos });
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const pos = resolveHeaderDropPos(
+                            event.currentTarget,
+                            event.clientY,
+                            true
+                          );
+                          handleHeaderDrop(band.id, pos);
+                        }}
+                        onDragEnd={() => {
+                          headerDragRef.current = null;
+                          setHeaderDrop(null);
+                        }}
                       >
                         <button
                           type="button"
@@ -1490,8 +1556,35 @@ function ArrangerBody() {
                     <div
                       className={classes.name}
                       role="rowheader"
+                      data-drop-pos={headerDrop?.id === lane.id ? headerDrop.pos : undefined}
+                      draggable={writable}
                       style={{ paddingLeft: `${0.55 + lane.depth * 0.9}rem` }}
                       onClick={() => updateSession({ selectedId: lane.id })}
+                      onDragStart={(event) => {
+                        event.dataTransfer?.setData('text/plain', lane.id);
+                        headerDragRef.current = lane.id;
+                      }}
+                      onDragOver={(event) => {
+                        if (
+                          !writable ||
+                          !headerDragRef.current ||
+                          headerDragRef.current === lane.id
+                        ) {
+                          return;
+                        }
+                        event.preventDefault();
+                        const pos = resolveHeaderDropPos(event.currentTarget, event.clientY, false);
+                        setHeaderDrop({ id: lane.id, pos });
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const pos = resolveHeaderDropPos(event.currentTarget, event.clientY, false);
+                        handleHeaderDrop(lane.id, pos);
+                      }}
+                      onDragEnd={() => {
+                        headerDragRef.current = null;
+                        setHeaderDrop(null);
+                      }}
                     >
                       <Popover
                         opened={colorTrackId === lane.id}

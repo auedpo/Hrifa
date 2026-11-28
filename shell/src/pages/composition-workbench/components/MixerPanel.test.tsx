@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@test-utils';
+import { fireEvent, render, screen, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider } from '../desk';
@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 describe('DockStage MixerPanel', () => {
-  it('renders Track/Group strips with S/M, FX/Send racks, fold toggle, and pinned Master mute', async () => {
+  it('renders Track/Group strips, right-aligned Return Tracks beside Master, S/M, fold, and + Return', async () => {
     await seedDesk([
       sceneBlock('s1', 'root'),
       collectionBlock('root', ['drums', 'bass']),
@@ -45,6 +45,16 @@ describe('DockStage MixerPanel', () => {
     expect(screen.getByText('kick')).toBeInTheDocument();
     expect(screen.getByText('hats')).toBeInTheDocument();
     expect(screen.getByText('Master')).toBeInTheDocument();
+
+    // Right-aligned Return Tracks render beside Master
+    const returnDock = within(screen.getByTestId('return-dock'));
+    expect(returnDock.getByText('Reverb')).toBeInTheDocument();
+    expect(returnDock.getByText('Delay')).toBeInTheDocument();
+
+    // + Return adds Return 3 both to Return dock and track Sends rack
+    fireEvent.click(screen.getByRole('button', { name: '+ Return' }));
+    expect(returnDock.getByText('Return 3')).toBeInTheDocument();
+    expect(screen.getByLabelText('Return send for kick')).toBeInTheDocument();
 
     // Fold DRUMS group -> hides kick and hats, shows +2 badge
     fireEvent.click(screen.getByRole('button', { name: 'Fold DRUMS' }));

@@ -192,6 +192,18 @@
   font-weight: 600;
 }
 
+.name[data-drop-pos='before'] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.name[data-drop-pos='after'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.name[data-drop-pos='into'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .colorBar {
   background: var(--track-color, var(--grid));
   border: 0;

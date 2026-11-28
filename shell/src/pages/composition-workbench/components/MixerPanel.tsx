@@ -26,6 +26,7 @@ import {
   type SendBusDefinition,
 } from '../scene/mixerModel';
 import {
+  addReturnBus,
   setBusInserts,
   setBusSends,
   setGainDb,
@@ -34,8 +35,10 @@ import {
   setMute,
   setPan,
   setSolo,
+  updateReturnBus,
 } from '../scene/sceneOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
+import { RETURN_SELECTION_PREFIX } from './DeviceChainPanel';
 import { useSceneEditor } from './ScenePanels';
 import classes from './MixerPanel.module.css';
 
@@ -121,6 +124,10 @@ function MixerBody() {
     const map = new Map<string, boolean>();
     for (const s of snapshot.strips) {
       map.set(s.id, s.audible);
+    }
+    const anyReturnSolo = snapshot.returnBuses.some((rb) => rb.solo);
+    for (const rb of snapshot.returnBuses) {
+      map.set(rb.id, !snapshot.masterMute && !rb.mute && (!anyReturnSolo || !!rb.solo));
     }
     map.set('master', !snapshot.masterMute);
     return map;
@@ -378,6 +385,22 @@ function MixerBody() {
             onClick={clearAllSolos}
           >
             Clear Solos
+          </Button>
+          <Button
+            size="compact-xs"
+            variant="default"
+            disabled={!writable}
+            onClick={() =>
+              commit((list) =>
+                addReturnBus(
+                  list,
+                  { newId: newDataBlockId, now: new Date().toISOString() },
+                  scene.id
+                )
+              )
+            }
+          >
+            + Return
           </Button>
         </div>
         <span ref={limiterBadgeRef} className={classes.limiterBadge} data-limiting="false">
@@ -695,162 +718,427 @@ function MixerBody() {
           })}
         </div>
 
-        {/* Sticky Pinned Master Strip on Right */}
-        <div className={classes.masterDock}>
-          {(() => {
-            const masterEntry = ensureMeterEntry('master');
-            const mPct = gainPct(snapshot.masterGainDb);
-            const mBoost = snapshot.masterGainDb !== null && snapshot.masterGainDb > 0.005;
-            return (
-              <div
-                className={classes.strip}
-                data-kind="master"
-                data-audible={String(!snapshot.masterMute)}
-                data-dragging={draggingId === 'master' ? 'true' : undefined}
-              >
-                <div className={classes.insertsBox}>
-                  <div className={classes.insertsInner}>
-                    <div
-                      className={`${classes.fxSlot} ${classes.fxSlotStatic}`}
-                      data-enabled="true"
-                    >
-                      <span className={classes.fxSlotName}>Limiter (-1)</span>
-                      <span className={classes.fxDot} />
-                    </div>
-                    <div
-                      className={`${classes.fxSlot} ${classes.fxSlotStatic}`}
-                      data-enabled="true"
-                    >
-                      <span className={classes.fxSlotName}>Reverb Ret</span>
-                      <span className={classes.fxDot} />
+        {/* Sticky Right-Aligned Return Tracks & Master */}
+        <div className={classes.rightDock}>
+          <div className={classes.returnDock} data-testid="return-dock">
+            {snapshot.returnBuses.map((rb, idx) => {
+              const rColor = rb.color ? `var(--mark-${rb.color})` : undefined;
+              const rGainDb = rb.gainDb === undefined ? 0 : rb.gainDb;
+              const rPan = rb.pan ?? 0;
+              const rEntry = ensureMeterEntry(rb.id);
+              const rPct = gainPct(rGainDb);
+              const rBoost = rGainDb !== null && rGainDb > 0.005;
+              const rPanPct = rPan * 50;
+              const rAudible = audibleMap.get(rb.id) ?? true;
+              const selKey = `${RETURN_SELECTION_PREFIX}${rb.id}`;
+              const rInserts = rb.inserts ?? [];
+              const letter = String.fromCharCode(65 + idx);
+
+              return (
+                <div
+                  key={rb.id}
+                  className={classes.strip}
+                  data-kind="return"
+                  data-audible={String(rAudible)}
+                  data-selected={String(session.selectedId === selKey)}
+                  data-dragging={draggingId === rb.id ? 'true' : undefined}
+                  style={rColor ? ({ '--strip-color': rColor } as CSSProperties) : undefined}
+                  onClick={() => updateSession({ selectedId: selKey })}
+                >
+                  <div className={classes.insertsBox}>
+                    <div className={classes.insertsInner}>
+                      {rInserts.map((fx) => (
+                        <button
+                          key={fx.id}
+                          type="button"
+                          className={classes.fxSlot}
+                          data-enabled={String(fx.enabled)}
+                          disabled={!writable}
+                          title="Toggle return insert bypass"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const next = rInserts.map((s) =>
+                              s.id === fx.id ? { ...s, enabled: !s.enabled } : s
+                            );
+                            commit((list) =>
+                              updateReturnBus(list, scene.id, rb.id, { inserts: next })
+                            );
+                          }}
+                        >
+                          <span className={classes.fxSlotName}>
+                            {INSERT_FX_REGISTRY[fx.type]?.label ?? fx.type}
+                          </span>
+                          <span className={classes.fxDot} />
+                        </button>
+                      ))}
+                      <Menu withinPortal position="bottom-start">
+                        <Menu.Target>
+                          <button
+                            type="button"
+                            className={classes.fxAdd}
+                            disabled={!writable}
+                            aria-label={`Add insert to ${rb.name}`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            + Insert
+                          </button>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          {ALL_INSERT_DEFS.map((def) => (
+                            <Menu.Item
+                              key={def.id}
+                              onClick={() => {
+                                const slot = createInsertFxSlot(newDataBlockId(), def.id);
+                                commit((list) =>
+                                  updateReturnBus(list, scene.id, rb.id, {
+                                    inserts: [...rInserts, slot],
+                                  })
+                                );
+                              }}
+                            >
+                              {def.label}
+                            </Menu.Item>
+                          ))}
+                        </Menu.Dropdown>
+                      </Menu>
                     </div>
                   </div>
-                </div>
 
-                <div className={classes.sendsBox}>
-                  <div className={classes.sendsInner}>
-                    {snapshot.sendBuses.map((sdef) => (
+                  <div className={classes.sendsBox}>
+                    <div className={classes.returnBadge}>Return → Mst</div>
+                  </div>
+
+                  <div className={classes.panRow}>
+                    <div
+                      className={classes.panTrack}
+                      role="slider"
+                      tabIndex={writable ? 0 : -1}
+                      aria-label={`Pan ${rb.name}`}
+                      aria-valuemin={-1}
+                      aria-valuemax={1}
+                      aria-valuenow={rPan}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (writable) {
+                          commit((list) => updateReturnBus(list, scene.id, rb.id, { pan: 0 }));
+                        }
+                      }}
+                      onPointerDown={(e) =>
+                        startHorizontalScrub(e, -1, 1, rPan, (next) => {
+                          const snapped = Math.abs(next) < 0.03 ? 0 : Math.round(next * 100) / 100;
+                          commit(
+                            (list) => updateReturnBus(list, scene.id, rb.id, { pan: snapped }),
+                            `${rb.id}:pan`
+                          );
+                        })
+                      }
+                    >
+                      <div className={classes.panCenter} />
                       <div
-                        key={sdef.id}
-                        className={classes.sendBar}
-                        data-active="true"
-                        style={{ '--send-color': `var(--mark-${sdef.colorHue})` } as CSSProperties}
-                      >
-                        <div className={classes.sendFill} style={{ width: '100%' }} />
-                        <span className={classes.sendName}>{sdef.label} Ret</span>
-                        <span className={classes.sendVal}>100%</span>
+                        className={classes.panBar}
+                        style={{
+                          left: rPanPct >= 0 ? '50%' : `${50 + rPanPct}%`,
+                          width: `${Math.abs(rPanPct)}%`,
+                        }}
+                      />
+                    </div>
+                    <div className={classes.panLabel}>{formatPan(rPan)}</div>
+                  </div>
+
+                  <div className={classes.meterSection}>
+                    <div className={classes.smStack}>
+                      <SoloButton
+                        tabIndex={-1}
+                        disabled={!writable}
+                        pressed={Boolean(rb.solo)}
+                        label={`Solo ${rb.name}`}
+                        onToggle={(_next, ev) => {
+                          const exclusive = ev.ctrlKey || ev.metaKey;
+                          commit((list) => {
+                            let cur = list;
+                            if (exclusive) {
+                              for (const other of snapshot.returnBuses) {
+                                if (other.id !== rb.id && other.solo) {
+                                  const r = updateReturnBus(cur, scene.id, other.id, {
+                                    solo: false,
+                                  });
+                                  if (r.ok) {
+                                    cur = r.blocks;
+                                  }
+                                }
+                              }
+                            }
+                            return updateReturnBus(cur, scene.id, rb.id, {
+                              solo: exclusive ? true : !rb.solo,
+                            });
+                          });
+                        }}
+                      />
+                      <MuteButton
+                        tabIndex={-1}
+                        disabled={!writable}
+                        pressed={Boolean(rb.mute)}
+                        label={`Mute ${rb.name}`}
+                        onToggle={(next) =>
+                          commit((list) => updateReturnBus(list, scene.id, rb.id, { mute: next }))
+                        }
+                      />
+                    </div>
+
+                    <div className={classes.dbScale}>
+                      <span>+6</span>
+                      <span className={classes.dbUnity}>0</span>
+                      <span>-12</span>
+                      <span>-24</span>
+                      <span>-48</span>
+                      <span>-∞</span>
+                    </div>
+
+                    <div
+                      className={classes.vuPair}
+                      role="slider"
+                      tabIndex={writable ? 0 : -1}
+                      aria-label={`VU meter gain ${rb.name}`}
+                      aria-valuemin={GAIN_DB_MIN}
+                      aria-valuemax={GAIN_DB_MAX}
+                      aria-valuenow={rGainDb ?? GAIN_DB_MIN}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (writable) {
+                          commit((list) => updateReturnBus(list, scene.id, rb.id, { gainDb: 0 }));
+                        }
+                      }}
+                      onPointerDown={(e) =>
+                        startVerticalGainDrag(e, rb.id, rGainDb, (next) =>
+                          commit(
+                            (list) => updateReturnBus(list, scene.id, rb.id, { gainDb: next }),
+                            `${rb.id}:gain`
+                          )
+                        )
+                      }
+                    >
+                      <div className={classes.unityRule} />
+                      <div className={classes.meterCol}>
+                        <div
+                          ref={(el) => {
+                            rEntry.fillL = el;
+                          }}
+                          className={classes.meterFill}
+                        />
+                        <div
+                          ref={(el) => {
+                            rEntry.peakL = el;
+                          }}
+                          className={classes.meterPeak}
+                        />
                       </div>
-                    ))}
+                      <div className={classes.meterCol}>
+                        <div
+                          ref={(el) => {
+                            rEntry.fillR = el;
+                          }}
+                          className={classes.meterFill}
+                        />
+                        <div
+                          ref={(el) => {
+                            rEntry.peakR = el;
+                          }}
+                          className={classes.meterPeak}
+                        />
+                      </div>
+                      <div
+                        className={classes.gainTick}
+                        data-inf={rGainDb === null ? 'true' : undefined}
+                        style={{ bottom: `${rPct}%` }}
+                      >
+                        <div className={classes.gainTickLine} />
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                <div className={classes.panRow}>
-                  <div className={classes.panLabel}>Stereo Bus</div>
-                </div>
-
-                <div className={classes.meterSection}>
-                  <div className={classes.smStack}>
-                    <MuteButton
-                      tabIndex={-1}
-                      disabled={!writable}
-                      pressed={snapshot.masterMute}
-                      label="Mute Master"
-                      onToggle={(next) => commit((list) => setMasterMute(list, scene.id, next))}
-                    />
-                  </div>
-                  <div className={classes.dbScale}>
-                    <span>+6</span>
-                    <span className={classes.dbUnity}>0</span>
-                    <span>-12</span>
-                    <span>-24</span>
-                    <span>-48</span>
-                    <span>-∞</span>
-                  </div>
-                  <div
-                    className={classes.vuPair}
-                    role="slider"
-                    tabIndex={writable ? 0 : -1}
-                    aria-label="VU meter gain Master"
-                    aria-valuemin={GAIN_DB_MIN}
-                    aria-valuemax={GAIN_DB_MAX}
-                    aria-valuenow={snapshot.masterGainDb ?? GAIN_DB_MIN}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      if (writable) {
-                        updateMasterGain(0);
+                  <div className={classes.reaperFooter}>
+                    <div
+                      className={classes.dbFooterRow}
+                      data-boost={rBoost ? 'true' : undefined}
+                      data-inf={rGainDb === null ? 'true' : undefined}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (writable) {
+                          commit((list) => updateReturnBus(list, scene.id, rb.id, { gainDb: 0 }));
+                        }
+                      }}
+                      onPointerDown={(e) =>
+                        startVerticalGainDrag(e, rb.id, rGainDb, (next) =>
+                          commit(
+                            (list) => updateReturnBus(list, scene.id, rb.id, { gainDb: next }),
+                            `${rb.id}:gain`
+                          )
+                        )
                       }
-                    }}
-                    onPointerDown={(e) =>
-                      startVerticalGainDrag(e, 'master', snapshot.masterGainDb, updateMasterGain)
-                    }
-                  >
-                    <div className={classes.unityRule} />
-                    <div className={classes.meterCol}>
+                    >
+                      <div className={classes.dbFooterFill} style={{ width: `${rPct}%` }} />
+                      <span className={classes.trackNum}>{letter}</span>
+                      <span className={classes.dbReadout}>{formatGainDb(rGainDb)}</span>
+                    </div>
+
+                    <div className={classes.titleFooterWell}>
+                      <div className={classes.titleFooterRow}>
+                        <span className={classes.titleName}>{rb.name}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className={classes.masterDock}>
+            {(() => {
+              const masterEntry = ensureMeterEntry('master');
+              const mPct = gainPct(snapshot.masterGainDb);
+              const mBoost = snapshot.masterGainDb !== null && snapshot.masterGainDb > 0.005;
+              return (
+                <div
+                  className={classes.strip}
+                  data-kind="master"
+                  data-audible={String(!snapshot.masterMute)}
+                  data-dragging={draggingId === 'master' ? 'true' : undefined}
+                >
+                  <div className={classes.insertsBox}>
+                    <div className={classes.insertsInner}>
                       <div
-                        ref={(el) => {
-                          masterEntry.fillL = el;
-                        }}
-                        className={classes.meterFill}
-                      />
+                        className={`${classes.fxSlot} ${classes.fxSlotStatic}`}
+                        data-enabled="true"
+                      >
+                        <span className={classes.fxSlotName}>Limiter (-1)</span>
+                        <span className={classes.fxDot} />
+                      </div>
                       <div
-                        ref={(el) => {
-                          masterEntry.peakL = el;
-                        }}
-                        className={classes.meterPeak}
+                        className={`${classes.fxSlot} ${classes.fxSlotStatic}`}
+                        data-enabled="true"
+                      >
+                        <span className={classes.fxSlotName}>
+                          {snapshot.returnBuses.length} Returns
+                        </span>
+                        <span className={classes.fxDot} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={classes.sendsBox}>
+                    <div className={classes.returnBadge}>Main Out 1/2</div>
+                  </div>
+
+                  <div className={classes.panRow}>
+                    <div className={classes.panLabel}>Stereo Bus</div>
+                  </div>
+
+                  <div className={classes.meterSection}>
+                    <div className={classes.smStack}>
+                      <MuteButton
+                        tabIndex={-1}
+                        disabled={!writable}
+                        pressed={snapshot.masterMute}
+                        label="Mute Master"
+                        onToggle={(next) => commit((list) => setMasterMute(list, scene.id, next))}
                       />
                     </div>
-                    <div className={classes.meterCol}>
-                      <div
-                        ref={(el) => {
-                          masterEntry.fillR = el;
-                        }}
-                        className={classes.meterFill}
-                      />
-                      <div
-                        ref={(el) => {
-                          masterEntry.peakR = el;
-                        }}
-                        className={classes.meterPeak}
-                      />
+                    <div className={classes.dbScale}>
+                      <span>+6</span>
+                      <span className={classes.dbUnity}>0</span>
+                      <span>-12</span>
+                      <span>-24</span>
+                      <span>-48</span>
+                      <span>-∞</span>
                     </div>
                     <div
-                      className={classes.gainTick}
-                      data-inf={snapshot.masterGainDb === null ? 'true' : undefined}
-                      style={{ bottom: `${mPct}%` }}
-                    >
-                      <div className={classes.gainTickLine} />
-                    </div>
-                  </div>
-                </div>
-
-                <div className={classes.reaperFooter}>
-                  <div
-                    className={classes.dbFooterRow}
-                    data-boost={mBoost ? 'true' : undefined}
-                    data-inf={snapshot.masterGainDb === null ? 'true' : undefined}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      if (writable) {
-                        updateMasterGain(0);
+                      className={classes.vuPair}
+                      role="slider"
+                      tabIndex={writable ? 0 : -1}
+                      aria-label="VU meter gain Master"
+                      aria-valuemin={GAIN_DB_MIN}
+                      aria-valuemax={GAIN_DB_MAX}
+                      aria-valuenow={snapshot.masterGainDb ?? GAIN_DB_MIN}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (writable) {
+                          updateMasterGain(0);
+                        }
+                      }}
+                      onPointerDown={(e) =>
+                        startVerticalGainDrag(e, 'master', snapshot.masterGainDb, updateMasterGain)
                       }
-                    }}
-                    onPointerDown={(e) =>
-                      startVerticalGainDrag(e, 'master', snapshot.masterGainDb, updateMasterGain)
-                    }
-                  >
-                    <div className={classes.dbFooterFill} style={{ width: `${mPct}%` }} />
-                    <span className={classes.trackNum}>MST</span>
-                    <span className={classes.dbReadout}>{formatGainDb(snapshot.masterGainDb)}</span>
+                    >
+                      <div className={classes.unityRule} />
+                      <div className={classes.meterCol}>
+                        <div
+                          ref={(el) => {
+                            masterEntry.fillL = el;
+                          }}
+                          className={classes.meterFill}
+                        />
+                        <div
+                          ref={(el) => {
+                            masterEntry.peakL = el;
+                          }}
+                          className={classes.meterPeak}
+                        />
+                      </div>
+                      <div className={classes.meterCol}>
+                        <div
+                          ref={(el) => {
+                            masterEntry.fillR = el;
+                          }}
+                          className={classes.meterFill}
+                        />
+                        <div
+                          ref={(el) => {
+                            masterEntry.peakR = el;
+                          }}
+                          className={classes.meterPeak}
+                        />
+                      </div>
+                      <div
+                        className={classes.gainTick}
+                        data-inf={snapshot.masterGainDb === null ? 'true' : undefined}
+                        style={{ bottom: `${mPct}%` }}
+                      >
+                        <div className={classes.gainTickLine} />
+                      </div>
+                    </div>
                   </div>
-                  <div className={classes.titleFooterWell}>
-                    <div className={classes.titleFooterRow}>
-                      <span className={classes.titleName}>Master</span>
+
+                  <div className={classes.reaperFooter}>
+                    <div
+                      className={classes.dbFooterRow}
+                      data-boost={mBoost ? 'true' : undefined}
+                      data-inf={snapshot.masterGainDb === null ? 'true' : undefined}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (writable) {
+                          updateMasterGain(0);
+                        }
+                      }}
+                      onPointerDown={(e) =>
+                        startVerticalGainDrag(e, 'master', snapshot.masterGainDb, updateMasterGain)
+                      }
+                    >
+                      <div className={classes.dbFooterFill} style={{ width: `${mPct}%` }} />
+                      <span className={classes.trackNum}>MST</span>
+                      <span className={classes.dbReadout}>
+                        {formatGainDb(snapshot.masterGainDb)}
+                      </span>
+                    </div>
+                    <div className={classes.titleFooterWell}>
+                      <div className={classes.titleFooterRow}>
+                        <span className={classes.titleName}>Master</span>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          })()}
+              );
+            })()}
+          </div>
         </div>
       </div>
     </section>
