@@ -37,7 +37,9 @@ describe('formatTuningPitchLabel & tuningRowMarkerFor', () => {
   });
 
   it('formats EDO and cents pitches concisely', () => {
-    expect(formatTuningPitchLabel(edoPitch(19, -5))).toBe('step -5');
+    expect(formatTuningPitchLabel(edoPitch(19, 0))).toBe('C4');
+    expect(formatTuningPitchLabel(edoPitch(19, -5))).toBe('A3');
+    expect(formatTuningPitchLabel(edoPitch(12, 4))).toBe('E4');
     expect(formatTuningPitchLabel(centsPitch(702))).toBe('G4 +2c');
   });
 
@@ -193,7 +195,8 @@ describe('buildTuningRollRows', () => {
     );
     const unisonIdx = full.rows!.rowIndexFor({ pitchMidicents: 6000, pitch: edoPitch(19, 0) });
     expect(full.rows!.rowAt(unisonIdx).tone).toBe('root');
-    expect(full.rows!.rowAt(unisonIdx).label).toBe('step 0');
+    expect(full.rows!.rowAt(unisonIdx).label).toBe('C4');
+    expect(full.rows!.rowAt(unisonIdx).sublabel).toBe('step 0');
 
     const folded = buildTuningRollRows({
       source: 'project-edo',

@@ -150,5 +150,20 @@ describe('valuesOperators & listOperators', () => {
     expect(rot.ok && rot.packet.items.map((i) => i.value)).toEqual(['b', 'c', 'a']);
     const singleRefused = run(listOperators, 'reverse-order', list, {}, ['s1']);
     expect(singleRefused.ok).toBe(false);
+
+    // Within-rows mode reverses/rotates the nested array inside each row instead of swapping rows.
+    const nested = packet('bank', 'integer', [
+      { id: 'b1', value: [2, 1, 4], label: '2 1 4', provenance: [] },
+      { id: 'b2', value: [5, 6], provenance: [] },
+    ]);
+    const withinRev = run(listOperators, 'reverse-order', nested, { scope: 'within' }, ['b1']);
+    expect(withinRev.ok && withinRev.packet.items[0].value).toEqual([4, 1, 2]);
+    expect(withinRev.ok && withinRev.packet.items[0].label).toBeUndefined();
+    expect(withinRev.ok && withinRev.packet.items[1].value).toEqual([5, 6]);
+
+    const withinRot = run(listOperators, 'rotate-values', nested, { scope: 'within', amount: 1 }, [
+      'b1',
+    ]);
+    expect(withinRot.ok && withinRot.packet.items[0].value).toEqual([4, 2, 1]);
   });
 });

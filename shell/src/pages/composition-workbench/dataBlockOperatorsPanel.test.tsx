@@ -1419,6 +1419,24 @@ describe('operators for non-notes data-block types', () => {
       [3, 2, 1],
       [2, 1],
     ]);
+
+    // Switching List order scope to Within rows flips elements inside each row instead.
+    await userEvent.click(screen.getByRole('radio', { name: 'Within rows' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reverse order' }));
+    expect(desk.dataBlocks[0].payload.packet.items.map((i) => i.value)).toEqual([
+      [1, 2, 3],
+      [1, 2],
+    ]);
+  });
+
+  it('supports Negative Harmony mode on Invert in the panel (C E G -> G Eb C)', async () => {
+    const roll = await open(oldDataBlock());
+    await userEvent.click(screen.getByRole('radio', { name: 'Negative' }));
+    await userEvent.click(button('Invert'));
+    // Click C4 (midi 60) as the Tonic axis.
+    fireEvent.pointerDown(roll, { clientX: 200, clientY: rowY(60), pointerId: 1 });
+    fireEvent.pointerUp(roll, { clientX: 200, clientY: rowY(60), pointerId: 1 });
+    expect(['n1', 'n2', 'n3'].map(pitchOf)).toEqual([[6700], [6300], [6000]]);
   });
 
   it('shows a calm empty state for an unknown or operator-less data-block type', async () => {

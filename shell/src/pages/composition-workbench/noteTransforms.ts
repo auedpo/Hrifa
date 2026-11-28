@@ -1020,6 +1020,30 @@ export function duplicateNotes(
 
 // --- Inversion and make equal ------------------------------------------------------------------
 
+export type InvertAxisMode = 'on-key' | 'between' | 'negative';
+
+/** Best step approximation to a just fifth (3/2) in `edo` steps (`7` in 12-EDO, `11` in 19-EDO). */
+export function bestFifthSteps(edo: number): number {
+  return Math.round(edo * Math.log2(3 / 2));
+}
+
+const FIFTH_MONZO: Readonly<Record<string, number>> = { 2: -1, 3: 1 };
+
+function addMonzos(
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>
+): Record<string, number> {
+  const primes = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const out: Record<string, number> = {};
+  for (const prime of primes) {
+    const exp = (a[prime] ?? 0) + (b[prime] ?? 0);
+    if (exp !== 0) {
+      out[prime] = exp;
+    }
+  }
+  return out;
+}
+
 function invertMonzoPair(
   a: Readonly<Record<string, number>>,
   b: Readonly<Record<string, number>>,
@@ -1036,23 +1060,18 @@ function invertMonzoPair(
   return monzoPitch(out);
 }
 
-function invertPitch(
-  pitch: Pitch,
-  twiceAxisMc: number,
-  axisPitch?: Pitch,
-  defaultMonzoBounds?: readonly [Readonly<Record<string, number>>, Readonly<Record<string, number>>]
-): Pitch {
-  if (pitch.kind === 'monzo') {
-    if (axisPitch?.kind === 'monzo') {
-      return invertMonzoPair(axisPitch.monzo, axisPitch.monzo, pitch.monzo);
-    }
-    if (axisPitch === undefined && defaultMonzoBounds) {
-      return invertMonzoPair(defaultMonzoBounds[0], defaultMonzoBounds[1], pitch.monzo);
-    }
+function invertPitch(pitch: Pitch, twiceAxisMc: number, axisA?: Pitch, axisB?: Pitch): Pitch {
+  if (pitch.kind === 'monzo' && axisA?.kind === 'monzo' && axisB?.kind === 'monzo') {
+    return invertMonzoPair(axisA.monzo, axisB.monzo, pitch.monzo);
   }
   if (pitch.kind === 'edo') {
-    if (axisPitch?.kind === 'edo' && axisPitch.edo === pitch.edo) {
-      return edoPitch(pitch.edo, 2 * axisPitch.step - pitch.step);
+    if (
+      axisA?.kind === 'edo' &&
+      axisB?.kind === 'edo' &&
+      axisA.edo === pitch.edo &&
+      axisB.edo === pitch.edo
+    ) {
+      return edoPitch(pitch.edo, axisA.step + axisB.step - pitch.step);
     }
     const twiceStepsFloat = ((twiceAxisMc - 2 * MIDICENTS_C4) * pitch.edo) / 1200;
     const twiceSteps = Math.round(twiceStepsFloat);
@@ -1063,17 +1082,28 @@ function invertPitch(
   return pitchFromMidicents(twiceAxisMc - pitchToMidicents(pitch));
 }
 
+export interface InvertNotesOptions {
+  mode?: InvertAxisMode;
+  upperMidicents?: number;
+  upperPitch?: Pitch;
+}
+
 /**
- * Mirrors each note's pitch around the axis (`2 * axis - pitch`), preserving exact EDO steps,
- * Just Intonation monzos, and microtonal cents offsets symmetrically. The default axis is the
- * tonal middle of the target set: the midpoint of its lowest and highest pitch. Refuses, changing
- * nothing, when any result would leave the keyboard (0 to 12700 midicents).
+ * Mirrors each note's pitch around an axis, preserving exact EDO steps, Just Intonation monzos,
+ * and microtonal cents offsets:
+ * - `'on-key'` (default): `2 * axis - pitch` (default axis is selection midpoint).
+ * - `'between'`: reflects halfway between the picked pitch and the adjacent row above
+ *   (`upperMidicents` or +100c / +1 EDO step), placing the mirror plane between keys.
+ * - `'negative'`: Ernst Levy / Steve Coleman Tonic–Fifth Negative Harmony (`T` ↔ `T + Fifth`),
+ *   using exact `3/2` in JI, `bestFifthSteps(edo)` in any N-EDO, and `+700c` in 12-EDO.
+ * Refuses, changing nothing, when any result would leave the keyboard (0 to 12700 midicents).
  */
 export function invertNotes(
   packet: DataPacket,
   selection: Selection,
   axisMidicents?: number,
-  axisPitch?: Pitch
+  axisPitch?: Pitch,
+  options?: InvertNotesOptions
 ): OperatorResult {
   const targets = targetsOf(packet, selection);
   if (typeof targets === 'string') {
@@ -1082,33 +1112,72 @@ export function invertNotes(
   if (axisMidicents !== undefined && !Number.isFinite(axisMidicents)) {
     return refuse('The axis must be a pitch.');
   }
+  const mode: InvertAxisMode = options?.mode ?? 'on-key';
   const allPitches = targets.items.flatMap((item) => item.value.pitches);
   const allMc = allPitches.map(pitchToMidicents);
-  const twiceAxis =
-    axisMidicents === undefined ? Math.min(...allMc) + Math.max(...allMc) : axisMidicents * 2;
-  let defaultMonzoBounds:
-    | readonly [Readonly<Record<string, number>>, Readonly<Record<string, number>>]
-    | undefined;
-  if (axisPitch === undefined && allPitches.every((p) => p.kind === 'monzo')) {
-    let low = allPitches[0];
-    let high = allPitches[0];
-    for (const p of allPitches) {
-      if (pitchToMidicents(p) < pitchToMidicents(low)) {
-        low = p;
-      }
-      if (pitchToMidicents(p) > pitchToMidicents(high)) {
-        high = p;
-      }
+  let lowPitch = allPitches[0];
+  let highPitch = allPitches[0];
+  for (const p of allPitches) {
+    if (pitchToMidicents(p) < pitchToMidicents(lowPitch)) {
+      lowPitch = p;
     }
-    if (low.kind === 'monzo' && high.kind === 'monzo') {
-      defaultMonzoBounds = [low.monzo, high.monzo];
+    if (pitchToMidicents(p) > pitchToMidicents(highPitch)) {
+      highPitch = p;
     }
   }
+
+  let axisA: Pitch | undefined;
+  let axisB: Pitch | undefined;
+  let twiceAxis: number;
+
+  if (mode === 'negative') {
+    const tonicPitch =
+      axisPitch ??
+      (axisMidicents === undefined && allPitches.every((p) => p.kind === lowPitch.kind)
+        ? lowPitch
+        : undefined);
+    const tonicMc = axisMidicents ?? pitchToMidicents(lowPitch);
+    if (tonicPitch?.kind === 'monzo') {
+      axisA = tonicPitch;
+      axisB = monzoPitch(addMonzos(tonicPitch.monzo, FIFTH_MONZO));
+      twiceAxis = pitchToMidicents(axisA) + pitchToMidicents(axisB);
+    } else if (tonicPitch?.kind === 'edo') {
+      axisA = tonicPitch;
+      axisB = edoPitch(tonicPitch.edo, tonicPitch.step + bestFifthSteps(tonicPitch.edo));
+      twiceAxis = pitchToMidicents(axisA) + pitchToMidicents(axisB);
+    } else {
+      twiceAxis = 2 * tonicMc + 700;
+    }
+  } else if (mode === 'between' && axisMidicents !== undefined) {
+    if (axisPitch?.kind === 'monzo') {
+      axisA = axisPitch;
+      axisB = options?.upperPitch?.kind === 'monzo' ? options.upperPitch : undefined;
+      twiceAxis = axisMidicents + (options?.upperMidicents ?? axisMidicents + 100);
+    } else if (axisPitch?.kind === 'edo') {
+      axisA = axisPitch;
+      axisB =
+        options?.upperPitch?.kind === 'edo' && options.upperPitch.edo === axisPitch.edo
+          ? options.upperPitch
+          : edoPitch(axisPitch.edo, axisPitch.step + 1);
+      twiceAxis = axisMidicents + (options?.upperMidicents ?? pitchToMidicents(axisB));
+    } else {
+      twiceAxis = axisMidicents + (options?.upperMidicents ?? axisMidicents + 100);
+    }
+  } else if (axisMidicents === undefined) {
+    twiceAxis = Math.min(...allMc) + Math.max(...allMc);
+    if (allPitches.every((p) => p.kind === 'monzo')) {
+      axisA = lowPitch;
+      axisB = highPitch;
+    }
+  } else {
+    axisA = axisPitch;
+    axisB = axisPitch;
+    twiceAxis = axisMidicents * 2;
+  }
+
   const next = new Map<string, NoteItem>();
   for (const item of targets.items) {
-    const mirrored = item.value.pitches.map((pitch) =>
-      invertPitch(pitch, twiceAxis, axisPitch, defaultMonzoBounds)
-    );
+    const mirrored = item.value.pitches.map((pitch) => invertPitch(pitch, twiceAxis, axisA, axisB));
     if (
       mirrored.some((pitch) => {
         const mc = pitchToMidicents(pitch);
@@ -1543,27 +1612,50 @@ export const notesOperators: readonly Operator[] = [
     id: 'invert',
     label: 'Invert',
     group: GROUP,
-    params: [{ id: 'axis', label: 'Axis', type: 'pick-pitch', optional: true }],
+    params: [
+      { id: 'axis', label: 'Axis', type: 'pick-pitch', optional: true },
+      {
+        id: 'mode',
+        label: 'Axis mode',
+        type: 'choice',
+        default: 'on-key',
+        options: [
+          { value: 'on-key', label: 'On key' },
+          { value: 'between', label: 'Between' },
+          { value: 'negative', label: 'Negative' },
+        ],
+      },
+    ],
     applies: hasNotesProperties,
     run: (packet, context, params) => {
-      let axisPitch: Pitch | undefined;
-      if (typeof params.axisPitch === 'string' && params.axisPitch !== '') {
-        try {
-          const candidate = JSON.parse(params.axisPitch);
-          if (isPitch(candidate)) {
-            axisPitch = candidate;
-          }
-        } catch {
-          axisPitch = undefined;
+      const parsePitchParam = (raw: unknown): Pitch | undefined => {
+        if (typeof raw !== 'string' || raw === '') {
+          return undefined;
         }
-      }
+        try {
+          const candidate = JSON.parse(raw);
+          return isPitch(candidate) ? candidate : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      const axisPitch = parsePitchParam(params.axisPitch);
+      const upperPitch = parsePitchParam(params.upperPitch);
+      const mode: InvertAxisMode =
+        params.mode === 'between' || params.mode === 'negative' ? params.mode : 'on-key';
+      const upperAxisRaw = String(params.upperAxis ?? '').trim();
+      const upperMidicents = upperAxisRaw !== '' ? Number(upperAxisRaw) : undefined;
       const text = String(params.axis ?? '').trim();
       if (text === '' && !axisPitch) {
-        return invertNotes(packet, context.selection);
+        return invertNotes(packet, context.selection, undefined, undefined, { mode });
       }
       const axis = text !== '' ? Number(text) : pitchToMidicents(axisPitch!);
       return Number.isFinite(axis) && axis >= MIN_MIDICENTS && axis <= MAX_MIDICENTS
-        ? invertNotes(packet, context.selection, axis, axisPitch)
+        ? invertNotes(packet, context.selection, axis, axisPitch, {
+            mode,
+            upperMidicents: Number.isFinite(upperMidicents) ? upperMidicents : undefined,
+            upperPitch,
+          })
         : refuse('The axis must be a pitch on the keyboard.');
     },
   },

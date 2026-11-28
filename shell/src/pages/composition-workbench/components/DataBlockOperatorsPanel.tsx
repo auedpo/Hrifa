@@ -1,6 +1,5 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Accordion, Group, Stack, Text } from '@mantine/core';
-import type { Pitch } from '../../../lib/pitch-output/pitch';
 import { Button, SegmentedControl, TextInput } from '../../../ui';
 import type { PacketBlock } from '../dataBlock';
 import { runOperator } from '../dataBlockOperatorRunner';
@@ -8,7 +7,7 @@ import type { Operator, OperatorParams } from '../dataBlockOperators';
 import { operatorById, operatorsOf } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 import { useNoteClipboard } from '../noteClipboard';
-import { readNoteEditor, useNoteEditorState } from '../noteEditorChannel';
+import { readNoteEditor, useNoteEditorState, type PickedPitchRow } from '../noteEditorChannel';
 import { ACTION_SECTION_IDS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import classes from './DataBlockOperatorsPanel.module.css';
 
@@ -42,6 +41,8 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
   const editor = useNoteEditorState(dataBlock.id);
   const [notice, setNotice] = useState<{ text: string; refused: boolean } | null>(null);
   const [mode, setMode] = useState<'whole' | 'individual'>('whole');
+  const [invertMode, setInvertMode] = useState<'on-key' | 'between' | 'negative'>('on-key');
+  const [listScope, setListScope] = useState<'rows' | 'within'>('rows');
   const [factor, setFactor] = useState('2');
   const [rotation, setRotation] = useState('1');
   const [semitones, setSemitones] = useState('1');
@@ -111,7 +112,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
   function pick(
     id: string,
     hint: string,
-    apply: (midi: number, picked?: { pitchMidicents: number; pitch?: Pitch }) => OperatorParams,
+    apply: (midi: number, picked?: PickedPitchRow) => OperatorParams,
     withDefault: boolean
   ) {
     const channel = readNoteEditor(dataBlock.id);
@@ -327,6 +328,34 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
     );
   };
 
+  const hasNestedRows =
+    !hasOp('reverse-time') &&
+    dataBlock.payload.packet.items.some(
+      (item) =>
+        Array.isArray(item.value) ||
+        (typeof item.value === 'object' &&
+          item.value !== null &&
+          'pitchClasses' in item.value &&
+          Array.isArray((item.value as { pitchClasses?: unknown }).pitchClasses))
+    );
+  const scopeParams = (base: OperatorParams = {}): OperatorParams =>
+    hasNestedRows ? { ...base, scope: listScope } : base;
+
+  const listScopeControl = (key: string) =>
+    hasNestedRows ? (
+      <SegmentedControl
+        key={key}
+        aria-label="List order scope"
+        disabled={disabled}
+        value={listScope}
+        onChange={(value) => setListScope(value === 'within' ? 'within' : 'rows')}
+        data={[
+          { value: 'rows', label: 'Rows' },
+          { value: 'within', label: 'Within rows' },
+        ]}
+      />
+    ) : null;
+
   const rotateControl = (group: readonly string[]) => {
     const showValues = hasOp('rotate-values', group);
     const showDurations = hasOp('rotate-durations', group);
@@ -371,7 +400,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
               'rotate-values',
               showDurations || showTime ? 'Values' : 'Rotate',
               'Rotate values',
-              () => run('rotate-values', { amount: rotation })
+              () => run('rotate-values', scopeParams({ amount: rotation }))
             )}
           {showDurations &&
             button('rotate-durations', 'Durations', 'Rotate durations', () =>
@@ -531,20 +560,50 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             <Stack gap={4} role="group" aria-label="Invert">
               <Group gap={4} wrap="wrap">
                 <Text size="xs">Invert</Text>
-                {button('invert', 'Invert', 'Invert', () =>
-                  invertUsesPicker
-                    ? pick(
-                        'invert',
-                        'Click a pitch to mirror the notes around it, or press Enter to mirror around the middle of the notes. Escape cancels.',
-                        (midi, picked) => ({
-                          axis: picked?.pitchMidicents ?? midi * 100,
-                          ...(picked?.pitch ? { axisPitch: JSON.stringify(picked.pitch) } : {}),
-                        }),
-                        true
-                      )
-                    : run('invert')
-                )}
+                {button('invert', 'Invert', 'Invert', () => {
+                  if (!invertUsesPicker) {
+                    run('invert');
+                    return;
+                  }
+                  const hint =
+                    invertMode === 'negative'
+                      ? 'Click the Tonic pitch to reflect around Tonic–Fifth Negative Harmony (or press Enter for the lowest note). Escape cancels.'
+                      : invertMode === 'between'
+                        ? 'Click a pitch to mirror halfway between it and the step above (or press Enter for the middle of the notes). Escape cancels.'
+                        : 'Click a pitch to mirror the notes around it, or press Enter to mirror around the middle of the notes. Escape cancels.';
+                  pick(
+                    'invert',
+                    hint,
+                    (midi, picked) => ({
+                      mode: invertMode,
+                      axis: picked?.pitchMidicents ?? midi * 100,
+                      ...(picked?.pitch ? { axisPitch: JSON.stringify(picked.pitch) } : {}),
+                      ...(picked?.upperPitchMidicents !== undefined
+                        ? { upperAxis: picked.upperPitchMidicents }
+                        : {}),
+                      ...(picked?.upperPitch
+                        ? { upperPitch: JSON.stringify(picked.upperPitch) }
+                        : {}),
+                    }),
+                    true
+                  );
+                })}
               </Group>
+              {invertUsesPicker && (
+                <SegmentedControl
+                  aria-label="Invert axis mode"
+                  disabled={disabled}
+                  value={invertMode}
+                  onChange={(value) =>
+                    setInvertMode(value === 'between' || value === 'negative' ? value : 'on-key')
+                  }
+                  data={[
+                    { value: 'on-key', label: 'On key' },
+                    { value: 'between', label: 'Between' },
+                    { value: 'negative', label: 'Negative' },
+                  ]}
+                />
+              )}
             </Stack>
           )}
           {hasOp('equal-pitch', pitchGroups) && (
@@ -561,12 +620,15 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             </Group>
           )}
           {hasPitchRevOrder && (
-            <Group gap={4} wrap="wrap" role="group" aria-label="Reverse">
-              <Text size="xs">Order</Text>
-              {button('reverse-order', 'Reverse order', 'Reverse order', () =>
-                run('reverse-order')
-              )}
-            </Group>
+            <Stack gap={4} role="group" aria-label="Reverse">
+              {listScopeControl('pitch-order-scope')}
+              <Group gap={4} wrap="wrap">
+                <Text size="xs">Order</Text>
+                {button('reverse-order', 'Reverse order', 'Reverse order', () =>
+                  run('reverse-order', scopeParams())
+                )}
+              </Group>
+            </Stack>
           )}
           {rotateControl(['Pitch'])}
           {extraFor('Pitch').map(renderGenericOperator)}
@@ -662,12 +724,15 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             </Stack>
           )}
           {hasValRev && (
-            <Group gap={4} wrap="wrap" role="group" aria-label="Reverse">
-              <Text size="xs">Order</Text>
-              {button('reverse-order', 'Reverse order', 'Reverse order', () =>
-                run('reverse-order')
-              )}
-            </Group>
+            <Stack gap={4} role="group" aria-label="Reverse">
+              {listScopeControl('values-order-scope')}
+              <Group gap={4} wrap="wrap">
+                <Text size="xs">Order</Text>
+                {button('reverse-order', 'Reverse order', 'Reverse order', () =>
+                  run('reverse-order', scopeParams())
+                )}
+              </Group>
+            </Stack>
           )}
           {rotateControl(['Values'])}
           {extraFor('Values').map(renderGenericOperator)}

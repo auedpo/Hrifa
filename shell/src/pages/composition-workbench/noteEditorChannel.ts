@@ -20,11 +20,18 @@ import type { RotationSessionCore } from './rotationSession';
  * `onPick` with that row's midi number (0 to 127); Enter calls `onDefault` when there is one;
  * Escape, another tool, another data-block or `cancelPick` drop it. The selection is untouched throughout.
  */
+export interface PickedPitchRow {
+  pitchMidicents: number;
+  pitch?: Pitch;
+  upperPitchMidicents?: number;
+  upperPitch?: Pitch;
+}
+
 export interface PickPitchRequest {
   /** The registry action the pick belongs to (shown as active in the panel). */
   actionId: string;
   hint: string;
-  onPick(midi: number, picked?: { pitchMidicents: number; pitch?: Pitch }): void;
+  onPick(midi: number, picked?: PickedPitchRow): void;
   onDefault?(): void;
 }
 

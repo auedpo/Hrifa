@@ -1155,6 +1155,75 @@ describe('invert', () => {
     ]);
   });
 
+  it('supports Between-keys and Negative Harmony (Tonic-Fifth) inversion in 12-EDO, N-EDO, and JI', () => {
+    const triad = dataBlock([
+      item('c', 0, 1, [6000]),
+      item('e', 1, 1, [6400]),
+      item('g', 2, 1, [6700]),
+    ]);
+    // Between Eb4 (6300) and E4 (6400): axis = 6350 -> C E G -> G Eb C.
+    const betweenTriad = ok(invertNotes(triad, none, 6300, undefined, { mode: 'between' }));
+    expect([
+      pitches(betweenTriad, 'c'),
+      pitches(betweenTriad, 'e'),
+      pitches(betweenTriad, 'g'),
+    ]).toEqual([[6700], [6300], [6000]]);
+
+    // Negative Harmony around Tonic C4 (6000) reflects around C4–G4 (6000 + 6700): C E G -> G Eb C.
+    const neg12 = ok(invertNotes(triad, none, 6000, undefined, { mode: 'negative' }));
+    expect([pitches(neg12, 'c'), pitches(neg12, 'e'), pitches(neg12, 'g')]).toEqual([
+      [6700],
+      [6300],
+      [6000],
+    ]);
+
+    // 19-EDO Negative Harmony around Tonic 0: fifth = 11 -> Major (0, 6, 11) -> Minor (11, 5, 0).
+    const edo19Packet = packet('events', 'note', [
+      {
+        id: 'e19',
+        value: {
+          onset: musicalPosition(0),
+          interOnset: musicalDuration(1),
+          duration: musicalDuration(1),
+          pitches: [edoPitch(19, 0), edoPitch(19, 6), edoPitch(19, 11)],
+          velocity: 1,
+        },
+        provenance: [],
+      },
+    ]);
+    const neg19 = ok(invertNotes(edo19Packet, none, 6000, edoPitch(19, 0), { mode: 'negative' }));
+    expect((neg19.items[0].value as NoteEventValue).pitches).toEqual([
+      edoPitch(19, 0),
+      edoPitch(19, 5),
+      edoPitch(19, 11),
+    ]);
+
+    // JI Negative Harmony around Tonic 1/1: reflects around 1/1 * 3/2 -> (1/1, 5/4, 3/2) -> (3/2, 6/5, 1/1).
+    const jiPacket = packet('events', 'note', [
+      {
+        id: 'j1',
+        value: {
+          onset: musicalPosition(0),
+          interOnset: musicalDuration(1),
+          duration: musicalDuration(1),
+          pitches: [
+            monzoPitch({}),
+            monzoPitch({ 2: -2, 5: 1 }), // 5/4
+            monzoPitch({ 2: -1, 3: 1 }), // 3/2
+          ],
+          velocity: 1,
+        },
+        provenance: [],
+      },
+    ]);
+    const negJi = ok(invertNotes(jiPacket, none, undefined, undefined, { mode: 'negative' }));
+    expect((negJi.items[0].value as NoteEventValue).pitches).toEqual([
+      monzoPitch({}),
+      monzoPitch({ 2: 1, 3: 1, 5: -1 }), // 6/5
+      monzoPitch({ 2: -1, 3: 1 }), // 3/2
+    ]);
+  });
+
   it('acts on the selected notes only, and the middle is theirs', () => {
     const after = ok(invertNotes(base(), notes(['b', 'c'])));
     // Targets b (6400) and c (6000, 6400): middle 6200 -> b becomes 6000, c maps onto itself.
@@ -1484,6 +1553,17 @@ describe('the second-pass registry actions', () => {
     ]);
     expect(operatorById(notesBlock, 'invert')?.params).toEqual([
       { id: 'axis', label: 'Axis', type: 'pick-pitch', optional: true },
+      {
+        id: 'mode',
+        label: 'Axis mode',
+        type: 'choice',
+        default: 'on-key',
+        options: [
+          { value: 'on-key', label: 'On key' },
+          { value: 'between', label: 'Between' },
+          { value: 'negative', label: 'Negative' },
+        ],
+      },
     ]);
     expect(operatorById(notesBlock, 'equal-duration')?.params).toEqual([
       { id: 'duration', label: 'Length', type: 'duration', optional: true },

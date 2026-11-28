@@ -116,14 +116,54 @@ function withItemValue(item: DataItem, value: unknown): DataItem {
   return next;
 }
 
+function innerElementsOf(value: unknown): unknown[] | null {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'pitchClasses' in value &&
+    Array.isArray((value as { pitchClasses?: unknown }).pitchClasses)
+  ) {
+    return (value as { pitchClasses: unknown[] }).pitchClasses;
+  }
+  return null;
+}
+
+function replaceInnerElements(value: unknown, nextElements: unknown[]): unknown {
+  if (Array.isArray(value)) {
+    return nextElements;
+  }
+  return { ...(value as object), pitchClasses: nextElements };
+}
+
+function hasAnyMultiItem(packet: DataPacket): boolean {
+  return (
+    packet.items.length > 1 ||
+    packet.items.some((item) => (innerElementsOf(item.value)?.length ?? 0) > 1)
+  );
+}
+
+const SCOPE_PARAM = {
+  id: 'scope',
+  label: 'Scope',
+  type: 'choice' as const,
+  default: 'rows',
+  options: [
+    { value: 'rows', label: 'Rows' },
+    { value: 'within', label: 'Within rows' },
+  ],
+};
+
 function listReverseOperator(group: string, applies: (packet: DataPacket) => boolean): Operator {
   return {
     id: 'reverse-order',
     label: 'Reverse order',
     group,
-    params: [],
+    params: [SCOPE_PARAM],
     applies,
-    run(packet, context) {
+    run(packet, context, params) {
       if (isRhythmPattern(packet)) {
         const bits = patternBits(packet);
         if (bits.length < 2) {
@@ -135,9 +175,27 @@ function listReverseOperator(group: string, applies: (packet: DataPacket) => boo
       if (typeof indices === 'string') {
         return refuse(indices);
       }
+      if (params.scope === 'within') {
+        const chosen = new Set(indices);
+        let anyChanged = false;
+        const nextItems = packet.items.map((item, idx) => {
+          if (!chosen.has(idx)) {
+            return item;
+          }
+          const inner = innerElementsOf(item.value);
+          if (!inner || inner.length < 2) {
+            return item;
+          }
+          anyChanged = true;
+          return withItemValue(item, replaceInnerElements(item.value, [...inner].reverse()));
+        });
+        return anyChanged
+          ? { ok: true, packet: { ...packet, items: nextItems } }
+          : refuse('No selected row contains 2 or more entries to reverse.');
+      }
       if (indices.length < 2) {
         return context.selection.ids.length > 0
-          ? refuse('Select at least 2 items (or clear selection) to reverse order.')
+          ? refuse('Select at least 2 items (or switch to Within rows / clear selection).')
           : { ok: true, packet };
       }
       const nextItems = [...packet.items];
@@ -154,7 +212,7 @@ function listRotateOperator(group: string, applies: (packet: DataPacket) => bool
     id: 'rotate-values',
     label: 'Rotate values',
     group,
-    params: [{ id: 'amount', label: 'Slots', type: 'integer', default: 1 }],
+    params: [{ id: 'amount', label: 'Slots', type: 'integer', default: 1 }, SCOPE_PARAM],
     applies,
     run(packet, context, params) {
       const amount = parseIntegerInput(params.amount ?? 1, 'rotation');
@@ -173,9 +231,36 @@ function listRotateOperator(group: string, applies: (packet: DataPacket) => bool
       if (typeof indices === 'string') {
         return refuse(indices);
       }
+      if (params.scope === 'within') {
+        const chosen = new Set(indices);
+        let eligible = false;
+        let anyChanged = false;
+        const nextItems = packet.items.map((item, idx) => {
+          if (!chosen.has(idx)) {
+            return item;
+          }
+          const inner = innerElementsOf(item.value);
+          if (!inner || inner.length < 2) {
+            return item;
+          }
+          eligible = true;
+          if (amount % inner.length === 0) {
+            return item;
+          }
+          anyChanged = true;
+          const rotated = inner.map((_, i) => inner[rotatedIndex(i, amount, inner.length)]);
+          return withItemValue(item, replaceInnerElements(item.value, rotated));
+        });
+        if (!eligible) {
+          return refuse('No selected row contains 2 or more entries to rotate.');
+        }
+        return anyChanged
+          ? { ok: true, packet: { ...packet, items: nextItems } }
+          : { ok: true, packet };
+      }
       if (indices.length < 2) {
         return context.selection.ids.length > 0
-          ? refuse('Select at least 2 items (or clear selection) to rotate.')
+          ? refuse('Select at least 2 items (or switch to Within rows / clear selection).')
           : { ok: true, packet };
       }
       if (amount % indices.length === 0) {
@@ -443,8 +528,8 @@ export const pitchSetOperators: readonly Operator[] = [
       return { ok: true, packet: { ...packet, items: nextItems } };
     },
   },
-  listReverseOperator('Pitch', (packet) => isPitchSetList(packet) && packet.items.length > 1),
-  listRotateOperator('Pitch', (packet) => isPitchSetList(packet) && packet.items.length > 1),
+  listReverseOperator('Pitch', (packet) => isPitchSetList(packet) && hasAnyMultiItem(packet)),
+  listRotateOperator('Pitch', (packet) => isPitchSetList(packet) && hasAnyMultiItem(packet)),
   listDuplicateOperator((packet) => isPitchSetList(packet) && packet.items.length > 0),
 ];
 
@@ -529,11 +614,17 @@ export const pitchClassOperators: readonly Operator[] = [
   },
   listReverseOperator(
     'Pitch',
-    (packet) => packet.kind === 'list' && packet.domain === 'pitchClass' && packet.items.length > 1
+    (packet) =>
+      (packet.kind === 'list' || packet.kind === 'events') &&
+      packet.domain === 'pitchClass' &&
+      hasAnyMultiItem(packet)
   ),
   listRotateOperator(
     'Pitch',
-    (packet) => packet.kind === 'list' && packet.domain === 'pitchClass' && packet.items.length > 1
+    (packet) =>
+      (packet.kind === 'list' || packet.kind === 'events') &&
+      packet.domain === 'pitchClass' &&
+      hasAnyMultiItem(packet)
   ),
   listDuplicateOperator(
     (packet) => packet.kind === 'list' && packet.domain === 'pitchClass' && packet.items.length > 0
@@ -671,23 +762,23 @@ export const valuesOperators: readonly Operator[] = [
         : { ok: true, packet };
     },
   },
-  listReverseOperator('Values', (packet) => packet.kind === 'list' && packet.items.length > 1),
-  listRotateOperator('Values', (packet) => packet.kind === 'list' && packet.items.length > 1),
+  listReverseOperator('Values', (packet) => packet.kind === 'list' && hasAnyMultiItem(packet)),
+  listRotateOperator('Values', (packet) => packet.kind === 'list' && hasAnyMultiItem(packet)),
   listDuplicateOperator((packet) => packet.kind === 'list' && packet.items.length > 0),
 ];
 
 // --- Generic List (`list`) -----------------------------------------------------------------------
 
 export const listOperators: readonly Operator[] = [
-  listReverseOperator('Values', (packet) => packet.kind === 'list' && packet.items.length > 1),
-  listRotateOperator('Values', (packet) => packet.kind === 'list' && packet.items.length > 1),
+  listReverseOperator('Values', (packet) => packet.kind === 'list' && hasAnyMultiItem(packet)),
+  listRotateOperator('Values', (packet) => packet.kind === 'list' && hasAnyMultiItem(packet)),
   listDuplicateOperator((packet) => packet.kind === 'list' && packet.items.length > 0),
 ];
 
 // --- Bank (`bank`, lists of lists) ---------------------------------------------------------------
 
 export const bankOperators: readonly Operator[] = [
-  listReverseOperator('Values', (packet) => packet.kind === 'bank' && packet.items.length > 1),
-  listRotateOperator('Values', (packet) => packet.kind === 'bank' && packet.items.length > 1),
+  listReverseOperator('Values', (packet) => packet.kind === 'bank' && hasAnyMultiItem(packet)),
+  listRotateOperator('Values', (packet) => packet.kind === 'bank' && hasAnyMultiItem(packet)),
   listDuplicateOperator((packet) => packet.kind === 'bank' && packet.items.length > 0),
 ];

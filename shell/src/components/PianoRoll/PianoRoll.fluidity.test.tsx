@@ -237,13 +237,18 @@ describe('PianoRoll fluidNavigation: ruler X-zoom & gutter Y-zoom drags', () => 
       clientY: TOP + RULER_H + anchorY,
       pointerId: 1,
     });
-    const zoomed = readView();
-    expect(zoomed.pixelsPerSemitone).toBeGreaterThan(36);
-    expect(zoomed.pixelsPerSemitone).toBeLessThanOrEqual(96);
-    expect(127 - (zoomed.scrollTop + anchorY) / zoomed.pixelsPerSemitone).toBeCloseTo(
-      pitchBefore,
-      4
-    );
+    // Dragging diagonally up/down while holding left button on gutter also scrolls vertically.
+    fireEvent.pointerMove(gutterKeys, {
+      clientX: 240,
+      clientY: TOP + RULER_H + anchorY + 60,
+      pointerId: 1,
+    });
+    const zoomedAndScrolled = readView();
+    expect(zoomedAndScrolled.pixelsPerSemitone).toBeGreaterThan(36);
+    expect(zoomedAndScrolled.pixelsPerSemitone).toBeLessThanOrEqual(96);
+    expect(
+      127 - (zoomedAndScrolled.scrollTop + anchorY + 60) / zoomedAndScrolled.pixelsPerSemitone
+    ).toBeCloseTo(pitchBefore, 4);
     fireEvent.pointerUp(gutterKeys, { pointerId: 1 });
     unmount();
 

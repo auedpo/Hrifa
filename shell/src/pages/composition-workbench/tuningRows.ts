@@ -103,8 +103,15 @@ export function formatTuningPitchLabel(pitch: Pitch, options?: TuningPitchLabelO
       }
       return octaves > 0 ? `${ratio} +${octaves}` : `${ratio} ${octaves}`;
     }
-    case 'edo':
-      return `step ${pitch.step}`;
+    case 'edo': {
+      const oct = Math.floor(pitch.step / pitch.edo);
+      const pc = ((pitch.step % pitch.edo) + pitch.edo) % pitch.edo;
+      const name = pitchClassName(pc, pitch.edo);
+      if (!/^\d+$/.test(name)) {
+        return `${name}${4 + oct}`;
+      }
+      return `${pc}/${pitch.edo} (${4 + oct})`;
+    }
     case 'cents':
       return pitchLabel(pitchToMidicents(pitch));
   }
@@ -398,7 +405,7 @@ function buildProjectEdoResult(options: {
       rows.push({
         id: `edo:${edo}:${step}`,
         label: formatTuningPitchLabel(pitch),
-        sublabel: isRoot ? `C${4 + oct}` : pitchClassName(pc, edo),
+        sublabel: edo === 12 ? undefined : `step ${step}`,
         tone: isRoot ? 'root' : inSubset ? 'subset' : 'field',
         emphasized: isRoot,
         marker: isRoot ? 'root' : 'edo',
@@ -573,7 +580,7 @@ function buildDeskPitchSetResult(options: {
         descriptors.push({
           id: `desk-edo:${edo}:${step}`,
           label: formatTuningPitchLabel(pitch),
-          sublabel: isRoot ? `C${4 + oct}` : pitchClassName(stepInOct, edo),
+          sublabel: edo === 12 ? undefined : `step ${step}`,
           tone: isRoot ? 'root' : inSubset ? 'subset' : 'field',
           emphasized: isRoot,
           marker: isRoot ? 'root' : 'edo',

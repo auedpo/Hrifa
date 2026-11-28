@@ -295,7 +295,15 @@ export interface PianoRollProps {
    */
   pickPitch?: {
     hint: string;
-    onPick(midi: number, picked?: { pitchMidicents: number; pitch?: Pitch }): void;
+    onPick(
+      midi: number,
+      picked?: {
+        pitchMidicents: number;
+        pitch?: Pitch;
+        upperPitchMidicents?: number;
+        upperPitch?: Pitch;
+      }
+    ): void;
   } | null;
   /**
    * Tool cursors (opt-in): the note body shows a move cursor, its edges a horizontal-resize cursor,
@@ -432,6 +440,7 @@ type NavDrag =
   | {
       kind: 'zoomY';
       startX: number;
+      startY: number;
       startZoom: number;
       anchorPx: number;
       anchorRow: number;
@@ -1496,6 +1505,7 @@ export function PianoRoll({
     navDrag.current = {
       kind: 'zoomY',
       startX: event.clientX,
+      startY: event.clientY,
       startZoom: latest.pixelsPerSemitone,
       anchorPx,
       anchorRow: (currentTop + anchorPx) / latest.pixelsPerSemitone,
@@ -1539,6 +1549,7 @@ export function PianoRoll({
     const element = scroller.current;
     const viewHeight = element?.clientHeight || viewport.height;
     const dx = event.clientX - nav.startX;
+    const dy = event.clientY - nav.startY;
     const signed = invertZoomDrag ? -dx : dx;
     const pixelsPerSemitone = clamp(
       nav.startZoom * Math.exp(signed * ZOOM_DRAG_SENSITIVITY),
@@ -1550,7 +1561,7 @@ export function PianoRoll({
       : Infinity;
     changeView({
       pixelsPerSemitone,
-      scrollTop: clamp(nav.anchorRow * pixelsPerSemitone - nav.anchorPx, 0, longest),
+      scrollTop: clamp(nav.anchorRow * pixelsPerSemitone - (nav.anchorPx + dy), 0, longest),
       framed: true,
     });
     return true;
@@ -1572,9 +1583,11 @@ export function PianoRoll({
     lastPickAt.current = timeStamp;
     const row = axis.rowAt(rowIndex);
     if (customRows) {
+      const upper = rowIndex > 0 ? axis.rowAt(rowIndex - 1) : undefined;
       pickPitch?.onPick(row.pitchMidicents / 100, {
         pitchMidicents: row.pitchMidicents,
         pitch: row.pitch,
+        ...(upper ? { upperPitchMidicents: upper.pitchMidicents, upperPitch: upper.pitch } : {}),
       });
     } else {
       pickPitch?.onPick(row.midi ?? rowIndex);
