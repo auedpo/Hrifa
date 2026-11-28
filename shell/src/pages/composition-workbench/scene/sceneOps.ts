@@ -1288,7 +1288,15 @@ export const DEFAULT_RETURN_BUSES: readonly ReturnBusData[] = [
     pan: 0,
     mute: false,
     solo: false,
-    inserts: [],
+    inserts: [
+      {
+        id: 'ret-reverb-fx',
+        type: 'reverb',
+        enabled: true,
+        mix: 1,
+        params: { roomSize: 0.78, dampeningHz: 3500, mix: 1 },
+      },
+    ],
     reverbPreset: 'hall',
   },
   {
@@ -1299,7 +1307,15 @@ export const DEFAULT_RETURN_BUSES: readonly ReturnBusData[] = [
     pan: 0,
     mute: false,
     solo: false,
-    inserts: [],
+    inserts: [
+      {
+        id: 'ret-delay-fx',
+        type: 'delay',
+        enabled: true,
+        mix: 1,
+        params: { delayTimeSec: 0.375, feedback: 0.4, mix: 1 },
+      },
+    ],
   },
 ];
 

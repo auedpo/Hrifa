@@ -69,6 +69,7 @@ describe('DeviceChainPanel', () => {
       </CompositionSettingsProvider>
     );
     expect(await screen.findByText('Return')).toBeInTheDocument();
-    expect(screen.getByText('Reverb')).toBeInTheDocument();
+    expect(screen.getByTestId('chain-device-ret-reverb-fx')).toBeInTheDocument();
+    expect(screen.getAllByText('Reverb').length).toBeGreaterThanOrEqual(2);
   });
 });

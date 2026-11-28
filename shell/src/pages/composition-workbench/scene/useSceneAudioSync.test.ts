@@ -71,17 +71,19 @@ describe('syncSceneToAudioEngine', () => {
 
     expect(setMasterGainDb).toHaveBeenCalledWith(1.5);
     expect(setMasterMute).toHaveBeenCalledWith(true);
-    expect(configureGroupBus).toHaveBeenCalledWith(
-      'grp',
-      expect.objectContaining({
-        parentGroupId: null,
-        pan: -0.25,
-        muted: false,
-        solo: true,
-      })
-    );
-    expect(configureGroupBus.mock.calls[0][1].gain).toBeCloseTo(dbToLinearGain(-6), 4);
+    const grpCall = configureGroupBus.mock.calls.find((call) => call[0] === 'grp');
+    expect(grpCall?.[1]).toMatchObject({
+      parentGroupId: null,
+      pan: -0.25,
+      muted: false,
+      solo: true,
+    });
+    expect(grpCall?.[1].gain).toBeCloseTo(dbToLinearGain(-6), 4);
     expect(setGroupInserts).toHaveBeenCalledWith('grp', [fx]);
+    expect(configureGroupBus).toHaveBeenCalledWith(
+      'reverb',
+      expect.objectContaining({ parentGroupId: null, muted: false })
+    );
     expect(configureChannel).toHaveBeenCalledWith(
       'trk',
       expect.objectContaining({
@@ -94,6 +96,5 @@ describe('syncSceneToAudioEngine', () => {
     );
     expect(configureChannel.mock.calls[0][1].gain).toBeCloseTo(dbToLinearGain(3), 4);
     expect(setChannelParam).toHaveBeenCalledWith('trk', 'send:reverb', expect.any(Number));
-    expect(setReverbPreset).toHaveBeenCalledWith('hall', 1);
   });
 });

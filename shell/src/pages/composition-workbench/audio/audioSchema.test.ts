@@ -34,8 +34,8 @@ describe('audioSchema & insertFxRegistry', () => {
     expect(formatGainDb(-12.3)).toBe('-12.30 dB');
   });
 
-  it('provides pure backend-agnostic descriptors and default slots for all 9 M3 inserts', () => {
-    expect(INSERT_FX_TYPES).toHaveLength(9);
+  it('provides pure backend-agnostic descriptors and default slots for all 10 M3 inserts', () => {
+    expect(INSERT_FX_TYPES).toHaveLength(10);
     for (const type of INSERT_FX_TYPES) {
       const desc = getInsertFxDescriptor(type);
       expect(desc.backend).toBe('tone');

@@ -696,6 +696,24 @@ export class PersistentAudioGraph {
     }
     record.nodes = this.createBusNodes(record.config.pan, record.config.gain, record.inserts);
     record.sends.forEach((level, sendId) => this.applySendLevel(record, sendId, level, 0));
+    this.connectPendingSendsToGroup(record);
+  }
+
+  private connectPendingSendsToGroup(group: GroupBusRecord): void {
+    if (!group.nodes || !this.tone) {
+      return;
+    }
+    const reconnect = (target: ChannelStripRecord | GroupBusRecord) => {
+      const sendGain = target.nodes?.sendNodes.get(group.id) as
+        | { disconnect?: () => void }
+        | undefined;
+      if (sendGain && group.nodes && this.tone) {
+        sendGain.disconnect?.();
+        connectNodes(this.tone, sendGain, group.nodes.input);
+      }
+    };
+    this.channels.forEach(reconnect);
+    this.groups.forEach(reconnect);
   }
 
   private connectChannelOutput(record: ChannelStripRecord): void {
@@ -867,7 +885,10 @@ export class PersistentAudioGraph {
     if (!sendGain) {
       sendGain = new this.tone.Gain(level);
       connectNodes(this.tone, target.nodes.gain, sendGain);
-      if (sendId === 'reverb' && this.reverbNodes) {
+      const targetGroup = this.groups.get(sendId);
+      if (targetGroup?.nodes) {
+        connectNodes(this.tone, sendGain, targetGroup.nodes.input);
+      } else if (sendId === 'reverb' && this.reverbNodes) {
         connectNodes(this.tone, sendGain, this.reverbNodes.input);
       }
       target.nodes.sendNodes.set(sendId, sendGain);

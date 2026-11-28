@@ -48,8 +48,8 @@ describe('DockStage MixerPanel', () => {
 
     // Right-aligned Return Tracks render beside Master
     const returnDock = within(screen.getByTestId('return-dock'));
-    expect(returnDock.getByText('Reverb')).toBeInTheDocument();
-    expect(returnDock.getByText('Delay')).toBeInTheDocument();
+    expect(returnDock.getAllByText('Reverb').length).toBeGreaterThanOrEqual(2);
+    expect(returnDock.getAllByText('Delay').length).toBeGreaterThanOrEqual(2);
 
     // + Return adds Return 3 both to Return dock and track Sends rack
     fireEvent.click(screen.getByRole('button', { name: '+ Return' }));

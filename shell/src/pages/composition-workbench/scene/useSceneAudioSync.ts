@@ -30,7 +30,18 @@ export function syncSceneToAudioEngine(
   engine.setMasterMute?.(scene.masterMute ?? false);
 
   const visited = new Set<string>([rootId]);
-  let hasReverbSend = false;
+
+  const returnBuses = effectiveReturnBuses(scene);
+  for (const rb of returnBuses) {
+    engine.configureGroupBus?.(rb.id, {
+      parentGroupId: null,
+      gain: dbToLinearGain(rb.gainDb === undefined ? 0 : rb.gainDb),
+      pan: rb.pan ?? 0,
+      muted: rb.mute ?? false,
+      solo: rb.solo ?? false,
+    });
+    engine.setGroupInserts?.(rb.id, rb.inserts ?? []);
+  }
 
   const syncSends = (
     busId: string,
@@ -42,9 +53,6 @@ export function syncSceneToAudioEngine(
     const list = sends ?? [];
     for (const send of list) {
       const lin = dbToLinearGain(send.gainDb);
-      if (send.targetBusId === 'reverb' && lin > 0) {
-        hasReverbSend = true;
-      }
       engine.setChannelParam(busId, `send:${send.targetBusId}`, lin);
     }
   };
@@ -92,28 +100,6 @@ export function syncSceneToAudioEngine(
   };
 
   walk(rootId, null);
-
-  const returnBuses = effectiveReturnBuses(scene);
-  for (const rb of returnBuses) {
-    engine.configureGroupBus?.(rb.id, {
-      parentGroupId: null,
-      gain: dbToLinearGain(rb.gainDb === undefined ? 0 : rb.gainDb),
-      pan: rb.pan ?? 0,
-      muted: rb.mute ?? false,
-      solo: rb.solo ?? false,
-    });
-    engine.setGroupInserts?.(rb.id, rb.inserts ?? []);
-    if (rb.id === 'reverb') {
-      const wet = rb.mute
-        ? 0
-        : Math.min(1, dbToLinearGain(rb.gainDb === undefined ? 0 : rb.gainDb));
-      if (rb.mute) {
-        engine.setReverbPreset?.('dry', 0);
-      } else if (hasReverbSend || rb.reverbPreset) {
-        engine.setReverbPreset?.(rb.reverbPreset ?? 'hall', wet);
-      }
-    }
-  }
 }
 
 const lastSyncedByEngine = new WeakMap<

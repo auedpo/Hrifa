@@ -145,6 +145,14 @@ function buildToneFxNode(
               wet: p.mix ?? slot.mix ?? 0.3,
             })
           : undefined;
+      case 'reverb':
+        return t.Freeverb
+          ? new t.Freeverb({
+              roomSize: p.roomSize ?? 0.75,
+              dampening: p.dampeningHz ?? 3500,
+              wet: p.mix ?? slot.mix ?? 0.35,
+            })
+          : undefined;
       case 'compressor':
         return t.Compressor
           ? new t.Compressor({
@@ -234,6 +242,13 @@ function applyToneParam(
         setNodeParam(fxNode.delayTime, value, rampSeconds, atAudioTime);
       } else if (key === 'feedback') {
         setNodeParam(fxNode.feedback, value, rampSeconds, atAudioTime);
+      }
+      return;
+    case 'reverb':
+      if (key === 'roomSize') {
+        setNodeParam(fxNode.roomSize, value, rampSeconds, atAudioTime);
+      } else if (key === 'dampeningHz') {
+        setNodeParam(fxNode.dampening, value, rampSeconds, atAudioTime);
       }
       return;
     case 'compressor':

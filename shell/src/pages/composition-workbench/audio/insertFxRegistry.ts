@@ -7,6 +7,7 @@ export type InsertFxTypeId =
   | 'vibrato'
   | 'distortion'
   | 'delay'
+  | 'reverb'
   | 'compressor';
 
 export type InsertFxCategory = 'filter' | 'dynamics' | 'modulation' | 'time' | 'distortion';
@@ -280,6 +281,34 @@ export const INSERT_FX_REGISTRY: Record<InsertFxTypeId, InsertFxDescriptor> = {
         format: fmtPct,
       },
       { key: 'mix', label: 'Mix', min: 0, max: 1, default: 0.3, step: 0.01, format: fmtPct },
+    ],
+  },
+  reverb: {
+    id: 'reverb',
+    label: 'Reverb',
+    category: 'time',
+    backend: 'tone',
+    params: [
+      {
+        key: 'roomSize',
+        label: 'Size',
+        min: 0.1,
+        max: 0.98,
+        default: 0.75,
+        step: 0.01,
+        format: fmtPct,
+      },
+      {
+        key: 'dampeningHz',
+        label: 'Damp',
+        min: 500,
+        max: 12000,
+        default: 3500,
+        curve: 'exp',
+        unit: 'Hz',
+        format: fmtHz,
+      },
+      { key: 'mix', label: 'Mix', min: 0, max: 1, default: 0.35, step: 0.01, format: fmtPct },
     ],
   },
   compressor: {

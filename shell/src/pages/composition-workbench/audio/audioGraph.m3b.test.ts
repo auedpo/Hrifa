@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { edoPitch } from '../../../lib/pitch-output/pitch';
+import { PersistentAudioGraph } from './audioGraph';
 import { MAX_LINEAR_GAIN, createInsertFxSlot } from './audioSchema';
 import { ToneAudioEngine } from './ToneAudioEngine';
 
@@ -117,6 +118,20 @@ function createM3bFakeTone() {
       PolySynth: FakePolySynth,
       Synth: class {},
       FMSynth: class {},
+      FeedbackDelay: class {
+        delayTime = { value: 0.25, rampTo: vi.fn(), linearRampToValueAtTime: vi.fn() };
+        feedback = { value: 0.35, rampTo: vi.fn(), linearRampToValueAtTime: vi.fn() };
+        wet = { value: 0.3, rampTo: vi.fn(), linearRampToValueAtTime: vi.fn() };
+        connect = vi.fn(() => this);
+        dispose = vi.fn();
+      },
+      Freeverb: class {
+        roomSize = { value: 0.75, rampTo: vi.fn(), linearRampToValueAtTime: vi.fn() };
+        dampening = { value: 3500, rampTo: vi.fn(), linearRampToValueAtTime: vi.fn() };
+        wet = { value: 0.35, rampTo: vi.fn(), linearRampToValueAtTime: vi.fn() };
+        connect = vi.fn(() => this);
+        dispose = vi.fn();
+      },
       connect: (a: { connect?: (b: unknown) => void }, b: unknown) => a.connect?.(b),
       getContext: vi.fn(() => ({
         sampleRate: 1000,
@@ -253,5 +268,29 @@ describe('M3b AudioGraph + ToneAudioEngine expansions', () => {
     engine.setReverbPreset('hall', 0.25);
     expect(fake.convolvers[0].buffer).toBe(firstBuf);
     engine.dispose();
+  });
+
+  it('connects send:<returnId> (and deferred return creation) directly into the Return bus input', () => {
+    const fake = createM3bFakeTone();
+    const graph = new PersistentAudioGraph();
+    graph.attach(fake.tone as never);
+    graph.configureGroupBus('delay', { gain: 1, pan: 0, muted: false, solo: false });
+    graph.setGroupInserts('delay', [createInsertFxSlot('ret-delay-fx', 'delay')]);
+    graph.configureChannel('track-1', { gain: 1 });
+
+    // Send to existing delay return connects into delay's group input
+    graph.setParam('track-1', 'send:delay', 0.6);
+    const delayInput = graph.getGroupInput('delay');
+    const delaySendGain = fake.gains.find((g) => g.connectedTo.includes(delayInput));
+    expect(delaySendGain).toBeDefined();
+
+    // Send created before a custom return materializes reconnects once ret-3 materializes
+    graph.setParam('track-1', 'send:ret-3', 0.45);
+    graph.configureGroupBus('ret-3', { gain: 1, pan: 0, muted: false, solo: false });
+    graph.setGroupInserts('ret-3', [createInsertFxSlot('ret-3-verb', 'reverb')]);
+    const ret3Input = graph.getGroupInput('ret-3');
+    const ret3SendGain = fake.gains.find((g) => g.connectedTo.includes(ret3Input));
+    expect(ret3SendGain).toBeDefined();
+    graph.dispose();
   });
 });
