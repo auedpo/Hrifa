@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import type { EditorAction } from '../../../components/EditorPalette';
 import {
@@ -16,13 +15,11 @@ import {
   PianoRoll,
   VelocityLane,
   VelocityLaneToggle,
-  type PianoRollGhostNote,
   type PianoRollNewNote,
   type PianoRollRange,
   type VelocityRamp,
 } from '../../../components/PianoRoll';
-import { listen, Terminator } from '../../../lib/core';
-import type { Note as HarmonicNote } from '../../../lib/harmonic-field';
+import { listen } from '../../../lib/core';
 import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { pitchFromMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { useLiveAudition } from '../audio/liveAudition';
@@ -53,7 +50,6 @@ import {
   useCommand,
   useOptionalDataBlockEditorSession,
 } from '../DataBlockEditorSessionProvider';
-import { runOperator } from '../dataBlockOperatorRunner';
 import { PITCH_SET_TYPE_ID } from '../dataBlocks/types/pitchSet';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
 import { useDesk } from '../desk';
@@ -63,13 +59,6 @@ import type { DataPacket } from '../model';
 import { rationalToNumber } from '../musicalTime';
 import { publishNoteEditor, withdrawNoteEditor, type PickPitchRequest } from '../noteEditorChannel';
 import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
-import {
-  moveNotesInPitch,
-  moveNotesInTime,
-  navigateSelection,
-  noteKeyEdit,
-  resizeNotesByGrid,
-} from '../noteKeyboard';
 import {
   addNote,
   addNotes,
@@ -110,19 +99,7 @@ import {
   type NoteSelection,
 } from '../noteSelection';
 import { freezeNotesProperties, readNotesProperties } from '../notesProperties';
-import {
-  RADIAL_DEADZONE_PX,
-  computeRadialGeometry,
-  computeUnfoldedLanding,
-  formatAnchorPitch,
-  hitTestRadialOffset,
-  jumpPrimeRing,
-  parseRadialTypedInput,
-  placeRadialMenuBesideNote,
-  ringGroupsFor,
-  type RadialNoteBox,
-  type RadialViewport,
-} from '../radialRatioModel';
+import { jumpPrimeRing } from '../radialRatioModel';
 import {
   buildRhythmRollRows,
   defaultEditorModeForPacket,
@@ -143,8 +120,6 @@ import {
 import {
   baseTools,
   currentSelection,
-  DEFAULT_RADIAL_VIEWPORT,
-  describeNote,
   gridSourceFor,
   MAX_BAND_MOVES,
   mergedSelection,
@@ -157,11 +132,12 @@ import {
   type ActiveRamp,
   type ActiveRotation,
   type BandMove,
-  type RadialSessionState,
   type SelectionState,
 } from './notesEditorController';
 import { NotesEditorHeader } from './NotesEditorHeader';
 import { RadialRatioMenu } from './RadialRatioMenu';
+import { useNotesEditorKeyboard } from './useNotesEditorKeyboard';
+import { useRadialRatioSession } from './useRadialRatioSession';
 import classes from './NotesEditor.module.css';
 
 export { gridSourceFor, NOTE_EDITOR_ID, NOTE_EDITOR_TIME_ZOOM, noteAtCell };
@@ -251,6 +227,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     () => null
   );
   const session = useChordSession();
+  const clearRadialSessionRef = useRef<() => void>(() => undefined);
   // The chord session (page level, or private when no WorkbenchSessions is above): the anchor, the
   // picker's values, the hover cell and the W-20 keys live there. This editor is a HOST of it: it
   // claims it while this data-block is open (below) and reads the anchor, hover cell and ghosts.
@@ -263,7 +240,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     setRampState(null);
     setPick(null);
     if (next !== 'ratio') {
-      setRadialSession(null);
+      clearRadialSessionRef.current();
     }
     session.leaveTool();
   }
@@ -305,8 +282,6 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   // The pointer tracker and the pointer-inside test are the input scope's (inputScope.ts), installed
   // by WorkbenchSessions or privately here when none is above.
   const inputScope = useInputScope();
-  // An Alt+arrow was handled since Alt went down: its keyup must not reach the browser's menu bar.
-  const altArrowHandled = useRef(false);
   const selection = useMemo(
     () => currentSelection(selectionState, packet),
     [selectionState, packet]
@@ -439,10 +414,6 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const [modeOverride, setModeOverride] = useState<'pitch' | 'rhythm' | null>(null);
   const [extraRhythmVoices, setExtraRhythmVoices] = useState(0);
   const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
-  const [radialSession, setRadialSession] = useState<RadialSessionState | null>(null);
-  const [radialAltHeld, setRadialAltHeld] = useState(false);
-  const lastRadialRingStartRef = useRef(0);
-  const rHeldRef = useRef(false);
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
   const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
   const transportSnapshot = useSyncExternalStore(
@@ -923,70 +894,26 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     commit((current) => changeVelocity(current, ids, delta));
   }
 
-  /** Copy / paste from the keyboard: the registry action through the same runner as the inspector. */
-  function runKeyAction(actionId: 'copy' | 'paste') {
-    const outcome = runOperator({
-      dataBlockId: dataBlock.id,
-      fallback: dataBlock,
-      actionId,
-      desk: { commitDataBlockEditById, latestDataBlockById },
-    });
-    setNotice(outcome.status === 'committed' ? (outcome.message ?? null) : outcome.message);
-  }
-
-  /**
-   * The arrow keys, in the editor's focus scope: act on the selected notes (note noteKeyboard.ts).
-   * Returns whether the key was taken. A time selection takes the key and does nothing.
-   */
-  function runArrowKey(event: ReactKeyboardEvent): boolean {
-    const edit = noteKeyEdit(
-      event.key,
-      { shift: event.shiftKey, alt: event.altKey, mod: event.ctrlKey || event.metaKey },
-      snapUnit
-    );
-    if (!edit) {
-      return false;
-    }
-    if (edit.kind === 'navigate') {
-      altArrowHandled.current = true;
-    }
-    const held = selectionRef.current;
-    if (held.kind === 'time') {
-      return true;
-    }
-    const ids = held.ids;
-    if (edit.kind === 'navigate') {
-      const latest = latestDataBlockById(dataBlock.id)?.payload.packet ?? packet;
-      const chosen = navigateSelection(latest, ids, edit.direction);
-      if (chosen !== null) {
-        setSelection(() => selectIds(latest, [chosen]));
-        setAnnouncement(
-          describeNote(latest, chosen, blockMeter, activeNotation, activeNotationRoot)
-        );
-        dataBlockSession.dispatch({ type: 'reveal', target: { id: chosen } });
-      }
-      return true;
-    }
-    if (ids.length === 0) {
-      return true;
-    }
-    if (edit.kind === 'move') {
-      commit((current) => moveNotesInTime(current, ids, edit.quarters));
-    } else if (edit.kind === 'pitch') {
-      if (rhythm) {
-        const deltaRows = Math.round(edit.midicents / 100) || Math.sign(edit.midicents);
-        commit((current) => moveNotesOnRhythmRows(current, ids, { start: 0, deltaRows }, rhythm));
-      } else if (tuningRows) {
-        const deltaRows = Math.round(edit.midicents / 100) || Math.sign(edit.midicents);
-        commit((current) => moveNotesOnRows(current, ids, { start: 0, deltaRows }, tuningRows));
-      } else {
-        commit((current) => moveNotesInPitch(current, ids, edit.midicents));
-      }
-    } else {
-      commit((current) => resizeNotesByGrid(current, ids, edit.quarters, snapUnit));
-    }
-    return true;
-  }
+  const { onRollKeyUp, onRollKeyDown } = useNotesEditorKeyboard({
+    dataBlock,
+    packet,
+    snapUnit,
+    picking: pick !== null,
+    inputScope,
+    selectionRef,
+    rhythm,
+    tuningRows,
+    blockMeter,
+    activeNotation,
+    activeNotationRoot,
+    commitDataBlockEditById,
+    latestDataBlockById,
+    commit,
+    setSelection,
+    setAnnouncement,
+    setNotice,
+    onRevealNote: (chosen) => dataBlockSession.dispatch({ type: 'reveal', target: { id: chosen } }),
+  });
 
   const actionsRef = useRef({
     remove,
@@ -1122,264 +1049,29 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     activeNotationRoot
   );
 
-  // Close the radial ratio menu and leave the Ratio tool if the editor switches to Rhythm mode or its anchor note disappears.
-  useEffect(() => {
-    if (!isRhythmMode) {
-      return;
-    }
-    setRadialSession(null);
-    setRadialAltHeld(false);
-    if (tool === 'ratio') {
-      setToolState('pointer');
-    }
-  }, [isRhythmMode, tool, setToolState]);
-
-  useEffect(() => {
-    if (!radialSession) {
-      return;
-    }
-    if (!notes.some((entry) => entry.id === radialSession.noteId)) {
-      setRadialSession(null);
-      setRadialAltHeld(false);
-    }
-  }, [notes, radialSession]);
-
-  // Track R hold for R+pointerdown opening in Pitch mode.
-  useEffect(() => {
-    if (isRhythmMode) {
-      rHeldRef.current = false;
-      return undefined;
-    }
-    const life = new Terminator();
-    life.ownAll(
-      listen(window, 'keydown', (event) => {
-        const keyboardEvent = event as KeyboardEvent;
-        if (
-          isTyping(keyboardEvent.target) ||
-          keyboardEvent.ctrlKey ||
-          keyboardEvent.metaKey ||
-          keyboardEvent.altKey
-        ) {
-          return;
-        }
-        if (keyboardEvent.key === 'r' || keyboardEvent.key === 'R') {
-          rHeldRef.current = true;
-        }
-      }),
-      listen(window, 'keyup', (event) => {
-        const keyboardEvent = event as KeyboardEvent;
-        if (keyboardEvent.key === 'r' || keyboardEvent.key === 'R') {
-          rHeldRef.current = false;
-        }
-      }),
-      listen(window, 'blur', () => {
-        rHeldRef.current = false;
-      })
-    );
-    return () => life.terminate();
-  }, [isRhythmMode]);
-
-  const radialEffectiveDir: 'above' | 'below' = radialSession
-    ? radialAltHeld
-      ? radialSession.baseDir === 'above'
-        ? 'below'
-        : 'above'
-      : radialSession.baseDir
-    : 'above';
-
-  const commitRadialStep = useCallback(
-    (anchor: RadialSessionState, step: HarmonicNote, keepOpen: boolean) => {
-      const dir: 'above' | 'below' = radialAltHeld
-        ? anchor.baseDir === 'above'
-          ? 'below'
-          : 'above'
-        : anchor.baseDir;
-      const landing = computeUnfoldedLanding(anchor.anchorPitch, step, dir);
-      const id = newNoteItemId(dataBlock.id);
-      const nextNote: NewNoteInput = {
-        start: anchor.start,
-        duration: anchor.duration,
-        pitchMidicents: landing.pitchMidicents,
-        pitch: landing.pitch,
-        velocity: anchor.velocity,
-      };
-      commit((current) => addNote(current, nextNote, id, anchor.velocity));
-      if (!keepOpen) {
-        setRadialSession(null);
-        setRadialAltHeld(false);
-      }
-    },
-    [commit, dataBlock.id, radialAltHeld]
-  );
-
-  const radialOpen = radialSession !== null;
-  const radialSessionRef = useRef(radialSession);
-  radialSessionRef.current = radialSession;
-  const commitRadialRef = useRef(commitRadialStep);
-  commitRadialRef.current = commitRadialStep;
-
-  // Capture Esc, Alt Above/Below flip, and 2/3 odd-limit stepping while the radial ratio menu is open.
-  useEffect(() => {
-    if (!radialOpen) {
-      setRadialAltHeld(false);
-      return undefined;
-    }
-    const life = new Terminator();
-    life.ownAll(
-      listen(
-        window,
-        'keydown',
-        (event) => {
-          const keyboardEvent = event as KeyboardEvent;
-          if (keyboardEvent.key === 'Alt') {
-            keyboardEvent.preventDefault();
-            setRadialAltHeld(true);
-            return;
-          }
-          if (keyboardEvent.key === 'Escape') {
-            keyboardEvent.preventDefault();
-            keyboardEvent.stopPropagation();
-            setRadialSession(null);
-            setRadialAltHeld(false);
-            return;
-          }
-          if (
-            isTyping(keyboardEvent.target) ||
-            keyboardEvent.ctrlKey ||
-            keyboardEvent.metaKey ||
-            keyboardEvent.altKey
-          ) {
-            return;
-          }
-          if (keyboardEvent.code === 'Digit2' || keyboardEvent.code === 'Digit3') {
-            keyboardEvent.preventDefault();
-            keyboardEvent.stopPropagation();
-            const dir = keyboardEvent.code === 'Digit3' ? 1 : -1;
-            setRadialSession((prev) => {
-              if (!prev) {
-                return null;
-              }
-              const nextRingStart = keyboardEvent.shiftKey
-                ? jumpPrimeRing(prev.ringStart, dir)
-                : Math.max(0, prev.ringStart + dir);
-              lastRadialRingStartRef.current = nextRingStart;
-              return {
-                ...prev,
-                ringStart: nextRingStart,
-                hover: null,
-              };
-            });
-          }
-        },
-        true
-      ),
-      listen(
-        window,
-        'keyup',
-        (event) => {
-          const keyboardEvent = event as KeyboardEvent;
-          if (keyboardEvent.key === 'Alt') {
-            keyboardEvent.preventDefault();
-            setRadialAltHeld(false);
-          }
-        },
-        true
-      ),
-      listen(window, 'blur', () => setRadialAltHeld(false))
-    );
-    return () => life.terminate();
-  }, [radialOpen]);
-
-  // Offset flick pointermove / pointerup while dragging from an anchor note press.
-  const radialFlicking = Boolean(radialSession?.flicking);
-  useEffect(() => {
-    if (!radialFlicking) {
-      return undefined;
-    }
-    const life = new Terminator();
-    life.ownAll(
-      listen(window, 'pointermove', (event) => {
-        const pointerEvent = event as PointerEvent;
-        const current = radialSessionRef.current;
-        if (!current || !current.flicking) {
-          return;
-        }
-        const dx = pointerEvent.clientX - current.anchorClientX;
-        const dy = pointerEvent.clientY - current.anchorClientY;
-        const geo = computeRadialGeometry(current.viewport);
-        const groups = ringGroupsFor(current.ringStart, geo.ringCount);
-        const hit = hitTestRadialOffset(dx, dy, geo.bands, groups, geo.scale, RADIAL_DEADZONE_PX);
-        setRadialSession((prev) =>
-          prev
-            ? {
-                ...prev,
-                flickOffset: { dx, dy },
-                hover: hit,
-              }
-            : null
-        );
-      }),
-      listen(window, 'pointerup', (event) => {
-        const pointerEvent = event as PointerEvent;
-        const current = radialSessionRef.current;
-        if (!current || !current.flicking) {
-          return;
-        }
-        const dx = pointerEvent.clientX - current.anchorClientX;
-        const dy = pointerEvent.clientY - current.anchorClientY;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= RADIAL_DEADZONE_PX) {
-          setRadialSession((prev) =>
-            prev ? { ...prev, pinned: true, flicking: false, flickOffset: null, hover: null } : null
-          );
-          return;
-        }
-        const geo = computeRadialGeometry(current.viewport);
-        const groups = ringGroupsFor(current.ringStart, geo.ringCount);
-        const hit = hitTestRadialOffset(dx, dy, geo.bands, groups, geo.scale, RADIAL_DEADZONE_PX);
-        if (hit) {
-          commitRadialRef.current(current, hit.ratio.note, false);
-        } else {
-          setRadialSession(null);
-        }
-      })
-    );
-    return () => life.terminate();
-  }, [radialFlicking]);
-
-  const radialPreview = useMemo(() => {
-    if (!radialSession || isRhythmMode) {
-      return null;
-    }
-    const parsedTyped = parseRadialTypedInput(radialSession.typedRaw);
-    const activeStep =
-      radialSession.hover?.ratio.note ?? (parsedTyped.status === 'ok' ? parsedTyped.note : null);
-    if (!activeStep) {
-      return null;
-    }
-    const stepLabel =
-      radialSession.hover?.ratio.text ?? (parsedTyped.status === 'ok' ? parsedTyped.label : '');
-    const landing = computeUnfoldedLanding(
-      radialSession.anchorPitch,
-      activeStep,
-      radialEffectiveDir,
-      { anchorAsUnison: preferences.radialAnchorAsUnison }
-    );
-    const anchorDisplay = preferences.radialAnchorAsUnison ? '1/1' : radialSession.anchorLabel;
-    const ghost: PianoRollGhostNote = {
-      pitchMidicents: landing.pitchMidicents,
-      pitch: landing.pitch,
-      start: radialSession.start,
-      duration: radialSession.duration,
-      variant: radialSession.pinned ? 'pinned' : 'hover',
-      label: preferences.radialAnchorAsUnison ? landing.relativeLabel : landing.label,
-      labelPlacement: 'side',
-    };
-    const readout = preferences.radialAnchorAsUnison
-      ? `${stepLabel} ${radialEffectiveDir} 1/1 = ${landing.relativeLabel} (${landing.pitchMidicents.toFixed(1)} c · ${landing.monzoText})`
-      : `${stepLabel} ${radialEffectiveDir} ${anchorDisplay} = ${landing.label} (${landing.pitchMidicents.toFixed(1)} c · ${landing.monzoText})`;
-    return { ghosts: [ghost], readout };
-  }, [radialSession, isRhythmMode, radialEffectiveDir, preferences.radialAnchorAsUnison]);
+  const {
+    radialSession,
+    setRadialSession,
+    radialEffectiveDir,
+    radialPreview,
+    lastRadialRingStartRef,
+    clearRadialSession,
+    commitRadialStep,
+    handleRadialPointerDownCapture,
+  } = useRadialRatioSession({
+    dataBlockId: dataBlock.id,
+    isRhythmMode,
+    hasTuningRows: tuningRows !== undefined,
+    tool,
+    picking: pick !== null,
+    notes,
+    preferences,
+    rollAreaRef,
+    setToolState,
+    updatePreferences,
+    commit,
+  });
+  clearRadialSessionRef.current = clearRadialSession;
 
   /**
    * Places a chord (the session's default notes, one per voice) in one commit, so one undo step and one
@@ -1508,126 +1200,11 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       ref={rollAreaRef}
       className={classes.rollArea}
       role="presentation"
-      onKeyUp={(event) => {
-        // The Alt of an Alt+arrow selection move must not go on to focus the browser's menu bar.
-        if (event.key === 'Alt' && altArrowHandled.current) {
-          altArrowHandled.current = false;
-          event.preventDefault();
-        }
-      }}
-      onKeyDown={(event) => {
-        // Arrow keys edit the selected notes (never in a text field, during a pitch pick, under a
-        // drag or lane gesture, or where a child already took the key, such as the lane splitter).
-        const arrowTarget = event.target as HTMLElement;
-        if (
-          !event.defaultPrevented &&
-          !arrowTarget.isContentEditable &&
-          !['INPUT', 'TEXTAREA', 'SELECT'].includes(arrowTarget.tagName)
-        ) {
-          if (pick || inputScope.pointerHeld) {
-            // Ignored while a pick waits or a gesture runs, but Alt+Left/Right is still the
-            // browser's Back/Forward and must not navigate away mid-gesture.
-            if (
-              event.altKey &&
-              !event.ctrlKey &&
-              !event.metaKey &&
-              (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-            ) {
-              altArrowHandled.current = true;
-              event.preventDefault();
-            }
-          } else if (runArrowKey(event)) {
-            event.preventDefault();
-            return;
-          }
-        }
-        // Ctrl/Cmd+C and V anywhere in the editor's focus scope (roll, lane, panel body), never
-        // while typing in a field and not while a pitch pick waits.
-        const target = event.target as HTMLElement;
-        if (
-          pick ||
-          target.isContentEditable ||
-          ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-          !(event.ctrlKey || event.metaKey) ||
-          event.altKey ||
-          event.shiftKey
-        ) {
-          return;
-        }
-        const key = event.key.toLowerCase();
-        if (key === 'c' || key === 'v') {
-          event.preventDefault();
-          // Holding the keys must not repeat the action (a paste per auto-repeat tick).
-          if (event.repeat) {
-            return;
-          }
-          runKeyAction(key === 'c' ? 'copy' : 'paste');
-        }
-      }}
+      onKeyUp={onRollKeyUp}
+      onKeyDown={onRollKeyDown}
       onPointerDownCapture={(event) => {
-        if (
-          !isRhythmMode &&
-          !pick &&
-          event.button === 0 &&
-          (tool === 'ratio' || rHeldRef.current)
-        ) {
-          const targetEl = event.target as Element;
-          if (!targetEl.closest('[data-radial-menu]')) {
-            const noteEl = targetEl.closest<HTMLElement>('[data-note-id]');
-            const noteId = noteEl?.dataset.noteId;
-            const clickedNote = noteId ? notes.find((entry) => entry.id === noteId) : undefined;
-            if (clickedNote && noteEl) {
-              event.preventDefault();
-              event.stopPropagation();
-              const areaRect = rollAreaRef.current?.getBoundingClientRect();
-              const viewport: RadialViewport =
-                areaRect && areaRect.width > 0 && areaRect.height > 0
-                  ? { width: areaRect.width, height: areaRect.height }
-                  : DEFAULT_RADIAL_VIEWPORT;
-              const noteRect = noteEl.getBoundingClientRect();
-              const anchorBox: RadialNoteBox =
-                areaRect && areaRect.width > 0 && noteRect.width > 0
-                  ? {
-                      left: noteRect.left - areaRect.left,
-                      top: noteRect.top - areaRect.top,
-                      width: noteRect.width,
-                      height: noteRect.height,
-                    }
-                  : { left: 100, top: 200, width: 64, height: 18 };
-              const anchorPitch: Pitch = clickedNote.pitch ?? {
-                kind: 'cents',
-                cents: clickedNote.pitchMidicents - 6000,
-              };
-              const anchorLabel =
-                tuningRows !== undefined ? clickedNote.label : formatAnchorPitch(anchorPitch);
-              const geo = computeRadialGeometry(viewport);
-              const placed = placeRadialMenuBesideNote(anchorBox, viewport, geo.outerR * geo.scale);
-              setRadialSession((prev) => ({
-                noteId: clickedNote.id,
-                anchorPitch,
-                anchorLabel,
-                start: clickedNote.start,
-                duration: clickedNote.duration,
-                velocity: clickedNote.velocity,
-                pinned: false,
-                flicking: true,
-                anchorClientX: event.clientX,
-                anchorClientY: event.clientY,
-                anchorBox,
-                viewport,
-                center: prev?.userMoved ? prev.center : placed,
-                userMoved: prev?.userMoved ?? false,
-                baseDir: prev?.baseDir ?? 'above',
-                ringStart:
-                  prev?.ringStart ??
-                  (preferences.radialKeepLimit ? lastRadialRingStartRef.current : 0),
-                hover: null,
-                flickOffset: { dx: 0, dy: 0 },
-                typedRaw: prev?.typedRaw ?? '',
-              }));
-              return;
-            }
-          }
+        if (handleRadialPointerDownCapture(event)) {
+          return;
         }
         if (pick) {
           // A pick is waiting: the roll and the keys take the press as the pick itself, so the time
@@ -1860,10 +1437,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
             setRadialSession((prev) => (prev ? { ...prev, typedRaw } : null))
           }
           onCommitStep={(step, keepOpen) => commitRadialStep(radialSession, step, keepOpen)}
-          onClose={() => {
-            setRadialSession(null);
-            setRadialAltHeld(false);
-          }}
+          onClose={clearRadialSession}
         />
       )}
     </div>
