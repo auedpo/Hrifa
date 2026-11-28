@@ -70,7 +70,11 @@ export function listen(
   listener: EventListenerOrEventListenerObject,
   options?: boolean | AddEventListenerOptions
 ): Terminable {
-  target.addEventListener(type, listener, options);
+  if (options === undefined) {
+    target.addEventListener(type, listener);
+  } else {
+    target.addEventListener(type, listener, options);
+  }
   let active = true;
   return {
     terminate() {
@@ -78,7 +82,11 @@ export function listen(
         return;
       }
       active = false;
-      target.removeEventListener(type, listener, options);
+      if (options === undefined) {
+        target.removeEventListener(type, listener);
+      } else {
+        target.removeEventListener(type, listener, options);
+      }
     },
   };
 }

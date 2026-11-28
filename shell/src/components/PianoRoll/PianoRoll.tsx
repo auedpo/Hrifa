@@ -1,5 +1,4 @@
 import {
-  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -10,9 +9,9 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import { Group, Text } from '@mantine/core';
+import { Terminator, listen } from '../../lib/core';
 import type { Pitch } from '../../lib/pitch-output/pitch';
 import { ActionIcon, Button, Switch } from '../../ui';
 import {
@@ -29,7 +28,6 @@ import { adaptiveSubdivision } from './gridDensity';
 import { HorizontalScrollbar } from './HorizontalScrollbar';
 import {
   DEFAULT_ENTRY_VELOCITY,
-  MIN_NOTE_QUARTERS,
   PIANO_ROLL_KEYBOARD_WIDTH,
   type PianoRollGridLine,
   type PianoRollGridSource,
@@ -38,7 +36,34 @@ import {
   type PianoRollRange,
   type PianoRollViewState,
 } from './model';
-import { DEFAULT_12EDO_ROWS, midiPitchLabel, type RollRows } from './rollRows';
+import {
+  buildPaintedNotes,
+  clamp,
+  computeGesturePreview,
+  computeTimeRangeOf,
+  deriveGhostNotes,
+  deriveShownNotes,
+  DOUBLE_PRESS_MS,
+  DOUBLE_PRESS_PIXELS,
+  DRAG_PIXELS,
+  isGhostingPreview,
+  RESIZE_HANDLE_PIXELS,
+  ZOOM_DRAG_SENSITIVITY,
+  type Gesture,
+  type GesturePreview,
+  type NavDrag,
+} from './pianoRollController';
+import {
+  KeyboardLayer,
+  NotesLayer,
+  PitchGridLayer,
+  RulerLayer,
+  TimeGridLayer,
+  renderPitchLabel,
+  type NoteLayerHandlers,
+  type RollLayerHandlers,
+} from './PianoRollLayers';
+import { DEFAULT_12EDO_ROWS, type RollRows } from './rollRows';
 import { clampScrollLeft, isWrittenEcho, recordWritten, scrollRange } from './scrollSync';
 import {
   clickSelection,
@@ -49,36 +74,10 @@ import {
   selectionId,
   type PixelRect,
 } from './selection';
-import {
-  layerSpan,
-  SAFE_TIMELINE_WIDTH,
-  timelineLayout,
-  type TimelineLayout,
-} from './timelineLayout';
+import { layerSpan, SAFE_TIMELINE_WIDTH, timelineLayout } from './timelineLayout';
 import { toolCursorStyle, useModifierKeys } from './toolCursors';
 import { velocityFillColor, velocityLevel } from './velocityFill';
 import classes from './PianoRoll.module.css';
-
-const SMUFL_RE = /([\uE260-\uE4FF]+)/g;
-
-function renderPitchLabel(text: string): ReactNode {
-  if (!/[\uE260-\uE4FF]/.test(text)) {
-    return text;
-  }
-  return (
-    <span>
-      {text.split(SMUFL_RE).map((part, index) =>
-        index % 2 === 1 ? (
-          <span key={index} className={classes.smuflGlyph}>
-            {part}
-          </span>
-        ) : (
-          part
-        )
-      )}
-    </span>
-  );
-}
 
 const KEYBOARD_WIDTH = PIANO_ROLL_KEYBOARD_WIDTH;
 const RULER_HEIGHT = 2 * 16;
@@ -409,584 +408,6 @@ export interface PianoRollGhostNote {
   labelPlacement?: 'on-note' | 'side';
 }
 
-/** A gesture in progress, kept by reference so the pointer math never reads a stale render. */
-type Gesture =
-  | {
-      kind: 'move' | 'resize' | 'resizeStart' | 'velocity';
-      ids: string[];
-      anchorId?: string;
-      x: number;
-      y: number;
-      moved: boolean;
-      /** A plain click on an already-selected note selects only it, but only if it was not a drag. */
-      collapseTo?: string;
-      /** A velocity drag reads out the dragged note's value: its velocity when the press began. */
-      base?: number;
-      /** A Ctrl/Cmd press that became a drag copies the notes instead of moving them. */
-      copy?: boolean;
-      /** A Ctrl/Cmd press on an already-selected note toggles it off on release, if it was not a drag. */
-      toggleOnRelease?: string;
-      /** Shift held (opt-in fluidNavigation): bypasses grid snapping live. */
-      bypassSnap?: boolean;
-    }
-  | {
-      kind: 'draw';
-      start: number;
-      pitchMidicents: number;
-      x: number;
-      y: number;
-      /** The length a plain click gives the note. */
-      length: number;
-      /** The velocity a drag measures from, and a plain click gives the note. */
-      velocity: number;
-      /** Shift held (opt-in fluidNavigation): bypasses grid snapping live. */
-      bypassSnap?: boolean;
-    }
-  | {
-      kind: 'paint';
-      /** Grid step index to the row index painted there. */
-      cells: Map<number, number>;
-      last: number;
-      /** The remembered entry velocity, captured at press: every note of the stroke wears it. */
-      velocity: number;
-    }
-  | { kind: 'erase'; ids: Set<string>; x: number; y: number }
-  | { kind: 'time'; x: number; moved: boolean; additive: boolean }
-  | {
-      kind: 'timeMove';
-      range: PianoRollRange;
-      x: number;
-      moved: boolean;
-      /** Ctrl/Cmd held (read live): copy the content instead of moving it. */
-      copy: boolean;
-      /** Alt held (read live): keep the notes at the destination (merge) instead of overwriting. */
-      merge: boolean;
-      /** Shift held (opt-in fluidNavigation): bypasses grid snapping live. */
-      bypassSnap?: boolean;
-    };
-
-type NavDrag =
-  | { kind: 'pan'; lastX: number; lastY: number }
-  | {
-      kind: 'zoomX';
-      startX: number;
-      startY: number;
-      startZoom: number;
-      anchorPx: number;
-      musicalAnchor: number;
-    }
-  | {
-      kind: 'zoomY';
-      startX: number;
-      startY: number;
-      startZoom: number;
-      anchorPx: number;
-      anchorRow: number;
-    }
-  | {
-      kind: 'seek';
-      startX: number;
-      startY: number;
-    }
-  | {
-      kind: 'loop';
-      mode: 'start' | 'end' | 'body';
-      startX: number;
-      startLoopStart: number;
-      startLoopEnd: number;
-    };
-
-const ZOOM_DRAG_SENSITIVITY = 0.01;
-
-/** What the roll draws while a gesture runs. */
-interface GesturePreview {
-  kind: Gesture['kind'];
-  ids: ReadonlySet<string>;
-  dStart: number;
-  dPitch: number;
-  dRows: number;
-  dDuration: number;
-  dVelocity: number;
-  drawn?: PianoRollNewNote;
-  /** The entry drag changed the length (so it is remembered). */
-  lengthSet?: boolean;
-  /** The entry drag changed the velocity (so it is remembered). */
-  velocitySet?: boolean;
-  /** A percentage that follows the pointer while a note's velocity is set. */
-  readout?: { text: string; x: number; y: number };
-  painted?: PianoRollNewNote[];
-  /** Notes the eraser has swept over. */
-  erasing?: ReadonlySet<string>;
-  timeRange?: PianoRollRange;
-  /** A time-selection move: the span being moved (dStart is its shift). */
-  moveRange?: PianoRollRange;
-  /** The drag copies instead of moving (Ctrl/Cmd). */
-  copy?: boolean;
-}
-
-/** A drag shorter than this is a click. */
-const DRAG_PIXELS = 4;
-
-/** Two presses this close together in time and place are a double-click. */
-const DOUBLE_PRESS_MS = 500;
-const DOUBLE_PRESS_PIXELS = 6;
-
-const RESIZE_HANDLE_PIXELS = 6;
-const VELOCITY_RANGE_PIXELS = 120;
-/** The quietest a drawn or remembered velocity can be, so a note is never silent. */
-const MIN_DRAWN_VELOCITY = 0.01;
-
-/**
- * How far a left-edge resize moves THIS note's start: the gesture's snapped delta held on the note's
- * own to the start of time and to the minimum length (so its end never moves). Null for any other
- * gesture.
- */
-function startEdgeShift(note: PianoRollNote, preview: { kind: string; dStart: number }) {
-  return preview.kind === 'resizeStart'
-    ? clamp(preview.dStart, -note.start, note.duration - MIN_NOTE_QUARTERS)
-    : null;
-}
-
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(maximum, Math.max(minimum, value));
-}
-
-interface RollLayerHandlers {
-  beginPan(event: ReactPointerEvent<HTMLElement>): void;
-  beginGutterZoom(event: ReactPointerEvent<HTMLElement>): void;
-  beginRulerZoom(event: ReactPointerEvent<HTMLElement>): void;
-  beginRulerSeek(event: ReactPointerEvent<HTMLElement>): void;
-  beginLoopDrag(event: ReactPointerEvent<HTMLElement>, widthPx: number): void;
-  moveNavDrag(event: ReactPointerEvent<HTMLElement>): boolean;
-  endNavDrag(event?: ReactPointerEvent<HTMLElement>): boolean;
-  cancelNavDrag(): void;
-  pickRow(rowIndex: number, timeStamp: number): void;
-  setPickHover(rowIndex: number | null): void;
-}
-
-const KeyboardLayer = memo(function KeyboardLayer({
-  axis,
-  pixelsPerSemitone,
-  pickPitchActive,
-  pickHover,
-  fluidNotDetached,
-  handlersRef,
-}: {
-  axis: RollRows;
-  pixelsPerSemitone: number;
-  pickPitchActive: boolean;
-  pickHover: number | null;
-  fluidNotDetached: boolean;
-  handlersRef: RefObject<RollLayerHandlers>;
-}) {
-  const isDefault = axis.kind === 'piano-12edo';
-  const rows = useMemo(
-    () => Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)),
-    [axis]
-  );
-  return (
-    <div
-      className={classes.keyboard}
-      data-picking={pickPitchActive ? '' : undefined}
-      data-row-kind={isDefault ? undefined : axis.kind}
-      data-fluid={fluidNotDetached ? '' : undefined}
-      onPointerDown={
-        fluidNotDetached
-          ? (event) => {
-              if (event.button === 1) {
-                handlersRef.current.beginPan(event);
-              } else if (event.button === 0 && !pickPitchActive) {
-                handlersRef.current.beginGutterZoom(event);
-              }
-            }
-          : undefined
-      }
-      onPointerMove={
-        fluidNotDetached ? (event) => handlersRef.current.moveNavDrag(event) : undefined
-      }
-      onPointerUp={fluidNotDetached ? () => handlersRef.current.endNavDrag() : undefined}
-      onPointerCancel={fluidNotDetached ? () => handlersRef.current.cancelNavDrag() : undefined}
-      onLostPointerCapture={
-        fluidNotDetached ? () => handlersRef.current.cancelNavDrag() : undefined
-      }
-      aria-hidden="true"
-    >
-      {rows.map((row) => (
-        <div
-          key={row.id}
-          className={classes.key}
-          data-midi={row.midi}
-          data-row-id={isDefault ? undefined : row.id}
-          data-black={isDefault && row.tone === 'black' ? true : undefined}
-          data-tone={isDefault ? undefined : row.tone}
-          data-c={isDefault && row.emphasized ? true : undefined}
-          data-f={isDefault && row.midi !== undefined && row.midi % 12 === 5 ? true : undefined}
-          data-emphasized={!isDefault && row.emphasized ? true : undefined}
-          data-pick-hover={(pickPitchActive && pickHover === row.index) || undefined}
-          onPointerDown={
-            pickPitchActive
-              ? (event) => {
-                  if (event.button === 0) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    handlersRef.current.pickRow(row.index, event.timeStamp);
-                  }
-                }
-              : undefined
-          }
-          onPointerEnter={
-            pickPitchActive ? () => handlersRef.current.setPickHover(row.index) : undefined
-          }
-          onPointerLeave={
-            pickPitchActive ? () => handlersRef.current.setPickHover(null) : undefined
-          }
-          style={{
-            height: pixelsPerSemitone,
-            top: row.index * pixelsPerSemitone,
-          }}
-        >
-          {isDefault ? (
-            row.label
-          ) : (
-            <>
-              {row.marker && row.marker !== 'none' && (
-                <span className={classes.rowMarker} data-marker={row.marker} />
-              )}
-              <span className={classes.rowLabel}>{renderPitchLabel(row.label)}</span>
-              {row.sublabel && (
-                <span className={classes.rowSublabel}>{renderPitchLabel(row.sublabel)}</span>
-              )}
-            </>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-});
-
-const PitchGridLayer = memo(function PitchGridLayer({
-  axis,
-  customRows,
-  pixelsPerSemitone,
-}: {
-  axis: RollRows;
-  customRows: boolean;
-  pixelsPerSemitone: number;
-}) {
-  const bandRows = useMemo(
-    () =>
-      Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)).filter((row) =>
-        customRows ? row.tone === 'root' || row.tone === 'field' : row.tone === 'black'
-      ),
-    [axis, customRows]
-  );
-  const lineIndices = useMemo(
-    () => Array.from({ length: axis.rowCount + 1 }, (_, index) => index),
-    [axis]
-  );
-  return (
-    <>
-      {bandRows.map((row) => (
-        <span
-          key={`row-band:${row.id}`}
-          className={classes.rowBand}
-          data-tone={row.tone}
-          style={{
-            top: row.index * pixelsPerSemitone,
-            height: pixelsPerSemitone,
-          }}
-        />
-      ))}
-      {lineIndices.map((index) => (
-        <span
-          key={`pitch-line:${index}`}
-          className={classes.pitchLine}
-          data-c={index > 0 && axis.rowAt(index - 1).emphasized ? true : undefined}
-          style={{ top: index * pixelsPerSemitone }}
-        />
-      ))}
-    </>
-  );
-});
-
-const TimeGridLayer = memo(function TimeGridLayer({
-  grid,
-  pixelsPerQuarter,
-  origin,
-}: {
-  grid: PianoRollGridLine[];
-  pixelsPerQuarter: number;
-  origin: number;
-}) {
-  return (
-    <>
-      {grid.map((line) => (
-        <span
-          key={`grid:${line.at}:${line.kind}`}
-          className={classes.timeLine}
-          data-kind={line.kind}
-          data-subdivision={line.subdivision || undefined}
-          style={{ left: line.at * pixelsPerQuarter - origin }}
-        />
-      ))}
-    </>
-  );
-});
-
-interface NoteLayerHandlers {
-  noteZone(note: PianoRollNote, x: number): 'left' | 'body' | 'right';
-  rollPointAt(event: { clientX: number; clientY: number }): { x: number; y: number };
-  beginNoteGesture(note: PianoRollNote, event: ReactPointerEvent<HTMLElement>): void;
-  justPicked(timeStamp: number): boolean;
-}
-
-const NotesLayer = memo(function NotesLayer({
-  notes,
-  pixelsPerQuarter,
-  pixelsPerSemitone,
-  axis,
-  layout,
-  shown,
-  erasing,
-  fillByVelocity,
-  isPlaying,
-  playhead,
-  infoBar,
-  withToolCursors,
-  selectable,
-  pickPitchActive,
-  swallowNotePress,
-  handlersRef,
-}: {
-  notes: PianoRollNote[];
-  pixelsPerQuarter: number;
-  pixelsPerSemitone: number;
-  axis: RollRows;
-  layout: TimelineLayout;
-  shown: ReadonlySet<string>;
-  erasing: ReadonlySet<string> | undefined;
-  fillByVelocity: boolean;
-  isPlaying: boolean;
-  playhead: number | undefined;
-  infoBar: boolean;
-  withToolCursors: boolean;
-  selectable: boolean;
-  pickPitchActive: boolean;
-  swallowNotePress: boolean;
-  handlersRef: RefObject<NoteLayerHandlers>;
-}) {
-  const viewSize = useMemo(
-    () => ({ pixelsPerQuarter, pixelsPerSemitone }),
-    [pixelsPerQuarter, pixelsPerSemitone]
-  );
-  return (
-    <>
-      {notes.map((note) => {
-        const rect = noteRect(note, viewSize, axis);
-        const noteSpan = layerSpan(layout, rect.left, rect.width);
-        if (!noteSpan) {
-          return null;
-        }
-        const noteWidth = noteSpan.width;
-        const fillColor = fillByVelocity
-          ? velocityFillColor(note.color ?? 'var(--mantine-primary-color-filled)', note.velocity)
-          : undefined;
-        const active =
-          isPlaying &&
-          playhead !== undefined &&
-          playhead >= note.start &&
-          playhead < note.start + note.duration;
-        const id = selectionId(note);
-        return (
-          <span
-            key={note.id}
-            className={classes.note}
-            data-note-id={note.id}
-            data-active={active || undefined}
-            data-colored={note.color ? true : undefined}
-            data-velocity-fill={fillColor ? true : undefined}
-            data-selected={shown.has(id) || undefined}
-            data-erasing={erasing?.has(id) || undefined}
-            data-info={`${note.label} · ${note.start.toFixed(3)} qn · ${note.duration.toFixed(3)} qn`}
-            title={
-              infoBar
-                ? undefined
-                : `${note.label} · ${note.start.toFixed(3)} qn · ${note.duration.toFixed(3)} qn`
-            }
-            onPointerMove={
-              withToolCursors && selectable
-                ? (event) => {
-                    // The edge zone under the pointer, for the cursor (the press uses the same rule).
-                    event.currentTarget.dataset.zone = handlersRef.current.noteZone(
-                      note,
-                      handlersRef.current.rollPointAt(event).x
-                    );
-                  }
-                : undefined
-            }
-            onPointerDown={
-              selectable
-                ? (event) => {
-                    if (event.button !== 0) {
-                      return;
-                    }
-                    // A pick is waiting: the press bubbles to the roll, which takes it as a pick.
-                    if (pickPitchActive || handlersRef.current.justPicked(event.timeStamp)) {
-                      return;
-                    }
-                    // These tools sweep across notes, so the roll takes the press.
-                    if (swallowNotePress) {
-                      return;
-                    }
-                    // Selecting a note must not start a marquee on the roll behind it.
-                    event.stopPropagation();
-                    handlersRef.current.beginNoteGesture(note, event);
-                  }
-                : undefined
-            }
-            style={{
-              height: rect.height,
-              left: noteSpan.left,
-              // With the velocity fill the note stays opaque; velocity is saturation only.
-              opacity: fillByVelocity ? undefined : 0.62 + velocityLevel(note.velocity) * 0.38,
-              top: rect.top,
-              width: noteWidth,
-              ...(note.color ? ({ '--note-color': note.color } as CSSProperties) : {}),
-              ...(fillColor ? ({ '--note-fill': fillColor } as CSSProperties) : {}),
-            }}
-          >
-            {noteWidth > 34 ? renderPitchLabel(note.label) : ''}
-          </span>
-        );
-      })}
-    </>
-  );
-});
-
-const RulerLayer = memo(function RulerLayer({
-  grid,
-  pixelsPerQuarter,
-  origin,
-  loopSpan,
-  endSpan,
-  playheadSpan,
-  fluid,
-  canSeek,
-  canDragLoop,
-  pickPitchActive,
-  handlersRef,
-}: {
-  grid: PianoRollGridLine[];
-  pixelsPerQuarter: number;
-  origin: number;
-  loopSpan: { left: number; width: number } | null;
-  endSpan: { left: number; width: number } | null;
-  playheadSpan: { left: number; width: number } | null;
-  fluid: boolean;
-  canSeek: boolean;
-  canDragLoop: boolean;
-  pickPitchActive: boolean;
-  handlersRef: RefObject<RollLayerHandlers>;
-}) {
-  const interactiveRuler = fluid || canSeek;
-  return (
-    <div
-      className={classes.ruler}
-      data-testid="roll-ruler"
-      data-band-press
-      data-fluid={fluid || undefined}
-      onPointerDown={
-        interactiveRuler
-          ? (event) => {
-              if (event.button === 1 && fluid) {
-                handlersRef.current.beginPan(event);
-              } else if (event.button === 0 && !pickPitchActive) {
-                if (fluid) {
-                  handlersRef.current.beginRulerZoom(event);
-                } else if (canSeek) {
-                  handlersRef.current.beginRulerSeek(event);
-                }
-              }
-            }
-          : undefined
-      }
-      onPointerMove={
-        interactiveRuler || canDragLoop
-          ? (event) => handlersRef.current.moveNavDrag(event)
-          : undefined
-      }
-      onPointerUp={
-        interactiveRuler || canDragLoop
-          ? (event) => handlersRef.current.endNavDrag(event)
-          : undefined
-      }
-      onPointerCancel={
-        interactiveRuler || canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined
-      }
-      onLostPointerCapture={
-        interactiveRuler || canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined
-      }
-      aria-hidden="true"
-    >
-      {grid
-        .filter((line) => !line.subdivision)
-        .map((line) => (
-          <i
-            key={`ruler-tick:${line.at}:${line.kind}`}
-            className={classes.rulerTick}
-            data-tick-kind={line.kind}
-            aria-hidden="true"
-            style={{ left: line.at * pixelsPerQuarter - origin }}
-          />
-        ))}
-      {grid
-        .filter((line) => line.label !== undefined)
-        .map((line) => (
-          <span
-            key={`ruler:${line.at}:${line.kind}`}
-            data-tick-kind={line.kind}
-            style={{ left: line.at * pixelsPerQuarter - origin }}
-          >
-            {line.label}
-          </span>
-        ))}
-      {loopSpan && (
-        <span
-          className={classes.loopRuler}
-          data-testid="roll-loop-band"
-          data-interactive={canDragLoop || undefined}
-          style={{ left: loopSpan.left, width: loopSpan.width }}
-          onPointerDown={
-            canDragLoop
-              ? (event) => {
-                  if (event.button === 0) {
-                    handlersRef.current.beginLoopDrag(event, loopSpan.width);
-                  }
-                }
-              : undefined
-          }
-          onPointerMove={
-            canDragLoop ? (event) => handlersRef.current.moveNavDrag(event) : undefined
-          }
-          onPointerUp={canDragLoop ? (event) => handlersRef.current.endNavDrag(event) : undefined}
-          onPointerCancel={canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined}
-          onLostPointerCapture={canDragLoop ? () => handlersRef.current.cancelNavDrag() : undefined}
-        />
-      )}
-      {endSpan && (
-        <span
-          className={classes.endBracket}
-          data-testid="roll-end-bracket"
-          style={{ left: endSpan.left }}
-        />
-      )}
-      {playheadSpan && (
-        <i className={classes.playheadCap} aria-hidden="true" style={{ left: playheadSpan.left }} />
-      )}
-    </div>
-  );
-});
-
 export function PianoRoll({
   notes,
   duration,
@@ -1205,18 +626,7 @@ export function PianoRoll({
   }
 
   function paintedNotes(current: Extract<Gesture, { kind: 'paint' }>): PianoRollNewNote[] {
-    return [...current.cells.entries()]
-      .sort(([left], [right]) => left - right)
-      .map(([index, rowIndex]) => {
-        const row = axis.rowAt(rowIndex);
-        return {
-          start: index * snapUnit,
-          duration: snapUnit,
-          pitchMidicents: row.pitchMidicents,
-          ...(customRows ? { rowId: row.id, ...(row.pitch ? { pitch: row.pitch } : {}) } : {}),
-          velocity: current.velocity,
-        };
-      });
+    return buildPaintedNotes(current, axis, snapUnit, customRows);
   }
 
   /** Paints every step between the last one and the pointer, at the row under the pointer. */
@@ -1254,184 +664,19 @@ export function PianoRoll({
 
   /** The time span a time-selection drag covers, snapped outward to the grid. */
   function timeRangeOf(fromX: number, toX: number): PianoRollRange {
-    const start = Math.max(
-      0,
-      Math.floor(Math.min(fromX, toX) / view.pixelsPerQuarter / snapUnit + 1e-9) * snapUnit
-    );
-    const end =
-      Math.ceil(Math.max(fromX, toX) / view.pixelsPerQuarter / snapUnit - 1e-9) * snapUnit;
-    return { start, end: end > start ? end : start + snapUnit };
+    return computeTimeRangeOf(fromX, toX, view.pixelsPerQuarter, snapUnit);
   }
 
   function previewFor(current: Gesture, point: { x: number; y: number }): GesturePreview {
-    const blank = {
-      kind: current.kind,
-      ids: new Set<string>(),
-      dStart: 0,
-      dPitch: 0,
-      dRows: 0,
-      dDuration: 0,
-      dVelocity: 0,
-    };
-    if (current.kind === 'draw') {
-      // The press point is the origin of an x/y pad: sideways sets the length, up and down the
-      // velocity, each by its own dead zone and independent of the other, so a drag that wanders
-      // on one axis never locks out the other.
-      const dx = point.x - current.x;
-      const dy = point.y - current.y;
-      const sized = Math.abs(dx) >= DRAG_PIXELS;
-      const voiced = Math.abs(dy) >= DRAG_PIXELS;
-      // The dead zone is taken off the travel, so the value leaves the remembered one smoothly.
-      const velocity = voiced
-        ? Math.round(
-            clamp(
-              current.velocity - (dy - Math.sign(dy) * DRAG_PIXELS) / VELOCITY_RANGE_PIXELS,
-              MIN_DRAWN_VELOCITY,
-              1
-            ) * 100
-          ) / 100
-        : clamp(current.velocity, MIN_DRAWN_VELOCITY, 1);
-      // Length grows from the press point (the pad origin), not from the remembered length: the
-      // travel snaps to the grid and a drag left of the origin gives one grid unit. A click inside
-      // the dead zone keeps the remembered length.
-      const rawDuration = dx / view.pixelsPerQuarter;
-      const duration = sized
-        ? snapQuarters && !current.bypassSnap
-          ? Math.max(
-              MIN_NOTE_QUARTERS,
-              snapQuarters(Math.max(0, current.start + rawDuration), 'nearest') - current.start
-            )
-          : Math.max(
-              current.bypassSnap ? MIN_NOTE_QUARTERS : snapUnit,
-              snapTime(rawDuration, current.bypassSnap)
-            )
-        : current.length;
-      const startRow = customRows
-        ? axis.rowAt(
-            clamp(
-              Math.round(axis.rowIndexFor({ pitchMidicents: current.pitchMidicents })),
-              0,
-              Math.max(0, axis.rowCount - 1)
-            )
-          )
-        : undefined;
-      return {
-        ...blank,
-        lengthSet: sized,
-        velocitySet: voiced,
-        readout: { text: `${Math.round(velocity * 100)}%`, x: point.x, y: point.y },
-        drawn: {
-          start: current.start,
-          duration,
-          pitchMidicents: current.pitchMidicents,
-          ...(startRow
-            ? { rowId: startRow.id, ...(startRow.pitch ? { pitch: startRow.pitch } : {}) }
-            : {}),
-          velocity,
-        },
-      };
-    }
-    if (current.kind === 'paint') {
-      return { ...blank, painted: paintedNotes(current) };
-    }
-    if (current.kind === 'erase') {
-      return { ...blank, erasing: new Set(current.ids) };
-    }
-    if (current.kind === 'time') {
-      return { ...blank, timeRange: timeRangeOf(current.x, point.x) };
-    }
-    if (current.kind === 'timeMove') {
-      // Time only, on the grid (unless Shift bypasses snap), and the span never starts before 0.
-      const dStart = Math.max(
-        snapTime((point.x - current.x) / view.pixelsPerQuarter, current.bypassSnap),
-        -current.range.start
-      );
-      return {
-        ...blank,
-        dStart,
-        moveRange: current.range,
-        timeRange: { start: current.range.start + dStart, end: current.range.end + dStart },
-        copy: current.copy,
-        // The mode in words, only when it is not the default (overwrite).
-        readout:
-          current.moved && (current.copy || current.merge)
-            ? {
-                text: [current.copy ? 'Copy' : null, current.merge ? 'Merge' : null]
-                  .filter(Boolean)
-                  .join(' + '),
-                x: point.x,
-                y: point.y,
-              }
-            : undefined,
-      };
-    }
-    const rawDxQuarters = (point.x - current.x) / view.pixelsPerQuarter;
-    const bypass = 'bypassSnap' in current ? Boolean(current.bypassSnap) : false;
-    let dx = snapTime(rawDxQuarters, bypass);
-    const dy = point.y - current.y;
-    const ids = new Set(current.ids);
-    if (
-      snapQuarters &&
-      !bypass &&
-      (current.kind === 'move' || current.kind === 'resize' || current.kind === 'resizeStart')
-    ) {
-      const anchor =
-        (current.anchorId
-          ? notes.find((note) => selectionId(note) === current.anchorId)
-          : undefined) ?? notes.find((note) => ids.has(selectionId(note)));
-      if (anchor) {
-        if (current.kind === 'move' || current.kind === 'resizeStart') {
-          const targetStart = Math.max(0, anchor.start + rawDxQuarters);
-          dx = snapQuarters(targetStart, 'nearest') - anchor.start;
-        } else {
-          const anchorEnd = anchor.start + anchor.duration;
-          const targetEnd = Math.max(0, anchorEnd + rawDxQuarters);
-          dx = snapQuarters(targetEnd, 'nearest') - anchorEnd;
-        }
-      }
-    }
-    let dStart = current.kind === 'move' || current.kind === 'resizeStart' ? dx : 0;
-    let dRows = current.kind === 'move' ? -Math.round(dy / view.pixelsPerSemitone) || 0 : 0;
-    let dPitch = current.kind === 'move' ? dRows * 100 : 0;
-    if (current.kind === 'move') {
-      // One delta for the whole group, clamped once (at the start of time and the axis's ends),
-      // so a group keeps its shape and the preview is exactly what the owner will commit.
-      const moving = notes.filter((note) => ids.has(selectionId(note)));
-      if (moving.length) {
-        dStart = Math.max(dStart, -Math.min(...moving.map((note) => note.start)));
-        if (customRows && axis.clampRowDelta && axis.moveNote) {
-          dRows = axis.clampRowDelta(moving, dRows);
-          const first = moving[0];
-          const movedFirst = axis.moveNote(first, dRows);
-          dPitch = movedFirst.pitchMidicents - first.pitchMidicents;
-        } else {
-          const pitches = moving.map((note) => note.pitchMidicents);
-          dPitch = clamp(dPitch, -Math.min(...pitches), 12700 - Math.max(...pitches));
-          dRows = Math.round(dPitch / 100);
-        }
-      }
-    }
-    const dVelocity = current.kind === 'velocity' ? clamp(-dy / VELOCITY_RANGE_PIXELS, -1, 1) : 0;
-    return {
-      kind: current.kind,
-      ids,
-      dStart,
-      dPitch,
-      dRows,
-      dDuration: current.kind === 'resize' ? dx : 0,
-      dVelocity,
-      copy: current.kind === 'move' && current.copy ? true : undefined,
-      readout:
-        current.kind === 'velocity' && current.moved
-          ? {
-              text: `${Math.round(clamp((current.base ?? 1) + dVelocity, 0, 1) * 100)}%`,
-              x: point.x,
-              y: point.y,
-            }
-          : current.kind === 'move' && current.copy && current.moved
-            ? { text: 'Copy', x: point.x, y: point.y }
-            : undefined,
-    };
+    return computeGesturePreview(current, point, {
+      notes,
+      pixelsPerQuarter: view.pixelsPerQuarter,
+      pixelsPerSemitone: view.pixelsPerSemitone,
+      axis,
+      customRows,
+      snapUnit,
+      snapQuarters,
+    });
   }
 
   function moveGesture(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1620,163 +865,50 @@ export function PianoRoll({
     if (!gestureActive) {
       return undefined;
     }
-    const cancel = () => cancelGesture();
-    window.addEventListener('blur', cancel);
-    return () => window.removeEventListener('blur', cancel);
+    const sub = listen(window, 'blur', () => cancelGesture());
+    return () => sub.terminate();
   }, [gestureActive]);
 
   useEffect(() => {
     if (!navMode) {
       return undefined;
     }
-    const onBlur = () => cancelNavDrag();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        cancelNavDrag();
-      }
-    };
-    window.addEventListener('blur', onBlur);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('blur', onBlur);
-      window.removeEventListener('keydown', onKey);
-    };
+    const life = new Terminator();
+    life.ownAll(
+      listen(window, 'blur', () => cancelNavDrag()),
+      listen(window, 'keydown', (event) => {
+        if ((event as KeyboardEvent).key === 'Escape') {
+          cancelNavDrag();
+        }
+      })
+    );
+    return () => life.terminate();
   }, [navMode]);
 
   /** A ghost drag leaves the real notes alone and draws ghosts instead. */
-  const ghosting =
-    preview !== null &&
-    (preview.kind === 'timeMove' ||
-      (ghostDrag &&
-        (preview.kind === 'move' || preview.kind === 'resize' || preview.kind === 'resizeStart')) ||
-      (preview.kind === 'move' && preview.copy === true));
+  const ghosting = isGhostingPreview(preview, ghostDrag);
 
   /** What the roll draws: the notes, moved, resized or re-voiced by the gesture in progress. */
-  const shownNotes = useMemo(() => {
-    if (!preview || ghosting) {
-      return notes;
-    }
-    const changed = notes.map((note) => {
-      if (!preview.ids.has(selectionId(note))) {
-        return note;
-      }
-      const edge = startEdgeShift(note, preview);
-      if (customRows && axis.moveNote) {
-        const moved = preview.dRows !== 0 ? axis.moveNote(note, preview.dRows) : null;
-        const pitchMidicents = moved ? moved.pitchMidicents : note.pitchMidicents;
-        return {
-          ...note,
-          ...(moved?.pitch ? { pitch: moved.pitch } : {}),
-          ...(moved?.rowId ? { rowId: moved.rowId } : {}),
-          ...(moved?.label ? { label: moved.label } : {}),
-          color: pitchColor?.(pitchMidicents) ?? note.color,
-          start: Math.max(0, note.start + (edge ?? preview.dStart)),
-          pitchMidicents,
-          duration: Math.max(MIN_NOTE_QUARTERS, note.duration + preview.dDuration - (edge ?? 0)),
-          velocity: clamp((note.velocity ?? 1) + preview.dVelocity, 0, 1),
-        };
-      }
-      const pitchMidicents = clamp(note.pitchMidicents + preview.dPitch, 0, 12700);
-      return {
-        ...note,
-        color: pitchColor?.(pitchMidicents) ?? note.color,
-        start: Math.max(0, note.start + (edge ?? preview.dStart)),
-        pitchMidicents,
-        duration: Math.max(MIN_NOTE_QUARTERS, note.duration + preview.dDuration - (edge ?? 0)),
-        velocity: clamp((note.velocity ?? 1) + preview.dVelocity, 0, 1),
-      };
-    });
-    const entered: PianoRollNote[] = [
-      ...(preview.drawn
-        ? [
-            {
-              id: '\u0000drawing',
-              label: '',
-              ...preview.drawn,
-              color: pitchColor?.(preview.drawn.pitchMidicents),
-            },
-          ]
-        : []),
-      ...(preview.painted ?? []).map((note, index) => ({
-        id: `\u0000paint:${index}`,
-        label: '',
-        velocity: DEFAULT_ENTRY_VELOCITY,
-        ...note,
-        color: pitchColor?.(note.pitchMidicents),
-      })),
-    ];
-    return entered.length ? [...changed, ...entered] : changed;
-  }, [notes, preview, ghosting, pitchColor, customRows, axis]);
+  const shownNotes = useMemo(
+    () =>
+      deriveShownNotes(notes, preview, ghosting, {
+        axis,
+        customRows,
+        pitchColor,
+      }),
+    [notes, preview, ghosting, pitchColor, customRows, axis]
+  );
 
   /** Where the dragged notes would land, drawn as ghosts; a move's label is the pitch under it. */
-  const ghostNotes = useMemo(() => {
-    if (!preview || !ghosting) {
-      return [];
-    }
-    if (preview.moveRange) {
-      // A time-selection move: the part of each note inside the span, shifted. Notes crossing the
-      // span's edges are cut there, so only the part that will move is drawn.
-      const { start: from, end: to } = preview.moveRange;
-      return notes.flatMap((note) => {
-        const start = Math.max(note.start, from);
-        const end = Math.min(note.start + note.duration, to);
-        if (end - start <= 1e-9) {
-          return [];
-        }
-        return [
-          {
-            ...note,
-            id: `ghost:${note.id}`,
-            sourceId: selectionId(note),
-            start: start + preview.dStart,
-            duration: end - start,
-            color: pitchColor?.(note.pitchMidicents) ?? note.color,
-          },
-        ];
-      });
-    }
-    return notes
-      .filter((note) => preview.ids.has(selectionId(note)))
-      .map((note) => {
-        const moved =
-          customRows && preview.dRows !== 0 && axis.moveNote
-            ? axis.moveNote(note, preview.dRows)
-            : null;
-        const pitchMidicents = moved
-          ? moved.pitchMidicents
-          : customRows
-            ? note.pitchMidicents
-            : clamp(note.pitchMidicents + preview.dPitch, 0, 12700);
-        const nextPitch = moved?.pitch ?? note.pitch;
-        const nextRowId = moved?.rowId ?? note.rowId;
-        return {
-          ...note,
-          ...(nextPitch ? { pitch: nextPitch } : {}),
-          ...(nextRowId ? { rowId: nextRowId } : {}),
-          id: `ghost:${note.id}`,
-          sourceId: selectionId(note),
-          start: Math.max(0, note.start + (startEdgeShift(note, preview) ?? preview.dStart)),
-          pitchMidicents,
-          // Recolored as the pitch under the pointer changes.
-          color: pitchColor?.(pitchMidicents) ?? note.color,
-          duration: Math.max(
-            MIN_NOTE_QUARTERS,
-            note.duration + preview.dDuration - (startEdgeShift(note, preview) ?? 0)
-          ),
-          label:
-            preview.kind === 'move'
-              ? customRows && axis.ghostLabel
-                ? axis.ghostLabel({
-                    pitchMidicents,
-                    pitch: nextPitch,
-                    rowId: nextRowId,
-                    fallback: moved?.label ?? note.label,
-                  })
-                : midiPitchLabel(Math.round(pitchMidicents / 100))
-              : note.label,
-        };
-      });
-  }, [notes, preview, ghosting, pitchColor, customRows, axis]);
+  const ghostNotes = useMemo(
+    () =>
+      deriveGhostNotes(notes, preview, ghosting, {
+        axis,
+        customRows,
+        pitchColor,
+      }),
+    [notes, preview, ghosting, pitchColor, customRows, axis]
+  );
 
   function startGesture(event: ReactPointerEvent<HTMLDivElement>, current: Gesture) {
     const point = rollPoint(event);
@@ -2793,9 +1925,10 @@ export function PianoRoll({
     if (!element || !wheelZoom) {
       return undefined;
     }
-    const listener = (event: WheelEvent) => wheelHandler.current(event);
-    element.addEventListener('wheel', listener, { passive: false });
-    return () => element.removeEventListener('wheel', listener);
+    const sub = listen(element, 'wheel', (event) => wheelHandler.current(event as WheelEvent), {
+      passive: false,
+    });
+    return () => sub.terminate();
   }, [wheelZoom, detachedScroll]);
 
   /**
