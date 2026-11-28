@@ -4,6 +4,8 @@ import type { MusicalDuration, MusicalPosition, MusicalTimeline } from '../music
 import type { SoundSet } from '../sounds';
 import type { TransportSettings } from '../transport';
 
+export const PREVIEW_BUS_ID = 'preview';
+
 export type StaticInstrumentId =
   | 'preview.sine'
   | 'preview.triangle'
@@ -32,6 +34,37 @@ export type StaticInstrumentId =
 export type SoundfontVoiceId = `sf2:${string}`;
 
 export type InstrumentId = StaticInstrumentId | SoundfontVoiceId;
+
+export interface ChannelConfig {
+  instrumentId: InstrumentId;
+  groupId: string | null;
+  gain: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+}
+
+export interface GroupBusConfig {
+  parentGroupId: string | null;
+  gain: number;
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+}
+
+export type ChannelParamPath = 'gain' | 'pan' | 'mute' | 'solo' | `send:${string}`;
+
+export interface LiveNoteOptions {
+  instrumentId?: InstrumentId;
+  time?: number;
+}
+
+export interface TriggerEvent {
+  pitch: Pitch;
+  durationSeconds: number;
+  velocity: number;
+  instrumentId?: InstrumentId;
+}
 
 interface PerformanceEventBase {
   id: string;
@@ -107,6 +140,30 @@ export interface PlaybackClock {
 }
 
 export interface AudioEngine {
+  ensureReady(): Promise<void>;
+  getAudioTime(): number | undefined;
+  configureChannel(busId: string, config: Partial<ChannelConfig>): void;
+  removeChannel(busId: string): void;
+  configureGroupBus(groupId: string, config: Partial<GroupBusConfig>): void;
+  removeGroupBus(groupId: string): void;
+  noteOn(
+    busId: string,
+    voiceKey: string,
+    pitch: Pitch,
+    velocity: number,
+    options?: LiveNoteOptions
+  ): Promise<void>;
+  noteOff(busId: string, voiceKey: string, time?: number): void;
+  glideVoice(busId: string, voiceKey: string, pitch: Pitch, glideMs: number): void;
+  triggerAt(busId: string, event: TriggerEvent, audioTime: number): void;
+  setChannelParam(
+    busId: string,
+    paramPath: ChannelParamPath,
+    value: number | boolean,
+    rampSeconds?: number
+  ): void;
+  releaseChannel(busId: string): void;
+  releaseAllChannels(): void;
   play(request: PlaybackRequest): Promise<PlaybackSession>;
   stopSource(sourceId: string): void;
   stopAll(): void;

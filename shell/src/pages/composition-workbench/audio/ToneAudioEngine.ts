@@ -1,12 +1,12 @@
 import type { Gain, PolySynth } from 'tone';
-import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
+import { pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { volumePercentToGain } from '../audio';
 import {
   addDuration,
   compareRational,
   musicalDurationToTicks,
-  musicalPositionToTicks,
   musicalPositionToSeconds,
+  musicalPositionToTicks,
   rational,
   type Rational,
 } from '../musicalTime';
@@ -21,21 +21,32 @@ import {
   transportBusGain,
   type TransportSettings,
 } from '../transport';
+import { clampGain, PersistentAudioGraph } from './audioGraph';
 import { eventFrequencyHz } from './eventFrequency';
-import { instrumentDefinition, type SampledInstrumentDefinition } from './instrumentRegistry';
+import {
+  instrumentDefinition,
+  type SampledInstrumentDefinition,
+  type SynthInstrumentDefinition,
+} from './instrumentRegistry';
 import { soundfontVoice } from './soundfontLibrary';
 import type { SoundfontNote } from './soundfontSynth';
-import type {
-  AudioEngine,
-  InstrumentId,
-  MusicalPerformanceEvent,
-  MusicalPerformancePlan,
-  PlaybackRequest,
-  PlaybackSession,
-  PerformanceEvent,
-  PerformancePlan,
-  SecondsPerformanceEvent,
-  SecondsPerformancePlan,
+import {
+  PREVIEW_BUS_ID,
+  type AudioEngine,
+  type ChannelConfig,
+  type ChannelParamPath,
+  type GroupBusConfig,
+  type InstrumentId,
+  type LiveNoteOptions,
+  type MusicalPerformanceEvent,
+  type MusicalPerformancePlan,
+  type PerformanceEvent,
+  type PerformancePlan,
+  type PlaybackRequest,
+  type PlaybackSession,
+  type SecondsPerformanceEvent,
+  type SecondsPerformancePlan,
+  type TriggerEvent,
 } from './types';
 
 type ToneModule = typeof import('tone');
@@ -64,10 +75,21 @@ interface Voice {
   tailSeconds?: number;
 }
 
-/**
- * A loaded sampled instrument. It outlives sessions (its samples are the expensive part), so it keeps its own
- * output gain and is routed to whichever session's bus is playing it; a session's `dispose` only unplugs it.
- */
+interface MonoSynthLike {
+  triggerAttack(frequency: number, time?: number, velocity?: number): unknown;
+  triggerRelease(time?: number): unknown;
+  frequency?: { rampTo?: (frequency: number, rampTime?: number) => unknown; value?: number };
+  connect(destination: unknown): unknown;
+  dispose(): void;
+}
+
+interface HeldVoice {
+  busId: string;
+  release(time?: number): void;
+  glide?(hz: number, glideSeconds: number): void;
+  disposeNow(): void;
+}
+
 /** The part of a `smplr` instrument the engine uses. */
 interface SampleVoice {
   readonly ready: Promise<unknown>;
@@ -84,7 +106,7 @@ interface SampleVoice {
 interface SampledEntry {
   out: Gain;
   instrument: SampleVoice;
-  /** The session bus `out` currently feeds. */
+  /** The node `out` currently feeds. */
   bus?: Gain;
 }
 
@@ -110,10 +132,6 @@ function sessionId(sourceId: string) {
   return `${sourceId}:${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`;
 }
 
-function clampGain(gain: number) {
-  return Math.max(0, Math.min(1, gain));
-}
-
 /** A SoundFont note is rendered ahead of time rather than triggered on a voice. */
 const isSoundfontEvent = (event: PerformanceEvent) =>
   instrumentDefinition(event.instrumentId).kind === 'soundfont';
@@ -131,8 +149,12 @@ function isSecondsPlan(plan: PerformancePlan): plan is SecondsPerformancePlan {
 
 export class ToneAudioEngine implements AudioEngine {
   private tone?: ToneModule;
-  private master?: Gain;
+  private readyPromise?: Promise<ToneModule>;
+  private graph = new PersistentAudioGraph();
   private sessions = new Map<string, ActiveSession>();
+  private channelVoices = new Map<string, { busId: string; voice: Voice }>();
+  private heldNotes = new Map<string, HeldVoice>();
+  private pendingReleaseCleanups = new Set<() => void>();
   private listeners = new Set<() => void>();
   private transport: TransportSettings = defaultTransportSettings;
   private metronomeSounds: SoundSet = defaultSoundSettings.metronome;
@@ -155,6 +177,227 @@ export class ToneAudioEngine implements AudioEngine {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  async ensureReady(): Promise<void> {
+    await this.ensureTone();
+  }
+
+  getAudioTime(): number | undefined {
+    return this.tone?.now();
+  }
+
+  configureChannel(busId: string, config: Partial<ChannelConfig>): void {
+    this.graph.configureChannel(busId, config);
+  }
+
+  removeChannel(busId: string): void {
+    if (busId === PREVIEW_BUS_ID) {
+      return;
+    }
+    this.releaseChannel(busId);
+    for (const [key, entry] of this.channelVoices.entries()) {
+      if (entry.busId === busId) {
+        entry.voice.dispose();
+        this.channelVoices.delete(key);
+      }
+    }
+    this.graph.removeChannel(busId);
+  }
+
+  configureGroupBus(groupId: string, config: Partial<GroupBusConfig>): void {
+    this.graph.configureGroupBus(groupId, config);
+  }
+
+  removeGroupBus(groupId: string): void {
+    this.graph.removeGroupBus(groupId);
+  }
+
+  setChannelParam(
+    busId: string,
+    paramPath: ChannelParamPath,
+    value: number | boolean,
+    rampSeconds?: number
+  ): void {
+    this.graph.setParam(busId, paramPath, value, rampSeconds);
+  }
+
+  async noteOn(
+    busId: string,
+    voiceKey: string,
+    pitch: Pitch,
+    velocity: number,
+    options?: LiveNoteOptions
+  ): Promise<void> {
+    const tone = await this.ensureTone();
+    const instrumentId = options?.instrumentId ?? this.graph.getChannelConfig(busId).instrumentId;
+    const definition = instrumentDefinition(instrumentId);
+    if (definition.kind === 'soundfont') {
+      throw new Error('Real-time SoundFont playback is not supported yet.');
+    }
+
+    const heldKey = `${busId}\0${voiceKey}`;
+    if (this.heldNotes.has(heldKey)) {
+      this.noteOff(busId, voiceKey, options?.time);
+    }
+
+    const hz = eventFrequencyHz({ pitch });
+    const vel = clampGain(velocity);
+    const time = options?.time ?? tone.now();
+    const channelInput = this.graph.getChannelInput(busId);
+
+    if (definition.kind === 'sampled') {
+      const entry = await this.loadSampledVoice(tone, instrumentId, definition);
+      if (entry.bus !== channelInput) {
+        entry.out.disconnect();
+        entry.out.connect(channelInput);
+        entry.bus = channelInput;
+      }
+      const midi = 69 + 12 * Math.log2(hz / 440);
+      const note = Math.round(midi);
+      const stop = entry.instrument.start({
+        note,
+        detune: (midi - note) * 100,
+        time,
+        velocity: Math.round(vel * 127),
+      });
+      this.heldNotes.set(heldKey, {
+        busId,
+        release: () => {
+          if (typeof stop === 'function') {
+            stop();
+          } else if (entry.bus === channelInput) {
+            entry.instrument.stop();
+          }
+        },
+        disposeNow: () => {
+          if (typeof stop === 'function') {
+            stop();
+          }
+        },
+      });
+      return;
+    }
+
+    const mono = this.createMonophonicSynth(tone, definition);
+    if (
+      mono &&
+      typeof mono.triggerAttack === 'function' &&
+      typeof mono.triggerRelease === 'function'
+    ) {
+      mono.connect(channelInput);
+      mono.triggerAttack(hz, time, vel);
+      let releaseTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
+      let disposed = false;
+      const cleanup = () => {
+        if (disposed) {
+          return;
+        }
+        disposed = true;
+        if (releaseTimer !== undefined) {
+          globalThis.clearTimeout(releaseTimer);
+          releaseTimer = undefined;
+        }
+        this.pendingReleaseCleanups.delete(cleanup);
+        mono.dispose();
+      };
+      this.heldNotes.set(heldKey, {
+        busId,
+        release: (releaseTime) => {
+          if (disposed) {
+            return;
+          }
+          mono.triggerRelease(releaseTime ?? this.tone?.now());
+          const waitMs = Math.max(20, (definition.envelope.release + 0.05) * 1000);
+          releaseTimer = globalThis.setTimeout(cleanup, waitMs);
+          this.pendingReleaseCleanups.add(cleanup);
+        },
+        glide: (targetHz, glideSeconds) => {
+          if (disposed || !mono.frequency) {
+            return;
+          }
+          if (typeof mono.frequency.rampTo === 'function') {
+            mono.frequency.rampTo(targetHz, glideSeconds);
+          } else {
+            mono.frequency.value = targetHz;
+          }
+        },
+        disposeNow: cleanup,
+      });
+      return;
+    }
+
+    // Fallback for minimal mock Tone implementations without monophonic Synth methods.
+    const voice = this.getOrCreateChannelVoice(tone, busId, instrumentId);
+    voice?.triggerAttackRelease(hz, 0.25, time, vel);
+    this.heldNotes.set(heldKey, {
+      busId,
+      release: () => voice?.releaseAll(),
+      disposeNow: () => voice?.releaseAll(),
+    });
+  }
+
+  noteOff(busId: string, voiceKey: string, time?: number): void {
+    const heldKey = `${busId}\0${voiceKey}`;
+    const held = this.heldNotes.get(heldKey);
+    if (!held) {
+      return;
+    }
+    this.heldNotes.delete(heldKey);
+    held.release(time);
+  }
+
+  glideVoice(busId: string, voiceKey: string, pitch: Pitch, glideMs: number): void {
+    const held = this.heldNotes.get(`${busId}\0${voiceKey}`);
+    if (!held?.glide) {
+      return;
+    }
+    held.glide(eventFrequencyHz({ pitch }), Math.max(0, glideMs) / 1000);
+  }
+
+  triggerAt(busId: string, event: TriggerEvent, audioTime: number): void {
+    if (!this.tone) {
+      return;
+    }
+    const instrumentId = event.instrumentId ?? this.graph.getChannelConfig(busId).instrumentId;
+    const definition = instrumentDefinition(instrumentId);
+    if (definition.kind === 'soundfont') {
+      return;
+    }
+    const voice = this.getOrCreateChannelVoice(this.tone, busId, instrumentId);
+    if (!voice) {
+      return;
+    }
+    voice.triggerAttackRelease(
+      eventFrequencyHz({ pitch: event.pitch }),
+      event.durationSeconds,
+      audioTime,
+      clampGain(event.velocity)
+    );
+  }
+
+  releaseChannel(busId: string): void {
+    for (const [key, held] of this.heldNotes.entries()) {
+      if (held.busId === busId) {
+        this.heldNotes.delete(key);
+        held.release(this.tone?.now());
+      }
+    }
+    this.channelVoices.forEach((entry) => {
+      if (entry.busId === busId) {
+        entry.voice.releaseAll();
+      }
+    });
+  }
+
+  releaseAllChannels(): void {
+    for (const [key, held] of this.heldNotes.entries()) {
+      this.heldNotes.delete(key);
+      held.release(this.tone?.now());
+    }
+    this.channelVoices.forEach((entry) => {
+      entry.voice.releaseAll();
+    });
   }
 
   setTransport(settings: TransportSettings, metronomeSounds?: SoundSet) {
@@ -207,7 +450,7 @@ export class ToneAudioEngine implements AudioEngine {
         .filter((session) => session.timebaseKind === 'musical')
         .forEach((session) => this.finishSession(session.id, false));
     }
-    const tone = await this.ensureReady();
+    const tone = await this.ensureTone();
     await this.loadSampledVoices(tone, request.plan);
     const soundfonts = await this.renderSoundfontEvents(tone, request.plan);
     if (original.loop && soundfonts.length) {
@@ -294,13 +537,73 @@ export class ToneAudioEngine implements AudioEngine {
 
   dispose() {
     this.stopAll();
+    for (const [key, held] of this.heldNotes.entries()) {
+      this.heldNotes.delete(key);
+      held.disposeNow();
+    }
+    [...this.pendingReleaseCleanups].forEach((cleanup) => cleanup());
+    this.pendingReleaseCleanups.clear();
+    this.channelVoices.forEach((entry) => {
+      entry.voice.releaseAll();
+      entry.voice.dispose();
+    });
+    this.channelVoices.clear();
     this.sampled.forEach((entry) => {
       entry.instrument.stop();
       entry.out.dispose();
     });
     this.sampled.clear();
-    this.master?.dispose();
-    this.master = undefined;
+    this.graph.dispose();
+    this.tone = undefined;
+    this.readyPromise = undefined;
+  }
+
+  private async ensureTone(): Promise<ToneModule> {
+    if (this.tone) {
+      this.graph.attach(this.tone);
+      return this.tone;
+    }
+    this.readyPromise ??= (async () => {
+      const tone = await this.loadTone();
+      await tone.start();
+      this.tone = tone;
+      this.graph.attach(tone);
+      return tone;
+    })().catch((error) => {
+      this.readyPromise = undefined;
+      throw error;
+    });
+    return this.readyPromise;
+  }
+
+  private async loadSampledVoice(
+    tone: ToneModule,
+    id: InstrumentId,
+    definition: SampledInstrumentDefinition
+  ): Promise<SampledEntry> {
+    this.smplr ??= await this.loadSampler();
+    const smplr = this.smplr;
+    const context = tone.getContext().rawContext as unknown as AudioContext;
+    let entry = this.sampled.get(id);
+    if (!entry) {
+      const out = new tone.Gain(1);
+      const destination = out.input as unknown as AudioNode;
+      const instrument: SampleVoice = smplr.Soundfont(context, {
+        instrument: definition.soundfont,
+        destination,
+      });
+      entry = { out, instrument };
+      this.sampled.set(id, entry);
+    }
+    try {
+      await entry.instrument.ready;
+    } catch (error) {
+      // a failed download must not leave a dead instrument cached: the next play tries again
+      this.sampled.delete(id);
+      entry.out.dispose();
+      throw error;
+    }
+    return entry;
   }
 
   /** Download (once) every sampled instrument the plan uses, so scheduling never waits on the network. */
@@ -313,32 +616,10 @@ export class ToneAudioEngine implements AudioEngine {
     if (!wanted.size) {
       return;
     }
-    this.smplr ??= await this.loadSampler();
-    const smplr = this.smplr;
-    const context = tone.getContext().rawContext as unknown as AudioContext;
     await Promise.all(
-      [...wanted].map(async (id) => {
-        let entry = this.sampled.get(id);
-        if (!entry) {
-          const definition = instrumentDefinition(id) as SampledInstrumentDefinition;
-          const out = new tone.Gain(1);
-          const destination = out.input as unknown as AudioNode;
-          const instrument: SampleVoice = smplr.Soundfont(context, {
-            instrument: definition.soundfont,
-            destination,
-          });
-          entry = { out, instrument };
-          this.sampled.set(id, entry);
-        }
-        try {
-          await entry.instrument.ready;
-        } catch (error) {
-          // a failed download must not leave a dead instrument cached: the next play tries again
-          this.sampled.delete(id);
-          entry.out.dispose();
-          throw error;
-        }
-      })
+      [...wanted].map((id) =>
+        this.loadSampledVoice(tone, id, instrumentDefinition(id) as SampledInstrumentDefinition)
+      )
     );
   }
 
@@ -430,13 +711,6 @@ export class ToneAudioEngine implements AudioEngine {
     return player;
   }
 
-  private async ensureReady() {
-    this.tone ??= await this.loadTone();
-    await this.tone.start();
-    this.master ??= new this.tone.Gain(1).toDestination();
-    return this.tone;
-  }
-
   private scheduleSecondsEvent(
     tone: ToneModule,
     session: ActiveSession,
@@ -449,7 +723,7 @@ export class ToneAudioEngine implements AudioEngine {
       eventFrequencyHz(event),
       event.durationSeconds,
       start + event.atSeconds,
-      Math.max(0, Math.min(1, event.velocity))
+      clampGain(event.velocity)
     );
   }
 
@@ -579,11 +853,117 @@ export class ToneAudioEngine implements AudioEngine {
             eventFrequencyHz(event),
             durationSeconds,
             time,
-            Math.max(0, Math.min(1, event.velocity))
+            clampGain(event.velocity)
           ),
         tone.Ticks(baseTicks + musicalPositionToTicks(event.at, ppq))
       );
     session.transportScheduleIds.push(scheduleId);
+  }
+
+  private createMonophonicSynth(
+    tone: ToneModule,
+    definition: SynthInstrumentDefinition
+  ): MonoSynthLike | undefined {
+    try {
+      const instance =
+        definition.kind === 'membrane'
+          ? new tone.MembraneSynth({
+              pitchDecay: definition.pitchDecay,
+              octaves: definition.octaves,
+              oscillator: { type: definition.oscillator },
+              envelope: definition.envelope,
+            })
+          : new tone.Synth({
+              oscillator: { type: definition.oscillator },
+              envelope: definition.envelope,
+            });
+      return instance as unknown as MonoSynthLike;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private createPolyVoice(
+    tone: ToneModule,
+    definition: SynthInstrumentDefinition,
+    destination: Gain
+  ): Voice {
+    return (
+      definition.kind === 'membrane'
+        ? new tone.PolySynth(tone.MembraneSynth, {
+            pitchDecay: definition.pitchDecay,
+            octaves: definition.octaves,
+            oscillator: { type: definition.oscillator },
+            envelope: definition.envelope,
+          })
+        : new tone.PolySynth(tone.Synth, {
+            oscillator: { type: definition.oscillator },
+            envelope: definition.envelope,
+          })
+    ).connect(destination) as PolySynth;
+  }
+
+  private getOrCreateChannelVoice(
+    tone: ToneModule,
+    busId: string,
+    instrumentId: InstrumentId
+  ): Voice | undefined {
+    const key = `${busId}\0${instrumentId}`;
+    const existing = this.channelVoices.get(key);
+    if (existing) {
+      return existing.voice;
+    }
+    const channelInput = this.graph.getChannelInput(busId);
+    const definition = instrumentDefinition(instrumentId);
+    if (definition.kind === 'soundfont') {
+      return undefined;
+    }
+    if (definition.kind === 'sampled') {
+      const entry = this.sampled.get(instrumentId);
+      if (!entry) {
+        return undefined;
+      }
+      if (entry.bus !== channelInput) {
+        entry.out.disconnect();
+        entry.out.connect(channelInput);
+        entry.bus = channelInput;
+      }
+      const voice: Voice = {
+        triggerAttackRelease: (frequency, durationSeconds, time, velocity) => {
+          if (entry.bus !== channelInput) {
+            entry.out.disconnect();
+            entry.out.connect(channelInput);
+            entry.bus = channelInput;
+          }
+          const midi = 69 + 12 * Math.log2(frequency / 440);
+          const note = Math.round(midi);
+          entry.instrument.start({
+            note,
+            detune: (midi - note) * 100,
+            time,
+            duration: durationSeconds,
+            velocity: Math.round(velocity * 127),
+          });
+        },
+        releaseAll: () => {
+          if (entry.bus === channelInput) {
+            entry.instrument.stop();
+          }
+        },
+        dispose: () => {
+          if (entry.bus === channelInput) {
+            entry.out.disconnect();
+            entry.bus = undefined;
+          }
+        },
+        tailSeconds: SAMPLED_TAIL_SECONDS,
+      };
+      this.channelVoices.set(key, { busId, voice });
+      return voice;
+    }
+    const voice = this.createPolyVoice(tone, definition, channelInput);
+    this.channelVoices.set(key, { busId, voice });
+    return voice;
   }
 
   private getInstrument(
@@ -639,19 +1019,7 @@ export class ToneAudioEngine implements AudioEngine {
       if (definition.kind === 'soundfont') {
         throw new Error('SoundFont notes are rendered ahead of time, not triggered on a voice.');
       }
-      instrument = (
-        definition.kind === 'membrane'
-          ? new tone.PolySynth(tone.MembraneSynth, {
-              pitchDecay: definition.pitchDecay,
-              octaves: definition.octaves,
-              oscillator: { type: definition.oscillator },
-              envelope: definition.envelope,
-            })
-          : new tone.PolySynth(tone.Synth, {
-              oscillator: { type: definition.oscillator },
-              envelope: definition.envelope,
-            })
-      ).connect(bus) as PolySynth;
+      instrument = this.createPolyVoice(tone, definition, bus);
       session.instruments.set(instrumentKey, instrument);
     }
     return instrument;
@@ -660,7 +1028,8 @@ export class ToneAudioEngine implements AudioEngine {
   private getBus(tone: ToneModule, session: ActiveSession, busId: string, initialGain: number) {
     let bus = session.buses.get(busId);
     if (!bus) {
-      bus = new tone.Gain(clampGain(initialGain)).connect(this.master!);
+      const channelInput = this.graph.getChannelInput(busId);
+      bus = new tone.Gain(clampGain(initialGain)).connect(channelInput);
       session.buses.set(busId, bus);
     }
     return bus;

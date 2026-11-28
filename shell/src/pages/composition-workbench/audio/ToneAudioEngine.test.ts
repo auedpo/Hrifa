@@ -28,13 +28,18 @@ function createFakeTone() {
   };
 
   class FakeGain {
-    gain = { rampTo: vi.fn() };
+    gain = { rampTo: vi.fn(), value: 1 };
     input = {};
     dispose = vi.fn();
     disconnect = vi.fn();
-    connect = vi.fn(() => this);
+    connectedTo: unknown[] = [];
+    connect = vi.fn((dest: unknown) => {
+      this.connectedTo.push(dest);
+      return this;
+    });
 
     constructor(public value: number) {
+      this.gain.value = value;
       gains.push(this);
     }
 
@@ -153,6 +158,7 @@ describe('ToneAudioEngine', () => {
     const fake = createFakeTone();
     const engine = new ToneAudioEngine(async () => fake.tone as never);
     const session = await engine.play({ plan: plan('pitch-list'), busGains: { preview: 0.25 } });
+    const sessionBus = fake.gains.at(-1)!;
 
     expect(fake.tone.start).toHaveBeenCalledOnce();
     expect(fake.instruments[0].triggerAttackRelease).toHaveBeenCalledWith(
@@ -162,7 +168,7 @@ describe('ToneAudioEngine', () => {
       0.75
     );
     session.setBusGain('preview', 0.5);
-    expect(fake.gains[1].gain.rampTo).toHaveBeenCalledWith(0.5, 0.008);
+    expect(sessionBus.gain.rampTo).toHaveBeenCalledWith(0.5, 0.008);
 
     session.stop();
     expect(session.active).toBe(false);
@@ -527,9 +533,7 @@ describe('ToneAudioEngine', () => {
       vi.useFakeTimers();
       const { fake, engine } = setup();
       await engine.play({ plan: soundfontPlan('oohs') });
-      const bus = fake.gains.find(
-        (gain) => gain.dispose.mock.calls.length === 0 && gain !== fake.gains[0]
-      )!;
+      const bus = fake.gains.at(-1)!;
 
       vi.advanceTimersByTime(1400); // plan (1 s) + 0.3 s: the session finishes
       expect(engine.playing).toBe(false);
@@ -546,7 +550,7 @@ describe('ToneAudioEngine', () => {
       vi.useFakeTimers();
       const { fake, engine } = setup();
       const session = await engine.play({ plan: soundfontPlan('oohs') });
-      const bus = fake.gains.find((gain) => gain !== fake.gains[0])!;
+      const bus = fake.gains.at(-1)!;
 
       session.stop();
       expect(bus.gain.rampTo).toHaveBeenCalledWith(0, 0.08);
@@ -644,8 +648,8 @@ describe('ToneAudioEngine', () => {
         async () => smplr as never
       );
       const first = await engine.play({ plan: sampledPlan('piano-a') });
-      // gains: the master, then the instrument's own output, then the session's bus
-      const output = fake.gains[1];
+      // the last two gains created are the sampled output and the session's bus
+      const output = fake.gains.at(-2)!;
       first.stop();
       await engine.play({ plan: sampledPlan('piano-a') });
 
@@ -701,8 +705,8 @@ describe('ToneAudioEngine', () => {
           async () => smplr as never
         );
         const session = await engine.play({ plan: sampledPlan(sourceId) });
-        // gains: the master, then the instrument's own output, then the session's bus
-        return { engine, session, instruments, out: fake.gains[1], bus: fake.gains[2] };
+        // the last two gains created are the sampled output and the session's bus
+        return { engine, session, instruments, out: fake.gains.at(-2)!, bus: fake.gains.at(-1)! };
       }
 
       it('lets the release of a finished plan ring out before taking its bus down', async () => {
