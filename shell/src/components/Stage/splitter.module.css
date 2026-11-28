@@ -1,0 +1,57 @@
+/* the splitter: invisible until hovered, focused or dragged, then a tier fill with a grip */
+.splitter {
+  align-items: center;
+  border-radius: var(--radius-control);
+  display: flex;
+  flex: none;
+  justify-content: center;
+  touch-action: none;
+}
+
+.splitter[data-orientation='vertical'] {
+  cursor: col-resize;
+  width: var(--splitter-thickness);
+}
+
+.splitter[data-orientation='horizontal'] {
+  cursor: row-resize;
+  height: var(--splitter-thickness);
+}
+
+.grip {
+  background: var(--text-subtle);
+  border-radius: var(--radius-control);
+  opacity: 0;
+}
+
+.splitter[data-orientation='vertical'] .grip {
+  height: var(--grip-length);
+  width: var(--grip-thickness);
+}
+
+.splitter[data-orientation='horizontal'] .grip {
+  height: var(--grip-thickness);
+  width: var(--grip-length);
+}
+
+.splitter:hover,
+.splitter:focus-visible,
+.splitter[data-drag='true'] {
+  background: transparent;
+}
+
+.splitter:hover .grip,
+.splitter:focus-visible .grip {
+  background: var(--control-border);
+  opacity: 0.9;
+}
+
+.splitter[data-drag='true'] .grip {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.splitter:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}

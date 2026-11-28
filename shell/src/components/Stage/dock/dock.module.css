@@ -29,8 +29,8 @@
 }
 
 /*
- * A splitter sits in an absolutely positioned wrapper that already has the whole bar's rectangle. The old Splitter's own
- * rules (../stage.module.css) set only the thickness (a flex row had stretched the other axis), so in this wrapper a
+ * A splitter sits in an absolutely positioned wrapper that already has the whole bar's rectangle. Splitter's own
+ * rules (../splitter.module.css) set only the thickness (a flex row had stretched the other axis), so in this wrapper a
  * horizontal bar collapsed to its grip's width and could not be hit: it must fill the wrapper in BOTH axes.
  */
 .splitterPos {

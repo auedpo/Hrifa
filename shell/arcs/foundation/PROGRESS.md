@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: foundation (`arcs/foundation`)
-- Current milestone: M5 done -> ready for M6 planner review
-- State: M5 verified & committing (awaiting M6 plan)
+- Current milestone: M6a executed -> ready for M6b planner review
+- State: M6a verified & committing
 
 ## C0 Scan Result (2026-11-28)
 - `arcs/LOCKS.md`: 0 active locks at start; `workbench` M4 closed; `stage` finished; `pitch-output` paused; `affine-focus`, `interval-placement`, `ratio-rhythm` awaiting human.
@@ -18,7 +18,8 @@
 | M3a | Done (`565912e`) | `check:foundation` 6/20; `check:stage` green; `check:workbench` 170/171 + `ArrangerPanel.test` 25/25 | Finished `MelodicizationNode`/`MixerNode`, added `createPersistedStore` external sync, migrated `src/ui/settings.ts` & 7 workbench stores, fixed 3 pre-existing test/lint mismatches |
 | M3b | Done (`adf9055`) | `check:foundation` 6/20; `check:hfl` 157/2510 | Migrated `harmonic-field-lab` stores (`developerOptions.ts`, `impulseStore.ts`, `sendStore.ts`) onto `src/lib/core` |
 | M4 | Done (`d0d7ecd`) | `check:foundation` 7/27; `check:stage` 31/390; workbench 3/49 | Built `src/lib/commands/` (`FOUNDATION-3`); wired `DockStage` + `TransportBar` onto `commandRouter` |
-| M5 | Done | `check:foundation` 10/42; audio pages 23/176 | Built `AudioContextHost` (`FOUNDATION-4`), promoted 7 pure audio/SoundFont/InsertFx modules to `src/lib/audio/`, shimmed workbench, updated `scale-explorer` & 4 page `AudioContext`s |
+| M5 | Done (`905c9d5`) | `check:foundation` 10/42; audio pages 23/176 | Built `AudioContextHost` (`FOUNDATION-4`), promoted 7 pure audio/SoundFont/InsertFx modules to `src/lib/audio/`, shimmed workbench, updated `scale-explorer` & 4 page `AudioContext`s |
+| M6a | Done | `check:foundation` 10/42; `check:stage` 24/304; `desk` + `ChordLibrary` 2/36 | Retired `/stage` spike & Stage v1 (`FOUNDATION-5`), slimmed `Stage/stageOps.ts`/`icons.tsx`/`index.ts`, split `splitter.module.css`, delegated `Stage/persistence.ts` to `src/lib/core`, moved `stageOps.tree.test.ts` to `src/components/Stage/`, cleaned `ARCHITECTURE.md`/`BACKLOG.md` |
 
 ## Shared touches (locks taken)
 - `package.json`: taken 2026-11-28, released 2026-11-28 (`a30fcc3`, M0).
@@ -29,9 +30,10 @@
 - `src/pages/harmonic-field-lab/`: taken 2026-11-28, released 2026-11-28 (`adf9055`/`bc7f1f6`).
 - `src/components/`: taken 2026-11-28, released 2026-11-28 (`d0d7ecd`/`5cc4bc5`).
 - `src/lib/audio/`, `src/pages/scale-explorer/`, `src/pages/ScaleExplorer.page.tsx`, `src/pages/interval-placement/`, `src/pages/raga-explorer/`, `src/pages/segment-tangent-construction/`, `src/pages/affine-focus/`: taken 2026-11-28, released 2026-11-28 (M5 `FOUNDATION-4`).
+- `src/components/Stage/`, `src/lib/stage/`, `src/pages/stage/`, `src/pages/Stage.page.tsx`, `src/Router.tsx`, `src/data/applets.ts`, `package.json`, `ARCHITECTURE.md`: taken 2026-11-28, committing/releasing 2026-11-28 (M6a `FOUNDATION-5`).
 
 ## Open questions for human
 - M2/M4/M5 visual & audio checkpoint: confirm playheads, focus shortcuts, and shared `AudioContextHost` audition across pages work cleanly in browser.
 
 ## Next action
-Plan and execute M6: retire `/stage` spike + Stage v1 (M6a), decompose top god files (M6b), and split `tsconfig` project references (M6c).
+Plan and execute M6b (decompose top god files) and M6c (`tsconfig` project references).

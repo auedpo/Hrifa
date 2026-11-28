@@ -1,6 +1,7 @@
 export * from './persistence';
 export * from './registry';
-export { Stage } from './Stage';
+export * from './sizeState';
+export * from './Splitter';
 export * from './stageOps';
-export { useWidthRem } from './useWidthRem';
 export * from './icons';
+export * from './dock';

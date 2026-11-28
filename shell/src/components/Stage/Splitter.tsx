@@ -4,7 +4,7 @@
  * the Stage supplies what a key press and a drag do, and looks the column up when the action runs, never before.
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import classes from './stage.module.css';
+import classes from './splitter.module.css';
 
 /** What a drag does: called with the pointer's offset in px from where it started. */
 export type DragMove = (dxPx: number, dyPx: number) => void;

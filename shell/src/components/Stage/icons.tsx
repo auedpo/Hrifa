@@ -1,4 +1,4 @@
-/** Small stroked icons for the slot header tools (16 px, current colour). */
+/** Small stroked icons for dock headers and workspace menus (14 px, current colour). */
 import type { ReactNode } from 'react';
 
 function Icon({ children }: { children: ReactNode }) {
@@ -19,21 +19,6 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-export const LeftIcon = () => (
-  <Icon>
-    <path d="M15 5l-7 7 7 7" />
-  </Icon>
-);
-export const RightIcon = () => (
-  <Icon>
-    <path d="M9 5l7 7-7 7" />
-  </Icon>
-);
-export const UpIcon = () => (
-  <Icon>
-    <path d="M5 15l7-7 7 7" />
-  </Icon>
-);
 export const DownIcon = () => (
   <Icon>
     <path d="M5 9l7 7 7-7" />
@@ -55,16 +40,6 @@ export const MaximizeIcon = () => (
 export const RestoreIcon = () => (
   <Icon>
     <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-  </Icon>
-);
-export const StackIcon = () => (
-  <Icon>
-    <path d="M4 7h16M4 12h16M4 17h16" />
-  </Icon>
-);
-export const UnstackIcon = () => (
-  <Icon>
-    <path d="M4 5h16v6H4zM4 15h16v4H4z" />
   </Icon>
 );
 export const CloseIcon = () => (

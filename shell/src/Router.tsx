@@ -91,11 +91,6 @@ const router = createBrowserRouter(
       errorElement: <NotFoundPage />,
     },
     {
-      path: '/stage',
-      element: lazyPage(() => import('./pages/Stage.page'), 'StagePage'),
-      errorElement: <NotFoundPage />,
-    },
-    {
       path: '*',
       element: <NotFoundPage />,
     },

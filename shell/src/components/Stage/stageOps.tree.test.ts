@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createStageRegistry } from '../../components/Stage/registry';
-import { dockerMinOf, guardedTree, treeMinProblems } from '../../components/Stage/stageOps';
-import { meta, registry, workspace } from './fixtures';
-import { sendTo } from './ops';
-import { makeDocker } from './tree';
+import { makeDocker, sendTo } from '../../lib/stage';
+import { meta, registry, workspace } from '../../lib/stage/fixtures';
+import { createStageRegistry } from './registry';
+import { dockerMinOf, guardedTree, treeMinProblems } from './stageOps';
 
 const wide = createStageRegistry([
   {
