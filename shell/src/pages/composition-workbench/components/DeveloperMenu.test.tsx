@@ -29,6 +29,7 @@ describe('DeveloperMenu', () => {
     expect(readDeveloperOptions().openIncludesSettings).toBe(false);
     expect(JSON.parse(localStorage.getItem(DEVELOPER_OPTIONS_KEY)!)).toEqual({
       openIncludesSettings: false,
+      openIncludesLayout: false,
       chordAnchorLabel: 'on-note',
       chordPreviewGate: 'click',
     });

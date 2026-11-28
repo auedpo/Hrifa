@@ -1,5 +1,7 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
 import { MAX_VELOCITY_LANE_HEIGHT, MIN_VELOCITY_LANE_HEIGHT } from '../../components/PianoRoll';
+import { createPersistedStore } from '../../lib/core';
+import { useStore } from '../../lib/core/react';
 import {
   isNotationId,
   isNotationRoot,
@@ -105,17 +107,6 @@ const defaults: NoteEditorPreferences = {
   notationRootOverride: null,
 };
 
-const listeners = new Set<() => void>();
-let cache: { raw: string | null; value: NoteEditorPreferences } | null = null;
-
-function readRaw(): string | null {
-  try {
-    return localStorage.getItem(NOTE_EDITOR_PREFERENCES_KEY);
-  } catch {
-    return null;
-  }
-}
-
 /** The known section ids of a stored value, in display order; anything else reads as all open. */
 function knownSections(value: unknown): ActionSectionId[] {
   if (!Array.isArray(value)) {
@@ -124,119 +115,106 @@ function knownSections(value: unknown): ActionSectionId[] {
   return ACTION_SECTION_IDS.filter((id) => value.includes(id));
 }
 
-export function readNoteEditorPreferences(): NoteEditorPreferences {
-  const raw = readRaw();
-  if (cache && cache.raw === raw) {
-    return cache.value;
+function clampFinite(value: unknown, min: number, max: number): number | null {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : null;
+}
+
+function parseNoteEditorPreferences(raw: unknown): NoteEditorPreferences {
+  if (typeof raw !== 'object' || raw === null) {
+    return { ...defaults, actionSections: [...ACTION_SECTION_IDS] };
   }
-  let value = defaults;
-  try {
-    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    const length = parsed.entryLength;
-    value = {
-      entryLength:
-        typeof length === 'number' &&
-        Number.isFinite(length) &&
-        length >= MIN_ENTRY_LENGTH &&
-        length <= MAX_ENTRY_LENGTH
-          ? length
-          : null,
-      entryVelocity:
-        typeof parsed.entryVelocity === 'number' &&
-        Number.isFinite(parsed.entryVelocity) &&
-        parsed.entryVelocity >= MIN_ENTRY_VELOCITY &&
-        parsed.entryVelocity <= 1
-          ? parsed.entryVelocity
-          : null,
-      grid:
-        typeof parsed.grid === 'string' && GRID_OPTIONS.some((option) => option.id === parsed.grid)
-          ? parsed.grid
-          : defaults.grid,
-      velocityLaneCollapsed: parsed.velocityLaneCollapsed === true,
-      laneHeight:
-        typeof parsed.laneHeight === 'number' &&
-        Number.isFinite(parsed.laneHeight) &&
-        parsed.laneHeight >= MIN_VELOCITY_LANE_HEIGHT &&
-        parsed.laneHeight <= MAX_VELOCITY_LANE_HEIGHT
-          ? parsed.laneHeight
-          : null,
-      actionSections: knownSections(parsed.actionSections),
-      invertZoomDrag: parsed.invertZoomDrag === true,
-      tuningRowSource:
-        typeof parsed.tuningRowSource === 'string' &&
-        (TUNING_ROW_SOURCES as readonly string[]).includes(parsed.tuningRowSource)
-          ? (parsed.tuningRowSource as TuningRowSource)
-          : defaults.tuningRowSource,
-      tuningFolded: parsed.tuningFolded === true,
-      tuningDeskBlockId:
-        typeof parsed.tuningDeskBlockId === 'string' && parsed.tuningDeskBlockId.trim()
-          ? parsed.tuningDeskBlockId
-          : null,
-      unfoldedRatioLabels: parsed.unfoldedRatioLabels === true,
-      ratioGrid:
-        typeof parsed.ratioGrid === 'string'
-          ? (parseRatioGrid(parsed.ratioGrid)?.label ?? null)
-          : null,
-      ratioGridScope: parsed.ratioGridScope === 'beat' ? 'beat' : 'bar',
-      radialKeepLimit: parsed.radialKeepLimit === true,
-      radialAnchorAsUnison: parsed.radialAnchorAsUnison === true,
-      notationOverride: isNotationId(parsed.notationOverride) ? parsed.notationOverride : null,
-      notationRootOverride: isNotationRoot(parsed.notationRootOverride)
-        ? parsed.notationRootOverride
+  const parsed = raw as Record<string, unknown>;
+  const length = parsed.entryLength;
+  return {
+    entryLength:
+      typeof length === 'number' &&
+      Number.isFinite(length) &&
+      length >= MIN_ENTRY_LENGTH &&
+      length <= MAX_ENTRY_LENGTH
+        ? length
         : null,
-    };
-  } catch {
-    // A damaged value reads as the defaults.
-  }
-  cache = { raw, value };
-  return value;
+    entryVelocity:
+      typeof parsed.entryVelocity === 'number' &&
+      Number.isFinite(parsed.entryVelocity) &&
+      parsed.entryVelocity >= MIN_ENTRY_VELOCITY &&
+      parsed.entryVelocity <= 1
+        ? parsed.entryVelocity
+        : null,
+    grid:
+      typeof parsed.grid === 'string' && GRID_OPTIONS.some((option) => option.id === parsed.grid)
+        ? parsed.grid
+        : defaults.grid,
+    velocityLaneCollapsed: parsed.velocityLaneCollapsed === true,
+    laneHeight:
+      typeof parsed.laneHeight === 'number' &&
+      Number.isFinite(parsed.laneHeight) &&
+      parsed.laneHeight >= MIN_VELOCITY_LANE_HEIGHT &&
+      parsed.laneHeight <= MAX_VELOCITY_LANE_HEIGHT
+        ? parsed.laneHeight
+        : null,
+    actionSections: knownSections(parsed.actionSections),
+    invertZoomDrag: parsed.invertZoomDrag === true,
+    tuningRowSource:
+      typeof parsed.tuningRowSource === 'string' &&
+      (TUNING_ROW_SOURCES as readonly string[]).includes(parsed.tuningRowSource)
+        ? (parsed.tuningRowSource as TuningRowSource)
+        : defaults.tuningRowSource,
+    tuningFolded: parsed.tuningFolded === true,
+    tuningDeskBlockId:
+      typeof parsed.tuningDeskBlockId === 'string' && parsed.tuningDeskBlockId.trim()
+        ? parsed.tuningDeskBlockId
+        : null,
+    unfoldedRatioLabels: parsed.unfoldedRatioLabels === true,
+    ratioGrid:
+      typeof parsed.ratioGrid === 'string'
+        ? (parseRatioGrid(parsed.ratioGrid)?.label ?? null)
+        : null,
+    ratioGridScope: parsed.ratioGridScope === 'beat' ? 'beat' : 'bar',
+    radialKeepLimit: parsed.radialKeepLimit === true,
+    radialAnchorAsUnison: parsed.radialAnchorAsUnison === true,
+    notationOverride: isNotationId(parsed.notationOverride) ? parsed.notationOverride : null,
+    notationRootOverride: isNotationRoot(parsed.notationRootOverride)
+      ? parsed.notationRootOverride
+      : null,
+  };
+}
+
+function sanitizePatchWrite(next: NoteEditorPreferences): NoteEditorPreferences {
+  return {
+    ...next,
+    entryLength: clampFinite(next.entryLength, MIN_ENTRY_LENGTH, MAX_ENTRY_LENGTH),
+    entryVelocity: clampFinite(next.entryVelocity, MIN_ENTRY_VELOCITY, 1),
+    laneHeight: clampFinite(next.laneHeight, MIN_VELOCITY_LANE_HEIGHT, MAX_VELOCITY_LANE_HEIGHT),
+    actionSections: knownSections(next.actionSections),
+    ratioGrid:
+      typeof next.ratioGrid === 'string' ? (parseRatioGrid(next.ratioGrid)?.label ?? null) : null,
+    ratioGridScope: next.ratioGridScope === 'beat' ? 'beat' : 'bar',
+    notationOverride: isNotationId(next.notationOverride) ? next.notationOverride : null,
+    notationRootOverride: isNotationRoot(next.notationRootOverride)
+      ? next.notationRootOverride
+      : null,
+  };
+}
+
+const noteEditorPreferencesStore = createPersistedStore<NoteEditorPreferences>({
+  key: NOTE_EDITOR_PREFERENCES_KEY,
+  defaultValue: () => ({ ...defaults, actionSections: [...ACTION_SECTION_IDS] }),
+  parse: parseNoteEditorPreferences,
+});
+
+export function readNoteEditorPreferences(): NoteEditorPreferences {
+  return noteEditorPreferencesStore.get();
 }
 
 export function writeNoteEditorPreferences(patch: Partial<NoteEditorPreferences>) {
-  const next = { ...readNoteEditorPreferences(), ...patch };
-  if (next.entryLength !== null) {
-    // The range the read accepts, so what is written always reads back.
-    next.entryLength = Number.isFinite(next.entryLength)
-      ? Math.min(MAX_ENTRY_LENGTH, Math.max(MIN_ENTRY_LENGTH, next.entryLength))
-      : null;
-  }
-  if (next.entryVelocity !== null) {
-    next.entryVelocity = Number.isFinite(next.entryVelocity)
-      ? Math.min(1, Math.max(MIN_ENTRY_VELOCITY, next.entryVelocity))
-      : null;
-  }
-  if (next.laneHeight !== null) {
-    next.laneHeight = Number.isFinite(next.laneHeight)
-      ? Math.min(MAX_VELOCITY_LANE_HEIGHT, Math.max(MIN_VELOCITY_LANE_HEIGHT, next.laneHeight))
-      : null;
-  }
-  next.actionSections = knownSections(next.actionSections);
-  next.ratioGrid =
-    typeof next.ratioGrid === 'string' ? (parseRatioGrid(next.ratioGrid)?.label ?? null) : null;
-  next.ratioGridScope = next.ratioGridScope === 'beat' ? 'beat' : 'bar';
-  next.notationOverride = isNotationId(next.notationOverride) ? next.notationOverride : null;
-  next.notationRootOverride = isNotationRoot(next.notationRootOverride)
-    ? next.notationRootOverride
-    : null;
-  try {
-    localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, JSON.stringify(next));
-  } catch {
-    // Kept in memory for this session when storage is unavailable.
-  }
-  cache = { raw: readRaw(), value: next };
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  noteEditorPreferencesStore.set((prev) => sanitizePatchWrite({ ...prev, ...patch }));
 }
 
 /** The note editor's per-viewer settings, shared live between every editor that uses them. */
 export function useNoteEditorPreferences() {
-  const value = useSyncExternalStore(subscribe, readNoteEditorPreferences, () => defaults);
+  const value = useStore(noteEditorPreferencesStore);
   const update = useCallback(
     (patch: Partial<NoteEditorPreferences>) => writeNoteEditorPreferences(patch),
     []

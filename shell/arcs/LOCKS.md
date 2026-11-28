@@ -17,3 +17,5 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/ | foundation | 2026-11-28 | M2 deferred + M3a unify workbench stores onto src/lib/core |
+| src/ui/ | foundation | 2026-11-28 | M3a replace StageStorage with StorageLike from src/lib/core |

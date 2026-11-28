@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, userEvent } from '@test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import type { StageStorage } from '../components/Stage/persistence';
+import type { StorageLike } from '../lib/core';
 import {
   DEFAULT_TIP_DELAY,
   DENSITY_TOKENS,
@@ -122,7 +122,8 @@ describe('density', () => {
 });
 
 describe('tooltip delay option', () => {
-  const store = (): StageStorage & { data: Map<string, string> } => {
+  type TipStorage = Pick<StorageLike, 'getItem' | 'setItem'>;
+  const store = (): TipStorage & { data: Map<string, string> } => {
     const data = new Map<string, string>();
     return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
   };
@@ -143,7 +144,7 @@ describe('tooltip delay option', () => {
     expect([...s.data.keys()]).toEqual([TIP_DELAY_KEY]);
     expect(TIP_DELAY_KEY.startsWith('hrifa.stage.')).toBe(true);
     expect(loadTipDelay(s)).toBe(500);
-    const broken: StageStorage = {
+    const broken: TipStorage = {
       getItem: () => {
         throw new Error('x');
       },

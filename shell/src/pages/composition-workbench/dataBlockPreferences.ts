@@ -1,4 +1,6 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
+import { createPersistedStore } from '../../lib/core';
+import { useStore } from '../../lib/core/react';
 
 /**
  * Per-viewer defaults for "New data-block" (type and length in bars). They live under a key outside the
@@ -19,65 +21,42 @@ export interface DataBlockDefaults {
 
 const defaults: DataBlockDefaults = { typeId: 'notes', bars: 1 };
 
-const listeners = new Set<() => void>();
-let cache: { raw: string | null; value: DataBlockDefaults } | null = null;
-
-function readRaw(): string | null {
-  try {
-    return localStorage.getItem(DATA_BLOCK_DEFAULTS_KEY);
-  } catch {
-    return null;
+function sanitizeDataBlockDefaults(raw: unknown): DataBlockDefaults {
+  if (typeof raw !== 'object' || raw === null) {
+    return defaults;
   }
+  const parsed = raw as Record<string, unknown>;
+  const bars = parsed.bars;
+  return {
+    typeId:
+      typeof parsed.typeId === 'string' && parsed.typeId !== '' ? parsed.typeId : defaults.typeId,
+    bars:
+      typeof bars === 'number' &&
+      Number.isInteger(bars) &&
+      bars >= MIN_DATA_BLOCK_BARS &&
+      bars <= MAX_DATA_BLOCK_BARS
+        ? bars
+        : defaults.bars,
+  };
 }
 
+const dataBlockDefaultsStore = createPersistedStore<DataBlockDefaults>({
+  key: DATA_BLOCK_DEFAULTS_KEY,
+  defaultValue: defaults,
+  parse: sanitizeDataBlockDefaults,
+});
+
 export function readDataBlockDefaults(): DataBlockDefaults {
-  const raw = readRaw();
-  if (cache && cache.raw === raw) {
-    return cache.value;
-  }
-  let value = defaults;
-  try {
-    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    const bars = parsed.bars;
-    value = {
-      typeId:
-        typeof parsed.typeId === 'string' && parsed.typeId !== '' ? parsed.typeId : defaults.typeId,
-      bars:
-        typeof bars === 'number' &&
-        Number.isInteger(bars) &&
-        bars >= MIN_DATA_BLOCK_BARS &&
-        bars <= MAX_DATA_BLOCK_BARS
-          ? bars
-          : defaults.bars,
-    };
-  } catch {
-    // A damaged value reads as the defaults.
-  }
-  cache = { raw, value };
-  return value;
+  return dataBlockDefaultsStore.get();
 }
 
 export function writeDataBlockDefaults(patch: Partial<DataBlockDefaults>) {
-  const next = { ...readDataBlockDefaults(), ...patch };
-  try {
-    localStorage.setItem(DATA_BLOCK_DEFAULTS_KEY, JSON.stringify(next));
-  } catch {
-    // Kept in memory for this session when storage is unavailable.
-  }
-  cache = { raw: readRaw(), value: next };
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  dataBlockDefaultsStore.set((prev) => sanitizeDataBlockDefaults({ ...prev, ...patch }));
 }
 
 /** The New data-block defaults, shared live between every component that uses them. */
 export function useDataBlockDefaults() {
-  const value = useSyncExternalStore(subscribe, readDataBlockDefaults, () => defaults);
+  const value = useStore(dataBlockDefaultsStore);
   const update = useCallback(
     (patch: Partial<DataBlockDefaults>) => writeDataBlockDefaults(patch),
     []

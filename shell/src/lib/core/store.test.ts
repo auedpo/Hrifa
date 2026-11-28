@@ -109,4 +109,34 @@ describe('createPersistedStore', () => {
     expect(store.get()).toBe(5);
     expect(onPersistError).toHaveBeenCalledWith(quotaError);
   });
+
+  it('syncs external storage mutations on get() while keeping reference stability', () => {
+    const storage = memoryStorage();
+    const store = createPersistedStore({
+      key: 'hrifa.ext.v1',
+      defaultValue: () => ({ count: 1 }),
+      parse: (raw) => {
+        if (typeof raw === 'object' && raw !== null && 'count' in raw) {
+          const count = (raw as { count: unknown }).count;
+          if (typeof count === 'number') {
+            return { count };
+          }
+        }
+        return { count: 1 };
+      },
+      storage,
+    });
+
+    const first = store.get();
+    expect(first).toEqual({ count: 1 });
+    expect(Object.is(store.get(), first)).toBe(true);
+
+    storage.setItem('hrifa.ext.v1', JSON.stringify({ count: 9 }));
+    const updated = store.get();
+    expect(updated).toEqual({ count: 9 });
+    expect(Object.is(store.get(), updated)).toBe(true);
+
+    storage.removeItem('hrifa.ext.v1');
+    expect(store.get()).toEqual({ count: 1 });
+  });
 });

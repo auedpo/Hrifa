@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { createStore, type Store } from '../../lib/core';
+import { useStoreSelector } from '../../lib/core/react';
 import type { Pitch } from '../../lib/pitch-output/pitch';
 import type { OperatorResult, OperatorSelection } from './dataBlockOperators';
 import type { DataPacket } from './model';
@@ -73,53 +74,41 @@ export type EditorChannelState = NoteEditorChannelState;
 // instance must share the one store with the editor that published into the first, or the inspector
 // would read an empty channel and every action would silently act on the whole data-block.
 const shared = globalThis as typeof globalThis & {
-  __noteEditorChannel?: {
-    channels: Map<string, NoteEditorChannelState>;
-    listeners: Set<() => void>;
-  };
+  __noteEditorChannelStore?: Store<ReadonlyMap<string, NoteEditorChannelState>>;
 };
-const store = (shared.__noteEditorChannel ??= {
-  channels: new Map<string, NoteEditorChannelState>(),
-  listeners: new Set<() => void>(),
-});
-const { channels, listeners } = store;
-
-function notify() {
-  listeners.forEach((listener) => listener());
-}
+const store = (shared.__noteEditorChannelStore ??= createStore<
+  ReadonlyMap<string, NoteEditorChannelState>
+>(() => new Map()));
 
 /** Publishes (replacing) the open editor's state for a data-block. */
 export function publishNoteEditor(dataBlockId: string, state: NoteEditorChannelState) {
-  channels.set(dataBlockId, state);
-  notify();
+  store.set((prev) => {
+    const next = new Map(prev);
+    next.set(dataBlockId, state);
+    return next;
+  });
 }
 
 /** Withdraws the data-block's editor state (its editor closed). */
 export function withdrawNoteEditor(dataBlockId: string) {
-  if (channels.delete(dataBlockId)) {
-    notify();
-  }
+  store.set((prev) => {
+    if (!prev.has(dataBlockId)) {
+      return prev;
+    }
+    const next = new Map(prev);
+    next.delete(dataBlockId);
+    return next;
+  });
 }
 
 /** The editor's state for the data-block right now, or undefined when no editor has it open. */
 export function readNoteEditor(dataBlockId: string): NoteEditorChannelState | undefined {
-  return channels.get(dataBlockId);
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return store.get().get(dataBlockId);
 }
 
 /** The editor's state for the data-block, re-rendering the caller when the editor publishes a change. */
 export function useNoteEditorState(dataBlockId: string): NoteEditorChannelState | undefined {
-  return useSyncExternalStore(
-    subscribe,
-    () => channels.get(dataBlockId),
-    () => undefined
-  );
+  return useStoreSelector(store, (channels) => channels.get(dataBlockId));
 }
 
 export const publishEditorChannel = publishNoteEditor;

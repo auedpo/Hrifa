@@ -1,3 +1,5 @@
+import { createStore } from '../../../lib/core';
+
 export interface LoopRegion {
   enabled: boolean;
   startQuarters: number;
@@ -38,82 +40,66 @@ function sanitizeQuarters(value: number, fallback = 0): number {
  * Holds `playing`, `playheadQuarters`, `loop`, and `activeSceneId`.
  */
 export class TransportStore {
-  private snapshot: TransportSnapshot = defaultSnapshot();
-  private listeners = new Set<() => void>();
+  private store = createStore<TransportSnapshot>(defaultSnapshot);
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return this.store.subscribeReact(listener);
   };
 
   getSnapshot = (): TransportSnapshot => {
-    return this.snapshot;
+    return this.store.get();
   };
 
   setPlaying(playing: boolean): void {
-    if (this.snapshot.playing === playing) {
-      return;
-    }
-    this.snapshot = { ...this.snapshot, playing };
-    this.notify();
+    this.store.set((prev) => (prev.playing === playing ? prev : { ...prev, playing }));
   }
 
   setPlayheadQuarters(quarters: number): void {
-    const next = sanitizeQuarters(quarters, this.snapshot.playheadQuarters);
-    if (this.snapshot.playheadQuarters === next) {
-      return;
-    }
-    this.snapshot = { ...this.snapshot, playheadQuarters: next };
-    this.notify();
+    this.store.set((prev) => {
+      const next = sanitizeQuarters(quarters, prev.playheadQuarters);
+      return prev.playheadQuarters === next ? prev : { ...prev, playheadQuarters: next };
+    });
   }
 
   setLoop(patch: Partial<LoopRegion>): void {
-    const prev = this.snapshot.loop;
-    const startQuarters =
-      patch.startQuarters !== undefined
-        ? sanitizeQuarters(patch.startQuarters, prev.startQuarters)
-        : prev.startQuarters;
-    const rawEnd =
-      patch.endQuarters !== undefined
-        ? sanitizeQuarters(patch.endQuarters, prev.endQuarters)
-        : prev.endQuarters;
-    const endQuarters = Math.max(startQuarters + MIN_LOOP_QUARTERS, rawEnd);
-    const enabled = patch.enabled ?? prev.enabled;
-    if (
-      prev.enabled === enabled &&
-      prev.startQuarters === startQuarters &&
-      prev.endQuarters === endQuarters
-    ) {
-      return;
-    }
-    this.snapshot = {
-      ...this.snapshot,
-      loop: { enabled, startQuarters, endQuarters },
-    };
-    this.notify();
+    this.store.set((prevSnapshot) => {
+      const prev = prevSnapshot.loop;
+      const startQuarters =
+        patch.startQuarters !== undefined
+          ? sanitizeQuarters(patch.startQuarters, prev.startQuarters)
+          : prev.startQuarters;
+      const rawEnd =
+        patch.endQuarters !== undefined
+          ? sanitizeQuarters(patch.endQuarters, prev.endQuarters)
+          : prev.endQuarters;
+      const endQuarters = Math.max(startQuarters + MIN_LOOP_QUARTERS, rawEnd);
+      const enabled = patch.enabled ?? prev.enabled;
+      if (
+        prev.enabled === enabled &&
+        prev.startQuarters === startQuarters &&
+        prev.endQuarters === endQuarters
+      ) {
+        return prevSnapshot;
+      }
+      return {
+        ...prevSnapshot,
+        loop: { enabled, startQuarters, endQuarters },
+      };
+    });
   }
 
   toggleLoop(): void {
-    this.setLoop({ enabled: !this.snapshot.loop.enabled });
+    this.setLoop({ enabled: !this.store.get().loop.enabled });
   }
 
   setActiveSceneId(activeSceneId: string | null): void {
-    if (this.snapshot.activeSceneId === activeSceneId) {
-      return;
-    }
-    this.snapshot = { ...this.snapshot, activeSceneId };
-    this.notify();
+    this.store.set((prev) =>
+      prev.activeSceneId === activeSceneId ? prev : { ...prev, activeSceneId }
+    );
   }
 
   reset(): void {
-    this.snapshot = defaultSnapshot();
-    this.notify();
-  }
-
-  private notify(): void {
-    this.listeners.forEach((listener) => listener());
+    this.store.reset();
   }
 }
 

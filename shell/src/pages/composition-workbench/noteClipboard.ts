@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { createStore, type Store } from '../../lib/core';
+import { useStore } from '../../lib/core/react';
 import type { NoteEventValue } from './melodicization';
 import type { Provenance } from './model';
 import type { Rational } from './musicalTime';
@@ -27,42 +28,26 @@ export interface NoteClipboard {
 // On globalThis for the same reason as the editor channel: one clipboard per page even if this
 // node is hot-reloaded or loaded twice.
 const shared = globalThis as typeof globalThis & {
-  __noteClipboard?: { value: NoteClipboard | null; listeners: Set<() => void> };
+  __noteClipboardStore?: Store<NoteClipboard | null>;
 };
-const store = (shared.__noteClipboard ??= { value: null, listeners: new Set<() => void>() });
-const { listeners } = store;
+const store = (shared.__noteClipboardStore ??= createStore<NoteClipboard | null>(null));
 
 /** The viewer's clipboard right now, or null when nothing was copied. */
 export function readNoteClipboard(): NoteClipboard | null {
-  return store.value;
+  return store.get();
 }
 
 /** Replaces the clipboard (a Copy). */
 export function writeNoteClipboard(next: NoteClipboard) {
-  store.value = next;
-  listeners.forEach((listener) => listener());
+  store.set(next);
 }
 
 /** Empties the clipboard (tests; there is no user action for it). */
 export function clearNoteClipboard() {
-  if (store.value !== null) {
-    store.value = null;
-    listeners.forEach((listener) => listener());
-  }
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  store.reset();
 }
 
 /** The clipboard, re-rendering the caller when a Copy replaces it (the Paste button's enabled state). */
 export function useNoteClipboard(): NoteClipboard | null {
-  return useSyncExternalStore(
-    subscribe,
-    () => store.value,
-    () => null
-  );
+  return useStore(store);
 }

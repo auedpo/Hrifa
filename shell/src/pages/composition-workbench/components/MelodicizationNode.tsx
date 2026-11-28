@@ -7,6 +7,7 @@ import {
   type PianoRollGridLine,
   type PianoRollViewState,
 } from '../../../components/PianoRoll';
+import { subscribeFrame, type Terminable } from '../../../lib/core';
 import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button, Select, Table } from '../../../ui';
 import { createNotePacketPerformancePlan } from '../audio/performancePlans';
@@ -156,7 +157,7 @@ export function MelodicizationNode({
     }
   }, [active, setPianoRollView]);
   const [playheadQuarterNotes, setPlayheadQuarterNotes] = useState(0);
-  const playheadFrame = useRef<number | null>(null);
+  const playheadFrame = useRef<Terminable | null>(null);
 
   // Tempo, meter, and pulse value come from the header transport, shared by every node.
   const transport = settings.transport;
@@ -226,18 +227,15 @@ export function MelodicizationNode({
 
   useEffect(
     () => () => {
-      if (playheadFrame.current !== null) {
-        cancelAnimationFrame(playheadFrame.current);
-      }
+      playheadFrame.current?.terminate();
+      playheadFrame.current = null;
     },
     []
   );
 
   function endPlayhead(reason: PreviewEnd) {
-    if (playheadFrame.current !== null) {
-      cancelAnimationFrame(playheadFrame.current);
-      playheadFrame.current = null;
-    }
+    playheadFrame.current?.terminate();
+    playheadFrame.current = null;
     setPlayheadQuarterNotes(reason === 'complete' ? pianoRollDuration : 0);
   }
 
@@ -252,22 +250,18 @@ export function MelodicizationNode({
   // The playhead runs in the roll's own time. Auditioning a selection plays it from its own start, so
   // the playhead begins at where the selection sits in the roll (`from`) and covers its `length`.
   function startPlayhead(bpm: number, from = 0, length = pianoRollDuration) {
-    if (playheadFrame.current !== null) {
-      cancelAnimationFrame(playheadFrame.current);
-    }
+    playheadFrame.current?.terminate();
     const startsAt = performance.now() + 60 + countInSeconds(transport) * 1000;
     const end = from + length;
     setPlayheadQuarterNotes(from);
-    const draw = (now: number) => {
+    playheadFrame.current = subscribeFrame((now) => {
       const position = from + Math.max(0, ((now - startsAt) / 1000) * (bpm / 60));
       setPlayheadQuarterNotes(Math.min(end, position));
-      if (position < end) {
-        playheadFrame.current = requestAnimationFrame(draw);
-      } else {
+      if (position >= end) {
+        playheadFrame.current?.terminate();
         playheadFrame.current = null;
       }
-    };
-    playheadFrame.current = requestAnimationFrame(draw);
+    });
   }
 
   // Selected events, by packet item id. Ids that no longer exist (the inputs changed) fall away.

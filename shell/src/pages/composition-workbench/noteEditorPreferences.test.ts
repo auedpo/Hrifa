@@ -29,6 +29,8 @@ describe('note editor preferences', () => {
       ratioGridScope: 'bar',
       radialKeepLimit: false,
       radialAnchorAsUnison: false,
+      notationOverride: null,
+      notationRootOverride: null,
     });
   });
 
@@ -50,6 +52,8 @@ describe('note editor preferences', () => {
       ratioGridScope: 'bar',
       radialKeepLimit: false,
       radialAnchorAsUnison: false,
+      notationOverride: null,
+      notationRootOverride: null,
     });
     expect(NOTE_EDITOR_PREFERENCES_KEY.startsWith('hrifa.composition-workbench.')).toBe(false);
     localStorage.setItem(
@@ -72,6 +76,8 @@ describe('note editor preferences', () => {
       ratioGridScope: 'bar',
       radialKeepLimit: false,
       radialAnchorAsUnison: false,
+      notationOverride: null,
+      notationRootOverride: null,
     });
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, '{nope');
     expect(readNoteEditorPreferences()).toEqual({
@@ -90,6 +96,8 @@ describe('note editor preferences', () => {
       ratioGridScope: 'bar',
       radialKeepLimit: false,
       radialAnchorAsUnison: false,
+      notationOverride: null,
+      notationRootOverride: null,
     });
   });
 

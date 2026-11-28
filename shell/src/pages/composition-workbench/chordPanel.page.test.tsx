@@ -24,17 +24,43 @@ import { compositionStateKeys } from './usePersistentState';
 const engine = vi.hoisted(() => ({
   play: vi.fn(async () => ({ active: true, stop: () => undefined, setBusGain: () => undefined })),
 }));
+const noopAsync = async () => undefined;
+const noop = () => undefined;
 vi.mock('./audio/AudioEngineProvider', async (importOriginal) => {
   const original = await importOriginal<typeof import('./audio/AudioEngineProvider')>();
   return {
     ...original,
-    // The page's real engine, except that `play` records and makes no sound.
+    // The page's real engine, except that `play` records and makes no sound, and persistent-graph/live-audition
+    // methods are stubbed so jsdom never initializes real Tone.js AudioParam nodes.
     useAudioEngine: () => {
       const real = original.useAudioEngine();
       return new Proxy(real, {
         get(target, key) {
           if (key === 'play') {
             return engine.play;
+          }
+          if (key === 'noteOn') {
+            return undefined;
+          }
+          if (key === 'ensureReady') {
+            return noopAsync;
+          }
+          if (
+            key === 'noteOff' ||
+            key === 'glideVoice' ||
+            key === 'triggerAt' ||
+            key === 'configureChannel' ||
+            key === 'removeChannel' ||
+            key === 'configureGroupBus' ||
+            key === 'removeGroupBus' ||
+            key === 'setChannelParam' ||
+            key === 'releaseChannel' ||
+            key === 'releaseAllChannels'
+          ) {
+            return noop;
+          }
+          if (key === 'getChannelMeterDb' || key === 'getMasterMeterDb') {
+            return () => Number.NEGATIVE_INFINITY;
           }
           const value = Reflect.get(target, key) as unknown;
           return typeof value === 'function' ? value.bind(target) : value;

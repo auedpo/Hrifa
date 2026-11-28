@@ -1,6 +1,6 @@
 /** Stage developer options kept per viewer under the `hrifa.stage.` prefix. Storage can be missing or throw: never fatal. */
 import { createContext, useContext } from 'react';
-import type { StageStorage } from '../components/Stage/persistence';
+import type { StorageLike } from '../lib/core';
 
 export const TIP_DELAY_KEY = 'hrifa.stage.tipDelay.v1';
 /** Tooltip open delay in ms (decided 2026-11-13, Q6). */
@@ -16,7 +16,7 @@ export function parseTipDelay(raw: unknown): number {
   return Math.min(MAX_TIP_DELAY, Math.max(0, Math.round(n)));
 }
 
-export function loadTipDelay(storage: StageStorage | undefined): number {
+export function loadTipDelay(storage: Pick<StorageLike, 'getItem'> | undefined): number {
   try {
     return parseTipDelay(storage?.getItem(TIP_DELAY_KEY) ?? null);
   } catch {
@@ -24,7 +24,10 @@ export function loadTipDelay(storage: StageStorage | undefined): number {
   }
 }
 
-export function saveTipDelay(storage: StageStorage | undefined, ms: number): boolean {
+export function saveTipDelay(
+  storage: Pick<StorageLike, 'setItem'> | undefined,
+  ms: number
+): boolean {
   try {
     if (!storage) {
       return false;

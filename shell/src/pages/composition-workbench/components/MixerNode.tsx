@@ -6,6 +6,7 @@ import {
   type PianoRollViewState,
 } from '../../../components/PianoRoll';
 import { Surface } from '../../../components/Surface/Surface';
+import { subscribeFrame } from '../../../lib/core';
 import { Button, MuteButton, ScrubNumber, SegmentedControl, Select, ActionIcon } from '../../../ui';
 import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
@@ -402,8 +403,7 @@ export function MixerNode({
       return;
     }
     const quartersPerSecond = settings.transport.tempo / 60;
-    let frame = 0;
-    const tick = () => {
+    const sub = subscribeFrame(() => {
       const clock = engine.clock(instanceId);
       if (clock) {
         const quarters = Math.max(
@@ -414,10 +414,8 @@ export function MixerNode({
         setPlayhead(clock.loopSeconds ? quarters % pass : Math.min(quarters, pass));
         setElapsed(quarters);
       }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    });
+    return () => sub.terminate();
   }, [engine, instanceId, preview.playing, settings.transport.tempo]);
 
   function playMix() {

@@ -1,4 +1,6 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
+import { createPersistedStore } from '../../lib/core';
+import { useStore } from '../../lib/core/react';
 import { defaultAuditionSettings, type AuditionSettings } from './dataBlocks/registry';
 
 /**
@@ -14,82 +16,48 @@ export const MIN_BASE_OCTAVE = -1;
 export const MAX_BASE_OCTAVE = 9;
 export const MAX_OFFSET = 999;
 
-const listeners = new Set<() => void>();
-let cache: { raw: string | null; value: AuditionSettings } | null = null;
-
-function readRaw(): string | null {
-  try {
-    return localStorage.getItem(AUDITION_PREFERENCES_KEY);
-  } catch {
-    return null;
-  }
-}
-
 function wholeNumber(value: unknown, min: number, max: number, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
     ? value
     : fallback;
 }
 
+function sanitizeAuditionSettings(raw: unknown): AuditionSettings {
+  if (typeof raw !== 'object' || raw === null) {
+    return defaultAuditionSettings;
+  }
+  const parsed = raw as Record<string, unknown>;
+  return {
+    ...defaultAuditionSettings,
+    mode: parsed.mode === 'together' ? 'together' : 'sequence',
+    baseOctave: wholeNumber(
+      parsed.baseOctave,
+      MIN_BASE_OCTAVE,
+      MAX_BASE_OCTAVE,
+      defaultAuditionSettings.baseOctave
+    ),
+    offset: wholeNumber(parsed.offset, -MAX_OFFSET, MAX_OFFSET, defaultAuditionSettings.offset),
+    loop: parsed.loop !== false,
+  };
+}
+
+const auditionStore = createPersistedStore<AuditionSettings>({
+  key: AUDITION_PREFERENCES_KEY,
+  defaultValue: defaultAuditionSettings,
+  parse: sanitizeAuditionSettings,
+});
+
 export function readAuditionSettings(): AuditionSettings {
-  const raw = readRaw();
-  if (cache && cache.raw === raw) {
-    return cache.value;
-  }
-  let value = defaultAuditionSettings;
-  try {
-    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    value = {
-      ...defaultAuditionSettings,
-      mode: parsed.mode === 'together' ? 'together' : 'sequence',
-      baseOctave: wholeNumber(
-        parsed.baseOctave,
-        MIN_BASE_OCTAVE,
-        MAX_BASE_OCTAVE,
-        defaultAuditionSettings.baseOctave
-      ),
-      offset: wholeNumber(parsed.offset, -MAX_OFFSET, MAX_OFFSET, defaultAuditionSettings.offset),
-      loop: parsed.loop !== false,
-    };
-  } catch {
-    // A damaged value reads as the defaults.
-  }
-  cache = { raw, value };
-  return value;
+  return auditionStore.get();
 }
 
 export function writeAuditionSettings(patch: Partial<AuditionSettings>) {
-  const next = { ...readAuditionSettings(), ...patch };
-  next.baseOctave = wholeNumber(
-    next.baseOctave,
-    MIN_BASE_OCTAVE,
-    MAX_BASE_OCTAVE,
-    defaultAuditionSettings.baseOctave
-  );
-  next.offset = wholeNumber(next.offset, -MAX_OFFSET, MAX_OFFSET, 0);
-  try {
-    localStorage.setItem(AUDITION_PREFERENCES_KEY, JSON.stringify(next));
-  } catch {
-    // Kept in memory for this session when storage is unavailable.
-  }
-  cache = { raw: readRaw(), value: next };
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  auditionStore.set((prev) => sanitizeAuditionSettings({ ...prev, ...patch }));
 }
 
 /** The viewer's audition settings, shared live by every desk card. */
 export function useAuditionSettings() {
-  const value = useSyncExternalStore(
-    subscribe,
-    readAuditionSettings,
-    () => defaultAuditionSettings
-  );
+  const value = useStore(auditionStore);
   const update = useCallback(
     (patch: Partial<AuditionSettings>) => writeAuditionSettings(patch),
     []

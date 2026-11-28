@@ -103,8 +103,12 @@ export function notePreviewRects(packet: DataPacket) {
     for (const pitch of item.value.pitches) {
       const mc = safeMidicents(pitch);
       if (Number.isFinite(mc)) {
-        if (mc < minPitch) minPitch = mc;
-        if (mc > maxPitch) maxPitch = mc;
+        if (mc < minPitch) {
+          minPitch = mc;
+        }
+        if (mc > maxPitch) {
+          maxPitch = mc;
+        }
       }
     }
   }

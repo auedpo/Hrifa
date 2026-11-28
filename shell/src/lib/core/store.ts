@@ -101,9 +101,9 @@ function resolveStorage(
 
 export function createPersistedStore<T>(options: PersistedStoreOptions<T>): PersistedStore<T> {
   const { key, defaultValue, parse, serialize, storage, onPersistError } = options;
+  const listeners = new Set<StoreListener>();
 
-  const readFromStorage = (): T => {
-    const raw = readStorageItem(resolveStorage(storage), key);
+  const parseRaw = (raw: string | null): T => {
     if (raw === null) {
       return resolveInitial(defaultValue);
     }
@@ -112,6 +112,17 @@ export function createPersistedStore<T>(options: PersistedStoreOptions<T>): Pers
       return parse(decoded);
     } catch {
       return resolveInitial(defaultValue);
+    }
+  };
+
+  let lastRaw = readStorageItem(resolveStorage(storage), key);
+  let current = parseRaw(lastRaw);
+
+  const notify = (): void => {
+    for (const listener of [...listeners]) {
+      if (listeners.has(listener)) {
+        listener();
+      }
     }
   };
 
@@ -130,41 +141,69 @@ export function createPersistedStore<T>(options: PersistedStoreOptions<T>): Pers
     }
   };
 
-  const inner = createStore<T>(readFromStorage);
+  const subscribeReact = (listener: StoreListener): (() => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+
+  const get = (): T => {
+    const raw = readStorageItem(resolveStorage(storage), key);
+    if (raw !== lastRaw) {
+      lastRaw = raw;
+      current = parseRaw(raw);
+    }
+    return current;
+  };
 
   return {
     key,
-    get(): T {
-      return inner.get();
-    },
+    get,
     set(next: T | ((prev: T) => T)): void {
-      const prev = inner.get();
+      const prev = get();
       const updated = resolveNext(prev, next);
       if (Object.is(prev, updated)) {
         return;
       }
       persist(updated);
-      inner.set(updated);
+      current = updated;
+      lastRaw = readStorageItem(resolveStorage(storage), key);
+      notify();
     },
     reset(): void {
       const updated = resolveInitial(defaultValue);
       persist(updated);
-      inner.set(updated);
+      const changed = !Object.is(current, updated);
+      current = updated;
+      lastRaw = readStorageItem(resolveStorage(storage), key);
+      if (changed) {
+        notify();
+      }
     },
     reload(): T {
-      const loaded = readFromStorage();
-      inner.set(loaded);
-      return loaded;
+      const prev = current;
+      lastRaw = readStorageItem(resolveStorage(storage), key);
+      current = parseRaw(lastRaw);
+      if (!Object.is(prev, current)) {
+        notify();
+      }
+      return current;
     },
     clear(): void {
       removeStorageItem(resolveStorage(storage), key);
-      inner.set(resolveInitial(defaultValue));
+      lastRaw = readStorageItem(resolveStorage(storage), key);
+      const updated = resolveInitial(defaultValue);
+      const changed = !Object.is(current, updated);
+      current = updated;
+      if (changed) {
+        notify();
+      }
     },
     subscribe(listener: StoreListener): Terminable {
-      return inner.subscribe(listener);
+      const unsubscribe = subscribeReact(listener);
+      return { terminate: unsubscribe };
     },
-    subscribeReact(listener: StoreListener): () => void {
-      return inner.subscribeReact(listener);
-    },
+    subscribeReact,
   };
 }
