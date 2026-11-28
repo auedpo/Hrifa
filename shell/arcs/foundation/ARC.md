@@ -38,10 +38,10 @@ Unify six structural seams across `shell/` before Audio & DSP Arc 2 or new featu
 ### M1: Core primitives (`src/lib/core/`) & lint hygiene
 - Scope: `src/lib/core/{lifecycle.ts,guards.ts,storage.ts,store.ts,frameLoop.ts,react.ts,index.ts}` + unit tests + `oxlint.config.mjs` overrides.
 - Acceptance:
-  - [ ] `check:foundation` passes (`tsc --noEmit`, `oxfmt`, `oxlint`, `vitest run`)
-  - [ ] `src/lib/core/index.ts` exports no React dependency; `react.ts` isolates `useStore` / `useStoreSelector`
-  - [ ] `oxlint` enforces `no-explicit-any`, `no-non-null-assertion`, and no-`react` imports on `src/lib/core`, `src/lib/commands`, and `src/lib/audio`
-  - [ ] `FOUNDATION-1` recorded in `DECISIONS.md`
+  - [x] `check:foundation` passes (`tsc --noEmit`, `oxfmt`, `oxlint`, `vitest run`)
+  - [x] `src/lib/core/index.ts` exports no React dependency; `react.ts` isolates `useStore` / `useStoreSelector`
+  - [x] `oxlint` enforces `no-explicit-any`, `no-non-null-assertion`, and no-`react` imports on `src/lib/core`, `src/lib/commands`, and `src/lib/audio`
+  - [x] `FOUNDATION-1` recorded in `DECISIONS.md`
 - Human checkpoint after: no (planner review before M2)
 
 ### M2: 60fps hot paths onto `frameLoop` & imperative DOM writes

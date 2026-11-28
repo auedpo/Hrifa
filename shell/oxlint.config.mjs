@@ -38,5 +38,27 @@ export default defineConfig({
         ],
       },
     },
+    {
+      files: ['src/lib/core/**/*.ts', 'src/lib/commands/**/*.ts', 'src/lib/audio/**/*.ts'],
+      rules: {
+        'typescript/no-explicit-any': 'error',
+        'typescript/no-non-null-assertion': 'error',
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [
+              { name: 'react', message: 'Pure lib modules must not import react.' },
+              { name: 'react-dom', message: 'Pure lib modules must not import react-dom.' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ['src/lib/core/react.ts'],
+      rules: {
+        'no-restricted-imports': 'off',
+      },
+    },
   ],
 });

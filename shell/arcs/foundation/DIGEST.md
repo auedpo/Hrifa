@@ -1,13 +1,14 @@
 # DIGEST — foundation (`arcs/foundation/`)
 
-## Contracts & Shapes (Target)
-- `src/lib/core/` (pure TS, zero React except `react.ts`):
+## Contracts & Shapes
+- `src/lib/core/index.ts` (pure TS, zero React):
   - `lifecycle.ts`: `Terminable`, `Disposer`, `EMPTY_TERMINABLE`, `toTerminable`, `Terminator`, `listen`
   - `guards.ts`: `isDefined`, `isAbsent`, `assertDefined`
   - `storage.ts`: `StorageLike`, `browserStorage`, `memoryStorage`, `readStorageItem`, `writeStorageItem`, `removeStorageItem`
   - `store.ts`: `ReadonlyStore<T>`, `Store<T>`, `PersistedStore<T>`, `createStore`, `createPersistedStore`
   - `frameLoop.ts`: `FrameCallback`, `FrameScheduler`, `FrameLoop`, `createFrameLoop`, `frameLoop`, `subscribeFrame`
-  - `react.ts`: `useStore`, `useStoreSelector` (isolated, NOT re-exported from `index.ts`)
+- `src/lib/core/react.ts` (React adapter, NOT re-exported from `index.ts`):
+  - `useStore(store)`, `useStoreSelector(store, selector, isEqual?)`
 - `src/lib/commands/` (M4): focus-scoped `CommandRouter`
 - `src/lib/audio/` (M5): `AudioContextHost`, `HeldVoices`, promoted `engine/`, `reverb.ts`
 
@@ -17,4 +18,4 @@
 ## Owned & Shared Paths
 - Owned: `src/lib/core/`, `src/lib/commands/`, `arcs/foundation/`
 - Shared (requires `arcs/LOCKS.md`): `package.json`, `oxlint.config.mjs`, `tsconfig.json`, `src/lib/audio/`, `src/ui/`, `src/components/`, `src/pages/`, `src/Router.tsx`, `src/data/applets.ts`, `shell/ARCHITECTURE.md`, `shell/UI-RULES.md`
-- Gate: `corepack yarn check:foundation` (or `npm run check:foundation` if corepack/yarn hits user home EPERM in sandbox)
+- Gate: `npm run check:foundation` (or `corepack yarn check:foundation` outside sandbox)

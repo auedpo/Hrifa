@@ -17,4 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| package.json | foundation | 2026-11-28 | add check:foundation script |
+| oxlint.config.mjs | foundation | 2026-11-28 | enforce pure-TS and no-any/no-non-null on src/lib/core, commands, audio |
