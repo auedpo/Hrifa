@@ -1,0 +1,12 @@
+job=w3_umax2_4x4           k=9 box=4x4 umax=2 V=[0,0,1;1,0,1;0,1,1] ->  228 hits in 0.00 s
+job=w3_41a_4x4             k=9 box=4x4 umax=1 V=[0,0,1;1,0,1;0,1,1;2,0,1;1,1,-1] ->    0 hits in 0.00 s
+job=w3_41b_4x4             k=9 box=4x4 umax=1 V=[0,0,1;1,0,1;0,1,1;2,1,1;1,1,-1] ->    0 hits in 0.00 s
+job=w3_41c_4x4             k=9 box=4x4 umax=1 V=[0,0,1;1,0,1;0,1,1;1,2,1;1,1,-1] ->    0 hits in 0.00 s
+job=w3_41d_4x4             k=9 box=4x4 umax=1 V=[0,0,1;1,0,1;0,1,1;2,2,1;1,1,-1] ->    0 hits in 0.00 s
+ALL DONE: 228 unique hits in 0.00 s
+Loaded 228 hits for k=9
+After dim-2 known check: matched={'#68': 1, '#37': 3}, remaining=224
+After dim>=3 known check: matched={'#68': 1, '#37': 3, '3 x 3 product': 190, '#23': 34}, remaining=0
+New distinct classes: 0
+NEW maximal 2-D shapes: 0
+Wrote cls_fp_w3.json

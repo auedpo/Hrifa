@@ -1,0 +1,15 @@
+job=san_k6                 k=6 box=3x3 umax=1 V=[0,0,1;1,0,1;0,1,1] ->    1 hits in 0.00 s
+job=san_k9                 k=9 box=4x4 umax=1 V=[0,0,1;1,0,1;0,1,1] ->  228 hits in 0.00 s
+ALL DONE: 229 unique hits in 0.00 s
+Loaded 1 hits for k=6
+After dim-2 known check: matched={'type 1': 1}, remaining=0
+After dim>=3 known check: matched={'type 1': 1}, remaining=0
+New distinct classes: 0
+NEW maximal 2-D shapes: 0
+Wrote cls_fp_k6.json
+Loaded 228 hits for k=9
+After dim-2 known check: matched={'#68': 1, '#37': 3}, remaining=224
+After dim>=3 known check: matched={'#68': 1, '#37': 3, '3 x 3 product': 190, '#23': 34}, remaining=0
+New distinct classes: 0
+NEW maximal 2-D shapes: 0
+Wrote cls_fp_k9_san.json

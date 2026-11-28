@@ -1,0 +1,35 @@
+    Updating crates.io index
+     Locking 6 packages to highest compatible versions
+   Compiling crossbeam-utils v0.8.23
+   Compiling crossbeam-epoch v0.9.21
+   Compiling crossbeam-deque v0.8.8
+   Compiling rayon-core v1.13.0
+   Compiling either v1.19.0
+   Compiling rayon v1.12.0
+   Compiling facpair-rs v0.1.0 (/home/apoorbaugh_gmail_com/zruns/s6_2026-11-27/facpair-rs)
+warning: variable does not need to be mutable
+   --> src/main.rs:368:9
+    |
+368 |     let mut init = DfsState {
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `h` and `gh` are never read
+  --> src/main.rs:51:5
+   |
+48 | struct Schedule {
+   |        -------- fields in this struct
+...
+51 |     h: usize,
+   |     ^
+52 |     gw: usize,
+53 |     gh: usize,
+   |     ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `facpair-rs` (bin "facpair-rs") generated 2 warnings (run `cargo fix --bin "facpair-rs" -p facpair-rs` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 9.14s

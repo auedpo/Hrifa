@@ -1,0 +1,23 @@
+job=w2_1m1_4x4             k=9 box=4x4 umax=1 V=[0,0,1;1,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w2_1m1_5x5             k=9 box=5x5 umax=1 V=[0,0,1;1,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w2_m11_4x4             k=9 box=4x4 umax=1 V=[0,0,-1;1,0,1;0,1,1] ->    0 hits in 0.00 s
+job=w2_m11_5x5             k=9 box=5x5 umax=1 V=[0,0,-1;1,0,1;0,1,1] ->    0 hits in 0.00 s
+job=w2_2m1_4x4             k=9 box=4x4 umax=1 V=[0,0,1;2,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w2_2m1_5x5             k=9 box=5x5 umax=1 V=[0,0,1;2,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w2_2p1_4x4             k=9 box=4x4 umax=1 V=[0,0,1;2,0,-1;0,1,1] ->    0 hits in 0.00 s
+job=w2_2p1_5x5             k=9 box=5x5 umax=1 V=[0,0,1;2,0,-1;0,1,1] ->    0 hits in 0.00 s
+job=w2_3m1_4x4             k=9 box=4x4 umax=1 V=[0,0,1;3,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w2_3m1_5x5             k=9 box=5x5 umax=1 V=[0,0,1;3,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w2_3p1_4x4             k=9 box=4x4 umax=1 V=[0,0,1;3,0,-1;0,1,1] ->    0 hits in 0.00 s
+job=w2_3p1_5x5             k=9 box=5x5 umax=1 V=[0,0,1;3,0,-1;0,1,1] ->    0 hits in 0.00 s
+job=w2_31m_4x4             k=9 box=4x4 umax=1 V=[0,0,1;3,0,1;1,1,-1] ->    0 hits in 0.00 s
+job=w2_31m_5x5             k=9 box=5x5 umax=1 V=[0,0,1;3,0,1;1,1,-1] ->    0 hits in 0.00 s
+job=w2_31p_4x4             k=9 box=4x4 umax=1 V=[0,0,1;3,0,-1;1,1,1] ->    0 hits in 0.00 s
+job=w2_31p_5x5             k=9 box=5x5 umax=1 V=[0,0,1;3,0,-1;1,1,1] ->    0 hits in 0.00 s
+ALL DONE: 0 unique hits in 0.00 s
+Loaded 0 hits for k=9
+After dim-2 known check: matched={}, remaining=0
+After dim>=3 known check: matched={}, remaining=0
+New distinct classes: 0
+NEW maximal 2-D shapes: 0
+Wrote cls_fp_w2_small.json

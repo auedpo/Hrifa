@@ -1,0 +1,19 @@
+job=w4_11_8x8              k=9 box=8x8 umax=1 V=[0,0,1;1,0,1;0,1,1] -> 3656 hits in 0.01 s
+job=w4_11_9x9              k=9 box=9x9 umax=1 V=[0,0,1;1,0,1;0,1,1] -> 5794 hits in 0.02 s
+job=w4_umax2_6x6           k=9 box=6x6 umax=2 V=[0,0,1;1,0,1;0,1,1] -> 1182 hits in 0.01 s
+job=w4_1m1_8x8             k=9 box=8x8 umax=1 V=[0,0,1;1,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w4_1m1_9x9             k=9 box=9x9 umax=1 V=[0,0,1;1,0,1;0,1,-1] ->    0 hits in 0.00 s
+job=w4_m11_8x8             k=9 box=8x8 umax=1 V=[0,0,-1;1,0,1;0,1,1] ->    0 hits in 0.00 s
+job=w4_m11_9x9             k=9 box=9x9 umax=1 V=[0,0,-1;1,0,1;0,1,1] ->    0 hits in 0.00 s
+job=w4_1d3_10x3            k=9 box=10x3 umax=1 V=[0,0,1;2,0,-1;3,0,1] ->  519 hits in 0.00 s
+job=w4_1d3_8x4             k=9 box=8x4 umax=1 V=[0,0,1;2,0,-1;3,0,1] ->  482 hits in 0.00 s
+job=w4_1d4_10x3            k=9 box=10x3 umax=1 V=[0,0,1;3,0,-1;4,0,1] ->   42 hits in 0.00 s
+job=w4_1d4_8x4             k=9 box=8x4 umax=1 V=[0,0,1;3,0,-1;4,0,1] ->   40 hits in 0.00 s
+job=w4_1d5_10x3            k=9 box=10x3 umax=1 V=[0,0,1;1,0,-1;2,0,1;4,0,-1;5,0,1] ->  462 hits in 0.00 s
+ALL DONE: 12177 unique hits in 0.06 s
+Loaded 12177 hits for k=9
+After dim-2 known check: matched={'#68': 3, '#37': 9, 'F56': 24, '#69': 82, '#70': 82}, remaining=11977
+After dim>=3 known check: matched={'#68': 3, '#37': 9, 'F56': 24, '#69': 82, '#70': 82, '3 x 3 product': 11387, '#23': 590}, remaining=0
+New distinct classes: 0
+NEW maximal 2-D shapes: 0
+Wrote cls_fp_w4.json

@@ -1,0 +1,20 @@
+{
+  "k": 9,
+  "total_hits": 228,
+  "matched_known": {
+    "#68": 1,
+    "#37": 3,
+    "3 x 3 product": 190,
+    "#23": 34
+  },
+  "matched_by_job": {
+    "w3_umax2_4x4": {
+      "#68": 1,
+      "#37": 3,
+      "3 x 3 product": 190,
+      "#23": 34
+    }
+  },
+  "new_classes": 0,
+  "new_maximal": []
+}
