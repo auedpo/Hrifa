@@ -10,7 +10,7 @@ import {
   type PointerEvent,
   type WheelEvent,
 } from 'react';
-import { Menu, Popover, Text } from '@mantine/core';
+import { Menu, Text } from '@mantine/core';
 import { gridWindow } from '../../../components/PianoRoll/grid';
 import {
   adaptiveBands,
@@ -22,7 +22,7 @@ import { HorizontalScrollbar } from '../../../components/PianoRoll/HorizontalScr
 import { clampScrollLeft, scrollRange } from '../../../components/PianoRoll/scrollSync';
 import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelineLayout';
 import { listen } from '../../../lib/core';
-import { Button, MuteButton, SoloButton } from '../../../ui';
+import { Button } from '../../../ui';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
@@ -68,7 +68,6 @@ import {
   type SceneOpResult,
 } from '../scene/sceneOps';
 import { ROW_HEIGHT_MAX_REM, ROW_HEIGHT_MIN_REM, rowHeightRem } from '../scene/sceneSession';
-import { TRACK_COLORS } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
@@ -100,8 +99,9 @@ import {
   type SharedDrag,
 } from './arrangerController';
 import { ArrangerPlayhead } from './ArrangerPlayhead';
+import { ArrangerRuler } from './ArrangerRuler';
+import { ArrangerBandHeader, ArrangerLaneHeader, type HeaderDropPos } from './ArrangerTrackHeader';
 import { useSceneEditor } from './ScenePanels';
-import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
 
 /**
@@ -858,23 +858,7 @@ function ArrangerBody() {
     report(editor.commit((list) => setGainDb(list, id, gainDb), `${id}:gain`));
   }
 
-  function resolveHeaderDropPos(
-    element: HTMLElement,
-    clientY: number,
-    isCollection: boolean
-  ): 'before' | 'after' | 'into' {
-    const rect = element.getBoundingClientRect();
-    if (rect.height <= 0) {
-      return isCollection ? 'into' : 'before';
-    }
-    const rel = (clientY - rect.top) / rect.height;
-    if (isCollection) {
-      return rel < 0.28 ? 'before' : rel > 0.72 ? 'after' : 'into';
-    }
-    return rel < 0.5 ? 'before' : 'after';
-  }
-
-  function handleHeaderDrop(targetId: string, pos: 'before' | 'after' | 'into') {
+  function handleHeaderDrop(targetId: string, pos: HeaderDropPos) {
     const draggedId = headerDragRef.current;
     headerDragRef.current = null;
     setHeaderDrop(null);
@@ -1110,133 +1094,33 @@ function ArrangerBody() {
               className={classes.content}
               style={{ width: `calc(${NAME_REM}rem + ${layout.width}px)` }}
             >
-              <div className={classes.header}>
-                <div className={classes.corner} />
-                <div
-                  className={classes.ruler}
-                  data-testid="arranger-ruler"
-                  data-info="Drag vertically to zoom, horizontally to pan; double-click to reset"
-                  style={{ width: layout.width }}
-                  onPointerDown={beginRulerZoom}
-                  onPointerMove={moveRulerZoom}
-                  onPointerUp={endRulerZoom}
-                  onPointerCancel={cancelRulerZoom}
-                  onLostPointerCapture={cancelRulerZoom}
-                  onDoubleClick={() => {
-                    if (wheelZoomCommitRef.current !== null) {
-                      globalThis.clearTimeout(wheelZoomCommitRef.current);
-                      wheelZoomCommitRef.current = null;
-                    }
-                    if (scrollerRef.current && !layout.windowed) {
-                      scrollerRef.current.scrollLeft = 0;
-                    }
-                    setLiveZoom(null);
-                    commitProgrammaticScroll(0);
-                    updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
-                  }}
-                  aria-hidden
-                >
-                  {gridLines.map((line) => {
-                    const span = layerSpan(layout, line.at * pxPerQuarter, 0);
-                    if (!span) {
-                      return null;
-                    }
-                    return (
-                      <span
-                        key={`tick:${line.at}:${line.kind}:${line.subdivision ? 'sub' : 'main'}`}
-                        className={classes.rulerTick}
-                        data-kind={line.kind}
-                        data-subdivision={line.subdivision ? 'true' : undefined}
-                        style={{ left: span.left }}
-                      >
-                        {line.label !== undefined && (
-                          <span className={classes.markLabel}>{line.label}</span>
-                        )}
-                      </span>
-                    );
-                  })}
-                  {playback.loop.enabled &&
-                    (() => {
-                      const loopSpan = layerSpan(
-                        layout,
-                        playback.loop.startQuarters * pxPerQuarter,
-                        (playback.loop.endQuarters - playback.loop.startQuarters) * pxPerQuarter
-                      );
-                      if (!loopSpan) {
-                        return null;
-                      }
-                      return (
-                        <span
-                          className={classes.loopRuler}
-                          data-testid="arranger-loop-band"
-                          style={{ left: loopSpan.left, width: loopSpan.width }}
-                          onPointerDown={(event) => beginLoopDrag(event, loopSpan.width)}
-                          onPointerMove={moveLoopDrag}
-                          onPointerUp={endLoopDrag}
-                          onPointerCancel={endLoopDrag}
-                          onLostPointerCapture={endLoopDrag}
-                        />
-                      );
-                    })()}
-                </div>
-              </div>
-              <div
-                className={classes.gridLayer}
-                data-testid="arranger-grid"
-                aria-hidden
-                style={{ left: `${NAME_REM}rem`, width: layout.width }}
-              >
-                {playback.loop.enabled &&
-                  (() => {
-                    const loopSpan = layerSpan(
-                      layout,
-                      playback.loop.startQuarters * pxPerQuarter,
-                      (playback.loop.endQuarters - playback.loop.startQuarters) * pxPerQuarter
-                    );
-                    if (!loopSpan) {
-                      return null;
-                    }
-                    return (
-                      <span
-                        className={classes.loopTint}
-                        data-testid="arranger-loop-tint"
-                        style={{ left: loopSpan.left, width: loopSpan.width }}
-                      />
-                    );
-                  })()}
-                {barBands.map((band) => {
-                  const span = layerSpan(
-                    layout,
-                    band.start * pxPerQuarter,
-                    band.width * pxPerQuarter
-                  );
-                  if (!span) {
-                    return null;
+              <ArrangerRuler
+                layout={layout}
+                pxPerQuarter={pxPerQuarter}
+                nameRem={NAME_REM}
+                gridLines={gridLines}
+                barBands={barBands}
+                loop={playback.loop}
+                onBeginRulerZoom={beginRulerZoom}
+                onMoveRulerZoom={moveRulerZoom}
+                onEndRulerZoom={endRulerZoom}
+                onCancelRulerZoom={cancelRulerZoom}
+                onResetZoom={() => {
+                  if (wheelZoomCommitRef.current !== null) {
+                    globalThis.clearTimeout(wheelZoomCommitRef.current);
+                    wheelZoomCommitRef.current = null;
                   }
-                  return (
-                    <span
-                      key={`band:${band.index}`}
-                      className={classes.gridBand}
-                      style={{ left: span.left, width: span.width }}
-                    />
-                  );
-                })}
-                {gridLines.map((line) => {
-                  const span = layerSpan(layout, line.at * pxPerQuarter, 0);
-                  if (!span) {
-                    return null;
+                  if (scrollerRef.current && !layout.windowed) {
+                    scrollerRef.current.scrollLeft = 0;
                   }
-                  return (
-                    <span
-                      key={`grid:${line.at}:${line.kind}:${line.subdivision ? 'sub' : 'main'}`}
-                      className={classes.gridLine}
-                      data-kind={line.kind}
-                      data-subdivision={line.subdivision ? 'true' : undefined}
-                      style={{ left: span.left }}
-                    />
-                  );
-                })}
-              </div>
+                  setLiveZoom(null);
+                  commitProgrammaticScroll(0);
+                  updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
+                }}
+                onBeginLoopDrag={beginLoopDrag}
+                onMoveLoopDrag={moveLoopDrag}
+                onEndLoopDrag={endLoopDrag}
+              />
               {shownEntries.map((entry) => {
                 if (entry.kind === 'band') {
                   const { band } = entry;
@@ -1252,103 +1136,31 @@ function ArrangerBody() {
                       data-band={band.id}
                       style={{ height: `${BAND_REM}rem` }}
                     >
-                      <div
-                        className={classes.name}
-                        role="rowheader"
-                        data-drop-pos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
-                        draggable={writable}
-                        style={{ paddingLeft: `${0.35 + band.depth * 0.9}rem` }}
-                        onClick={() => updateSession({ selectedId: band.id })}
-                        onDragStart={(event) => {
-                          event.dataTransfer?.setData('text/plain', band.id);
+                      <ArrangerBandHeader
+                        band={band}
+                        folded={folded}
+                        writable={writable}
+                        canAcceptDrag={(targetId) =>
+                          Boolean(headerDragRef.current && headerDragRef.current !== targetId)
+                        }
+                        dropPos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
+                        onSelect={() => updateSession({ selectedId: band.id })}
+                        onDragStart={() => {
                           headerDragRef.current = band.id;
                         }}
-                        onDragOver={(event) => {
-                          if (
-                            !writable ||
-                            !headerDragRef.current ||
-                            headerDragRef.current === band.id
-                          ) {
-                            return;
-                          }
-                          event.preventDefault();
-                          const pos = resolveHeaderDropPos(
-                            event.currentTarget,
-                            event.clientY,
-                            true
-                          );
-                          setHeaderDrop({ id: band.id, pos });
-                        }}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const pos = resolveHeaderDropPos(
-                            event.currentTarget,
-                            event.clientY,
-                            true
-                          );
-                          handleHeaderDrop(band.id, pos);
-                        }}
+                        onDragOverPos={(pos) => setHeaderDrop({ id: band.id, pos })}
+                        onDropPos={(pos) => handleHeaderDrop(band.id, pos)}
                         onDragEnd={() => {
                           headerDragRef.current = null;
                           setHeaderDrop(null);
                         }}
-                      >
-                        <button
-                          type="button"
-                          className={classes.nameButton}
-                          aria-label={`${folded ? 'Unfold' : 'Fold'} ${band.name}`}
-                          data-info={folded ? 'Show its tracks' : 'Hide its tracks'}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            toggleFold(band.id);
-                          }}
-                        >
-                          {folded ? '▸' : '▾'}
-                        </button>
-                        <span className={classes.nameText}>{band.name}</span>
-                        <SoloButton
-                          label={`${band.solo ? 'Unsolo' : 'Solo'} ${band.name}`}
-                          pressed={band.solo}
-                          inherited={band.inheritedSolo || band.passThroughSolo}
-                          info={
-                            band.inheritedSolo
-                              ? 'Soloed via enclosing collection'
-                              : band.passThroughSolo
-                                ? 'Passing through a soloed track'
-                                : band.solo
-                                  ? 'Unsolo this collection (Ctrl/Cmd+click for exclusive)'
-                                  : 'Solo this collection (Ctrl/Cmd+click for exclusive)'
-                          }
-                          disabled={!writable}
-                          onToggle={(_next, event) => {
-                            const exclusive = event.ctrlKey || event.metaKey;
-                            toggleSolo(band.id, exclusive ? true : !band.solo, exclusive);
-                          }}
-                        />
-                        <MuteButton
-                          label={`${band.mute ? 'Unmute' : 'Mute'} ${band.name}`}
-                          pressed={band.mute}
-                          inherited={band.inheritedMute}
-                          info={
-                            band.inheritedMute
-                              ? 'Muted via enclosing collection'
-                              : band.mute
-                                ? 'Unmute this collection'
-                                : 'Mute this collection'
-                          }
-                          disabled={!writable}
-                          onToggle={(next) => toggleMute(band.id, next)}
-                        />
-                        <VuGainPill
-                          busId={band.id}
-                          label={band.name}
-                          gainDb={band.gainDb}
-                          audible={!band.muted}
-                          compact
-                          disabled={!writable}
-                          onChange={(next) => changeGainDb(band.id, next)}
-                        />
-                      </div>
+                        onToggleFold={() => toggleFold(band.id)}
+                        onToggleSolo={(exclusive) =>
+                          toggleSolo(band.id, exclusive ? true : !band.solo, exclusive)
+                        }
+                        onToggleMute={(next) => toggleMute(band.id, next)}
+                        onChangeGainDb={(next) => changeGainDb(band.id, next)}
+                      />
                       <div
                         className={classes.lane}
                         style={{ width: layout.width }}
@@ -1389,155 +1201,38 @@ function ArrangerBody() {
                       } as CSSProperties
                     }
                   >
-                    <div
-                      className={classes.name}
-                      role="rowheader"
-                      data-drop-pos={headerDrop?.id === lane.id ? headerDrop.pos : undefined}
-                      draggable={writable}
-                      style={{ paddingLeft: `${0.55 + lane.depth * 0.9}rem` }}
-                      onClick={() => updateSession({ selectedId: lane.id })}
-                      onDragStart={(event) => {
-                        event.dataTransfer?.setData('text/plain', lane.id);
+                    <ArrangerLaneHeader
+                      lane={lane}
+                      writable={writable}
+                      canAcceptDrag={(targetId) =>
+                        Boolean(headerDragRef.current && headerDragRef.current !== targetId)
+                      }
+                      dropPos={headerDrop?.id === lane.id ? headerDrop.pos : undefined}
+                      colorPopoverOpen={colorTrackId === lane.id}
+                      onColorPopoverChange={(opened) => setColorTrackId(opened ? lane.id : null)}
+                      onColorToggleClick={() =>
+                        setColorTrackId((current) => (current === lane.id ? null : lane.id))
+                      }
+                      onSelectTrackColor={(color) => {
+                        report(editor.commit((list) => setTrackColor(list, lane.id, color)));
+                        setColorTrackId(null);
+                      }}
+                      onSelect={() => updateSession({ selectedId: lane.id })}
+                      onDragStart={() => {
                         headerDragRef.current = lane.id;
                       }}
-                      onDragOver={(event) => {
-                        if (
-                          !writable ||
-                          !headerDragRef.current ||
-                          headerDragRef.current === lane.id
-                        ) {
-                          return;
-                        }
-                        event.preventDefault();
-                        const pos = resolveHeaderDropPos(event.currentTarget, event.clientY, false);
-                        setHeaderDrop({ id: lane.id, pos });
-                      }}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        const pos = resolveHeaderDropPos(event.currentTarget, event.clientY, false);
-                        handleHeaderDrop(lane.id, pos);
-                      }}
+                      onDragOverPos={(pos) => setHeaderDrop({ id: lane.id, pos })}
+                      onDropPos={(pos) => handleHeaderDrop(lane.id, pos)}
                       onDragEnd={() => {
                         headerDragRef.current = null;
                         setHeaderDrop(null);
                       }}
-                    >
-                      <Popover
-                        opened={colorTrackId === lane.id}
-                        onChange={(opened) => setColorTrackId(opened ? lane.id : null)}
-                        position="right-start"
-                        withArrow={false}
-                        shadow="sm"
-                        withinPortal
-                        transitionProps={{ duration: 0 }}
-                      >
-                        <Popover.Target>
-                          <button
-                            type="button"
-                            className={classes.colorBar}
-                            aria-label={`Color for ${lane.name}`}
-                            data-testid={`track-color-${lane.id}`}
-                            data-color={lane.color ?? 'neutral'}
-                            data-info="Click to change track color"
-                            disabled={!writable}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              if (writable) {
-                                setColorTrackId((current) =>
-                                  current === lane.id ? null : lane.id
-                                );
-                              }
-                            }}
-                          />
-                        </Popover.Target>
-                        <Popover.Dropdown p={6}>
-                          {colorTrackId === lane.id && (
-                            <div
-                              className={classes.colorGrid}
-                              role="group"
-                              aria-label={`Colors for ${lane.name}`}
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              {TRACK_COLORS.map((hue) => (
-                                <button
-                                  key={hue}
-                                  type="button"
-                                  className={`${classes.colorSwatch} ${
-                                    lane.color === hue ? classes.colorSwatchActive : ''
-                                  }`}
-                                  aria-label={hue}
-                                  aria-pressed={lane.color === hue}
-                                  style={
-                                    { '--swatch-color': `var(--mark-${hue})` } as CSSProperties
-                                  }
-                                  onClick={() => {
-                                    report(
-                                      editor.commit((list) => setTrackColor(list, lane.id, hue))
-                                    );
-                                    setColorTrackId(null);
-                                  }}
-                                />
-                              ))}
-                              <button
-                                type="button"
-                                className={`${classes.colorSwatch} ${classes.colorNeutral} ${
-                                  lane.color === null ? classes.colorSwatchActive : ''
-                                }`}
-                                aria-label="neutral"
-                                aria-pressed={lane.color === null}
-                                title="Neutral"
-                                onClick={() => {
-                                  report(
-                                    editor.commit((list) => setTrackColor(list, lane.id, null))
-                                  );
-                                  setColorTrackId(null);
-                                }}
-                              />
-                            </div>
-                          )}
-                        </Popover.Dropdown>
-                      </Popover>
-                      <span className={classes.nameText}>{lane.name}</span>
-                      <SoloButton
-                        label={`${lane.solo ? 'Unsolo' : 'Solo'} ${lane.name}`}
-                        pressed={lane.solo}
-                        inherited={lane.inheritedSolo}
-                        info={
-                          lane.inheritedSolo
-                            ? 'Soloed via enclosing collection'
-                            : lane.solo
-                              ? 'Unsolo this track (Ctrl/Cmd+click for exclusive)'
-                              : 'Solo this track (Ctrl/Cmd+click for exclusive)'
-                        }
-                        disabled={!writable}
-                        onToggle={(_next, event) => {
-                          const exclusive = event.ctrlKey || event.metaKey;
-                          toggleSolo(lane.id, exclusive ? true : !lane.solo, exclusive);
-                        }}
-                      />
-                      <MuteButton
-                        label={`${lane.mute ? 'Unmute' : 'Mute'} ${lane.name}`}
-                        pressed={lane.mute}
-                        inherited={lane.inheritedMute}
-                        info={
-                          lane.inheritedMute
-                            ? 'Muted via enclosing collection'
-                            : lane.mute
-                              ? 'Unmute this track'
-                              : 'Mute this track'
-                        }
-                        disabled={!writable}
-                        onToggle={(next) => toggleMute(lane.id, next)}
-                      />
-                      <VuGainPill
-                        busId={lane.id}
-                        label={lane.name}
-                        gainDb={lane.gainDb}
-                        audible={!lane.muted}
-                        disabled={!writable}
-                        onChange={(next) => changeGainDb(lane.id, next)}
-                      />
-                    </div>
+                      onToggleSolo={(exclusive) =>
+                        toggleSolo(lane.id, exclusive ? true : !lane.solo, exclusive)
+                      }
+                      onToggleMute={(next) => toggleMute(lane.id, next)}
+                      onChangeGainDb={(next) => changeGainDb(lane.id, next)}
+                    />
                     <div className={classes.lane} style={{ width: layout.width }} role="gridcell">
                       {lane.objects.map((object) => {
                         const item = placed.get(object.id);
