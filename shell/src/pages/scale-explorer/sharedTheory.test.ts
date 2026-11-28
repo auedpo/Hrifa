@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findForteEntry, forteCatalog } from '../composition-workbench/forteCatalog';
+import { findForteEntry, forteCatalog } from '../../lib/pitch-output/forteCatalog';
 import { catalog, icvOf } from './pitchSets';
 
 /** The artifact's original interval-vector routine, kept as the reference the shared one must match. */

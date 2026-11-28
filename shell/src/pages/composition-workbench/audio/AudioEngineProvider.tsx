@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { SecondsPlaybackProvider } from '../../../components/SecondsPlaybackContext';
 import { ToneAudioEngine } from './ToneAudioEngine';
 import type { AudioEngine } from './types';
 
@@ -14,7 +15,9 @@ export function AudioEngineProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AudioEngineContext.Provider value={engineRef.current}>{children}</AudioEngineContext.Provider>
+    <AudioEngineContext.Provider value={engineRef.current}>
+      <SecondsPlaybackProvider engine={engineRef.current}>{children}</SecondsPlaybackProvider>
+    </AudioEngineContext.Provider>
   );
 }
 

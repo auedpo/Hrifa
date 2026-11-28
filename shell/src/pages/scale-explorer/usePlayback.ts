@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAudioEngine } from '../composition-workbench/audio/AudioEngineProvider';
-import type { PlaybackSession } from '../composition-workbench/audio/types';
+import { useSecondsPlaybackEngine } from '../../components/SecondsPlaybackContext';
+import type { PlaybackSession } from '../../lib/audio/playbackTypes';
 import {
   activeCues,
   DRONE_BUS,
@@ -36,7 +36,7 @@ export interface NowPlaying {
  * sound. `playingKey` identifies what is playing so the matching button can show Stop.
  */
 export function useScalePlayback() {
-  const engine = useAudioEngine();
+  const engine = useSecondsPlaybackEngine();
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [now, setNow] = useState<NowPlaying | null>(null);
   const [context, setContext] = useState<PlayingContext | null>(null);
@@ -164,7 +164,7 @@ function fadeOut(session: PlaybackSession) {
  * the old one out, so there is no click at the change; volume changes ramp live.
  */
 export function useDrone({ on, pitchClass, wave, volume }: DroneOptions) {
-  const engine = useAudioEngine();
+  const engine = useSecondsPlaybackEngine();
   const session = useRef<PlaybackSession | null>(null);
   const turn = useRef(0);
   const volumeRef = useRef(volume);

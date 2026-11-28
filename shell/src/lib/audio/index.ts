@@ -103,3 +103,14 @@ export {
   type SoundfontRender,
   type SynthProcessorLike,
 } from './soundfontSynth';
+export type {
+  NoteExpressionChannels,
+  PerformanceEventBase,
+  PerformancePlanBase,
+  PlaybackClock,
+  PlaybackSession,
+  SecondsPerformanceEvent,
+  SecondsPerformancePlan,
+  SecondsPlaybackEngine,
+  SecondsPlaybackRequest,
+} from './playbackTypes';

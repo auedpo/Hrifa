@@ -1,4 +1,13 @@
 import type { InstrumentId } from '../../../lib/audio/instrumentIds';
+import type {
+  NoteExpressionChannels,
+  PerformanceEventBase as LibPerformanceEventBase,
+  PerformancePlanBase as LibPerformancePlanBase,
+  PlaybackClock,
+  PlaybackSession,
+  SecondsPerformanceEvent as LibSecondsPerformanceEvent,
+  SecondsPerformancePlan as LibSecondsPerformancePlan,
+} from '../../../lib/audio/playbackTypes';
 import type { Pitch } from '../../../lib/pitch-output/pitch';
 import type { Provenance } from '../model';
 import type { MusicalDuration, MusicalPosition, MusicalTimeline } from '../musicalTime';
@@ -11,6 +20,11 @@ export type {
   SoundfontVoiceId,
   StaticInstrumentId,
 } from '../../../lib/audio/instrumentIds';
+export type {
+  NoteExpressionChannels,
+  PlaybackClock,
+  PlaybackSession,
+} from '../../../lib/audio/playbackTypes';
 
 export const PREVIEW_BUS_ID = 'preview';
 
@@ -40,12 +54,6 @@ export type ChannelParamPath =
   | `send:${string}`
   | `insert:${string}:${string}`;
 
-export interface NoteExpressionChannels {
-  pan?: number;
-  detuneCents?: number;
-  cutoffHz?: number;
-}
-
 export interface LiveNoteOptions {
   instrumentId?: InstrumentId;
   time?: number;
@@ -59,38 +67,17 @@ export interface TriggerEvent {
   expression?: NoteExpressionChannels;
 }
 
-interface PerformanceEventBase {
-  id: string;
-  /** Canonical pitch relative to 0 = C4 (W-87, W-88); midicents are derived only at UI/legacy edges. */
-  pitch: Pitch;
-  velocity: number;
-  instrumentId: InstrumentId;
-  busId: string;
-  provenance: Provenance[];
-  expression?: NoteExpressionChannels;
-}
+type PerformanceEventBase = LibPerformanceEventBase<Provenance>;
+type PerformancePlanBase = LibPerformancePlanBase;
 
-export interface SecondsPerformanceEvent extends PerformanceEventBase {
-  atSeconds: number;
-  durationSeconds: number;
-}
+export type SecondsPerformanceEvent = LibSecondsPerformanceEvent<Provenance>;
 
 export interface MusicalPerformanceEvent extends PerformanceEventBase {
   at: MusicalPosition;
   duration: MusicalDuration;
 }
 
-interface PerformancePlanBase {
-  id: string;
-  sourceId: string;
-  warnings: string[];
-}
-
-export interface SecondsPerformancePlan extends PerformancePlanBase {
-  timebase: { kind: 'seconds' };
-  durationSeconds: number;
-  events: SecondsPerformanceEvent[];
-}
+export type SecondsPerformancePlan = LibSecondsPerformancePlan<Provenance>;
 
 export interface MusicalPerformancePlan extends PerformancePlanBase {
   timebase: { kind: 'musical'; timeline: MusicalTimeline };
@@ -107,20 +94,6 @@ export interface PlaybackRequest {
   followTransport?: boolean;
   loop?: boolean;
   onComplete?(): void;
-}
-
-export interface PlaybackSession {
-  readonly id: string;
-  readonly sourceId: string;
-  readonly active: boolean;
-  setBusGain(busId: string, gain: number): void;
-  stop(): void;
-}
-
-export interface PlaybackClock {
-  startedAtMs: number;
-  /** Length of one pass in seconds when the session loops; a playhead wraps at this. */
-  loopSeconds?: number;
 }
 
 export interface AudioEngine {

@@ -4,7 +4,6 @@ import { Anchor, AppShell, Group, Tabs, Text, Title } from '@mantine/core';
 import { ColorSchemeToggle } from '../components/ColorSchemeToggle/ColorSchemeToggle';
 import { Surface } from '../components/Surface/Surface';
 import { hasSoundfontVoice, isSoundfontVoice } from '../lib/audio/soundfontLibrary';
-import { AudioEngineProvider } from './composition-workbench/audio/AudioEngineProvider';
 import { noteNames, chordsOf } from './scale-explorer/chords';
 import { CompareTab, type CompareEntry } from './scale-explorer/components/CompareTab';
 import { EditVectorTab } from './scale-explorer/components/EditVectorTab';
@@ -51,11 +50,9 @@ const MAX_COMPARES = 4;
 
 export function ScaleExplorerPage() {
   return (
-    <AudioEngineProvider>
-      <ScaleStyleProvider>
-        <ScaleExplorer />
-      </ScaleStyleProvider>
-    </AudioEngineProvider>
+    <ScaleStyleProvider>
+      <ScaleExplorer />
+    </ScaleStyleProvider>
   );
 }
 

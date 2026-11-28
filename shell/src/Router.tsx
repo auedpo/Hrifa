@@ -17,6 +17,29 @@ function lazyPage<T extends object, K extends keyof T & string>(
   );
 }
 
+function lazyScaleExplorer() {
+  const LazyScaleExplorer = lazy(async () => {
+    const [{ ScaleExplorerPage }, { AudioEngineProvider }] = await Promise.all([
+      import('./pages/ScaleExplorer.page'),
+      import('./pages/composition-workbench/audio/AudioEngineProvider'),
+    ]);
+    return {
+      default: function ScaleExplorerRoute() {
+        return (
+          <AudioEngineProvider>
+            <ScaleExplorerPage />
+          </AudioEngineProvider>
+        );
+      },
+    };
+  });
+  return (
+    <Suspense fallback={null}>
+      <LazyScaleExplorer />
+    </Suspense>
+  );
+}
+
 const router = createBrowserRouter(
   [
     {
@@ -72,7 +95,7 @@ const router = createBrowserRouter(
     },
     {
       path: '/scale-explorer',
-      element: lazyPage(() => import('./pages/ScaleExplorer.page'), 'ScaleExplorerPage'),
+      element: lazyScaleExplorer(),
       errorElement: <NotFoundPage />,
     },
     {

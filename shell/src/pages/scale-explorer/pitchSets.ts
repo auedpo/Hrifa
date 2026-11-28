@@ -9,7 +9,7 @@ import {
   findForteEntry,
   forteCatalog,
   intervalClassVector,
-} from '../composition-workbench/forteCatalog';
+} from '../../lib/pitch-output/forteCatalog';
 
 export type PrimeConvention = 'rahn' | 'forte';
 

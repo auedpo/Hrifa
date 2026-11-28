@@ -6,11 +6,11 @@
  */
 import type { InstrumentId } from '../../lib/audio/instrumentIds';
 import { sampledInstruments } from '../../lib/audio/instrumentRegistry';
-import { edoPitch } from '../../lib/pitch-output/pitch';
 import type {
   SecondsPerformanceEvent,
   SecondsPerformancePlan,
-} from '../composition-workbench/audio/types';
+} from '../../lib/audio/playbackTypes';
+import { edoPitch } from '../../lib/pitch-output/pitch';
 
 /** The voice scale and chord playback use unless one is chosen. */
 export const DEFAULT_VOICE: InstrumentId = 'preview.triangle-soft';
