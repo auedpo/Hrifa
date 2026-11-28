@@ -23,6 +23,7 @@ import {
 import { HorizontalScrollbar } from '../../../components/PianoRoll/HorizontalScrollbar';
 import { clampScrollLeft, scrollRange } from '../../../components/PianoRoll/scrollSync';
 import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelineLayout';
+import { subscribeFrame } from '../../../lib/core';
 import { Button, MuteButton, SoloButton } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useCompositionSettings } from '../compositionSettings';
@@ -2099,7 +2100,7 @@ function ArrangerPlayhead({
       return undefined;
     }
     const fixedTempo = tempoRef.current;
-    let frame = requestAnimationFrame(function tick(time) {
+    const sub = subscribeFrame((time) => {
       const quarters = playheadQuarters(time, startedAt, fixedTempo);
       if (quarters === null) {
         element.style.visibility = 'hidden';
@@ -2112,10 +2113,9 @@ function ArrangerPlayhead({
           element.style.transform = `translateX(${x}px)`;
         }
       }
-      frame = requestAnimationFrame(tick);
     });
     return () => {
-      cancelAnimationFrame(frame);
+      sub.terminate();
       element.style.visibility = 'hidden';
     };
   }, [startedAt]);

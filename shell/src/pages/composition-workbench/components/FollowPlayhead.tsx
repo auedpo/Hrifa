@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore, type RefObject } from 'react';
+import { subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 
 /**
@@ -86,7 +87,7 @@ export function FollowPlayhead({
     if (!active || clock === undefined || !(unitSeconds > 0) || !(length > 0)) {
       return undefined;
     }
-    let frame = requestAnimationFrame(function tick(time) {
+    const sub = subscribeFrame((time) => {
       const element = scroller.current;
       const units = (time - clock) / 1000 / unitSeconds;
       if (element && units >= 0 && (cyclic || units <= length)) {
@@ -109,9 +110,8 @@ export function FollowPlayhead({
           element.scrollLeft = target;
         }
       }
-      frame = requestAnimationFrame(tick);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => sub.terminate();
   }, [active, clock, unitSeconds, length, cyclic, scroller, mode]);
 
   return null;

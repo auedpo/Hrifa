@@ -5,6 +5,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
 import classes from './VuGainPill.module.css';
@@ -49,11 +50,10 @@ export function VuGainPill({
 
   useEffect(() => {
     const readMeter = engine.getChannelMeterDb;
-    if (typeof readMeter !== 'function' || typeof requestAnimationFrame !== 'function') {
+    if (typeof readMeter !== 'function') {
       return undefined;
     }
-    let rafId = 0;
-    const step = () => {
+    const sub = subscribeFrame(() => {
       const db = audible ? readMeter.call(engine, busId) : Number.NEGATIVE_INFINITY;
       const target = gainPct(db);
       const s = smoothRef.current;
@@ -71,10 +71,8 @@ export function VuGainPill({
         peakRef.current.style.left = `${s.peak.toFixed(1)}%`;
         peakRef.current.style.opacity = s.peak > 2 ? '0.85' : '0';
       }
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    });
+    return () => sub.terminate();
   }, [engine, busId, audible]);
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {

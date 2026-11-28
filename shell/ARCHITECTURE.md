@@ -56,6 +56,10 @@ Workbench roll fluidity, custom rows, and ratio tools (`W-90`, `W-91`, `W-94`, `
 
 Colours come from THEMING.md roles (`--panel`, `--text-muted`, `--mark-<hue>`, `--tint-<hue>-bg`); canvas diagrams go through `markHue`. Note colour in the roll is a CSS value on `PianoRollNote.color`, produced from `--mark-<hue>` by `scaleDegreeColor.ts`. Known deviation: raw `white`/`black` inside `color-mix` in `PianoRoll.module.css`, `VelocityLane.module.css`, `toolCursors.ts` (logged in `BACKLOG.md`).
 
+### Core primitives & imperative hot paths (FOUNDATION-1, FOUNDATION-2)
+
+Shared pure-TS primitives live in `src/lib/core/` (`Terminable`/`Terminator`/`listen`, `isDefined`/`isAbsent`, `StorageLike`/`createStore`/`createPersistedStore`, and the single shared `subscribeFrame` RAF ticker; React hooks live separately in `src/lib/core/react.ts` and are never re-exported from `index.ts`). High-frequency 60fps animation and playback loops (playheads, VU meters, scroll followers, live drag overlays) subscribe to `subscribeFrame` and update DOM refs, canvas, or CSS variables/classes directly rather than calling React `setState` every frame.
+
 ### Data-contract basics
 
 A `DataPacket` has `kind` (structure: `value`, `list`, `tree`, `bank`, `events`, `layers`, `curve`), `domain` (meaning: `pitch`, `pitchClass`, `duration`, `note`, ...), optional `encoding`, optional `frame` (topology, unit, extent) and items with stable ids and `provenance`. Operations never mutate a packet; they produce a new one and append a provenance step. See workbench `ARCHITECTURE.md`: "The three axes", "Packet contract", "Compatibility and signal routing", "The desk" (data-blocks are named packets), "Edit contract and versions".

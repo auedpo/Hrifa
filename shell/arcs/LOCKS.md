@@ -17,3 +17,6 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/ | foundation | 2026-11-28 | M2 migrate 60fps playheads/meters onto shared frameLoop |
+| shell/ARCHITECTURE.md | foundation | 2026-11-28 | M2 document Imperative Hot-Path rule |
+| shell/UI-RULES.md | foundation | 2026-11-28 | M2 document Imperative Hot-Path rule |

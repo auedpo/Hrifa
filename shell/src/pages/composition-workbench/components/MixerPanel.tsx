@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Menu } from '@mantine/core';
+import { subscribeFrame } from '../../../lib/core';
 import { Button, MuteButton, SoloButton } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import {
@@ -136,14 +137,10 @@ function MixerBody() {
   useEffect(() => {
     const readChannel = engine.getChannelMeterDb;
     const readMaster = engine.getMasterMeterDb;
-    if (
-      (typeof readChannel !== 'function' && typeof readMaster !== 'function') ||
-      typeof requestAnimationFrame !== 'function'
-    ) {
+    if (typeof readChannel !== 'function' && typeof readMaster !== 'function') {
       return undefined;
     }
-    let rafId = 0;
-    const step = () => {
+    const sub = subscribeFrame(() => {
       meterRefs.current.forEach((entry, id) => {
         const isAudible = audibleMap.get(id) ?? true;
         const db = !isAudible
@@ -177,10 +174,8 @@ function MixerBody() {
           entry.peakR.style.opacity = entry.peakValR > 2 ? '0.85' : '0';
         }
       });
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    });
+    return () => sub.terminate();
   }, [engine, audibleMap]);
 
   function ensureMeterEntry(id: string) {

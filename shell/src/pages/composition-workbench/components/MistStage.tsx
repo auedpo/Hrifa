@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Group, Text } from '@mantine/core';
+import { subscribeFrame } from '../../../lib/core';
 import { ScrubNumber, Button } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { cyclesOf, periodOf, type MistField, type MistSettings } from '../mist';
@@ -130,7 +131,7 @@ export const MistStage = memo(function MistStage({
       clock.current = null;
       return undefined;
     }
-    let frame = requestAnimationFrame(function tick(time) {
+    const sub = subscribeFrame((time) => {
       const last = clock.current ?? time;
       clock.current = time;
       if (audioFollowing) {
@@ -138,9 +139,8 @@ export const MistStage = memo(function MistStage({
       } else {
         setPosition((current) => current + ((time - last) / 1000) * speed);
       }
-      frame = requestAnimationFrame(tick);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => sub.terminate();
   }, [running, audioFollowing, speed, startedAt, stepSeconds, settings.start, settings.stride]);
 
   const svgRef = useRef<SVGSVGElement>(null);

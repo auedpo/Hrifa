@@ -14,6 +14,7 @@
 
 ## Boundaries & Lint Rules
 - `oxlint.config.mjs` enforces `typescript/no-explicit-any`, `typescript/no-non-null-assertion`, and forbids `react`/`react-dom` imports in `src/lib/core/**/*.ts` (except `react.ts`), `src/lib/commands/**/*.ts`, and `src/lib/audio/**/*.ts`.
+- `FOUNDATION-2`: 60fps hot paths subscribe to `subscribeFrame` and write to DOM refs/CSS variables/classes, never `setState` per frame.
 
 ## Owned & Shared Paths
 - Owned: `src/lib/core/`, `src/lib/commands/`, `arcs/foundation/`

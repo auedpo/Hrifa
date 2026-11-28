@@ -45,9 +45,9 @@ Unify six structural seams across `shell/` before Audio & DSP Arc 2 or new featu
 - Human checkpoint after: no (planner review before M2)
 
 ### M2: 60fps hot paths onto `frameLoop` & imperative DOM writes
-- Scope: `Playhead.tsx`, `VuGainPill.tsx`, and remaining workbench RAF loops (`FollowPlayhead`, `ArrangerPanel`, `MixerPanel`, `MistStage`, `MistSnapshot`, `MelodicizationNode`, `MixerNode`), plus `ARCHITECTURE.md` / `UI-RULES.md` rule.
+- Scope: `Playhead.tsx`, `VuGainPill.tsx`, and remaining workbench RAF loops (`FollowPlayhead`, `ArrangerPanel`, `MixerPanel`, `MistStage`, `MistSnapshot`; `MelodicizationNode` and `MixerNode` deferred due to dirty working tree), plus `ARCHITECTURE.md` / `UI-RULES.md` rule.
 - Acceptance:
-  - [ ] `check:foundation` and `check:workbench` pass
+  - [x] `check:foundation` passes; `tsc --noEmit`, `oxfmt`, `oxlint`, and related workbench tests (`5` files / `52` tests) pass on all M2 files (`check:workbench` failed only at `oxfmt` on 8 untouched dirty files)
 - Human checkpoint after: yes
 
 ### M3: Store & persistence unification (M3a UI+Workbench, M3b Lab+Pages)

@@ -1,5 +1,6 @@
 import { memo, useEffect, useState, useSyncExternalStore } from 'react';
 import { Text } from '@mantine/core';
+import { subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { playingStep, type MistSampling, type MistSettings } from '../mist';
 import { strataColor } from './MistStage';
@@ -52,18 +53,20 @@ export const MistSnapshot = memo(function MistSnapshot({
     () => engine.clock(instanceId)?.startedAtMs
   );
   const following = audioPlaying && startedAt !== undefined && stepSeconds > 0;
-  const [now, setNow] = useState(() => performance.now());
+  const [playingStepState, setPlayingStepState] = useState<number | undefined>(undefined);
   useEffect(() => {
-    if (!following) {
+    if (!following || startedAt === undefined) {
       return undefined;
     }
-    let frame = requestAnimationFrame(function tick(time) {
-      setNow(time);
-      frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [following]);
-  const playing = following ? playingStep((now - startedAt) / 1000, stepSeconds, count) : undefined;
+    const update = (time: number) => {
+      const next = playingStep((time - startedAt) / 1000, stepSeconds, count);
+      setPlayingStepState((prev) => (prev === next ? prev : next));
+    };
+    update(performance.now());
+    const sub = subscribeFrame(update);
+    return () => sub.terminate();
+  }, [following, startedAt, stepSeconds, count]);
+  const playing = following ? playingStepState : undefined;
 
   const rows = sampling.strataIndices.length;
   if (count === 0 || rows === 0) {
