@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: foundation (`arcs/foundation`)
-- Current milestone: M6c done — Arc closed (M0–M6c complete)
-- State: Closed (all milestones verified & committed; awaiting human final checkpoint)
+- Current milestone: M7d done — Arc closed (M0–M7d complete)
+- State: Closed (all milestones including follow-up M7a–M7d verified & committed)
 
 ## C0 Scan Result (2026-11-28)
 - `arcs/LOCKS.md`: 0 active locks at start; `workbench` M4 closed; `stage` finished; `pitch-output` paused; `affine-focus`, `interval-placement`, `ratio-rhythm` awaiting human.
@@ -24,7 +24,14 @@
 | M6b-2 | Done (`ea491d1`) | `tsc`/`oxlint`/`oxfmt` 0; `NotesEditor` 11/241 | Extracted pure `notesEditorController.ts` (+ 6 Node tests) & `NotesEditorHeader.tsx`, wired `Terminator`/`listen` across 6 window effects |
 | M6b-3 | Done (`4bb70be`) | `tsc`/`oxlint`/`oxfmt` 0; `ArrangerPanel` 5/55 | Extracted pure `arrangerController.ts` (+ 3 Node tests) & `ArrangerPlayhead.tsx`, wired `listen(globalThis, 'resize')` |
 | M6b-4 | Done (`0f17a97`) | `tsc`/`oxlint`/`oxfmt` 0; `RelativeMenu` 3/34 | Extracted pure `relativeMenuMath.ts` (+ 4 Node tests) & `RelativeMenuLayers.tsx`, wired `Terminator`/`listen` |
-| M6c | Done | `typecheck` 0; `check:foundation` 10/42; `check:stage` 24/304; `npm run build` clean | Split `tsconfig.json` into `tsconfig.lib.json` (`src/lib/**`) and `tsconfig.app.json` (`FOUNDATION-6`), updated `package.json`, closed `arcs/foundation/` |
+| M6c | Done (`bcecb39`) | `typecheck` 0; `check:foundation` 10/42; `check:stage` 24/304; `npm run build` clean | Split `tsconfig.json` into `tsconfig.lib.json` (`src/lib/**`) and `tsconfig.app.json` (`FOUNDATION-6`), updated `package.json`, closed `arcs/foundation/` |
+| M7a | Done (`25a3d92`) | `typecheck`/`oxlint`/`oxfmt` 0; `check:foundation` 11/44; audio/scale tests 18/138 | Eliminated last 4 cross-page imports (`forteCatalog` -> `lib/pitch-output`, `playbackTypes` -> `lib/audio`, `SecondsPlaybackContext`, `Router.tsx`), added `boundaries.test.ts` (`FOUNDATION-7`) |
+| M7b | Done (`9193304`) | `typecheck`/`oxlint` (193 `src/lib` files) 0; `check:foundation` 11/44; lib tests 6/59 | Removed 18 `!` assertions in `closure.ts`, `voiceSlots.ts`, `sagittal.ts`; expanded strict `oxlint` rules across all non-test `src/lib/**/*.{ts,tsx}` (`FOUNDATION-7`) |
+| M7c | Done (`5d4dee2`) | `typecheck`/`oxlint`/`oxfmt` 0; 71 files / 1084 tests + `check:foundation` 11/44 | Split `ScenePanels.tsx` (57.3 -> 0.2 KB barrel) into `SceneEditorContext`/`OutlinerPanel`/`PropertiesPanel`, and `labState.ts` (70.6 -> 29.6 KB) into `labTypes`/`labTabHelpers`/`labState` |
+| M7d-1 | Done (`bb760aa`) | `typecheck`/`oxlint`/`oxfmt` 0; `PianoRoll` 19/333 | Extracted `PianoRollToolbar.tsx`, `PianoRollGutter.tsx`, `usePianoRollNavigation.ts` (`PianoRoll.tsx` 98.3 -> 72.0 KB) |
+| M7d-2 | Done (`52957c7`) | `typecheck`/`oxlint`/`oxfmt` 0; `NotesEditor` 11/241 + `notesPropertiesPanel` 26 | Extracted `useRadialRatioSession.ts`, `useNotesEditorKeyboard.ts` (`NotesEditor.tsx` 70.6 -> 54.8 KB) |
+| M7d-3 | Done (`ec7fac7`) | `typecheck`/`oxlint`/`oxfmt` 0; `ArrangerPanel` 4/52 DOM + 3 controller | Extracted `ArrangerRuler.tsx`, `ArrangerTrackHeader.tsx` (`ArrangerPanel.tsx` 73.2 -> 59.7 KB) |
+| M7d-4 | Done (`aaf0805`) | `typecheck`/`oxlint`/`oxfmt` 0; `relative` 4/76 | Extracted `RelativeMetaPanel.tsx`, `RelativeFooter.tsx` (`RelativeMenu.tsx` 65.0 -> 56.2 KB) |
 
 ## Shared touches (locks taken)
 - `package.json`: taken 2026-11-28, released 2026-11-28 (`a30fcc3` M0, M6a, M6c).
