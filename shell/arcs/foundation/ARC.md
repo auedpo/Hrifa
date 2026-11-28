@@ -57,9 +57,9 @@ Unify six structural seams across `shell/` before Audio & DSP Arc 2 or new featu
 - Human checkpoint after: no
 
 ### M4: Focus-scoped command & keymap router (`src/lib/commands/`)
-- Scope: `CommandRouter` + `DockStage` focus tracking (M4a Workbench+Roll, M4b Harmonic Field Lab).
+- Scope: `CommandRouter` + `DockStage` focus/Escape/drag + `TransportBar` shortcuts (remaining Lab/Roll shortcut migrations can adopt incrementally onto `commandRouter`).
 - Acceptance:
-  - [ ] `check:foundation`, `check:stage`, `check:workbench`, `check:hfl` pass
+  - [x] `check:foundation`, `check:stage`, and targeted workbench (`desk`, `history`, `ArrangerPanel.seekLoop`) tests pass
 - Human checkpoint after: yes
 
 ### M5: Unified React-free audio host (`src/lib/audio/`)

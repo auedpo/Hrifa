@@ -9,7 +9,8 @@
   - `frameLoop.ts`: `FrameCallback`, `FrameScheduler`, `FrameLoop`, `createFrameLoop`, `frameLoop`, `subscribeFrame`
 - `src/lib/core/react.ts` (React adapter, NOT re-exported from `index.ts`):
   - `useStore(store)`, `useStoreSelector(store, selector, isEqual?)`
-- `src/lib/commands/` (M4): focus-scoped `CommandRouter`
+- `src/lib/commands/index.ts` (pure TS, zero React):
+  - `CommandRouter`, `commandRouter`, `matchesChord`, `formatChord`, `isEditableTarget`, `hasOpenOverlay`
 - `src/lib/audio/` (M5): `AudioContextHost`, `HeldVoices`, promoted `engine/`, `reverb.ts`
 
 ## Boundaries & Lint Rules

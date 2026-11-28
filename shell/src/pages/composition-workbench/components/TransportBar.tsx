@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
+import { commandRouter } from '../../../lib/commands';
+import { Terminator } from '../../../lib/core';
 import { ScrubNumber, Select, Switch, ActionIcon } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useCompositionSettings } from '../compositionSettings';
@@ -93,12 +95,12 @@ const pulseData = transportPulseOptions.map(({ value, label }) => ({
   label: `Pulse = ${label.toLowerCase()}`,
 }));
 
-function isTypingTarget(target: EventTarget | null) {
+function isInteractiveControlTarget(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     Boolean(
       target.closest(
-        'input, textarea, select, button, a, [contenteditable="true"], [role="slider"], [role="switch"], [role="checkbox"], [role="combobox"], [role="option"], [role="listbox"], [role="tab"]'
+        'button, a, [role="slider"], [role="switch"], [role="checkbox"], [role="option"], [role="listbox"], [role="tab"]'
       )
     )
   );
@@ -158,56 +160,56 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
     engine.setTransport(transport, metronomeSounds);
   }, [engine, transport, metronomeSounds]);
 
-  // Space toggles play/stop, as in a DAW — unless focus is in a control that uses the key itself.
+  // Space toggles play/stop (unless focus is in an input or interactive control), and Ctrl/Cmd+Z /
+  // Ctrl/Cmd+Shift+Z / Ctrl+Y drive workbench undo/redo from anywhere including text boxes.
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (
-        event.code !== 'Space' ||
-        event.repeat ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      if (isTypingTarget(event.target)) {
-        return;
-      }
-      event.preventDefault();
-      if (engine.playing) {
-        engine.stopAll();
-      } else {
-        playSelected?.();
-      }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [engine, playSelected]);
-
-  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes, from anywhere including text boxes: the
-  // workbench history is what a change in a field undoes, so the browser's own per-field undo must
-  // not take over.
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey)) {
-        return;
-      }
-      const key = event.key.toLowerCase();
-      const isUndo = key === 'z' && !event.shiftKey;
-      const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.metaKey);
-      if (!isUndo && !isRedo) {
-        return;
-      }
-      event.preventDefault();
-      if (isUndo) {
-        undo();
-      } else {
-        redo();
-      }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo]);
+    const bag = new Terminator();
+    bag.own(commandRouter.attach(window));
+    bag.own(
+      commandRouter.registerAll([
+        {
+          id: 'workbench.transport.toggle',
+          label: 'Play / Stop',
+          scope: 'global',
+          chords: [{ code: 'Space' }],
+          when: (event) => !isInteractiveControlTarget(event.target),
+          run: () => {
+            if (engine.playing) {
+              engine.stopAll();
+            } else {
+              playSelected?.();
+            }
+          },
+        },
+        {
+          id: 'workbench.history.undo',
+          label: 'Undo',
+          scope: 'global',
+          chords: [{ key: 'z', mod: true }],
+          allowInInputs: true,
+          allowRepeat: true,
+          run: () => {
+            undo();
+          },
+        },
+        {
+          id: 'workbench.history.redo',
+          label: 'Redo',
+          scope: 'global',
+          chords: [
+            { key: 'z', mod: true, shift: true },
+            { key: 'y', ctrl: true, meta: false },
+          ],
+          allowInInputs: true,
+          allowRepeat: true,
+          run: () => {
+            redo();
+          },
+        },
+      ])
+    );
+    return () => bag.terminate();
+  }, [engine, playSelected, undo, redo]);
 
   return (
     <Group gap={6} wrap="nowrap" role="toolbar" aria-label="Transport">

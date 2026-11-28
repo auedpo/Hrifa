@@ -30,6 +30,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { commandRouter, hasOpenOverlay } from '../../../lib/commands';
+import { Terminator, listen } from '../../../lib/core';
 import {
   SIZE_MIN_HEIGHT_REM,
   SIZE_MIN_WIDTH_REM,
@@ -288,6 +290,14 @@ export function DockStage({
   );
   const latest = useRef({ workspace: workspace, geometry, widthRem, heightRem, selected });
   latest.current = { workspace: workspace, geometry, widthRem, heightRem, selected };
+  const activeFocusedPanel =
+    selected !== undefined
+      ? (geometry.dockers.find((p) => p.docker.id === selected)?.docker.active ?? null)
+      : null;
+  useEffect(() => {
+    commandRouter.setFocusedPanel(activeFocusedPanel);
+  }, [activeFocusedPanel]);
+  useEffect(() => () => commandRouter.setFocusedPanel(null), []);
 
   /* ------------------------------------------------------------------ edits */
   // ONE permanent role=status element; only its text changes. Every refusal is a new request: the text is cleared and
@@ -684,12 +694,9 @@ export function DockStage({
         };
       };
 
+      const dragBag = new Terminator();
       const stop = () => {
-        document.removeEventListener('pointermove', onMove, true);
-        document.removeEventListener('pointerup', onUp, true);
-        document.removeEventListener('pointercancel', onCancel, true);
-        document.removeEventListener('keydown', onKey, true);
-        el.removeEventListener('lostpointercapture', onCancel);
+        dragBag.terminate();
         if (dragging) {
           try {
             el.releasePointerCapture?.(pointerId);
@@ -775,11 +782,13 @@ export function DockStage({
           cancel(true);
         }
       }
-      document.addEventListener('pointermove', onMove, true);
-      document.addEventListener('pointerup', onUp, true);
-      document.addEventListener('pointercancel', onCancel, true);
-      document.addEventListener('keydown', onKey, true);
-      el.addEventListener('lostpointercapture', onCancel);
+      dragBag.ownAll(
+        listen(document, 'pointermove', onMove as EventListener, true),
+        listen(document, 'pointerup', onUp as EventListener, true),
+        listen(document, 'pointercancel', onCancel, true),
+        listen(document, 'keydown', onKey as EventListener, true),
+        listen(el, 'lostpointercapture', onCancel)
+      );
       dragStop.current = stop;
     },
     [titleOf, sendToTarget, setNotice]
@@ -1004,17 +1013,25 @@ export function DockStage({
       : null;
   useEffect(() => {
     if (maximizedDocker === null) {
-      return;
+      return undefined;
     }
-    const onKey = (e: KeyboardEvent) => {
-      // Esc restores, unless a menu or a dialog is open (it closes that first). Capture phase: the docker strip
-      // also handles Escape (focus back to the panel) and would otherwise mark the event handled before this runs.
-      if (e.key === 'Escape' && !document.querySelector('[role="menu"], [role="dialog"]')) {
-        setMaximizedId(null);
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
+    const bag = new Terminator();
+    bag.own(commandRouter.attach(document, { capture: true }));
+    bag.own(
+      commandRouter.register({
+        id: 'stage.dock.restoreMaximized',
+        label: 'Restore Maximized Docker',
+        scope: 'modal',
+        chords: [{ key: 'Escape' }],
+        allowInInputs: true,
+        when: () => !hasOpenOverlay(),
+        run: () => {
+          setMaximizedId(null);
+          return false;
+        },
+      })
+    );
+    return () => bag.terminate();
   }, [maximizedDocker]);
 
   return (
