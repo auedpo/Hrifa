@@ -33,14 +33,7 @@ Replace per-session disposable synths and frozen tick-0 `PerformancePlan` schedu
 
 ### Finished milestones (one line each; detail in git history and `PROGRESS.md`)
 - C0 Context scan: done (2026-11-28; `PROGRESS.md` records other arcs, locks, and `ScaleExplorer` touchpoints).
-
-### M1: Persistent Channel Graph & Group Buses
-- **M1a — Persistent engine graph:** Refactor `ToneAudioEngine` so Track `ChannelStrip`s, Collection `GroupBus`es (nested summing into Master + `Tone.Limiter`), and the Preview bus outlive Play/Stop; add `noteOn`, `noteOff`, `glideVoice`, `triggerAt`, and `setChannelParam`; keep `play(PlaybackRequest)` working for `ScaleExplorer` and one-shot previews.
-- **M1b — Live audition wiring:** Wire `PianoRoll` note click/drag and `ChordsPanel` auditions into persistent channels without starting transport; FX/release tails survive Stop.
-- Acceptance:
-  - [ ] `check:workbench` passes; fake-clock tests verify persistent bus routing, nested Group Bus summing, and `ScaleExplorer` `play()` compatibility.
-  - [ ] `DECISIONS.md` `W-` row recorded for the persistent channel/group-bus audio contract.
-- Human checkpoint after: yes (ear/feel)
+- M1 Persistent Channel Graph & Live Audition (`W-97`, `audioGraph.ts`, `ToneAudioEngine.ts`, `liveAudition.ts`, `ChordAudition.tsx`, `NotesEditor.tsx`): done, commit `14e5874` + M1b.
 
 ### M2: Seekable Playhead & Rolling Lookahead Scheduler
 - **M2a — Pure transport store & rolling lookahead:** External transport store (`playing`, `playheadQuarters`, `loop: { enabled, startQuarters, endQuarters }`) outside undo history (`W-7`); 25–40 ms scheduler with 120–200 ms lookahead querying live `evaluateScene`; active-note tracking for instant stop/seek/mute/edit cleanup.

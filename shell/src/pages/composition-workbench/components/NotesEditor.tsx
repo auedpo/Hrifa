@@ -29,8 +29,10 @@ import {
   type VelocityRamp,
 } from '../../../components/PianoRoll';
 import type { Note as HarmonicNote } from '../../../lib/harmonic-field';
-import { pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
+import { pitchFromMidicents, pitchToMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
 import { Button } from '../../../ui';
+import { useLiveAudition } from '../audio/liveAudition';
+import { PREVIEW_BUS_ID } from '../audio/types';
 import type {
   ChordCell,
   ChordClaim,
@@ -658,6 +660,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const lastRadialRingStartRef = useRef(0);
   const rHeldRef = useRef(false);
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
+  const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
   const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
   const editorMode = modeOverride ?? smartDefaultMode;
   const isRhythmMode = editorMode === 'rhythm';
@@ -933,6 +936,11 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     commit(
       (current) => addNote(current, enriched, id, enriched.velocity),
       (next) => selectIds(next, [id])
+    );
+    liveAudition.audition(
+      'notes-editor-draw',
+      [enriched.pitch ?? pitchFromMidicents(Math.round(enriched.pitchMidicents))],
+      { velocity: enriched.velocity ?? 0.8 }
     );
   }
 
@@ -1905,27 +1913,44 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         onAddNote={draw}
         onPaintNotes={paint}
         onSplitNote={split}
-        onMoveNotes={(ids, delta, options) =>
-          options?.copy
-            ? copySelection(ids, delta)
-            : commit((current) =>
-                rhythm && delta.deltaRows !== undefined
-                  ? moveNotesOnRhythmRows(
-                      current,
-                      ids,
-                      { start: delta.start, deltaRows: delta.deltaRows },
-                      rhythm
-                    )
-                  : tuningRows && delta.deltaRows !== undefined
-                    ? moveNotesOnRows(
-                        current,
-                        ids,
-                        { start: delta.start, deltaRows: delta.deltaRows },
-                        tuningRows
-                      )
-                    : moveNotes(current, ids, delta)
-              )
-        }
+        onMoveNotes={(ids, delta, options) => {
+          if (options?.copy) {
+            copySelection(ids, delta);
+            return;
+          }
+          const result = commit((current) =>
+            rhythm && delta.deltaRows !== undefined
+              ? moveNotesOnRhythmRows(
+                  current,
+                  ids,
+                  { start: delta.start, deltaRows: delta.deltaRows },
+                  rhythm
+                )
+              : tuningRows && delta.deltaRows !== undefined
+                ? moveNotesOnRows(
+                    current,
+                    ids,
+                    { start: delta.start, deltaRows: delta.deltaRows },
+                    tuningRows
+                  )
+                : moveNotes(current, ids, delta)
+          );
+          if (
+            result &&
+            ids.length > 0 &&
+            (delta.pitchMidicents !== 0 || (delta.deltaRows !== undefined && delta.deltaRows !== 0))
+          ) {
+            const movedItem = result.committed.items.find((item) => item.id === ids[0]);
+            const movedValue = movedItem?.value as
+              | { pitches?: Pitch[]; velocity?: number }
+              | undefined;
+            if (movedValue?.pitches && movedValue.pitches.length > 0) {
+              liveAudition.audition('notes-editor-move', movedValue.pitches, {
+                velocity: movedValue.velocity ?? 0.8,
+              });
+            }
+          }
+        }}
         onResizeNotes={(ids, delta) => commit((current) => resizeNotes(current, ids, delta))}
         onResizeNotesStart={(ids, delta) =>
           commit((current) => resizeNotesStart(current, ids, delta))
