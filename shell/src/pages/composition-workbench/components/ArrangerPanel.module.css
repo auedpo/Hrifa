@@ -97,7 +97,7 @@
   background: var(--panel-header);
   border-top: 1px solid var(--grid);
   flex: 0 0 auto;
-  padding-left: 9rem;
+  padding-left: 14rem;
 }
 
 .content {
@@ -148,7 +148,7 @@
   background: var(--panel-slot);
   border-right: 1px solid var(--grid);
   color: var(--text);
-  flex: 0 0 9rem;
+  flex: 0 0 14rem;
   font-size: var(--mantine-font-size-md);
   left: 0;
   overflow: hidden;
@@ -173,12 +173,12 @@
   background-image: linear-gradient(var(--row-alt), var(--row-alt));
 }
 
-.row[aria-selected="true"] .name {
+.row[aria-selected='true'] .name {
   background: var(--chrome);
   background-image: none;
 }
 
-.row[aria-selected="true"] .lane {
+.row[aria-selected='true'] .lane {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
@@ -248,7 +248,7 @@
 
 .colorNeutral::after {
   color: var(--text-muted);
-  content: "Neutral";
+  content: 'Neutral';
   font-size: var(--mantine-font-size-xs);
   line-height: 1.15rem;
 }
@@ -271,7 +271,7 @@
 }
 
 .nameButton:hover,
-.nameButton[aria-pressed="true"] {
+.nameButton[aria-pressed='true'] {
   color: var(--text);
 }
 
@@ -298,12 +298,12 @@
   width: 0;
 }
 
-.rulerTick[data-kind="bar"] {
+.rulerTick[data-kind='bar'] {
   border-left-color: var(--roll-grid-bar);
   height: 100%;
 }
 
-.rulerTick[data-subdivision="true"] {
+.rulerTick[data-subdivision='true'] {
   border-left-color: var(--roll-grid-sub);
   height: 0.22rem;
 }
@@ -320,7 +320,7 @@
   white-space: nowrap;
 }
 
-.rulerTick[data-kind="beat"] .markLabel {
+.rulerTick[data-kind='beat'] .markLabel {
   color: var(--text-subtle);
 }
 
@@ -365,11 +365,11 @@
   width: 0;
 }
 
-.gridLine[data-kind="bar"] {
+.gridLine[data-kind='bar'] {
   border-left-color: var(--roll-grid-bar);
 }
 
-.gridLine[data-subdivision="true"] {
+.gridLine[data-subdivision='true'] {
   border-left-color: var(--roll-grid-sub);
 }
 
@@ -393,7 +393,7 @@
   user-select: none;
 }
 
-.block[data-colored="true"] {
+.block[data-colored='true'] {
   background: color-mix(in srgb, var(--track-color) 52%, var(--roll-bg));
   border-color: color-mix(in srgb, var(--track-color) 78%, var(--roll-note-edge));
 }
@@ -488,7 +488,7 @@
   top: 1rem;
 }
 
-.block[data-colored="true"] .preview {
+.block[data-colored='true'] .preview {
   fill: color-mix(in srgb, var(--roll-note-colored-text) 62%, transparent);
 }
 
@@ -512,7 +512,7 @@
   z-index: 1;
 }
 
-.block[data-colored="true"] .titleBar {
+.block[data-colored='true'] .titleBar {
   background: color-mix(in srgb, var(--track-color) 86%, var(--panel-body));
   border-bottom-color: color-mix(in srgb, var(--roll-note-colored-text) 16%, transparent);
   color: var(--roll-note-colored-text);
@@ -555,9 +555,9 @@
   white-space: nowrap;
 }
 
-.block[data-colored="true"] .dataName,
-.block[data-colored="true"] .follows,
-.block[data-colored="true"] .shares {
+.block[data-colored='true'] .dataName,
+.block[data-colored='true'] .follows,
+.block[data-colored='true'] .shares {
   color: color-mix(in srgb, var(--roll-note-colored-text) 72%, transparent);
 }
 
@@ -611,7 +611,7 @@
 .playhead {
   background: var(--accent);
   bottom: 0;
-  left: 9rem;
+  left: 14rem;
   pointer-events: none;
   position: absolute;
   top: 0;
@@ -674,7 +674,7 @@
 .childTick::after {
   background: var(--text-muted);
   bottom: 0;
-  content: "";
+  content: '';
   left: 50%;
   position: absolute;
   top: 0;

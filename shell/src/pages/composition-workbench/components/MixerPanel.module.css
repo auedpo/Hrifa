@@ -1,0 +1,689 @@
+/*
+ * DockStage Mixer panel (M3c), derived strictly from approved MOCK.mixer.html & src/theme/THEMING.md:
+ * - Flush edge-to-edge vertical strips separated by 1px --grid dividers (zero nested bordered boxes)
+ * - Fixed-height scrollable Insert FX rack and Send FX scrubber rack keeping all VU meters aligned
+ * - Stacked S/M toggles beside skinny direct-drag stereo VU meters with broken edge gain ticks
+ * - REAPER-style 2-row bottom footer (index/-x.xx dB + colored title tab with || open seam and snipped ) end)
+ */
+.panel {
+  --fx-rack-h: 4.5rem;
+  --master-w: 5.75rem;
+  --sends-rack-h: 4rem;
+  --strip-w: 5.25rem;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.panel[data-fx-open='false'] {
+  --fx-rack-h: 0px;
+}
+
+.panel[data-sends-open='false'] {
+  --sends-rack-h: 0px;
+}
+
+.bar {
+  align-items: center;
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+  height: var(--ui-strip-height);
+  justify-content: space-between;
+  padding: 0 0.5rem;
+}
+
+.barGroup {
+  align-items: center;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.limiterBadge {
+  align-items: center;
+  background: var(--panel-well);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  display: inline-flex;
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  gap: 0.3rem;
+  height: 1.25rem;
+  padding: 0 0.4rem;
+}
+
+.limiterLed {
+  background: var(--mark-green);
+  border-radius: 50%;
+  height: 0.375rem;
+  width: 0.375rem;
+}
+
+.limiterBadge[data-limiting='true'] .limiterLed {
+  background: var(--mark-orange);
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-md);
+  padding: 0.75rem;
+}
+
+.viewport {
+  align-items: stretch;
+  background: var(--panel-well);
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.stripsRow {
+  align-items: stretch;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: max-content;
+}
+
+.strip {
+  background: var(--panel);
+  border-right: 1px solid var(--grid);
+  display: flex;
+  flex: 0 0 var(--strip-w);
+  flex-direction: column;
+  position: relative;
+  transition: opacity 120ms ease;
+  width: var(--strip-w);
+}
+
+.strip[data-kind='group'] {
+  background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 7%, var(--panel-header));
+}
+
+.strip[data-depth='1'] {
+  background: color-mix(in srgb, var(--strip-color, var(--panel)) 3%, var(--panel));
+}
+
+.strip[data-audible='false'] {
+  opacity: 0.62;
+}
+
+.strip[data-selected='true']::after {
+  border: 1px solid var(--accent);
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 4;
+}
+
+.masterDock {
+  background: var(--chrome);
+  border-left: 2px solid var(--border);
+  display: flex;
+  flex: 0 0 var(--master-w);
+  position: sticky;
+  right: 0;
+  width: var(--master-w);
+  z-index: 5;
+}
+
+.strip[data-kind='master'] {
+  background: var(--chrome);
+  border-right: none;
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+/* Band 1: Fixed-height Insert FX rack */
+.insertsBox {
+  background: var(--panel-inset);
+  border-bottom: 1px solid var(--grid);
+  flex: 0 0 var(--fx-rack-h);
+  height: var(--fx-rack-h);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--control-border) transparent;
+  scrollbar-width: thin;
+}
+
+.panel[data-fx-open='false'] .insertsBox {
+  border-bottom-width: 0;
+}
+
+.insertsInner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+}
+
+.fxSlot {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 1rem;
+  font-size: var(--mantine-font-size-xs);
+  gap: 3px;
+  height: 1rem;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.fxSlot:hover {
+  border-color: var(--control-border);
+}
+
+.fxSlot[data-enabled='false'] {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-subtle);
+}
+
+.fxSlotStatic {
+  cursor: default;
+}
+
+.fxSlotName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fxDot {
+  background: var(--mark-cyan);
+  border-radius: 50%;
+  flex: 0 0 5px;
+  height: 5px;
+  width: 5px;
+}
+
+.fxSlot[data-enabled='false'] .fxDot {
+  background: var(--control-border);
+}
+
+.fxAdd {
+  align-items: center;
+  background: transparent;
+  border: 1px dashed var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-subtle);
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 0.95rem;
+  font-size: var(--mantine-font-size-xs);
+  height: 0.95rem;
+  justify-content: center;
+}
+
+.fxAdd:hover:not(:disabled) {
+  border-color: var(--control-border);
+  color: var(--text);
+}
+
+/* Band 2: Fixed-height Send FX fill scrubbers */
+.sendsBox {
+  background: var(--panel);
+  border-bottom: 1px solid var(--grid);
+  flex: 0 0 var(--sends-rack-h);
+  height: var(--sends-rack-h);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--control-border) transparent;
+  scrollbar-width: thin;
+}
+
+.panel[data-sends-open='false'] .sendsBox {
+  border-bottom-width: 0;
+}
+
+.sendsInner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+}
+
+.sendBar {
+  align-items: center;
+  background: var(--panel-well);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-hairline);
+  cursor: ew-resize;
+  display: flex;
+  flex: 0 0 0.94rem;
+  gap: 3px;
+  height: 0.94rem;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 0 4px;
+  position: relative;
+}
+
+.sendBar[data-active='false'] {
+  background: transparent;
+  border: 1px dashed var(--grid);
+}
+
+.sendBar[data-active='false']:hover {
+  background: var(--panel-slot);
+  border-color: var(--control-border);
+  border-style: solid;
+}
+
+.sendFill {
+  background: color-mix(in srgb, var(--send-color, var(--mark-violet)) 30%, transparent);
+  border-right: 1.5px solid var(--send-color, var(--mark-violet));
+  inset: 0 auto 0 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.sendBar[data-active='false'] .sendFill {
+  border-right: none;
+}
+
+.sendName,
+.sendVal {
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1;
+  pointer-events: none;
+  position: relative;
+  z-index: 1;
+}
+
+.sendName {
+  color: var(--text);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sendVal {
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.sendBar[data-active='false'] .sendName,
+.sendBar[data-active='false'] .sendVal {
+  color: var(--text-subtle);
+  font-weight: 400;
+}
+
+/* Band 3: Fixed-height Pan Row */
+.panRow {
+  border-bottom: 1px solid var(--grid);
+  display: flex;
+  flex: 0 0 1.75rem;
+  flex-direction: column;
+  gap: 2px;
+  height: 1.75rem;
+  justify-content: center;
+  padding: 3px 5px 2px;
+}
+
+.panTrack {
+  background: var(--panel-well);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-hairline);
+  cursor: ew-resize;
+  height: 0.625rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.panCenter {
+  background: var(--grid);
+  bottom: 0;
+  left: 50%;
+  position: absolute;
+  top: 0;
+  width: 1px;
+}
+
+.panBar {
+  background: color-mix(in srgb, var(--mark-orange) 72%, var(--accent));
+  border-radius: var(--radius-hairline);
+  bottom: 1px;
+  position: absolute;
+  top: 1px;
+}
+
+.panLabel {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+
+/* Band 4: Stacked S/M on Left + dB Scale + Skinny Direct-Drag Stereo VU Meter */
+.meterSection {
+  align-items: stretch;
+  background: var(--panel-well);
+  display: grid;
+  flex: 1 1 0;
+  gap: 3px;
+  grid-template-columns: 1.25rem 1.15rem 1fr;
+  min-height: 7.5rem;
+  padding: 6px 5px;
+}
+
+.smStack {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: flex-start;
+  padding-top: 1px;
+}
+
+.dbScale {
+  align-items: flex-end;
+  color: var(--text-subtle);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+  line-height: 1;
+  padding: 1px 0;
+}
+
+.dbUnity {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.vuPair {
+  background: var(--panel-inset);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  cursor: var(--cursor-scrub);
+  display: grid;
+  gap: 2px;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px 4px;
+  position: relative;
+}
+
+.strip[data-dragging='true'] .vuPair {
+  border-color: var(--accent);
+  cursor: none;
+}
+
+.unityRule {
+  background: color-mix(in srgb, var(--text-subtle) 42%, transparent);
+  height: 1px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 9.1%;
+  z-index: 2;
+}
+
+.meterCol {
+  align-items: flex-end;
+  background: color-mix(in srgb, var(--grid) 35%, transparent);
+  border-radius: var(--radius-hairline);
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.meterFill {
+  background: linear-gradient(
+    0deg,
+    var(--mark-green) 0%,
+    var(--mark-green) 76%,
+    var(--mark-yellow) 90%,
+    var(--mark-red) 100%
+  );
+  height: 0%;
+  transition: height 45ms linear;
+  width: 100%;
+}
+
+.meterPeak {
+  background: var(--text);
+  height: 1.5px;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+/* Direct-drag horizontal dB level tick: broken edge ticks at rest, unified orange line while dragging */
+.gainTick {
+  height: 2px;
+  left: -1px;
+  pointer-events: none;
+  position: absolute;
+  right: -1px;
+  transform: translateY(50%);
+  z-index: 4;
+}
+
+.gainTick::before,
+.gainTick::after {
+  background: var(--text);
+  content: '';
+  height: 2px;
+  position: absolute;
+  top: 0;
+  width: 4px;
+}
+
+.gainTick::before {
+  left: 0;
+}
+
+.gainTick::after {
+  right: 0;
+}
+
+.gainTickLine {
+  background: var(--mark-orange);
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  transition: opacity 70ms ease;
+}
+
+.strip[data-dragging='true'] .gainTickLine {
+  opacity: 0.95;
+}
+
+.strip[data-dragging='true'] .gainTick::before,
+.strip[data-dragging='true'] .gainTick::after {
+  background: var(--mark-orange);
+}
+
+.gainTick[data-inf='true']::before,
+.gainTick[data-inf='true']::after {
+  background: var(--text-subtle);
+  opacity: 0.55;
+}
+
+/* REAPER-style 2-Row Bottom Footer */
+.reaperFooter {
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+}
+
+.dbFooterRow {
+  align-items: center;
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
+  cursor: var(--cursor-scrub);
+  display: flex;
+  height: 1.375rem;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 0 5px;
+  position: relative;
+}
+
+.strip[data-dragging='true'] .dbFooterRow {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel-header));
+  cursor: none;
+}
+
+.dbFooterFill {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  inset: 0 auto 0 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.trackNum {
+  color: var(--mark-orange);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  position: relative;
+  z-index: 1;
+}
+
+.strip[data-kind='master'] .trackNum {
+  color: var(--accent);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.dbReadout {
+  color: var(--text);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  position: relative;
+  z-index: 1;
+}
+
+.dbFooterRow[data-boost='true'] .dbReadout {
+  color: var(--mark-orange);
+}
+
+.dbFooterRow[data-inf='true'] .dbReadout {
+  color: var(--text-subtle);
+}
+
+.titleFooterWell {
+  align-items: stretch;
+  background: var(--panel-well);
+  display: flex;
+  flex: 0 0 1.5rem;
+  height: 1.5rem;
+}
+
+.titleFooterRow {
+  align-items: center;
+  background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 34%, var(--panel));
+  color: var(--text);
+  display: flex;
+  flex: 1 1 auto;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  gap: 3px;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 5px;
+  position: relative;
+}
+
+.strip[data-kind='group'] .titleFooterRow {
+  background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 44%, var(--panel));
+  justify-content: flex-start;
+  padding-left: 3px;
+}
+
+/* Same-color || bars framing a 4px color tab on open Group Bus headers */
+.titleFooterRow[data-group-open='true'] {
+  border-right: 2px solid var(--panel-well);
+  padding-right: 11px;
+}
+
+.titleFooterRow[data-group-open='true']::after {
+  background: var(--panel-well);
+  bottom: 0;
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 0;
+  width: 2px;
+}
+
+/* Snipped bottom-right triangle corner on closing track tabs */
+.titleFooterRow[data-group-end='true'] {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+  padding-right: 10px;
+}
+
+.titleFooterRow[data-group-end-multi='true'] {
+  border-right: 4px solid
+    color-mix(in srgb, var(--outer-group-color, var(--strip-color)) 44%, var(--panel));
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+
+.titleName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groupToggleBtn {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-hairline);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 1 1 auto;
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  gap: 3px;
+  height: 1rem;
+  min-width: 0;
+  padding: 0 3px;
+}
+
+.groupToggleBtn:hover {
+  background: color-mix(in srgb, var(--panel-well) 28%, transparent);
+}
+
+.foldArrow {
+  flex: 0 0 auto;
+  font-size: var(--mantine-font-size-xs);
+  opacity: 0.85;
+}
+
+.foldBadge {
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

@@ -14,6 +14,7 @@ import type { PanelKind } from '../../../components/Stage/dock';
 import { HEIGHT_CLASSES, WIDTH_CLASSES, type SlotSize } from '../../../lib/stage';
 import { ChordsPanel } from '../chordInput/ChordsPanel';
 import { ArrangerPanel } from '../components/ArrangerPanel';
+import { MixerPanel } from '../components/MixerPanel';
 import { OutlinerPanel, PropertiesPanel } from '../components/ScenePanels';
 import {
   CANVAS_PANEL,
@@ -21,6 +22,7 @@ import {
   DATA_BLOCK_EDITOR_PANEL,
   DESK_PANEL,
   INSPECTOR_PANEL,
+  MIXER_PANEL,
   NODE_DETAIL_PANEL,
   ARRANGER_PANEL,
   OUTLINER_PANEL,
@@ -134,5 +136,13 @@ export const WORKBENCH_KINDS: readonly PanelKind[] = [
     minSize: MIN_SIZE,
     home: 'Canvas',
     render: () => <ArrangerPanel />,
+  },
+  {
+    id: MIXER_PANEL,
+    title: 'Mixer',
+    sizes: SIZES,
+    minSize: MIN_SIZE,
+    home: 'Bottom',
+    render: () => <MixerPanel />,
   },
 ];

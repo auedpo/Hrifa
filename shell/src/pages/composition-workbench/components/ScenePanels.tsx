@@ -76,8 +76,10 @@ import {
 } from '../scene/sceneTypes';
 import { sharedUsersTable } from '../scene/sharedUsersTable';
 import { addTrack, moveObjectToTrack, moveTrackToCollection } from '../scene/trackOps';
+import { useSceneAudioSync } from '../scene/useSceneAudioSync';
 import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback';
 import { layerSound } from '../sounds';
+import { ChannelStripInspector, MasterChannelInspector } from './ChannelStripInspector';
 import { CompositionSettingsSections } from './CompositionSettingsPanel';
 import { DataBlockMenu } from './DataBlockMenu';
 import { useOpenDataBlock } from './OpenDataBlockContext';
@@ -836,6 +838,7 @@ export function PropertiesPanel() {
 function PropertiesBody() {
   const editor = useSceneEditor();
   const { selectedRow, selected, rows, blocks, writable, project, scene } = editor;
+  useSceneAudioSync(blocks, scene?.id ?? null);
   const { settings } = useCompositionSettings();
   const ops = useDataBlockOps();
   const [message, setMessage] = useState('');
@@ -935,10 +938,19 @@ function PropertiesBody() {
   );
 
   function sceneTab() {
+    const activeSceneData = sceneDataOf(scene ?? undefined);
     return (
       <>
         <PathLine steps={pathSteps.slice(0, 1)} />
         {scene && <IdRow tab="scene">{renameField(scene, deskReason)}</IdRow>}
+        {scene && activeSceneData && (
+          <MasterChannelInspector
+            sceneId={scene.id}
+            scene={activeSceneData}
+            disabled={deskReason !== null}
+            apply={apply}
+          />
+        )}
         {!hasSelection && (
           <Text className={classes.empty}>Select an object or a collection in the Outliner.</Text>
         )}
@@ -959,16 +971,14 @@ function PropertiesBody() {
             </Field>
           </Section>
         )}
-        <Section heading="Playback">
-          <Field label="Mute">
-            <MuteButton
-              label="Mute"
-              pressed={collection?.mute ?? track?.mute ?? false}
-              disabled={deskReason !== null}
-              onToggle={(next) => apply((list) => setMute(list, id, next))}
-            />
-          </Field>
-        </Section>
+        <ChannelStripInspector
+          busId={id}
+          sceneId={scene?.id ?? null}
+          track={track ?? undefined}
+          collection={collection ?? undefined}
+          disabled={deskReason !== null}
+          apply={apply}
+        />
       </>
     );
   }

@@ -52,9 +52,9 @@ Replace per-session disposable synths and frozen tick-0 `PerformancePlan` schedu
 | `ScaleExplorer` (`scale-explorer/*`) | `AudioEngine.play(PlaybackRequest)`, `InstrumentId` | Unaffected; legacy `play()` path preserved. |
 - **M3a — Schema, validation & migration:** Done (`3147445`). Added `SynthPatch`, backend-agnostic `InsertFxSlot`, `SendConfig`, `gainDb` (`-60..+6`, `null` = `-∞`), `pan`, `mute`, `solo` on `TrackData` and `CollectionData`, plus Master `masterGainDb`/`masterMute` on `SceneData`; updated `sceneMigration.ts`, `sceneOps.ts`.
 - **M3b — Synths, FX, Reverb, Metering, Solo & Curves:** Done. Expanded synth registry (`subtractive`, `fm`, `am`, `pluck`, `additive`, `sampler`), async-ready `insertFxFactory.ts` spliced between `input` and `panner` via `insert:<slotId>:<paramKey>`, promoted `src/lib/audio/reverb.ts`, added pull-based `Tone.Meter` readers + `+6 dB` boost behind Master `Limiter`, `curveAutomation.ts`, `mixRouting.ts` nested solo/mute, and `SoloButton` (`S`) beside `MuteButton` (`M`) in `src/ui/LetterToggle.tsx`, Outliner, and Arranger (`W-99`).
-- **M3c — Channel Strip, Arranger VU Header & Mixer Dock UI:** Pending pre-build visual approval of `MOCK.arranger-header.html` and `MOCK.mixer.html`.
+- **M3c — Channel Strip, Arranger VU Header & Mixer Dock UI:** Done (`W-100`). Added `VuGainPill` in Arranger bands/lanes (`14rem` gutter), new `DockStage` `mixer` panel (`MixerPanel.tsx`, `mixerModel.ts`) matching approved mocks, generic `ChannelStripInspector` + `MasterChannelInspector` in `ScenePanels.tsx`, and live `useSceneAudioSync`.
 - Acceptance:
-  - [x] M3a/M3b verified (`tsc`, `oxfmt`, `oxlint`, 24 test suites); M3c UI + final full `check:workbench` pending mock approval.
+  - [x] M3a/M3b/M3c verified (`tsc`, `oxfmt`, `oxlint`, `stylelint`, unit/component suites + `stage` + `scale-explorer`); awaiting human UI + ear sign-off before M4 docs & closeout.
 - Human checkpoint after: yes (UI + ear)
 
 ### M4: Docs & Closeout

@@ -61,8 +61,8 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
       ({ left: 0, top: 0, right: 1200, bottom: 400, width: 1200, height: 400 }) as DOMRect;
     Object.defineProperty(scroller, 'clientWidth', { value: 1200, configurable: true });
 
-    // 9rem * 16px = 144px name gutter; click at 144 + 2 * PIXELS_PER_QUARTER -> quarter 2
-    const clickX = 9 * 16 + 2 * PIXELS_PER_QUARTER;
+    // 14rem * 16px = 224px name gutter; click at 224 + 2 * PIXELS_PER_QUARTER -> quarter 2
+    const clickX = 14 * 16 + 2 * PIXELS_PER_QUARTER;
     fireEvent.pointerDown(ruler, { button: 0, clientX: clickX, clientY: 12, pointerId: 1 });
     fireEvent.pointerUp(ruler, { button: 0, clientX: clickX, clientY: 12, pointerId: 1 });
     expect(transportStore.getSnapshot().playheadQuarters).toBe(2);

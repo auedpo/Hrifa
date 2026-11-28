@@ -68,6 +68,7 @@ export interface ArrangerLane {
   muted: boolean;
   solo: boolean;
   inheritedSolo: boolean;
+  gainDb: number | null;
   /** Resolved theme color hue (from explicit track color or default palette), or null for neutral. */
   color: TrackColor | null;
   /** How many sub-lanes the lane needs (at least 1, also when it is empty). */
@@ -89,6 +90,7 @@ export interface ArrangerBand {
   solo: boolean;
   inheritedSolo: boolean;
   passThroughSolo: boolean;
+  gainDb: number | null;
 }
 
 /** Bands and lanes in drawing order. `ancestors` are the band ids above the entry (nearest last). */
@@ -165,6 +167,7 @@ export function arrangerEntries(
       muted: trackEffectiveMuted,
       solo: busMix?.solo ?? data?.solo ?? false,
       inheritedSolo: busMix?.inheritedSolo ?? false,
+      gainDb: data?.gainDb === undefined ? 0 : data.gainDb,
       color,
       subLanes: count,
       objects: placed.map((object) => ({ ...object, subLane: subLaneOf.get(object.id) ?? 0 })),
@@ -208,6 +211,10 @@ export function arrangerEntries(
             solo: busMix?.solo ?? collectionDataOf(block)?.solo ?? false,
             inheritedSolo: busMix?.inheritedSolo ?? false,
             passThroughSolo: busMix?.passThroughSolo ?? false,
+            gainDb:
+              collectionDataOf(block)?.gainDb === undefined
+                ? 0
+                : (collectionDataOf(block)?.gainDb ?? 0),
           },
           ancestors,
         });

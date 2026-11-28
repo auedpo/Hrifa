@@ -1,0 +1,74 @@
+import { fireEvent, render, screen } from '@test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CompositionSettingsProvider } from '../compositionSettings';
+import { DeskProvider } from '../desk';
+import { seedDesk } from '../deskTestUtils';
+import { resetHistory } from '../history';
+import { writeSceneSession } from '../scene/sceneSession';
+import { collectionBlock, sceneBlock, trackBlock } from '../scene/sceneTestHelpers';
+import { MixerPanel } from './MixerPanel';
+import { mockEngineState } from './sceneEngineMock';
+
+vi.mock('../audio/AudioEngineProvider', async () => {
+  const { mockEngine } = await import('./sceneEngineMock');
+  return { useAudioEngine: () => mockEngine };
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  resetHistory();
+  mockEngineState.reset();
+});
+
+describe('DockStage MixerPanel', () => {
+  it('renders Track/Group strips with S/M, FX/Send racks, fold toggle, and pinned Master mute', async () => {
+    await seedDesk([
+      sceneBlock('s1', 'root'),
+      collectionBlock('root', ['drums', 'bass']),
+      collectionBlock('drums', ['kick', 'hats'], {}, 'DRUMS'),
+      trackBlock('kick', false, 'kick'),
+      trackBlock('hats', false, 'hats'),
+      trackBlock('bass', false, 'sub bass'),
+    ]);
+    writeSceneSession({ activeSceneId: 's1', selectedId: 'kick' });
+
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <MixerPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+
+    expect(await screen.findByLabelText('Mixer')).toBeInTheDocument();
+    expect(screen.getByText('DRUMS')).toBeInTheDocument();
+    expect(screen.getByText('kick')).toBeInTheDocument();
+    expect(screen.getByText('hats')).toBeInTheDocument();
+    expect(screen.getByText('Master')).toBeInTheDocument();
+
+    // Fold DRUMS group -> hides kick and hats, shows +2 badge
+    fireEvent.click(screen.getByRole('button', { name: 'Fold DRUMS' }));
+    expect(screen.queryByText('kick')).toBeNull();
+    expect(screen.getByText('+2')).toBeInTheDocument();
+
+    // Unfold via Unfold All
+    fireEvent.click(screen.getByRole('button', { name: 'Unfold All' }));
+    expect(screen.getByText('kick')).toBeInTheDocument();
+
+    // Solo additive & Ctrl+click exclusive
+    const soloKick = screen.getByRole('button', { name: 'Solo kick' });
+    const soloHats = screen.getByRole('button', { name: 'Solo hats' });
+    fireEvent.click(soloKick);
+    fireEvent.click(soloHats);
+    expect(soloKick).toHaveAttribute('aria-pressed', 'true');
+    expect(soloHats).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(soloKick, { ctrlKey: true });
+    expect(soloKick).toHaveAttribute('aria-pressed', 'true');
+    expect(soloHats).toHaveAttribute('aria-pressed', 'false');
+
+    // Mute Master
+    const muteMaster = screen.getByRole('button', { name: 'Mute Master' });
+    fireEvent.click(muteMaster);
+    expect(muteMaster).toHaveAttribute('aria-pressed', 'true');
+  });
+});

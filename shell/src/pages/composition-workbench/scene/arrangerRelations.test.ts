@@ -33,6 +33,7 @@ const lane = (id: string, subLanes: number, objects: ArrangerLane['objects']): A
   muted: false,
   solo: false,
   inheritedSolo: false,
+  gainDb: 0,
   color: null,
   subLanes,
   objects,

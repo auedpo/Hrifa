@@ -71,6 +71,7 @@ import {
   duplicateObject,
   duplicateObjectLinked,
   resizeSharedEdge,
+  setGainDb,
   setMute,
   setSolo,
   setTimeSpan,
@@ -87,6 +88,7 @@ import {
 } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { setTrackColor } from '../scene/trackOps';
+import { useSceneAudioSync } from '../scene/useSceneAudioSync';
 import {
   useSceneEvaluation,
   useScenePlayback,
@@ -94,6 +96,7 @@ import {
 } from '../scene/useScenePlayback';
 import { isValidMeter, parseMeter } from '../transport';
 import { useSceneEditor } from './ScenePanels';
+import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
 
 /**
@@ -107,7 +110,7 @@ import classes from './ArrangerPanel.module.css';
  */
 
 /** The name column's width in rem (the CSS uses the same). */
-const NAME_REM = 9;
+const NAME_REM = 14;
 
 /** The gap above and below a block inside its sub-lane, in rem (the same value the CSS had). */
 const BLOCK_GAP_REM = 0.15;
@@ -174,6 +177,7 @@ export function ArrangerPanel() {
 function ArrangerBody() {
   const editor = useSceneEditor();
   const { blocks, scene, rows, writable, session, updateSession } = editor;
+  useSceneAudioSync(blocks, scene?.id ?? null);
   const { settings } = useCompositionSettings();
   const meter = settings.transport.meter;
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -1009,6 +1013,10 @@ function ArrangerBody() {
     report(editor.commit((list) => setSolo(list, scene.id, id, solo, { exclusive })));
   }
 
+  function changeGainDb(id: string, gainDb: number | null) {
+    report(editor.commit((list) => setGainDb(list, id, gainDb), `${id}:gain`));
+  }
+
   function openMenu(event: MouseEvent<HTMLElement>, id: string) {
     event.preventDefault();
     updateSession({ selectedId: id });
@@ -1429,6 +1437,15 @@ function ArrangerBody() {
                           disabled={!writable}
                           onToggle={(next) => toggleMute(band.id, next)}
                         />
+                        <VuGainPill
+                          busId={band.id}
+                          label={band.name}
+                          gainDb={band.gainDb}
+                          audible={!band.muted}
+                          compact
+                          disabled={!writable}
+                          onChange={(next) => changeGainDb(band.id, next)}
+                        />
                       </div>
                       <div
                         className={classes.lane}
@@ -1582,6 +1599,14 @@ function ArrangerBody() {
                         }
                         disabled={!writable}
                         onToggle={(next) => toggleMute(lane.id, next)}
+                      />
+                      <VuGainPill
+                        busId={lane.id}
+                        label={lane.name}
+                        gainDb={lane.gainDb}
+                        audible={!lane.muted}
+                        disabled={!writable}
+                        onChange={(next) => changeGainDb(lane.id, next)}
                       />
                     </div>
                     <div className={classes.lane} style={{ width: layout.width }} role="gridcell">

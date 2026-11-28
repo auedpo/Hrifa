@@ -1,0 +1,122 @@
+/*
+ * Compact combined stereo VU meter + tabular-numeral draggable dB gain control for Arranger headers
+ * (approved MOCK.arranger-header.html). Uses strictly semantic theme roles from src/theme/.
+ */
+.pill {
+  align-items: center;
+  background: var(--panel-well);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  cursor: var(--cursor-scrub);
+  display: inline-flex;
+  flex: 0 0 4.65rem;
+  height: 1.35rem;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding: 0 0.3rem;
+  position: relative;
+  user-select: none;
+  width: 4.65rem;
+}
+
+.pill[data-compact='true'] {
+  height: 1.2rem;
+}
+
+.pill[data-dragging='true'] {
+  border-color: var(--accent);
+  cursor: none;
+  outline: 1px solid var(--accent);
+}
+
+.pill[data-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.pill:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.fill {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  inset: 0 auto 0 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.unityTick {
+  background: color-mix(in srgb, var(--text-subtle) 45%, transparent);
+  bottom: 0;
+  left: 90.9%;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 1px;
+}
+
+.vuMeters {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 5px;
+  left: 0;
+  padding: 0 1px 1px;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+.vuTrack {
+  background: color-mix(in srgb, var(--grid) 55%, transparent);
+  height: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+.vuBar {
+  background: linear-gradient(
+    90deg,
+    var(--mark-green) 0%,
+    var(--mark-green) 72%,
+    var(--mark-yellow) 88%,
+    var(--mark-red) 100%
+  );
+  height: 100%;
+  transition: width 40ms linear;
+  width: 0%;
+}
+
+.vuPeak {
+  background: var(--text);
+  bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 1.5px;
+}
+
+.readout {
+  color: var(--text);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 2px;
+  pointer-events: none;
+  position: relative;
+  text-shadow: 0 1px 1px color-mix(in srgb, var(--panel-well) 70%, transparent);
+  z-index: 1;
+}
+
+.pill[data-boost='true'] .readout {
+  color: var(--mark-orange);
+}
+
+.pill[data-inf='true'] .readout {
+  color: var(--text-subtle);
+}
