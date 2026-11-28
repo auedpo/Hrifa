@@ -33,13 +33,8 @@ Upgrade the shared `PianoRoll` with DAW/Blender navigation fluidity and an opt-i
 - M2 Opt-in `RollRows` / `PitchAxis` abstraction (`W-91`, `rollRows.ts`, `selection.ts`, `VelocityLane.gutterWidth`, `PianoRoll.rows`): done, commit `b4341d2`.
 - M3 School A tuning-aware Field/Subset roll (`W-92`, `tuningRows.ts`, `moveNotesOnRows`/`copyNotesOnRows`, `noteEditorPreferences.ts`, `NotesEditor.tsx`, read-only `tabs.v1`, empty-subset fallback, `ratio (+/- octave)` + `unfoldedRatioLabels`): done, commit `4cf6869`.
 - M4 Bitwig-style Rhythm Roll & ratio grid (`W-93`, `W-94`, `rhythmRollModel.ts`, `rhythmPacketEdits.ts`, `RhythmRollEditor.tsx`, `PianoRoll.snapQuarters`, `NotesEditor.tsx`): done, commits `ba0244b` / `8b0c5b2` / `5f87337`.
-- M5 School B — Additive Radial Ratio Menu (`W-96`, `MOCK.radial-ratio.html`, `radialRatioModel.ts`, `RadialRatioMenu.tsx`, `PianoRoll` `data-note-id`, `NotesEditor.tsx`): built, awaiting human checkpoint.
-
-### M6: Docs & Closeout
-- Update `shell/ARCHITECTURE.md`, affected `shell/docs/` pages, `arcs/workbench/DIGEST.md`, and `shell/BACKLOG.md` (retire completed items).
-- Acceptance:
-  - [ ] `check:workbench` and `check:stage` pass with zero active locks remaining.
-- Human checkpoint after: no
+- M5 School B — Additive Radial Ratio Menu (`W-96`, `MOCK.radial-ratio.html`, `radialRatioModel.ts`, `RadialRatioMenu.tsx`, `PianoRoll` `data-note-id`, `NotesEditor.tsx`, `noteEditorPreferences.ts`): done, commits `ca45f43` / `2bf94e9` / `63f876c`, human approved 2026-11-28.
+- M6 Docs & Closeout (`shell/ARCHITECTURE.md` `523b701`, `shell/BACKLOG.md`, `DIGEST.md`, `PROGRESS.md`): done (`check:stage` 31/31, 391/391; workbench `stylelint`, `typecheck`, 154/154 test files, 2,256/2,256 tests passed; 0 active locks).
 
 ## Stop-and-ask conditions
 - A criterion cannot be met after 2 builder attempts.
