@@ -41,14 +41,12 @@ import {
   type Note,
   type RingRatio,
 } from '../../../lib/harmonic-field';
-import { SegmentedControl, Button } from '../../../ui';
 import { keyId } from '../audio/keymap';
 import { ARMED_DIGITS, type PreviewTarget } from '../audio/plan';
 import { SHORTCUTS } from '../audio/shortcuts';
 import { useLabDeveloperOptions } from '../state/developerOptions';
 import { useHeCurve } from '../state/entropy';
 import {
-  FIRST_DOZEN_PRIMES,
   channelBounds,
   foldOctave,
   monzoCellNotes,
@@ -58,7 +56,6 @@ import {
   legendMarksOf,
   measuredNote,
   metricValue,
-  primeColor,
   tintOf,
   usesRange,
   type IntervalTint,
@@ -75,9 +72,9 @@ import {
   type MonzoView,
 } from './MonzoPanel';
 import { PinBar } from './PinBar';
-import { PrimeFilterChips } from './PrimeFilterChips';
 import { RelativeColorLegend } from './RelativeColorLegend';
-import { RelativeColorControls, RelativeColorPanel } from './RelativeColorMenu';
+import { RelativeColorPanel } from './RelativeColorMenu';
+import { RelativeFooter } from './RelativeFooter';
 import {
   BandCells,
   CellTints,
@@ -132,9 +129,10 @@ import {
   type RelativeHover,
   type RelativeMode,
 } from './relativeMenuMath';
+import { RelativeMetaPanel } from './RelativeMetaPanel';
 import { RING_PX_PER_UNIT, RING_R, RingDot } from './ringMarks';
 import { PitchRing, type RingDotExtra, type RingOverlayArgs } from './RingStats';
-import { Hint, Tip, noteHandlers, useLab } from './ui';
+import { noteHandlers, useLab } from './ui';
 import { previewMonzo, shownMonzoOf, useLocalMonzo } from './useLocalMonzo';
 import { useTiles } from './useTiles';
 import classes from './relativeMenu.module.css';
@@ -216,51 +214,6 @@ const MONZO_GAP = 6;
 const MONZO_RING_MIN = 120;
 
 const EMPTY_SET: ReadonlySet<number> = new Set<number>();
-
-/** A small number box that keeps what is typed and commits (clamped) on blur or Enter. */
-function MetaNum({
-  label,
-  value,
-  min,
-  max,
-  onCommit,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onCommit: (n: number) => void;
-}) {
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => {
-    setDraft(String(value));
-  }, [value]);
-  const commit = () => {
-    const n = Number(draft);
-    if (draft.trim() !== '' && Number.isFinite(n)) {
-      onCommit(Math.min(max, Math.max(min, Math.round(n))));
-    }
-    setDraft(String(value));
-  };
-  return (
-    <label className={classes.metaField}>
-      <span>{label}</span>
-      <input
-        className={classes.metaInput}
-        inputMode="numeric"
-        value={draft}
-        aria-label={label}
-        onChange={(e) => setDraft(e.currentTarget.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.currentTarget.blur();
-          }
-        }}
-      />
-    </label>
-  );
-}
 
 /** The main ring's pixels per SVG unit: its svg box width over its viewBox width (the fallback when it has no size, as in a test). */
 export function mainPxPerUnit(svg: Element | null): number {
@@ -1514,217 +1467,37 @@ export function RelativeModal({
         </svg>
         {!metaOn && <RelativeColorPanel monzo={isMonzo} legend={legend} />}
         {metaOn && meta && (
-          <div className={classes.metaPanel} data-testid="relative-meta-panel">
-            <Button
-              size="compact-xs"
-              variant="default"
-              data-testid="relative-meta-back"
-              onClick={() => setMeta(null)}
-            >
-              Back to rings
-            </Button>
-            <div className={classes.metaTitle}>Near {meta.text}</div>
-            <SegmentedControl
-              size="xs"
-              aria-label="Radius scale"
-              title="Scale: Linear (radius by the Radius value), Log (by its log), Even (for Tenney by the count-like size, square root of n x d, so the dots spread evenly; the other Radius values have no count-like size, so Even is Linear)"
-              value={mSet.scale}
-              onChange={(v) =>
-                setMSet({ scale: v === 'linear' ? 'linear' : v === 'log' ? 'log' : 'even' })
-              }
-              data={[
-                { value: 'linear', label: 'Linear' },
-                { value: 'log', label: 'Log' },
-                { value: 'even', label: 'Even' },
-              ]}
-            />
-            <SegmentedControl
-              size="xs"
-              aria-label="Where 0 c sits"
-              title="Noon, or the true angle of the pitch it adds (with Span 1200 and Arc 360 every dot sits at its true pitch)"
-              value={mSet.zero}
-              onChange={(v) => setMSet({ zero: v === 'landing' ? 'landing' : 'noon' })}
-              data={[
-                { value: 'noon', label: '0 at noon' },
-                { value: 'landing', label: '0 at pitch' },
-              ]}
-            />
-            <MetaNum
-              label="Span (c)"
-              value={mSet.spanC}
-              min={META_RANGES.spanC[0]}
-              max={META_RANGES.spanC[1]}
-              onCommit={(n) => setMSet({ spanC: n })}
-            />
-            <MetaNum
-              label="Ceiling (odd)"
-              value={mSet.oddCap}
-              min={META_RANGES.oddCap[0]}
-              max={META_RANGES.oddCap[1]}
-              onCommit={(n) => setMSet({ oddCap: n })}
-            />
-            <div className={classes.metaPrimes} data-active={mSet.mask.some((on) => !on)}>
-              <PrimeFilterChips
-                mask={mSet.mask}
-                onToggle={(slot) =>
-                  setMSet({ mask: mSet.mask.map((on, i) => (i === slot ? !on : on)) })
-                }
-                onAll={(on) => setMSet({ mask: mSet.mask.map(() => on) })}
-              />
-            </div>
-            <MetaNum
-              label="Arc (deg)"
-              value={mSet.arc}
-              min={META_RANGES.arc[0]}
-              max={META_RANGES.arc[1]}
-              onCommit={(n) => setMSet({ arc: n })}
-            />
-            <SegmentedControl
-              size="xs"
-              aria-label="Connect the dots"
-              title="Connect: Off, Order (one zigzag by complexity), By prime (one thread per largest prime), Parents (hover a dot to see its whole Stern-Brocot ancestry: each step is joined to its two simpler parents; dashed to a ghost dot where a parent would be but is filtered out)"
-              value={mSet.connect}
-              onChange={(v) =>
-                setMSet({
-                  connect:
-                    v === 'off'
-                      ? 'off'
-                      : v === 'prime'
-                        ? 'prime'
-                        : v === 'parents'
-                          ? 'parents'
-                          : 'order',
-                })
-              }
-              data={[
-                { value: 'off', label: 'Off' },
-                { value: 'order', label: 'Order' },
-                { value: 'prime', label: 'By prime' },
-                { value: 'parents', label: 'Parents' },
-              ]}
-            />
-            <RelativeColorControls monzo={false} near legend={legend} />
-            <Hint label="Faint circles at round complexity values">
-              <label className={classes.metaCheck}>
-                <input
-                  type="checkbox"
-                  checked={mSet.rings}
-                  onChange={(e) => setMSet({ rings: e.currentTarget.checked })}
-                />
-                Complexity rings
-              </label>
-            </Hint>
-            <Hint label="Spokes at round cent offsets">
-              <label className={classes.metaCheck}>
-                <input
-                  type="checkbox"
-                  checked={mSet.cents}
-                  onChange={(e) => setMSet({ cents: e.currentTarget.checked })}
-                />
-                Cents lines
-              </label>
-            </Hint>
-            <Tip k="heNear" as="control" block>
-              <label className={classes.metaCheck}>
-                <input
-                  type="checkbox"
-                  data-testid="relative-meta-entropy-check"
-                  checked={mSet.entropy}
-                  onChange={(e) => setMSet({ entropy: e.currentTarget.checked })}
-                />
-                Entropy curve
-              </label>
-            </Tip>
-            {mSet.entropy && he.building && (
-              <div className={classes.metaNote}>Building entropy…</div>
-            )}
-            {showLegend && (
-              <div className={classes.metaLegend} data-testid="relative-meta-legend">
-                {FIRST_DOZEN_PRIMES.map((p) => (
-                  <span key={p}>
-                    <span className={classes.metaSwatch} style={{ background: primeColor(p) }} />
-                    {p}
-                  </span>
-                ))}
-                <span className={classes.metaLegendNote}>
-                  43+ repeat the hues, fainter per dozen
-                </span>
-              </div>
-            )}
-            <div className={classes.metaNote}>
-              {near && near.total > near.items.length
-                ? `Showing ${near.items.length} of ${near.total}`
-                : `${near?.total ?? 0} ratios`}
-            </div>
-          </div>
+          <RelativeMetaPanel
+            meta={meta}
+            mSet={mSet}
+            legend={legend}
+            entropyBuilding={he.building}
+            showLegend={showLegend}
+            nearCounts={near ? { total: near.total, shown: near.items.length } : null}
+            onCloseMeta={() => setMeta(null)}
+            onChangeMSet={setMSet}
+          />
         )}
       </div>
       {/* the footer is three rows of a fixed height and width (nothing wraps, nothing unmounts), so it never resizes the modal */}
-      <div className={classes.footer} style={{ width: bodyW }}>
-        <div className={classes.footRow}>
-          <SegmentedControl
-            size="xs"
-            aria-label="Bands start at"
-            value={bandMode}
-            disabled={isMonzo}
-            onChange={(v) => onBandMode(v === 'fixed' ? 'fixed' : 'from')}
-            data={[
-              { value: 'from', label: 'Bands: From note' },
-              { value: 'fixed', label: 'Fixed' },
-            ]}
-          />
-          <SegmentedControl
-            size="xs"
-            aria-label="Picker style"
-            value={metaOn ? 'near' : mode}
-            onChange={(v) => {
-              if (v === 'near') {
-                // the meta ring on 1/1 (everything near the clicked note itself), with the Near button's settings
-                const unison = parseTypedStep('1/1');
-                onMode('rings');
-                if (unison.ok) {
-                  openMeta('nearButton', { note: unison.ratio, text: unison.label });
-                }
-                return;
-              }
-              setMeta(null);
-              onMode(v === 'monzo' ? 'monzo' : 'rings');
-            }}
-            data={[
-              { value: 'rings', label: 'Rings' },
-              { value: 'near', label: 'Near' },
-              { value: 'monzo', label: 'Monzo' },
-            ]}
-          />
-          <div className={classes.dirHint} data-testid="relative-dir" data-dir={dir}>
-            {isMonzo ? 'Negative = below' : alt ? 'Below' : 'Above · hold Alt'}
-          </div>
-          {/* 1/1 always stays (the reference), so its modal has no Remove button; the slot keeps its space */}
-          <div className={classes.removeSlot}>
-            {!isUnison && (
-              <Button
-                size="compact-xs"
-                variant="default"
-                color="red"
-                data-testid="relative-remove"
-                onClick={onRemove}
-              >
-                Remove this note
-              </Button>
-            )}
-          </div>
-        </div>
-        <div className={classes.footLine} data-testid="relative-rings">
-          {isMonzo
-            ? 'Hover to preview · click or drag to paint · Ctrl line · double-click or Enter to add · hold Alt for the inverse · hold 1 / 4 / 5 to hear'
-            : metaOn
-              ? 'Esc: back to rings · click a dot to add (Alt: below) · hold 1/4/5 to hear'
-              : `Rings ${places.map((g) => g.label).join(' · ')} · 2/3 ring, Shift prime, Ctrl+Shift 5 · Ctrl+click: near ratios · inner dot: click subset, Shift from it, right-click remove · hold 1/4/5 to hear`}
-        </div>
-        <div className={classes.line} data-testid="relative-line" aria-live="polite">
-          {isMonzo ? monzoLine : readoutLine}
-        </div>
-      </div>
+      <RelativeFooter
+        bodyW={bodyW}
+        bandMode={bandMode}
+        isMonzo={isMonzo}
+        metaOn={metaOn}
+        mode={mode}
+        dir={dir}
+        alt={alt}
+        isUnison={isUnison}
+        places={places}
+        monzoLine={monzoLine}
+        readoutLine={readoutLine}
+        onBandMode={onBandMode}
+        onMode={onMode}
+        onOpenNear={openMeta}
+        onCloseMeta={() => setMeta(null)}
+        onRemove={onRemove}
+      />
       <PinBar
         kind={pinKind}
         list={pinList}
