@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: foundation (`arcs/foundation`)
-- Current milestone: M7d done — Arc closed (M0–M7d complete)
-- State: Closed (all milestones including follow-up M7a–M7d verified & committed)
+- Current milestone: M8 done — Arc closed (M0–M8 complete)
+- State: Closed (all milestones including M7a–M8 verified & committed)
 
 ## C0 Scan Result (2026-11-28)
 - `arcs/LOCKS.md`: 0 active locks at start; `workbench` M4 closed; `stage` finished; `pitch-output` paused; `affine-focus`, `interval-placement`, `ratio-rhythm` awaiting human.
@@ -32,6 +32,7 @@
 | M7d-2 | Done (`52957c7`) | `typecheck`/`oxlint`/`oxfmt` 0; `NotesEditor` 11/241 + `notesPropertiesPanel` 26 | Extracted `useRadialRatioSession.ts`, `useNotesEditorKeyboard.ts` (`NotesEditor.tsx` 70.6 -> 54.8 KB) |
 | M7d-3 | Done (`ec7fac7`) | `typecheck`/`oxlint`/`oxfmt` 0; `ArrangerPanel` 4/52 DOM + 3 controller | Extracted `ArrangerRuler.tsx`, `ArrangerTrackHeader.tsx` (`ArrangerPanel.tsx` 73.2 -> 59.7 KB) |
 | M7d-4 | Done (`aaf0805`) | `typecheck`/`oxlint`/`oxfmt` 0; `relative` 4/76 | Extracted `RelativeMetaPanel.tsx`, `RelativeFooter.tsx` (`RelativeMenu.tsx` 65.0 -> 56.2 KB) |
+| M8 | Done | `check:foundation` 11/43; `check:stage` green; `build` 5.03s | Promoted boundary/ratchet checks to `scripts/check-boundaries.mjs`, wired into `check:fast`/`build`/all `check:<arc>`, enforced DECISIONS allowlist policy & agent Foundation Checklist (`FOUNDATION-8`) |
 
 ## Shared touches (locks taken)
 - `package.json`: taken 2026-11-28, released 2026-11-28 (`a30fcc3` M0, M6a, M6c).

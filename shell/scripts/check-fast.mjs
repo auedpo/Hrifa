@@ -76,6 +76,7 @@ if (code.length && !flag('--tests-only')) {
     () => run('oxfmt', ['-c', 'oxfmt.config.mjs', '--check', ...q(code)]).status === 0
   );
   step('lint', () => run('oxlint', ['-c', 'oxlint.config.mjs', ...q(code)]).status === 0);
+  step('boundaries', () => run('node', ['scripts/check-boundaries.mjs']).status === 0);
 }
 if (css.length && !flag('--tests-only'))
   step('stylelint', () => run('stylelint', [...q(css), '--cache']).status === 0);
