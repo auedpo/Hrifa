@@ -768,5 +768,85 @@ describe('ToneAudioEngine', () => {
       expect(loadSampler).not.toHaveBeenCalled();
       engine.dispose();
     });
+
+    it('uses configured synthPatch instead of default event.instrumentId during triggerAt', async () => {
+      const base = createFakeTone();
+      const synthCtorCalls: { ctor: unknown; options: unknown }[] = [];
+      class FakeFMSynth {}
+      const customPoly = class extends (base.tone.PolySynth as new () => {
+        triggerAttackRelease: ReturnType<typeof vi.fn>;
+        releaseAll: ReturnType<typeof vi.fn>;
+        dispose: ReturnType<typeof vi.fn>;
+        connect: () => unknown;
+      }) {
+        constructor(ctor?: unknown, options?: unknown) {
+          super();
+          synthCtorCalls.push({ ctor, options });
+        }
+      };
+      const tone = {
+        ...base.tone,
+        PolySynth: customPoly,
+        FMSynth: FakeFMSynth,
+      };
+      const engine = new ToneAudioEngine(async () => tone as never);
+      await engine.ensureReady();
+
+      engine.configureChannel('t1', {
+        synthPatch: {
+          kind: 'fm',
+          harmonicity: 3,
+          modulationIndex: 10,
+          carrierType: 'sine',
+          modulatorType: 'square',
+          envelope: { attack: 0.01, decay: 0.1, sustain: 0.6, release: 0.2 },
+        },
+      });
+
+      engine.triggerAt(
+        't1',
+        {
+          pitch: centsPitch(0),
+          durationSeconds: 0.25,
+          velocity: 0.8,
+          instrumentId: 'preview.triangle',
+        },
+        10.5
+      );
+
+      expect(synthCtorCalls).toHaveLength(1);
+      expect(synthCtorCalls[0].ctor).toBe(FakeFMSynth);
+      expect(base.instruments[0].triggerAttackRelease).toHaveBeenCalledOnce();
+
+      engine.configureChannel('t1', {
+        synthPatch: {
+          kind: 'subtractive',
+          oscillator: 'sawtooth',
+          detuneCents: 0,
+          subLevel: 0,
+          filterType: 'lowpass',
+          filterCutoffHz: 1800,
+          filterQ: 2,
+          envelope: { attack: 0.01, decay: 0.1, sustain: 0.6, release: 0.2 },
+        },
+      });
+      expect(base.instruments[0].dispose).toHaveBeenCalledOnce();
+
+      engine.triggerAt(
+        't1',
+        {
+          pitch: centsPitch(0),
+          durationSeconds: 0.25,
+          velocity: 0.8,
+          instrumentId: 'preview.triangle',
+        },
+        11.0
+      );
+
+      expect(synthCtorCalls).toHaveLength(2);
+      expect(synthCtorCalls[1].ctor).toBe(base.tone.Synth);
+      expect(base.instruments[1].triggerAttackRelease).toHaveBeenCalledOnce();
+      engine.dispose();
+    });
   });
 });

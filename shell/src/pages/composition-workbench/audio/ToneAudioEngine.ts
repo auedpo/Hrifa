@@ -400,15 +400,25 @@ export class ToneAudioEngine implements AudioEngine {
       return;
     }
     const config = this.graph.getChannelConfig(busId);
-    const instrumentId = event.instrumentId ?? config.instrumentId;
-    const definition = instrumentDefinition(instrumentId);
-    if (definition.kind === 'soundfont') {
-      return;
+    let voice: Voice | undefined;
+    if (config.synthPatch) {
+      if (config.synthPatch.kind === 'preset') {
+        const presetDef = instrumentDefinition(config.synthPatch.instrumentId);
+        if (presetDef.kind === 'soundfont') {
+          return;
+        }
+        voice = this.getOrCreateChannelVoice(this.tone, busId, config.synthPatch.instrumentId);
+      } else {
+        voice = this.getOrCreatePatchVoice(this.tone, busId, config.synthPatch);
+      }
+    } else {
+      const instrumentId = event.instrumentId ?? config.instrumentId;
+      const definition = instrumentDefinition(instrumentId);
+      if (definition.kind === 'soundfont') {
+        return;
+      }
+      voice = this.getOrCreateChannelVoice(this.tone, busId, instrumentId);
     }
-    const voice =
-      event.instrumentId === undefined && config.synthPatch
-        ? this.getOrCreatePatchVoice(this.tone, busId, config.synthPatch)
-        : this.getOrCreateChannelVoice(this.tone, busId, instrumentId);
     if (!voice) {
       return;
     }
