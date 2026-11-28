@@ -203,6 +203,8 @@ function ArrangerBody() {
   const laneEls = useRef(new Map<string, HTMLElement>());
   const laneRectsRef = useRef<Array<{ id: string; top: number; bottom: number }> | null>(null);
   const wheelZoomCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveScrollLeftRef = useRef(0);
+  const programmaticScrollRef = useRef(false);
   const pxPerQuarter = liveZoom ?? session.arrangerZoom;
   const latestZoomRef = useRef(pxPerQuarter);
   latestZoomRef.current = pxPerQuarter;
@@ -522,11 +524,22 @@ function ArrangerBody() {
     if (!scroller) {
       return;
     }
+    if (!layout.windowed && !programmaticScrollRef.current) {
+      return;
+    }
+    programmaticScrollRef.current = false;
+    liveScrollLeftRef.current = clampedScrollLeft;
     const target = clampedScrollLeft - layout.origin;
     if (Math.abs(scroller.scrollLeft - target) > 1) {
       scroller.scrollLeft = target;
     }
-  }, [clampedScrollLeft, layout.origin]);
+  }, [clampedScrollLeft, layout.origin, layout.windowed]);
+
+  function commitProgrammaticScroll(nextScroll: number) {
+    programmaticScrollRef.current = true;
+    liveScrollLeftRef.current = nextScroll;
+    setLogicalScrollLeft(nextScroll);
+  }
 
   function report(result: SceneOpResult) {
     setMessage(result.ok ? '' : result.error);
@@ -757,12 +770,13 @@ function ArrangerBody() {
     const inset = NAME_REM * rem;
     const visibleWidth = Math.max(0, (scroller?.clientWidth || viewportWidth) - inset);
     const anchorPx = Math.min(visibleWidth, Math.max(0, event.clientX - (box?.left ?? 0) - inset));
+    const currentScroll = clampScrollLeft(liveScrollLeftRef.current, lanePx, visibleLaneWidth);
     zoomDragRef.current = {
       startX: event.clientX,
       startY: event.clientY,
       startZoom: pxPerQuarter,
       anchorPx,
-      musicalAnchor: (clampedScrollLeft + anchorPx) / pxPerQuarter,
+      musicalAnchor: (currentScroll + anchorPx) / pxPerQuarter,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
@@ -787,7 +801,7 @@ function ArrangerBody() {
       visibleLaneWidth
     );
     setLiveZoom(next);
-    setLogicalScrollLeft(nextScroll);
+    commitProgrammaticScroll(nextScroll);
   }
 
   function endRulerZoom(event: PointerEvent<HTMLElement>) {
@@ -815,7 +829,7 @@ function ArrangerBody() {
       wheelZoomCommitRef.current = null;
     }
     setLiveZoom(null);
-    setLogicalScrollLeft(nextScroll);
+    commitProgrammaticScroll(nextScroll);
     if (next !== session.arrangerZoom) {
       updateSession({ arrangerZoom: next });
     }
@@ -841,7 +855,8 @@ function ArrangerBody() {
         Math.max(0, event.clientX - (box?.left ?? 0) - inset)
       );
       const currentZoom = latestZoomRef.current;
-      const musicalAnchor = (clampedScrollLeft + anchorPx) / currentZoom;
+      const currentScroll = clampScrollLeft(liveScrollLeftRef.current, lanePx, visibleLaneWidth);
+      const musicalAnchor = (currentScroll + anchorPx) / currentZoom;
       const next = clampArrangerZoom(
         currentZoom * Math.exp(-event.deltaY * ZOOM_WHEEL_SENSITIVITY)
       );
@@ -857,7 +872,7 @@ function ArrangerBody() {
       );
       latestZoomRef.current = next;
       setLiveZoom(next);
-      setLogicalScrollLeft(nextScroll);
+      commitProgrammaticScroll(nextScroll);
       if (wheelZoomCommitRef.current !== null) {
         globalThis.clearTimeout(wheelZoomCommitRef.current);
       }
@@ -870,7 +885,9 @@ function ArrangerBody() {
     }
     if (layout.windowed && (event.deltaX !== 0 || event.shiftKey)) {
       const delta = event.deltaX !== 0 ? event.deltaX : event.deltaY;
-      setLogicalScrollLeft(clampScrollLeft(clampedScrollLeft + delta, lanePx, visibleLaneWidth));
+      commitProgrammaticScroll(
+        clampScrollLeft(liveScrollLeftRef.current + delta, lanePx, visibleLaneWidth)
+      );
     }
   }
 
@@ -1065,8 +1082,11 @@ function ArrangerBody() {
               globalThis.clearTimeout(wheelZoomCommitRef.current);
               wheelZoomCommitRef.current = null;
             }
+            if (scrollerRef.current && !layout.windowed) {
+              scrollerRef.current.scrollLeft = 0;
+            }
             setLiveZoom(null);
-            setLogicalScrollLeft(0);
+            commitProgrammaticScroll(0);
             updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
           }}
         >
@@ -1091,7 +1111,12 @@ function ArrangerBody() {
               lanePx,
               visibleLaneWidth
             );
-            if (Math.abs(next - clampedScrollLeft) > 1) {
+            liveScrollLeftRef.current = next;
+            const viewPx = visibleLaneWidth > 0 ? visibleLaneWidth : 1200;
+            const stepPx = Math.max(1, viewPx * 0.5);
+            const nextBucket = Math.floor(Math.max(0, next) / stepPx);
+            const currentBucket = Math.floor(Math.max(0, clampedScrollLeft) / stepPx);
+            if (nextBucket !== currentBucket) {
               setLogicalScrollLeft(next);
             }
           }}
@@ -1122,8 +1147,11 @@ function ArrangerBody() {
                       globalThis.clearTimeout(wheelZoomCommitRef.current);
                       wheelZoomCommitRef.current = null;
                     }
+                    if (scrollerRef.current && !layout.windowed) {
+                      scrollerRef.current.scrollLeft = 0;
+                    }
                     setLiveZoom(null);
-                    setLogicalScrollLeft(0);
+                    commitProgrammaticScroll(0);
                     updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
                   }}
                   aria-hidden
@@ -1660,7 +1688,7 @@ function ArrangerBody() {
           <HorizontalScrollbar
             range={scrollRange(lanePx, visibleLaneWidth)}
             scrollLeft={clampedScrollLeft}
-            onScrollLeft={setLogicalScrollLeft}
+            onScrollLeft={commitProgrammaticScroll}
           />
         </div>
       )}

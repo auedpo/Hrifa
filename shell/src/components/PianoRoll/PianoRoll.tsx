@@ -49,7 +49,12 @@ import {
   selectionId,
   type PixelRect,
 } from './selection';
-import { layerSpan, timelineLayout } from './timelineLayout';
+import {
+  layerSpan,
+  SAFE_TIMELINE_WIDTH,
+  timelineLayout,
+  type TimelineLayout,
+} from './timelineLayout';
 import { toolCursorStyle, useModifierKeys } from './toolCursors';
 import { velocityFillColor, velocityLevel } from './velocityFill';
 import classes from './PianoRoll.module.css';
@@ -677,6 +682,135 @@ const TimeGridLayer = memo(function TimeGridLayer({
           style={{ left: line.at * pixelsPerQuarter - origin }}
         />
       ))}
+    </>
+  );
+});
+
+interface NoteLayerHandlers {
+  noteZone(note: PianoRollNote, x: number): 'left' | 'body' | 'right';
+  rollPointAt(event: { clientX: number; clientY: number }): { x: number; y: number };
+  beginNoteGesture(note: PianoRollNote, event: ReactPointerEvent<HTMLElement>): void;
+  justPicked(timeStamp: number): boolean;
+}
+
+const NotesLayer = memo(function NotesLayer({
+  notes,
+  pixelsPerQuarter,
+  pixelsPerSemitone,
+  axis,
+  layout,
+  shown,
+  erasing,
+  fillByVelocity,
+  isPlaying,
+  playhead,
+  infoBar,
+  withToolCursors,
+  selectable,
+  pickPitchActive,
+  swallowNotePress,
+  handlersRef,
+}: {
+  notes: PianoRollNote[];
+  pixelsPerQuarter: number;
+  pixelsPerSemitone: number;
+  axis: RollRows;
+  layout: TimelineLayout;
+  shown: ReadonlySet<string>;
+  erasing: ReadonlySet<string> | undefined;
+  fillByVelocity: boolean;
+  isPlaying: boolean;
+  playhead: number | undefined;
+  infoBar: boolean;
+  withToolCursors: boolean;
+  selectable: boolean;
+  pickPitchActive: boolean;
+  swallowNotePress: boolean;
+  handlersRef: RefObject<NoteLayerHandlers>;
+}) {
+  const viewSize = useMemo(
+    () => ({ pixelsPerQuarter, pixelsPerSemitone }),
+    [pixelsPerQuarter, pixelsPerSemitone]
+  );
+  return (
+    <>
+      {notes.map((note) => {
+        const rect = noteRect(note, viewSize, axis);
+        const noteSpan = layerSpan(layout, rect.left, rect.width);
+        if (!noteSpan) {
+          return null;
+        }
+        const noteWidth = noteSpan.width;
+        const fillColor = fillByVelocity
+          ? velocityFillColor(note.color ?? 'var(--mantine-primary-color-filled)', note.velocity)
+          : undefined;
+        const active =
+          isPlaying &&
+          playhead !== undefined &&
+          playhead >= note.start &&
+          playhead < note.start + note.duration;
+        const id = selectionId(note);
+        return (
+          <span
+            key={note.id}
+            className={classes.note}
+            data-active={active || undefined}
+            data-colored={note.color ? true : undefined}
+            data-velocity-fill={fillColor ? true : undefined}
+            data-selected={shown.has(id) || undefined}
+            data-erasing={erasing?.has(id) || undefined}
+            data-info={`${note.label} · ${note.start.toFixed(3)} qn · ${note.duration.toFixed(3)} qn`}
+            title={
+              infoBar
+                ? undefined
+                : `${note.label} · ${note.start.toFixed(3)} qn · ${note.duration.toFixed(3)} qn`
+            }
+            onPointerMove={
+              withToolCursors && selectable
+                ? (event) => {
+                    // The edge zone under the pointer, for the cursor (the press uses the same rule).
+                    event.currentTarget.dataset.zone = handlersRef.current.noteZone(
+                      note,
+                      handlersRef.current.rollPointAt(event).x
+                    );
+                  }
+                : undefined
+            }
+            onPointerDown={
+              selectable
+                ? (event) => {
+                    if (event.button !== 0) {
+                      return;
+                    }
+                    // A pick is waiting: the press bubbles to the roll, which takes it as a pick.
+                    if (pickPitchActive || handlersRef.current.justPicked(event.timeStamp)) {
+                      return;
+                    }
+                    // These tools sweep across notes, so the roll takes the press.
+                    if (swallowNotePress) {
+                      return;
+                    }
+                    // Selecting a note must not start a marquee on the roll behind it.
+                    event.stopPropagation();
+                    handlersRef.current.beginNoteGesture(note, event);
+                  }
+                : undefined
+            }
+            style={{
+              height: rect.height,
+              left: noteSpan.left,
+              // With the velocity fill the note stays opaque; velocity is saturation only.
+              opacity: fillByVelocity ? undefined : 0.62 + velocityLevel(note.velocity) * 0.38,
+              top: rect.top,
+              width: noteWidth,
+              ...(note.color ? ({ '--note-color': note.color } as CSSProperties) : {}),
+              ...(fillColor ? ({ '--note-fill': fillColor } as CSSProperties) : {}),
+            }}
+          >
+            {noteWidth > 34 ? note.label : ''}
+          </span>
+        );
+      })}
     </>
   );
 });
@@ -2068,14 +2202,13 @@ export function PianoRoll({
   const barRange = scrollRange(timelineWidth, viewport.width);
   // A timeline too wide to lay out whole is windowed around the view (timelineLayout.ts): the
   // content layer starts at `layout.origin` and holds only `layout.from..to`.
+  // Non-windowed timelines (`<= SAFE_TIMELINE_WIDTH`) keep `layoutScrollLeft = 0` so horizontal
+  // scrolling never invalidates `layout`, `RulerLayer`, `TimeGridLayer`, or `NotesLayer`.
+  const isWindowedTimeline = detachedScroll && timelineWidth > SAFE_TIMELINE_WIDTH;
+  const layoutScrollLeft = isWindowedTimeline ? view.scrollLeft : 0;
   const layout = useMemo(
-    () =>
-      timelineLayout(
-        detachedScroll ? view.scrollLeft : 0,
-        viewport.width,
-        detachedScroll ? timelineWidth : 0
-      ),
-    [detachedScroll, view.scrollLeft, viewport.width, timelineWidth]
+    () => timelineLayout(layoutScrollLeft, viewport.width, detachedScroll ? timelineWidth : 0),
+    [layoutScrollLeft, viewport.width, detachedScroll, timelineWidth]
   );
   /** Where a timeline x position is drawn inside the content layer. */
   const contentWidth = layout.windowed ? layout.width : timelineWidth;
@@ -2139,8 +2272,11 @@ export function PianoRoll({
   // A source is asked only for the time on screen (plus a margin) and decides its own density; an
   // array is drawn whole (Mixer scrolls natively with a fixed view.scrollLeft, so it is never windowed).
   const windowed = typeof gridLines === 'function';
-  const gridFrom = windowed ? view.scrollLeft : 0;
-  const gridWidth = windowed ? viewport.width : 0;
+  const gridBounds = windowed
+    ? gridWindow(view.scrollLeft, viewport.width, view.pixelsPerQuarter, visibleQuarters)
+    : null;
+  const gridFromQ = gridBounds?.from;
+  const gridToQ = gridBounds?.to;
   const grid = useMemo(
     () =>
       rollGridLines(
@@ -2148,11 +2284,11 @@ export function PianoRoll({
         gridUnit,
         visibleQuarters,
         view.pixelsPerQuarter,
-        windowed
-          ? gridWindow(gridFrom, gridWidth, view.pixelsPerQuarter, visibleQuarters)
+        windowed && gridFromQ !== undefined && gridToQ !== undefined
+          ? { from: gridFromQ, to: gridToQ }
           : undefined
       ),
-    [gridLines, gridUnit, visibleQuarters, view.pixelsPerQuarter, gridFrom, gridWidth, windowed]
+    [gridLines, gridUnit, visibleQuarters, view.pixelsPerQuarter, windowed, gridFromQ, gridToQ]
   );
 
   useEffect(() => {
@@ -2234,13 +2370,21 @@ export function PianoRoll({
   function scrollBy(sideways: number, vertical: number) {
     const patch: Partial<PianoRollViewState> = {};
     const latest = viewRef.current;
+    const element = scroller.current;
     if (sideways !== 0) {
       const next = clampLeft(latest.scrollLeft + sideways, latest.pixelsPerQuarter);
       if (Math.abs(next - latest.scrollLeft) > 0.01) {
         patch.scrollLeft = next;
+        if (element) {
+          const nextOrigin = isWindowedTimeline
+            ? timelineLayout(next, viewport.width, timelineWidthAt(latest.pixelsPerQuarter)).origin
+            : 0;
+          if (nextOrigin === layout.origin) {
+            element.scrollLeft = next - layout.origin;
+          }
+        }
       }
     }
-    const element = scroller.current;
     if (vertical !== 0 && element) {
       const viewHeight = element.clientHeight || viewport.height;
       const longest = viewHeight ? Math.max(0, pitchHeight + RULER_HEIGHT - viewHeight) : Infinity;
@@ -2570,7 +2714,24 @@ export function PianoRoll({
     pickRow,
     setPickHover,
   };
+  const noteHandlersRef = useRef<NoteLayerHandlers>({
+    noteZone,
+    rollPointAt,
+    beginNoteGesture,
+    justPicked,
+  });
+  noteHandlersRef.current = {
+    noteZone,
+    rollPointAt,
+    beginNoteGesture,
+    justPicked,
+  };
   const pickPitchActive = Boolean(pickPitch);
+  const swallowNotePress =
+    activeTool === 'time' ||
+    (activeTool === 'paint' && Boolean(onPaintNotes)) ||
+    (activeTool === 'eraser' && Boolean(onDeleteNotes)) ||
+    (activeTool === 'chords' && Boolean(onAnchorClick));
   const keyboard = (
     <KeyboardLayer
       axis={axis}
@@ -2928,92 +3089,24 @@ export function PianoRoll({
                       style={{ left: rangeSpan.left, width: rangeSpan.width }}
                     />
                   )}
-                  {shownNotes.map((note) => {
-                    const rect = noteRect(note, view, axis);
-                    const noteSpan = spanOf(rect.left, rect.width);
-                    if (!noteSpan) {
-                      return null;
-                    }
-                    const noteWidth = noteSpan.width;
-                    const fillColor = fillByVelocity
-                      ? velocityFillColor(
-                          note.color ?? 'var(--mantine-primary-color-filled)',
-                          note.velocity
-                        )
-                      : undefined;
-                    const active =
-                      isPlaying &&
-                      playhead !== undefined &&
-                      playhead >= note.start &&
-                      playhead < note.start + note.duration;
-                    return (
-                      <span
-                        key={note.id}
-                        className={classes.note}
-                        data-active={active || undefined}
-                        data-colored={note.color ? true : undefined}
-                        data-velocity-fill={fillColor ? true : undefined}
-                        data-selected={shown.has(selectionId(note)) || undefined}
-                        data-erasing={preview?.erasing?.has(selectionId(note)) || undefined}
-                        data-info={`${note.label} · ${note.start.toFixed(3)} qn · ${note.duration.toFixed(3)} qn`}
-                        title={
-                          infoBar
-                            ? undefined
-                            : `${note.label} · ${note.start.toFixed(3)} qn · ${note.duration.toFixed(3)} qn`
-                        }
-                        onPointerMove={
-                          withToolCursors && selectable
-                            ? (event) => {
-                                // The edge zone under the pointer, for the cursor (the press uses the same rule).
-                                event.currentTarget.dataset.zone = noteZone(
-                                  note,
-                                  rollPointAt(event).x
-                                );
-                              }
-                            : undefined
-                        }
-                        onPointerDown={
-                          selectable
-                            ? (event) => {
-                                if (event.button !== 0) {
-                                  return;
-                                }
-                                // A pick is waiting: the press bubbles to the roll, which takes it as a pick.
-                                if (pickPitch || justPicked(event.timeStamp)) {
-                                  return;
-                                }
-                                // These tools sweep across notes, so the roll takes the press.
-                                if (
-                                  activeTool === 'time' ||
-                                  (activeTool === 'paint' && onPaintNotes) ||
-                                  (activeTool === 'eraser' && onDeleteNotes) ||
-                                  (activeTool === 'chords' && onAnchorClick)
-                                ) {
-                                  return;
-                                }
-                                // Selecting a note must not start a marquee on the roll behind it.
-                                event.stopPropagation();
-                                beginNoteGesture(note, event);
-                              }
-                            : undefined
-                        }
-                        style={{
-                          height: rect.height,
-                          left: noteSpan.left,
-                          // With the velocity fill the note stays opaque; velocity is saturation only.
-                          opacity: fillByVelocity
-                            ? undefined
-                            : 0.62 + velocityLevel(note.velocity) * 0.38,
-                          top: rect.top,
-                          width: noteWidth,
-                          ...(note.color ? ({ '--note-color': note.color } as CSSProperties) : {}),
-                          ...(fillColor ? ({ '--note-fill': fillColor } as CSSProperties) : {}),
-                        }}
-                      >
-                        {noteWidth > 34 ? note.label : ''}
-                      </span>
-                    );
-                  })}
+                  <NotesLayer
+                    notes={shownNotes}
+                    pixelsPerQuarter={view.pixelsPerQuarter}
+                    pixelsPerSemitone={view.pixelsPerSemitone}
+                    axis={axis}
+                    layout={layout}
+                    shown={shown}
+                    erasing={preview?.erasing}
+                    fillByVelocity={fillByVelocity}
+                    isPlaying={isPlaying}
+                    playhead={isPlaying ? playhead : undefined}
+                    infoBar={infoBar}
+                    withToolCursors={withToolCursors}
+                    selectable={selectable}
+                    pickPitchActive={pickPitchActive}
+                    swallowNotePress={swallowNotePress}
+                    handlersRef={noteHandlersRef}
+                  />
                   {ghostNotes.map((note) => {
                     const rect = noteRect(note, view, axis);
                     const ghostSpan = spanOf(rect.left, rect.width);
@@ -3144,12 +3237,21 @@ export function PianoRoll({
                   <HorizontalScrollbar
                     range={barRange}
                     scrollLeft={view.scrollLeft}
-                    onScrollLeft={(scrollLeft) =>
+                    onScrollLeft={(scrollLeft) => {
+                      const next = clampLeft(scrollLeft, view.pixelsPerQuarter);
+                      if (scroller.current) {
+                        const nextOrigin = isWindowedTimeline
+                          ? timelineLayout(next, viewport.width, timelineWidth).origin
+                          : 0;
+                        if (nextOrigin === layout.origin) {
+                          scroller.current.scrollLeft = next - layout.origin;
+                        }
+                      }
                       changeView({
-                        scrollLeft: clampLeft(scrollLeft, view.pixelsPerQuarter),
+                        scrollLeft: next,
                         framed: true,
-                      })
-                    }
+                      });
+                    }}
                   />
                 </div>
                 {gridGuide && (

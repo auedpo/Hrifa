@@ -111,6 +111,7 @@
 .content {
   height: 100%;
   position: relative;
+  will-change: transform;
 }
 
 /* The selected time span, the same band as the roll's (see PianoRoll.module.css .range). */

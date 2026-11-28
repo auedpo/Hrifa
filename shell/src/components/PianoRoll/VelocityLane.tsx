@@ -4,12 +4,13 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react';
 import { gridWindow, rollGridLines } from './grid';
-import { adaptiveSubdivision } from './gridDensity';
+import { adaptiveSubdivision, type PianoRollDrawnGridLine } from './gridDensity';
 import {
   PIANO_ROLL_KEYBOARD_WIDTH,
   type PianoRollGridLine,
@@ -17,7 +18,12 @@ import {
   type PianoRollNote,
 } from './model';
 import { marqueeSelection, selectionId, type PixelRect } from './selection';
-import { layerSpan, timelineLayout } from './timelineLayout';
+import {
+  layerSpan,
+  SAFE_TIMELINE_WIDTH,
+  timelineLayout,
+  type TimelineLayout,
+} from './timelineLayout';
 import { toolCursorStyle } from './toolCursors';
 import { velocityFillColor, velocityLevel as level } from './velocityFill';
 import {
@@ -224,6 +230,192 @@ interface Drag {
 
 const percentText = (value: number) => `${Math.round(value * 100)}%`;
 
+interface PinPointerHandlers {
+  begin(note: PianoRollNote, event: ReactPointerEvent<HTMLElement>): void;
+  move(event: ReactPointerEvent<HTMLElement>): void;
+  finish(event: ReactPointerEvent<HTMLElement>): void;
+  cancel(): void;
+}
+
+const VelocityLaneContent = memo(function VelocityLaneContent({
+  grid,
+  pixelsPerQuarter,
+  layout,
+  rangeSpan,
+  previewSpan,
+  notes,
+  viewWidth,
+  cullFrom,
+  cullTo,
+  shownSelection,
+  preview,
+  live,
+  trackHeight,
+  span,
+  velocityFill,
+  linePoints,
+  marqueeSpan,
+  readout,
+  pinHandlersRef,
+}: {
+  grid: PianoRollDrawnGridLine[];
+  pixelsPerQuarter: number;
+  layout: TimelineLayout;
+  rangeSpan: { left: number; width: number } | null;
+  previewSpan: { left: number; width: number } | null;
+  notes: PianoRollNote[];
+  viewWidth: number;
+  cullFrom: number;
+  cullTo: number;
+  shownSelection: ReadonlySet<string>;
+  preview: { ids: ReadonlySet<string>; delta: number } | null;
+  live: Live | null;
+  trackHeight: number;
+  span: number;
+  velocityFill: boolean;
+  linePoints: RampPoint[] | null;
+  marqueeSpan: { left: number; width: number } | null;
+  readout: { id: string; text: string } | null;
+  pinHandlersRef: RefObject<PinPointerHandlers>;
+}) {
+  return (
+    <>
+      {grid.map((line) => (
+        <span
+          key={`grid:${line.at}:${line.kind}`}
+          className={classes.timeLine}
+          data-testid="velocity-grid-line"
+          data-kind={line.kind}
+          data-subdivision={line.subdivision || undefined}
+          style={{ left: line.at * pixelsPerQuarter - layout.origin }}
+        />
+      ))}
+      {rangeSpan && !live?.moveRange && (
+        <span
+          className={classes.range}
+          data-testid="velocity-range"
+          style={{ left: rangeSpan.left, width: rangeSpan.width }}
+        />
+      )}
+      {previewSpan && (
+        <span
+          className={classes.range}
+          data-testid="velocity-range-preview"
+          style={{ left: previewSpan.left, width: previewSpan.width }}
+        />
+      )}
+      {notes.map((note) => {
+        const stemX = note.start * pixelsPerQuarter;
+        const id = selectionId(note);
+        if (viewWidth > 0 && !shownSelection.has(id) && (stemX < cullFrom || stemX > cullTo)) {
+          return null;
+        }
+        const stemSpan = layerSpan(layout, stemX);
+        if (!stemSpan) {
+          return null;
+        }
+        const shifted = preview?.ids.has(id) ? preview.delta : 0;
+        const drawn = live?.values?.get(id);
+        const velocity =
+          drawn !== undefined
+            ? Math.min(1, Math.max(0, drawn))
+            : Math.min(1, Math.max(0, level(note.velocity) + shifted));
+        const baseColor = note.color ?? 'var(--mantine-primary-color-filled)';
+        const top = LANE_PAD + (1 - velocity) * span;
+        return (
+          <div
+            key={note.id}
+            className={classes.stem}
+            data-testid="velocity-stem"
+            data-note={note.id}
+            style={
+              {
+                left: stemSpan.left,
+                top,
+                height: trackHeight - top,
+                '--stem-color': baseColor,
+                ...(velocityFill
+                  ? {
+                      '--stem-fill': velocityFillColor(baseColor, velocity),
+                    }
+                  : {}),
+              } as CSSProperties
+            }
+          >
+            <span
+              className={classes.pin}
+              data-testid="velocity-pin"
+              data-note={note.id}
+              data-selected={shownSelection.has(id) || undefined}
+              data-velocity={velocity.toFixed(3)}
+              title={`${note.label} · ${Math.round(velocity * 100)}%`}
+              onPointerDown={(event) => pinHandlersRef.current.begin(note, event)}
+              onPointerMove={(event) => pinHandlersRef.current.move(event)}
+              onPointerUp={(event) => pinHandlersRef.current.finish(event)}
+              onPointerCancel={() => pinHandlersRef.current.cancel()}
+              onLostPointerCapture={() => pinHandlersRef.current.cancel()}
+            />
+            {readout?.id === note.id && (
+              <span className={classes.readout} data-testid="velocity-lane-readout">
+                {readout.text}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {linePoints && linePoints.length > 0 && (
+        <svg
+          className={classes.ramp}
+          data-testid="velocity-ramp"
+          data-ids={linePoints.map((point) => point.id).join(',')}
+          aria-hidden="true"
+        >
+          <polyline
+            data-testid="velocity-ramp-line"
+            fill="none"
+            points={linePoints
+              .map((point) => `${point.x - layout.origin},${velocityY(point.value, trackHeight)}`)
+              .join(' ')}
+          />
+          {linePoints.map((point) => (
+            <circle
+              key={point.id}
+              cx={point.x - layout.origin}
+              cy={velocityY(point.value, trackHeight)}
+              r={PIN_RADIUS + 3}
+            />
+          ))}
+        </svg>
+      )}
+      {marqueeSpan && live?.marquee && (
+        <span
+          className={classes.marquee}
+          data-testid="velocity-marquee"
+          style={{
+            left: marqueeSpan.left,
+            top: live.marquee.top,
+            width: marqueeSpan.width,
+            height: live.marquee.height,
+          }}
+        />
+      )}
+      {live?.readouts?.map((entry, index) => {
+        const at = layerSpan(layout, entry.x);
+        return at ? (
+          <span
+            key={index}
+            className={classes.floatReadout}
+            data-testid="velocity-gesture-readout"
+            style={{ left: at.left, top: entry.y }}
+          >
+            {entry.text}
+          </span>
+        ) : null;
+      })}
+    </>
+  );
+});
+
 /**
  * A velocity lane to sit under a PianoRoll: one stem with a round pin on top per note, at the
  * note's start, as tall as its velocity and coloured like the note. It follows the roll's zoom and
@@ -266,28 +458,41 @@ export const VelocityLane = memo(function VelocityLane({
   const [liveHeight, setLiveHeight] = useState<number | null>(null);
   // The same timeline the roll draws: at least its duration and at least the visible width.
   const visibleQuarters = Math.max(Math.max(1, duration), viewWidth / pixelsPerQuarter);
+  const timelinePx = visibleQuarters * pixelsPerQuarter;
   // A timeline too wide to lay out whole is windowed exactly as the roll above it (timelineLayout.ts).
-  const layout = timelineLayout(scrollLeft, viewWidth, visibleQuarters * pixelsPerQuarter);
-  const rangeSpan =
-    selectedRange && selectedRange.end > selectedRange.start
-      ? layerSpan(
-          layout,
-          selectedRange.start * pixelsPerQuarter,
-          (selectedRange.end - selectedRange.start) * pixelsPerQuarter
-        )
-      : null;
+  // Non-windowed timelines (`<= SAFE_TIMELINE_WIDTH`) keep `layoutScrollLeft = 0` so scrolling
+  // updates only `.content`'s `translateX` without invalidating child props.
+  const isWindowedLane = timelinePx > SAFE_TIMELINE_WIDTH;
+  const layoutScrollLeft = isWindowedLane ? scrollLeft : 0;
+  const layout = useMemo(
+    () => timelineLayout(layoutScrollLeft, viewWidth, timelinePx),
+    [layoutScrollLeft, viewWidth, timelinePx]
+  );
+  const rangeSpan = useMemo(
+    () =>
+      selectedRange && selectedRange.end > selectedRange.start
+        ? layerSpan(
+            layout,
+            selectedRange.start * pixelsPerQuarter,
+            (selectedRange.end - selectedRange.start) * pixelsPerQuarter
+          )
+        : null,
+    [layout, selectedRange, pixelsPerQuarter]
+  );
+  const gridBounds = gridLines
+    ? gridWindow(scrollLeft, viewWidth, pixelsPerQuarter, visibleQuarters)
+    : null;
+  const gridFromQ = gridBounds?.from;
+  const gridToQ = gridBounds?.to;
   const grid = useMemo(
     () =>
-      gridLines
-        ? rollGridLines(
-            gridLines,
-            gridUnit,
-            visibleQuarters,
-            pixelsPerQuarter,
-            gridWindow(scrollLeft, viewWidth, pixelsPerQuarter, visibleQuarters)
-          )
+      gridLines && gridFromQ !== undefined && gridToQ !== undefined
+        ? rollGridLines(gridLines, gridUnit, visibleQuarters, pixelsPerQuarter, {
+            from: gridFromQ,
+            to: gridToQ,
+          })
         : [],
-    [gridLines, gridUnit, visibleQuarters, pixelsPerQuarter, scrollLeft, viewWidth]
+    [gridLines, gridUnit, visibleQuarters, pixelsPerQuarter, gridFromQ, gridToQ]
   );
   // The most the lane may take: a fraction of the panel, within the splitter's own bounds.
   const limit = Math.max(
@@ -972,6 +1177,14 @@ export const VelocityLane = memo(function VelocityLane({
       )
     : null;
 
+  const pinHandlersRef = useRef<PinPointerHandlers>({ begin, move, finish, cancel });
+  pinHandlersRef.current = { begin, move, finish, cancel };
+  const cullStepPx = viewWidth > 0 ? Math.max(1, viewWidth * 0.5) : 0;
+  const snappedCullLeft =
+    cullStepPx > 0 ? Math.floor(Math.max(0, scrollLeft) / cullStepPx) * cullStepPx : 0;
+  const cullFrom = cullStepPx > 0 ? snappedCullLeft - 64 : -Infinity;
+  const cullTo = cullStepPx > 0 ? snappedCullLeft + viewWidth + cullStepPx + 64 : Infinity;
+
   return (
     <div className={classes.wrapper}>
       {!collapsed && onHeightChange && (
@@ -1037,145 +1250,27 @@ export const VelocityLane = memo(function VelocityLane({
                 transform: `translateX(${-(scrollLeft - layout.origin)}px)`,
               }}
             >
-              {grid.map((line) => (
-                <span
-                  key={`grid:${line.at}:${line.kind}`}
-                  className={classes.timeLine}
-                  data-testid="velocity-grid-line"
-                  data-kind={line.kind}
-                  data-subdivision={line.subdivision || undefined}
-                  style={{ left: line.at * pixelsPerQuarter - layout.origin }}
-                />
-              ))}
-              {rangeSpan && !live?.moveRange && (
-                <span
-                  className={classes.range}
-                  data-testid="velocity-range"
-                  style={{ left: rangeSpan.left, width: rangeSpan.width }}
-                />
-              )}
-              {previewSpan && (
-                <span
-                  className={classes.range}
-                  data-testid="velocity-range-preview"
-                  style={{ left: previewSpan.left, width: previewSpan.width }}
-                />
-              )}
-              {notes.map((note) => {
-                const stemX = note.start * pixelsPerQuarter;
-                const id = selectionId(note);
-                if (
-                  viewWidth > 0 &&
-                  !shownSelection.has(id) &&
-                  (stemX < scrollLeft - 64 || stemX > scrollLeft + viewWidth + 64)
-                ) {
-                  return null;
-                }
-                const stemSpan = layerSpan(layout, stemX);
-                if (!stemSpan) {
-                  return null;
-                }
-                const shifted = preview?.ids.has(id) ? preview.delta : 0;
-                const drawn = live?.values?.get(id);
-                const velocity =
-                  drawn !== undefined
-                    ? Math.min(1, Math.max(0, drawn))
-                    : Math.min(1, Math.max(0, level(note.velocity) + shifted));
-                const baseColor = note.color ?? 'var(--mantine-primary-color-filled)';
-                const top = LANE_PAD + (1 - velocity) * span;
-                return (
-                  <div
-                    key={note.id}
-                    className={classes.stem}
-                    data-testid="velocity-stem"
-                    data-note={note.id}
-                    style={
-                      {
-                        left: stemSpan.left,
-                        top,
-                        height: trackHeight - top,
-                        '--stem-color': baseColor,
-                        ...(velocityFill
-                          ? {
-                              '--stem-fill': velocityFillColor(baseColor, velocity),
-                            }
-                          : {}),
-                      } as CSSProperties
-                    }
-                  >
-                    <span
-                      className={classes.pin}
-                      data-testid="velocity-pin"
-                      data-note={note.id}
-                      data-selected={shownSelection.has(id) || undefined}
-                      data-velocity={velocity.toFixed(3)}
-                      title={`${note.label} · ${Math.round(velocity * 100)}%`}
-                      onPointerDown={(event) => begin(note, event)}
-                      onPointerMove={move}
-                      onPointerUp={finish}
-                      onPointerCancel={cancel}
-                      onLostPointerCapture={cancel}
-                    />
-                    {readout?.id === note.id && (
-                      <span className={classes.readout} data-testid="velocity-lane-readout">
-                        {readout.text}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-              {linePoints && linePoints.length > 0 && (
-                <svg
-                  className={classes.ramp}
-                  data-testid="velocity-ramp"
-                  data-ids={linePoints.map((point) => point.id).join(',')}
-                  aria-hidden="true"
-                >
-                  <polyline
-                    data-testid="velocity-ramp-line"
-                    fill="none"
-                    points={linePoints
-                      .map(
-                        (point) =>
-                          `${point.x - layout.origin},${velocityY(point.value, trackHeight)}`
-                      )
-                      .join(' ')}
-                  />
-                  {linePoints.map((point) => (
-                    <circle
-                      key={point.id}
-                      cx={point.x - layout.origin}
-                      cy={velocityY(point.value, trackHeight)}
-                      r={PIN_RADIUS + 3}
-                    />
-                  ))}
-                </svg>
-              )}
-              {marqueeSpan && live?.marquee && (
-                <span
-                  className={classes.marquee}
-                  data-testid="velocity-marquee"
-                  style={{
-                    left: marqueeSpan.left,
-                    top: live.marquee.top,
-                    width: marqueeSpan.width,
-                    height: live.marquee.height,
-                  }}
-                />
-              )}
-              {live?.readouts?.map((entry, index) => {
-                const at = layerSpan(layout, entry.x);
-                return at ? (
-                  <span
-                    key={index}
-                    className={classes.floatReadout}
-                    data-testid="velocity-gesture-readout"
-                    style={{ left: at.left, top: entry.y }}
-                  >
-                    {entry.text}
-                  </span>
-                ) : null;
-              })}
+              <VelocityLaneContent
+                grid={grid}
+                pixelsPerQuarter={pixelsPerQuarter}
+                layout={layout}
+                rangeSpan={rangeSpan}
+                previewSpan={previewSpan}
+                notes={notes}
+                viewWidth={viewWidth}
+                cullFrom={cullFrom}
+                cullTo={cullTo}
+                shownSelection={shownSelection}
+                preview={preview}
+                live={live}
+                trackHeight={trackHeight}
+                span={span}
+                velocityFill={velocityFill}
+                linePoints={linePoints}
+                marqueeSpan={marqueeSpan}
+                readout={readout}
+                pinHandlersRef={pinHandlersRef}
+              />
             </div>
           </div>
         )}

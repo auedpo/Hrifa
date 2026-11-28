@@ -23,8 +23,11 @@ export function gridWindow(
   pixelsPerQuarter: number,
   limit: number
 ): PianoRollGridWindow {
-  const width = (viewWidth > 0 ? viewWidth : UNMEASURED_WIDTH) / pixelsPerQuarter;
-  const start = Math.max(0, scrollLeft) / pixelsPerQuarter;
+  const viewPx = viewWidth > 0 ? viewWidth : UNMEASURED_WIDTH;
+  const stepPx = Math.max(1, viewPx * 0.5);
+  const snappedScrollLeft = Math.floor(Math.max(0, scrollLeft) / stepPx) * stepPx;
+  const width = viewPx / pixelsPerQuarter;
+  const start = snappedScrollLeft / pixelsPerQuarter;
   return {
     from: Math.max(0, start - width),
     to: Math.min(Math.max(0, limit), start + width * 2),
