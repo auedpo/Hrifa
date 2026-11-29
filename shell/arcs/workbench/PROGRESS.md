@@ -3,34 +3,34 @@
 Orchestrator updates after every milestone step. After a compaction, resume from here. Size rule (`shell/CLAUDE.md` rule 4): cap ~60 lines, ONE Next action, one Log line per finished milestone.
 
 ## Status
-- Arc: Rolling Playback, Persistent Channels & Tone.js Synthesis (`arcs/workbench`)
-- Current milestone: M4 complete (arc closed)
-- State: M1–M4 + M3c+ verified & committed; docs updated; 0 active locks in `arcs/LOCKS.md`.
+- Arc: DAW Hardening & OpenDAW Audit Alignment (`arcs/workbench`)
+- Current milestone: M4 (awaiting human sign-off)
+- State: M4 verified (`b4071ed`, `a554648`), 0 open locks in `arcs/LOCKS.md`; awaiting human sign-off
 
 ## C0 context scan (2026-11-28)
-- **Other arcs:** `affine-focus` (M3+M4 awaiting human), `interval-placement` (M3 layout question), `pitch-output` (paused, 0 locks), `ratio-rhythm` (M3 not started), `stage` & `structure` (done), `harmonic-field-lab` (no active arc). None edit `composition-workbench/` or `src/components/PianoRoll/`.
-- **Locks (`arcs/LOCKS.md`):** `src/lib/audio/` and `src/ui/` (taken for M3b).
-- **Cross-page `ScaleExplorer` touchpoints:** `ScaleExplorer.page.tsx` (`AudioEngineProvider`, `soundfontLibrary`), `playback.ts` (`sampledInstruments`, `audio/types`), `settings.ts` (`InstrumentId`), `usePlayback.ts` (`useAudioEngine`, `PlaybackSession`), `useSoundfont.ts` (`soundfontLibrary`, `soundfontStore`), tests `soundfontVoices.test.ts` & `useSoundfont.test.ts`.
+- **Active arcs:** `foundation` closed (`M0`–`M8`); `workbench` M1a–M4 complete; `stage` & `structure` done; `affine-focus`/`interval-placement`/`ratio-rhythm` awaiting human; `pitch-output` paused.
+- **Locks (`arcs/LOCKS.md`):** 0 open `workbench` locks (all 5 shared locks released after `b4071ed` & `a554648` committed).
+- **Contracts & cross-page surface:** `ScaleExplorer` consumes `AudioEngine.play(PlaybackRequest)`, `SecondsPlaybackContext`, and `src/lib/audio/*` (`FOUNDATION-4`); preserve `W-2` `Rational` time, `W-87`–`W-89` `Pitch`, and `FOUNDATION-8` boundaries (`check-boundaries.mjs`).
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --- | --- | --- | --- |
-| Setup + C0 (2026-11-28) | Archived old arc; promoted `ARC.md`; refreshed `DIGEST.md`; C0 scan. Commits `dc1594a`, `02518da`. | Baseline `tsc --noEmit` exit 0; M6 154/154, 2,256/2,256. | `ScaleExplorer` touchpoints documented; 0 active locks. |
-| M1a–M1b (2026-11-28) | Persistent `ChannelStrip`/`GroupBus`/`Preview`/`Master` graph + `liveAudition.ts` + `W-97`. Commits `14e5874`, `7b27df1`. | `tsc`, `oxfmt`, `oxlint` 0 errors; 5 files, 161/161 tests. | `ScaleExplorer` `play()` preserved; non-transport auditions live. |
-| M2a–M2b (2026-11-28) | `transportStore.ts`, `rollingScheduler.ts`, `useScenePlayback.ts`, `ArrangerPanel` seek/loop/Space, opt-in `PianoRoll` seek/loop; `W-98`. Commits `5bfeb24`, `ebf107b`. | `tsc`, `oxfmt`, `oxlint`, `stylelint` 0 errors; 10 files, 118/118 tests. | `src/components/PianoRoll/` lock released cleanly after commit. |
-| M3a (2026-11-28) | Added M3 Consumer Check (`ARC.md`), backend-agnostic `insertFxRegistry.ts` + `audioSchema.ts`, updated `sceneTypes.ts`/`sceneMigration.ts`/`sceneOps.ts`. Commit `3147445`. | `tsc`, `oxfmt`, `oxlint` 0 errors; 8 files, 68/68 tests. | `gainDb` `-60..+6` (`null` = `-∞`), flat numeric FX params, additive/exclusive `setSolo`. |
-| M3b (2026-11-28) | Promoted `src/lib/audio/reverb.ts`, built `insertFxFactory.ts`, `Tone.Meter` readers, `+6 dB` limit, `curveAutomation.ts`, `mixRouting.ts`, `SoloButton` in `LetterToggle` + Outliner + Arranger (`W-99`). Commit `84d4e9d`. | `tsc`, `oxfmt`, `oxlint` 0 errors; 24/24 test files (247 tests). | `Solo` additive on click, Ctrl/Cmd+click exclusive; shared `wetGain` return feeds Master. |
-| M3c (2026-11-28) | Approved `MOCK.arranger-header.html` & `MOCK.mixer.html`; built `VuGainPill` in Arranger, DockStage `mixer` panel (`MixerPanel`), generic `ChannelStripInspector` & live `useSceneAudioSync` (`W-100`). Commit `dafa548`. | `tsc`, `oxfmt`, `oxlint`, `stylelint` 0 errors; 15/15 test files (137 tests). | All UI panels pull rAF meters into DOM refs & sync edits live to `PersistentAudioGraph`. |
-| M3c+ (2026-11-28) | Return Tracks right-aligned beside Master (`SceneData.returnBuses?`), horizontal `device-chain` DockStage panel, and cycle-safe Outliner/Arranger drag-reorder (`W-101`). Commit `5fdf318`. | `tsc`, `oxfmt`, `oxlint`, `stylelint` 0 errors; 18/18 test files (183 tests). | Return sends dynamic per scene; `device-chain` supports Track/Collection/`return:<id>`. |
-| M4 (2026-11-28) | Updated `ARCHITECTURE.md`, `BACKLOG.md` (retired M3b/M3c+ items; logged DSP Arc 2 & Browser/Presets/Macros future arc), `ARC.md`, `DIGEST.md`. | `tsc`, `check:stage` & workbench/ScaleExplorer gates verified; 0 locks. | Ready to archive `ARC.md`/`PROGRESS.md` and begin planning DSP Arc 2. |
+| Baseline (`W-102`..`W-105`) | Uncommitted P0–P2 + live drag preview + `daw-mix-fx-stress` demo. | 95/95 UI/perf tests, `check:boundaries` 0 violations, `smoke-p0.mjs` 0 errors. | `audio-playback` archived to `old/ARC.audio-playback.md`, `old/PROGRESS.audio-playback.md`. |
+| C0 + M1a (2026-11-28) | `scheduledVoiceQueue.ts`, `channelVoiceFactory.ts`, raw `currentTime` clock, cancelable lookahead, `noteOn` pool (`W-106`). | 10 files / 68 tests green (`m1a.playbackTiming.test.ts` 4/4, `ScaleExplorer` 6/6, `tsc`/`oxlint`/`check:boundaries` 0). | Extracted `channelVoiceFactory.ts` so `ToneAudioEngine.ts` stays under `48,128 B`. |
+| M1b (2026-11-28) | `isReturn` Return Solo isolation, post-pan send tap, `SendConfig.preFader`, `lastAppliedGain` ramp skip, preset voice disposal + 12 ms click-guard, `subtractive.subLevel` sub-osc (`W-107`). | 14 files / 81 tests green (`m1b.routingAndPatch.test.ts` 3/3, `playbackPerf` 3/3, `ScaleExplorer` 6/6, `oxfmt`/`tsc`/`check:boundaries`/`oxlint` 0 errors). | Kept new `AudioEngine` / `GroupBusConfig` fields optional for mock compatibility. |
+| M1c (2026-11-28) | `{ channelCount: 2 }` stereo meters + `getChannelMeterStereoDb`/`getMasterMeterStereoDb`, `readStereoMeterDb` (removed `0.98` fake), `MixerVuMeter.tsx` + clip-hold reset LEDs in Arranger & Mixer (`W-108`). | Full gate green: `oxfmt` (466), `tsc`, `check:boundaries` (1,195 / 0), `oxlint` (0 err), `stylelint`, `composition-workbench` + `ScaleExplorer` (`m1c.stereoMetering.test.tsx` 4/4; `ArrangerPanel` 25/25 & `ScenePanels` 26/26 verified at lower workers). | Extracted `MixerVuMeter.tsx` so `MixerPanel.tsx` stays well under `47,104 B`. |
+| M2a (2026-11-28) | `busCommitHelpers.ts`, shared `SynthPatchControls.tsx` (`subLevel`), dynamic `effectiveReturnBuses` Sends in `ChannelStripInspector`, list-based commits across Inspector/DeviceChain/Mixer (`W-109`). | `m2a.inspectorParity.test.tsx` 3/3, `ScenePanels` 26/26, `MixerPanel`/`DeviceChain`/`uiPolish`/`playbackPerf` green. | Passed optional `scene` prop to `ChannelStripInspector` so standalone tests keep fallback. |
+| M2b (2026-11-28) | `wheelScaling.ts`, 60 fps `createFrameLoop` cap, magnetic `0`/center detents + edge `requestPointerLock` + `lostpointercapture` cleanup in `ScrubNumber`/`VuGainPill`/`mixerDrag`, `NotesEditor` on `commandRouter` (`W-110`). | 34 files / 161 tests green (`Kit` 16/16, `m2b` 3/3, `wheelScaling` 2/2, `frameLoop` 3/3, `NotesEditor*` 4 files, `ArrangerPanel` 25/25, `ScenePanels` 26/26, `ScaleExplorer` 6/6, `oxfmt`/`tsc`/`check:boundaries` 1,201 / `oxlint` / `stylelint` 0 errors). | Removed all raw `window` keydown listeners in `NotesEditor.tsx` (`modal` + `panel` router scopes). |
+| M3a (2026-11-28) | Vertical culling in `PianoRollLayers`/`PianoRoll` (`>128` rows) & `ArrangerPanel` (`arrangerVirtualization.ts` + `ArrangerBandRow`/`ArrangerObjectContextMenu`), plus `VelocityLane` Paint vertical-drag fix (`W-111`). | 20 `PianoRoll` suites (`VelocityLane` 56/56, `PianoRoll.virtualization` 2/2, `rows` 4/4, `panel` 36/36, `huge` 43/43), `m3a.arrangerVirtualization` 2/2, `ArrangerPanel` 25/25, `playbackPerf` 3/3 green; `check:boundaries` 1,204 files / 0 violations. | Extracted `ArrangerBandRow` + `ArrangerObjectContextMenu` into `ArrangerTrackHeader.tsx` to keep `ArrangerPanel.tsx` < `63,488 B`. |
+| M3b (2026-11-28) | `AbortSignal` + `onProgress` in `soundfontSynth.ts`, `AudioContextHost.setSinkId` + `AudioOutputControl`, `ToneAudioEngine` latest-wins `AbortController` guards, `audioTelemetryStore` + `RollingScheduler.onUnderrun` + `WorkbenchStatusBar` badges (`W-112`). | 19 audio/foundation/ScaleExplorer files (149 tests) green (`contextHost` 6/6, `soundfontSynth` 13/13, `m3b` 5/5); `check:boundaries` 1,207 files / 0 violations; `tsc`/`oxlint`/`stylelint` 0 errors. | Kept `ToneAudioEngine.ts` at `43,697 B` (< `48,128 B` ceiling ahead of M3c split); kept `smplr` cache entries intact on caller abort. |
+| M3c (2026-11-28) | Decomposed `ToneAudioEngine.ts` (`16,738 B`) into `samplerHost.ts` + `sessionPlayer.ts` & ratcheted `check-boundaries.mjs` ceiling to `24,576 B`; moved `useScenePlayback` singletons into `PlaybackRuntime` (`AudioEngineProvider`); replaced `JSON.stringify` keys in `sameSynthPatch` & `evaluateScene` (`W-113`). | 49 files / 491 tests green (`m3c` 3/3 multi-mount & zero-`JSON.stringify`, `ToneAudioEngine` 32/32, `ScaleExplorer`, `playbackPerf` 3/3, `boundaries`); `check:boundaries` 1,211 files / 0 violations. | `PlaybackRuntimeContext` falls back to `WeakMap<object, PlaybackRuntime>` when tests mock `AudioEngineProvider`. |
+| M4 (2026-11-28) | Full 12-row `_Ideas/OpenDAW-Audit-Alignment.md` verification, `ARCHITECTURE.md`/`BACKLOG.md` closeout, fixed `useNotesEditorKeyboard` control-arrow regression, landed commits `b4071ed` + `a554648`, released `LOCKS.md`. | `66` foundation/Stage/PianoRoll/Kit/ScaleExplorer files (`774` tests) + `183` workbench files (`2,335` tests) green; `oxfmt` (566), `tsc -b`/`tsc --noEmit`, `check:boundaries` (1,211 / 0), `oxlint` (0 err), `stylelint` (0 err), `vite build` (`3.94s`). | Only Arc 2 `AudioWorklet` SF2/custom DSP & `@csound/browser` bounce remain deferred (`ARC.md`). |
 
 ## Shared touches (locks taken)
-- `src/components/PianoRoll/`: taken & released 2026-11-28 (`ebf107b`).
-- `src/lib/audio/`: taken & released 2026-11-28 (`84d4e9d`).
-- `src/ui/`: taken & released 2026-11-28 (`84d4e9d`).
+- None (0 open `workbench` locks; all 5 released post-commit).
 
 ## Open questions for human
-- None.
+- Final M4 sign-off on `arcs/workbench` closeout (`b4071ed`, `a554648`).
 
 ## Next action
-Ready to archive `ARC.md`/`PROGRESS.md` and plan DSP Arc 2 (`AudioWorklet` SF2 / Airwindows / microtonal custom DSP / `@csound/browser` WAV bounce).
+Human sign-off to close the `arcs/workbench` DAW Hardening arc (`_Ideas/OpenDAW-Audit-Alignment.md` 12/12 addressed).
