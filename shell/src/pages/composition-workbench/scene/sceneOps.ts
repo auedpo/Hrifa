@@ -502,11 +502,13 @@ function copyObject(
   const id = env.newId();
   const created = [id];
   let list: StoredDataBlock[] = [...blocks];
-  let primaryDataRef = data.primaryDataRef;
-  const original = data.primaryDataRef
-    ? blocks.find((block) => block.id === data.primaryDataRef?.id)
-    : undefined;
-  if (independent && original) {
+  const isAlias = data.sourceObjectRef != null;
+  let primaryDataRef = isAlias ? null : data.primaryDataRef;
+  const original =
+    !isAlias && data.primaryDataRef
+      ? blocks.find((block) => block.id === data.primaryDataRef?.id)
+      : undefined;
+  if (!isAlias && independent && original) {
     const copyId = env.newId();
     const copy = duplicateBlock(original, { id: copyId, createdAt: env.now });
     const at = list.findIndex((block) => block.id === original.id);
@@ -516,7 +518,7 @@ function copyObject(
     });
     primaryDataRef = ref(copyId);
     created.push(copyId);
-  } else if (independent) {
+  } else if (!isAlias && independent) {
     primaryDataRef = null;
   }
   const placed = mapData<ObjectData>(
@@ -529,11 +531,14 @@ function copyObject(
     (object) => ({
       ...object,
       primaryDataRef,
+      ...(isAlias && object.sourceObjectRef
+        ? { sourceObjectRef: { ...object.sourceObjectRef } }
+        : {}),
       timeSpan: {
         start: addRational(object.timeSpan.start, subtractRational(free, own.start)),
         duration: object.timeSpan.duration,
       },
-      modifiers: copyModifiers(env, object.modifiers),
+      modifiers: isAlias ? [] : copyModifiers(env, object.modifiers),
     })
   );
   // The copy keeps the source's Track. Only a legacy direct listing needs a collection entry.

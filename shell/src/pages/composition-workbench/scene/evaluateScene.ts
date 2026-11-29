@@ -30,6 +30,7 @@ import {
   collectionDataOf,
   objectChain,
   objectDataOf,
+  resolvedObjectFields,
   sceneDataOf,
   trackDataOf,
   type ModifierInstance,
@@ -603,13 +604,14 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
       if (compareRational(ownEnd, formEnd) > 0) {
         formEnd = ownEnd;
       }
+      const { effective } = resolvedObjectFields(data, byId);
       const trackId = data.trackRef?.id;
       const trackMix = trackId ? mixRouting.buses.get(trackId) : undefined;
       const routedMuted = trackMix ? !trackMix.audible : mixRouting.masterMuted || muted;
-      if ((!includeMuted && (routedMuted || data.mute)) || data.primaryDataRef === null) {
+      if ((!includeMuted && (routedMuted || data.mute)) || effective.primaryDataRef === null) {
         continue;
       }
-      const rawPrimary = byId.get(data.primaryDataRef.id);
+      const rawPrimary = byId.get(effective.primaryDataRef.id);
       if (!rawPrimary) {
         continue;
       }
@@ -624,10 +626,10 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
         };
         continue;
       }
-      const outcome: CycleOutcome = data.modifiers.some((modifier) => !modifier.mute)
+      const outcome: CycleOutcome = effective.modifiers.some((modifier) => !modifier.mute)
         ? isBlockEmpty(primary)
           ? { kind: 'refused', reason: '' }
-          : stackCycleOf(primary, data.modifiers, byId)
+          : stackCycleOf(primary, effective.modifiers, byId)
         : (() => {
             const base = cycleOf(primary);
             return base.ok
@@ -652,12 +654,12 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
           block.id,
           start,
           data.timeSpan.duration,
-          data.mapping,
+          effective.mapping,
           bound,
           data.contentOffset
         ),
-        data.registerSpan,
-        data.registerMapping
+        effective.registerSpan,
+        effective.registerMapping
       );
       objects[block.id] = {
         ...registered.counts,
@@ -679,6 +681,96 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
   };
 
   return { evaluate };
+}
+
+export type ObjectAuditionResult =
+  | { ok: true; plan: MusicalPerformancePlan }
+  | { ok: false; reason: string };
+
+/**
+ * Realizes a single Object (such as a Library Object in the Objects panel) through its Notes window,
+ * modifier stack, timing mapping, and register span so audition matches Arranger playback (W-121).
+ */
+export function auditionObjectPlan(
+  blocks: readonly StoredDataBlock[],
+  objectId: string,
+  options: EvaluateSceneOptions = {}
+): ObjectAuditionResult {
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const block = byId.get(objectId);
+  const raw = objectDataOf(block);
+  if (!block || !raw) {
+    return { ok: false, reason: 'Object not found.' };
+  }
+  const { effective } = resolvedObjectFields(raw, byId);
+  if (effective.primaryDataRef === null) {
+    return { ok: false, reason: 'This object has no linked data-block to audition.' };
+  }
+  const rawPrimary = byId.get(effective.primaryDataRef.id);
+  if (!rawPrimary) {
+    return { ok: false, reason: 'The linked data-block is missing.' };
+  }
+  const settings = options.settings ?? defaultAuditionSettings;
+  const context = options.context ?? defaultAuditionContext;
+  const timeline = options.timeline ?? defaultMusicalTimeline;
+  const buildCycle = options.buildCycle ?? auditionBlock;
+  const { block: primary, windowedEmpty } = applyNotesSourceWindow(rawPrimary);
+  if (windowedEmpty !== null) {
+    return { ok: false, reason: 'The data-block window contains no notes.' };
+  }
+  let built: AuditionResult;
+  if (effective.modifiers.some((modifier) => !modifier.mute)) {
+    if (isBlockEmpty(primary)) {
+      return { ok: false, reason: 'The linked data-block is empty.' };
+    }
+    const stack = runModifierStack(primary, effective.modifiers, byId, context);
+    if (!stack.ok) {
+      return { ok: false, reason: stack.problems.map((p) => p.text).join(' ') };
+    }
+    const typeId = chooseTypeId(stack.packet);
+    if (typeId === undefined) {
+      return { ok: false, reason: 'No data-block type holds the result of the modifiers.' };
+    }
+    const wrapped: StoredDataBlock = {
+      schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+      id: `${primary.id}:modifiers`,
+      typeId,
+      name: primary.name,
+      createdAt: primary.createdAt,
+      payload: { kind: 'packet', packet: stack.packet },
+    };
+    built = buildCycle(wrapped, settings, undefined, context);
+  } else {
+    built = buildCycle(primary, settings, undefined, context);
+  }
+  if (!built.ok) {
+    return { ok: false, reason: built.reason };
+  }
+  const duration = raw.timeSpan.duration;
+  const placed = placeCycle(
+    built,
+    block.id,
+    rational(0),
+    duration,
+    effective.mapping,
+    duration,
+    rational(0)
+  );
+  const registered = applyRegister(placed, effective.registerSpan, effective.registerMapping);
+  if (registered.events.length === 0) {
+    return { ok: false, reason: 'No audible notes after modifiers and register mapping.' };
+  }
+  return {
+    ok: true,
+    plan: {
+      id: `${block.id}:audition`,
+      sourceId: block.id,
+      timebase: { kind: 'musical', timeline },
+      duration: { quarterNotes: duration },
+      events: registered.events,
+      warnings: [...built.plan.warnings],
+    },
+  };
 }
 
 let shared: SceneEvaluator | undefined;

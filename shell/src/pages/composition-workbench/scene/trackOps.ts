@@ -217,11 +217,13 @@ export function duplicateTrack(blocks: Blocks, env: OpEnv, trackId: string): Sce
     const data = objectDataOf(object)!;
     const copyId = copyIds.get(objectId)!;
     created.push(copyId);
-    let primaryDataRef = data.primaryDataRef;
-    const original = data.primaryDataRef
-      ? blocks.find((block) => block.id === data.primaryDataRef?.id)
-      : undefined;
-    if (original) {
+    const isAlias = data.sourceObjectRef != null;
+    let primaryDataRef = isAlias ? null : data.primaryDataRef;
+    const original =
+      !isAlias && data.primaryDataRef
+        ? blocks.find((block) => block.id === data.primaryDataRef?.id)
+        : undefined;
+    if (!isAlias && original) {
       const dataId = env.newId();
       const dataCopy = duplicateBlock(original, { id: dataId, createdAt: env.now });
       const name = uniqueName(list, original.typeId, `${original.name} (copy)`);
@@ -229,7 +231,7 @@ export function duplicateTrack(blocks: Blocks, env: OpEnv, trackId: string): Sce
       list.splice(at + 1, 0, { ...dataCopy, name });
       primaryDataRef = ref(dataId);
       created.push(dataId);
-    } else {
+    } else if (!isAlias) {
       primaryDataRef = null;
     }
     copies.push(
@@ -243,12 +245,15 @@ export function duplicateTrack(blocks: Blocks, env: OpEnv, trackId: string): Sce
         (entry) => ({
           ...entry,
           primaryDataRef,
+          ...(isAlias && entry.sourceObjectRef
+            ? { sourceObjectRef: { ...entry.sourceObjectRef } }
+            : {}),
           trackRef: ref(newTrackId),
           parentRef:
             entry.parentRef && copyIds.has(entry.parentRef.id)
               ? ref(copyIds.get(entry.parentRef.id)!)
               : entry.parentRef,
-          modifiers: copyModifiers(env, entry.modifiers),
+          modifiers: isAlias ? [] : copyModifiers(env, entry.modifiers),
         })
       )
     );
