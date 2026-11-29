@@ -9,7 +9,13 @@ import {
   createBlankObject,
   createBlankScene,
   createBlankTrack,
+  isLibraryObject,
+  libraryObjectsOf,
+  objectDataOf,
+  resolvedObjectFields,
+  SOURCE_OBJECT_SLOT,
   trackDataOf,
+  validateAliasLink,
   type CollectionData,
   type ObjectData,
 } from './sceneTypes';
@@ -239,5 +245,135 @@ describe('contentOffset (O2d, W-74)', () => {
       payload: { kind: 'record', data: { ...rest, strips: [] } },
     });
     expect(old).not.toBeNull();
+  });
+});
+
+describe('ObjectData.sourceObjectRef & Library Objects (W-121)', () => {
+  const withSource = (sourceObjectRef: unknown) => {
+    const data: Record<string, unknown> = { ...blankObjectData(), sourceObjectRef };
+    if (sourceObjectRef === undefined) {
+      delete data.sourceObjectRef;
+    }
+    return validateBlock({ ...createBlankObject(request), payload: { kind: 'record', data } });
+  };
+
+  it('validates optional sourceObjectRef shape', () => {
+    expect(withSource(undefined)).toBeNull();
+    expect(withSource(null)).toBeNull();
+    expect(withSource({ id: 'lib-1' })).toBeNull();
+    expect(withSource('lib-1')).not.toBeNull();
+    expect(withSource({ id: '' })).not.toBeNull();
+    expect(withSource(42)).not.toBeNull();
+  });
+
+  it('identifies Library Objects and enforces one-level alias validation', () => {
+    const lib = objectBlock('lib-1', {
+      trackRef: null,
+      parentRef: null,
+      primaryDataRef: { id: 'notes-1' },
+    });
+    const placed = objectBlock('placed-1', {
+      trackRef: { id: 'track-1' },
+      parentRef: null,
+    });
+    const listedInCol = objectBlock('col-obj', { trackRef: null, parentRef: null });
+    const alias = objectBlock('alias-1', {
+      trackRef: { id: 'track-1' },
+      sourceObjectRef: { id: 'lib-1' },
+    });
+    const col = collectionBlock('c-1', ['col-obj']);
+    const blocks = [lib, placed, listedInCol, alias, col];
+
+    expect(isLibraryObject(blocks, 'lib-1')).toBe(true);
+    expect(isLibraryObject(blocks, 'placed-1')).toBe(false);
+    expect(isLibraryObject(blocks, 'col-obj')).toBe(false);
+    expect(isLibraryObject(blocks, 'alias-1')).toBe(false);
+    expect(libraryObjectsOf(blocks).map((b) => b.id)).toEqual(['lib-1']);
+
+    expect(validateAliasLink(blocks, 'alias-1', 'lib-1')).toBeNull();
+    expect(validateAliasLink(blocks, 'lib-1', 'lib-1')).not.toBeNull();
+    expect(validateAliasLink(blocks, 'alias-2', 'alias-1')).not.toBeNull();
+    expect(validateAliasLink(blocks, 'alias-2', 'placed-1')).not.toBeNull();
+    expect(validateAliasLink(blocks, 'alias-2', 'c-1')).not.toBeNull();
+  });
+
+  it('exposes the source-object ref slot, remaps it, and makes aliases unique on source delete', () => {
+    const lib = objectBlock('lib-1', {
+      trackRef: null,
+      parentRef: null,
+      primaryDataRef: { id: 'notes-1' },
+      mapping: 'stretch',
+      registerSpan: { lowMc: 4800, highMc: 7200 },
+      registerMapping: 'fold',
+      modifiers: [
+        {
+          id: 'mod-1',
+          type: 'snap-to-pitch-set',
+          mute: false,
+          params: { steps: 2 },
+          refs: { set: { id: 'ps-1' } },
+        },
+      ],
+    });
+    const aliasA = objectBlock('alias-a', {
+      trackRef: { id: 'track-1' },
+      start: 0,
+      duration: 8,
+      contentOffset: rational(1),
+      mute: false,
+      sourceObjectRef: { id: 'lib-1' },
+    });
+    const aliasB = objectBlock('alias-b', {
+      trackRef: { id: 'track-2' },
+      start: 8,
+      duration: 4,
+      contentOffset: rational(0),
+      mute: true,
+      sourceObjectRef: { id: 'lib-1' },
+    });
+
+    expect(blockRefs(aliasA)).toEqual([
+      { slot: 'track', ref: { id: 'track-1' } },
+      { slot: SOURCE_OBJECT_SLOT, ref: { id: 'lib-1' } },
+    ]);
+
+    const repointed = repointBlockRef(
+      aliasA,
+      { slot: SOURCE_OBJECT_SLOT, ref: { id: 'lib-1' } },
+      'lib-2'
+    );
+    expect(objectDataOf(repointed)?.sourceObjectRef).toEqual({ id: 'lib-2' });
+
+    const byId = new Map([lib, aliasA, aliasB].map((b) => [b.id, b]));
+    const resolved = resolvedObjectFields(objectDataOf(aliasA)!, byId);
+    expect(resolved.effective.primaryDataRef).toEqual({ id: 'notes-1' });
+    expect(resolved.effective.mapping).toBe('stretch');
+    expect(resolved.effective.modifiers).toHaveLength(1);
+    expect(resolved.effective.timeSpan).toEqual({ start: rational(0), duration: rational(8) });
+
+    const project = { dataBlocks: [lib, aliasA, aliasB], instances: [] };
+    expect(dataBlockUsers(project, 'lib-1').map((u) => [u.ownerId, u.slot])).toEqual([
+      ['alias-a', SOURCE_OBJECT_SLOT],
+      ['alias-b', SOURCE_OBJECT_SLOT],
+    ]);
+
+    const afterDelete = deleteBlockFromProject(project, 'lib-1');
+    expect(afterDelete.dataBlocks.find((b) => b.id === 'lib-1')).toBeUndefined();
+    const nextA = objectDataOf(afterDelete.dataBlocks.find((b) => b.id === 'alias-a'))!;
+    const nextB = objectDataOf(afterDelete.dataBlocks.find((b) => b.id === 'alias-b'))!;
+    expect(nextA.sourceObjectRef).toBeNull();
+    expect(nextB.sourceObjectRef).toBeNull();
+    expect(nextA.primaryDataRef).toEqual({ id: 'notes-1' });
+    expect(nextB.primaryDataRef).toEqual({ id: 'notes-1' });
+    expect(nextA.mapping).toBe('stretch');
+    expect(nextA.registerSpan).toEqual({ lowMc: 4800, highMc: 7200 });
+    expect(nextA.registerMapping).toBe('fold');
+    expect(nextA.modifiers).toHaveLength(1);
+    expect(nextA.modifiers[0]).not.toBe(nextB.modifiers[0]);
+    // Per-alias placement fields stay untouched.
+    expect(nextA.timeSpan).toEqual({ start: rational(0), duration: rational(8) });
+    expect(nextA.contentOffset).toEqual(rational(1));
+    expect(nextB.timeSpan).toEqual({ start: rational(8), duration: rational(4) });
+    expect(nextB.mute).toBe(true);
   });
 });

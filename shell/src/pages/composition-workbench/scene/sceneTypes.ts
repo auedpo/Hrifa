@@ -53,6 +53,7 @@ export interface ModifierInstance {
 const MODIFIER_SLOT_PREFIX = 'modifier:';
 const modifierSlot = (modifierId: string, slot: string) =>
   `${MODIFIER_SLOT_PREFIX}${modifierId}:${slot}`;
+export const SOURCE_OBJECT_SLOT = 'source-object';
 
 export interface ReturnBusData {
   id: string;
@@ -138,7 +139,19 @@ export interface ObjectData {
   mapping: ObjectMapping;
   modifiers: ModifierInstance[];
   mute: boolean;
+  /**
+   * Optional link to a Library Object (`trackRef: null`, `parentRef: null`, in no collection)
+   * whose shared musical fields (`primaryDataRef`, `modifiers`, `registerSpan`, `registerMapping`,
+   * `mapping`) this Alias inherits (W-121). One level only: a source must be a Library Object,
+   * never another alias.
+   */
+  sourceObjectRef?: Ref | null;
 }
+
+export type SharedObjectFields = Pick<
+  ObjectData,
+  'primaryDataRef' | 'modifiers' | 'registerSpan' | 'registerMapping' | 'mapping'
+>;
 
 const MAPPINGS: readonly ObjectMapping[] = ['loop', 'stretch', 'one-shot'];
 export const REGISTER_MAPPINGS: readonly RegisterMapping[] = ['show', 'filter', 'fold'];
@@ -199,6 +212,134 @@ export const objectDataOf = (block: StoredDataBlock | undefined) =>
   recordDataOf<ObjectData>(block, OBJECT_TYPE_ID);
 export const trackDataOf = (block: StoredDataBlock | undefined) =>
   recordDataOf<TrackData>(block, TRACK_TYPE_ID);
+
+/** Deep-clones an object's modifier stack so copied or made-unique objects share no mutable state. */
+export function cloneModifiers(modifiers: readonly ModifierInstance[]): ModifierInstance[] {
+  return modifiers.map((modifier) => ({
+    ...modifier,
+    params:
+      typeof structuredClone === 'function'
+        ? structuredClone(modifier.params)
+        : (JSON.parse(JSON.stringify(modifier.params)) as Record<string, unknown>),
+    refs: Object.fromEntries(
+      Object.entries(modifier.refs).map(([slot, ref]) => [slot, ref === null ? null : { ...ref }])
+    ),
+  }));
+}
+
+/** Copies the confirmed W-121 shared musical fields from a source ObjectData. */
+export function copySharedObjectFields(source: ObjectData): SharedObjectFields {
+  return {
+    primaryDataRef: source.primaryDataRef === null ? null : { ...source.primaryDataRef },
+    modifiers: cloneModifiers(source.modifiers),
+    registerSpan: { ...source.registerSpan },
+    registerMapping: source.registerMapping,
+    mapping: source.mapping,
+  };
+}
+
+/** True when `data` is an Alias linked to a Library Object via `sourceObjectRef`. */
+export function isAliasObject(data: ObjectData | null | undefined): boolean {
+  return data?.sourceObjectRef != null;
+}
+
+/**
+ * True when `blockId` is a project-wide Library Object (W-121): an `ObjectData` record with
+ * `trackRef: null`, `parentRef: null`, `sourceObjectRef` blank, and listed in no collection's
+ * `memberRefs`.
+ */
+export function isLibraryObject(blocks: readonly StoredDataBlock[], blockId: string): boolean {
+  const block = blocks.find((candidate) => candidate.id === blockId);
+  const data = objectDataOf(block);
+  if (!data || data.trackRef != null || data.parentRef !== null || data.sourceObjectRef != null) {
+    return false;
+  }
+  for (const candidate of blocks) {
+    const col = collectionDataOf(candidate);
+    if (col && col.memberRefs.some((ref) => ref.id === blockId)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** All Library Objects in `blocks`, in project order. */
+export function libraryObjectsOf(blocks: readonly StoredDataBlock[]): StoredDataBlock[] {
+  const memberIds = new Set<string>();
+  for (const block of blocks) {
+    const col = collectionDataOf(block);
+    if (col) {
+      for (const ref of col.memberRefs) {
+        memberIds.add(ref.id);
+      }
+    }
+  }
+  return blocks.filter((block) => {
+    const data = objectDataOf(block);
+    return (
+      data !== null &&
+      data.trackRef == null &&
+      data.parentRef === null &&
+      data.sourceObjectRef == null &&
+      !memberIds.has(block.id)
+    );
+  });
+}
+
+/**
+ * Validates the one-level Alias invariant across project blocks (W-121): an alias cannot point to
+ * itself, to a non-Object, to a placed Object, or to another Alias (no chains or cycles).
+ */
+export function validateAliasLink(
+  blocks: readonly StoredDataBlock[],
+  aliasId: string,
+  sourceId: string
+): string | null {
+  if (aliasId === sourceId) {
+    return 'An object cannot alias itself.';
+  }
+  const sourceBlock = blocks.find((candidate) => candidate.id === sourceId);
+  const sourceData = objectDataOf(sourceBlock);
+  if (!sourceData) {
+    return 'An alias must point to an Object in the library.';
+  }
+  if (sourceData.sourceObjectRef != null) {
+    return 'An alias cannot point to another alias (aliases are one level only).';
+  }
+  if (!isLibraryObject(blocks, sourceId)) {
+    return 'An alias source must be a Library Object (not placed on a track or in a collection).';
+  }
+  return null;
+}
+
+/** Resolves an Object's effective shared fields (from its Library Object if aliased, else itself). */
+export function resolvedObjectFields(
+  object: ObjectData,
+  byId: ReadonlyMap<string, StoredDataBlock>
+): { effective: ObjectData; source: ObjectData | null; sourceBlock: StoredDataBlock | null } {
+  const sourceId = object.sourceObjectRef?.id;
+  if (!sourceId) {
+    return { effective: object, source: null, sourceBlock: null };
+  }
+  const sourceBlock = byId.get(sourceId) ?? null;
+  const source = objectDataOf(sourceBlock ?? undefined);
+  // Enforce one-level resolution even on hand-edited JSON: ignore chains pointing at another alias.
+  if (!source || source.sourceObjectRef != null) {
+    return { effective: object, source: null, sourceBlock: null };
+  }
+  return {
+    effective: {
+      ...object,
+      primaryDataRef: source.primaryDataRef,
+      modifiers: source.modifiers,
+      registerSpan: source.registerSpan,
+      registerMapping: source.registerMapping,
+      mapping: source.mapping,
+    },
+    source,
+    sourceBlock,
+  };
+}
 
 export const blankSceneData = (): SceneData => ({ rootCollectionRef: null, markers: [] });
 export const blankCollectionData = (): CollectionData => ({ memberRefs: [], mute: false });
@@ -366,6 +507,9 @@ function validateObjectData(data: unknown): string | null {
   if (data.trackRef !== undefined && !isNullableRef(data.trackRef)) {
     return 'An object track is a reference or blank.';
   }
+  if (data.sourceObjectRef !== undefined && !isNullableRef(data.sourceObjectRef)) {
+    return 'An object source is a reference or blank.';
+  }
   const { timeSpan, registerSpan } = data;
   if (
     !isRecordOf(timeSpan) ||
@@ -435,6 +579,18 @@ function objectRefDeleted(
   blocks: readonly StoredDataBlock[]
 ): unknown {
   const object = data as ObjectData;
+  if (slot === SOURCE_OBJECT_SLOT) {
+    const source = objectDataOf(deleted);
+    if (!source) {
+      return data;
+    }
+    // Deleting a library Object that has aliases makes each alias unique first so nothing on the
+    // timeline changes or goes silent (W-121). `mapRefs` clears `sourceObjectRef` right after.
+    return {
+      ...object,
+      ...copySharedObjectFields(source),
+    };
+  }
   if (slot !== 'parent') {
     return data;
   }
@@ -532,6 +688,9 @@ export function registerSceneTypes(): () => void {
         return [
           ...(object.trackRef == null ? [] : [{ slot: 'track', ref: object.trackRef }]),
           ...(object.parentRef === null ? [] : [{ slot: 'parent', ref: object.parentRef }]),
+          ...(object.sourceObjectRef == null
+            ? []
+            : [{ slot: SOURCE_OBJECT_SLOT, ref: object.sourceObjectRef }]),
           ...(object.primaryDataRef === null ? [] : [{ slot: 'data', ref: object.primaryDataRef }]),
           ...object.modifiers.flatMap((modifier) =>
             Object.entries(modifier.refs).flatMap(([slot, ref]) =>
@@ -549,6 +708,14 @@ export function registerSceneTypes(): () => void {
             ? {}
             : { trackRef: object.trackRef === null ? null : fn('track', object.trackRef) }),
           parentRef: object.parentRef === null ? null : fn('parent', object.parentRef),
+          ...(object.sourceObjectRef === undefined
+            ? {}
+            : {
+                sourceObjectRef:
+                  object.sourceObjectRef === null
+                    ? null
+                    : fn(SOURCE_OBJECT_SLOT, object.sourceObjectRef),
+              }),
           primaryDataRef: object.primaryDataRef === null ? null : fn('data', object.primaryDataRef),
           // A mapped null clears the slot; the modifier itself stays.
           modifiers: object.modifiers.map((modifier) => ({

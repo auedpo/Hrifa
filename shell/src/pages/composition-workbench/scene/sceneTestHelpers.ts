@@ -76,6 +76,7 @@ interface ObjectPatch {
   registerMapping?: ObjectData['registerMapping'];
   modifiers?: ModifierInstance[];
   mute?: boolean;
+  sourceObjectRef?: Ref | null;
 }
 
 /** An object: start 0, 4 quarters, Loop, no data, unless `patch` says otherwise. */

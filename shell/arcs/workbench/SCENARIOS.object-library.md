@@ -1,6 +1,11 @@
 # SCENARIOS: Object Library & Linked Aliases (M5a)
 
-Status: Built from the 9 human decisions confirmed 2026-11-29 (`ARC.md`). Ready for M5a visual + scenario confirmation before M5b schema work begins. Automated tests in M5c will implement every row of Section 2 directly.
+Status: CONFIRMED by the human (2026-11-29). Visual refinements confirmed at M5a checkpoint:
+- **Alias marker** on Arranger blocks = clean small chain-link icon in header (existing `ShareLinkIcon` position; no pill, italic, or dashed rail). An Alias never shows a second shared-data badge.
+- **Non-alias shared data-block (`W-79`)** = existing sibling selection highlight + muted data-block dots icon (Properties Data icon shape, muted) only when not an Alias.
+- **Arranger context menu** includes Bitwig-style hot-swap submenu (swap source Library Object on an Alias; swap data-block on a plain Object) alongside `Make Unique`, `Fit to source`, and `Add to Library`.
+
+Automated tests in M5c will implement every row of Section 2 directly.
 
 Words used here:
 - **Library Object** = an ordinary `ObjectData` record with `trackRef: null`, `parentRef: null`, listed in no collection's `memberRefs`. Project-wide (not per scene), never plays in Arranger playback.

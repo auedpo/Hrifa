@@ -24,7 +24,9 @@ Sources: `RESEARCH.blender.md` (the manual pages) and the Blender manual's own t
 | **Node tree** | The canvas: nodes and their connections | Node tree | patch, canvas wiring |
 | **Operator** | A one-shot action on a selection, with options adjustable after running (x2, invert, affine) | Operator (Adjust Last Operation) | operation, clip action, transform |
 | **Modifier** | A non-destructive step that follows its sources and can be applied (frozen) | Modifier (Apply) | candidate for "realization", see below |
-| **Object** | One placement of a data-block in time (start, duration, parent, mapping, modifiers). There is no Strip layer (W-77, W-82). | Object | timeline block |
+| **Object** | One placement of a data-block in time (start, duration, parent, mapping, modifiers), or a project-wide **Library Object** (`trackRef: null`, `parentRef: null`, in no collection) that Aliases reference (W-121). There is no Strip layer (W-77, W-82). | Object | timeline block |
+| **Alias** | A placed Object whose `sourceObjectRef` links one level to a Library Object (W-121). Shares the source's data-block, modifiers, register span/mapping, and timing mapping while keeping its own track, start, duration, offset, and mute. | (Blender has no exact match; Bitwig **Clip Alias** per `UI-RULES.md`) | linked instance |
+| **Objects panel** | Dedicated dock panel (`objects`) beside the Desk listing project-wide Library Objects for drag-to-place (Alias / Alt-drag Copy) and audition (W-121). Keeps the Desk packet-only (W-68). | (dock sibling of Desk) | (new) |
 | **Track** | A named row in the Arranger, inside a Collection, that holds Objects; there for organization (W-82). Not a layer of blended strips. | (Blender has no exact match; nearest is an NLA track without strips) | lane |
 | **Channel** | One aspect over time (pitch, velocity, volume, tempo) inside a data-block, shown as a row | F-curve channel (Dope Sheet row) | (new) |
 | **Marker** | A named point or span on the time ruler shared by every time view; may be bound to a pitch context | Marker | section (meta lane) |
