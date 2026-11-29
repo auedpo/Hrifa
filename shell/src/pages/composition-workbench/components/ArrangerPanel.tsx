@@ -48,7 +48,6 @@ import {
   type DragState,
 } from '../scene/arrangerGeometry';
 import { arrangerEntries, touchingPairs } from '../scene/arrangerLanes';
-import { PREVIEW_HEIGHT } from '../scene/arrangerPreview';
 import {
   connectorPath,
   childTicks,
@@ -100,7 +99,6 @@ import {
   computeLiveEndPx,
   isMoveDragActive,
   NAME_REM,
-  PREVIEW_PX_PER_QUARTER,
   WHEEL_ZOOM_COMMIT_MS,
   ZOOM_DRAG_SENSITIVITY,
   ZOOM_WHEEL_SENSITIVITY,
@@ -108,7 +106,7 @@ import {
   type PlacedRowObject,
   type SharedDrag,
 } from './arrangerController';
-import { ArrangerLoopOverlay } from './ArrangerLoopOverlay';
+import { ArrangerBlockContent } from './ArrangerLoopOverlay';
 import { ArrangerPlayhead } from './ArrangerPlayhead';
 import { ArrangerRuler } from './ArrangerRuler';
 import {
@@ -1315,19 +1313,6 @@ function ArrangerBody() {
                             : `Shares ${byId.get(share.dataId)?.name ?? 'its data'} with ${share.others.length} other ${
                                 share.others.length === 1 ? 'object' : 'objects'
                               }`;
-                        const clipStartQ = clipOffset / pxPerQuarter;
-                        const clipDurQ = blockSpan.width / pxPerQuarter;
-                        const resizingLeft =
-                          drag !== null &&
-                          drag.id === item.key &&
-                          drag.kind === 'resize-left' &&
-                          live;
-                        const viewX =
-                          clipStartQ * PREVIEW_PX_PER_QUARTER -
-                          (resizingLeft
-                            ? (rationalToNumber(item.relative) - rationalToNumber(live.start)) *
-                              PREVIEW_PX_PER_QUARTER
-                            : 0);
                         return (
                           <div
                             key={item.key}
@@ -1408,29 +1393,22 @@ function ArrangerBody() {
                                 </span>
                               )}
                             </div>
-                            {looping && (
-                              <ArrangerLoopOverlay
-                                durationQ={geometry.width / pxPerQuarter}
-                                cycleLengthQ={previewEvaluation?.objects[object.id]?.cycleLengthQ}
-                                offset={objectDataOf(byId.get(object.id))?.contentOffset}
-                                pixelsPerQuarter={pxPerQuarter}
-                                clipOffsetPx={clipOffset}
-                                clipWidthPx={blockSpan.width}
-                              />
-                            )}
-                            {path !== undefined && (
-                              <svg
-                                className={`${classes.preview} ${object.muted ? classes.previewMuted : ''}`}
-                                data-testid="arranger-preview"
-                                aria-hidden
-                                width={blockSpan.width}
-                                height="100%"
-                                viewBox={`${viewX} 0 ${Math.max(1, clipDurQ * PREVIEW_PX_PER_QUARTER)} ${PREVIEW_HEIGHT}`}
-                                preserveAspectRatio="none"
-                              >
-                                <path d={path} />
-                              </svg>
-                            )}
+                            <ArrangerBlockContent
+                              blocks={blocks}
+                              sceneId={scene?.id ?? null}
+                              item={item}
+                              muted={object.muted}
+                              looping={looping}
+                              cycleLengthQ={previewEvaluation?.objects[object.id]?.cycleLengthQ}
+                              offset={objectDataOf(byId.get(object.id))?.contentOffset}
+                              durationQ={geometry.width / pxPerQuarter}
+                              pixelsPerQuarter={pxPerQuarter}
+                              clipOffsetPx={clipOffset}
+                              clipWidthPx={blockSpan.width}
+                              path={path}
+                              drag={drag}
+                              live={live}
+                            />
                             {sharersOfSelected.has(object.id) && (
                               <span
                                 className={classes.sharedMarker}

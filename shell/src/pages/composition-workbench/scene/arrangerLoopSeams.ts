@@ -1,3 +1,9 @@
+import type { StoredDataBlock } from '../dataBlocks/registry';
+import { addRational, rationalToNumber, subtractRational, type Rational } from '../musicalTime';
+import { groupEventsByObject, previewRects, rectsToPath, toPreviewNotes } from './arrangerPreview';
+import { createSceneEvaluator } from './evaluateScene';
+import { objectDataOf } from './sceneTypes';
+
 /**
  * Pure geometry for Arranger loop-iteration visual guides (M2): computes visible cycle bands
  * (for subtle left-to-right gradient shading) and vertical seam x-positions (for dashed dividers),
@@ -94,4 +100,69 @@ export function computeLoopGuide({
   }
 
   return { bands, seamsPx };
+}
+
+const liveResizeEvaluator = createSceneEvaluator();
+
+/**
+ * Computes the live SVG note-preview path for a single Arranger object while dragging its left or
+ * right edge (M2 polish), so looping/trimmed notes appear continuously during the drag rather than
+ * waiting for mouse-up. Uses `liveResizeEvaluator`'s WeakMap cycle cache so drag updates are instant.
+ */
+export function buildLiveResizePreviewPath(
+  blocks: readonly StoredDataBlock[],
+  sceneId: string | null,
+  objectId: string,
+  liveStart: Rational,
+  liveDuration: Rational,
+  worldStart: Rational,
+  resizeLeft: boolean,
+  previewPxPerQuarter: number
+): string | undefined {
+  if (!sceneId) {
+    return undefined;
+  }
+  const origBlock = blocks.find((b) => b.id === objectId);
+  const origData = objectDataOf(origBlock);
+  if (!origBlock || !origData || !origData.primaryDataRef) {
+    return undefined;
+  }
+  const deltaStart = subtractRational(liveStart, origData.timeSpan.start);
+  const nextOffset = resizeLeft
+    ? addRational(origData.contentOffset, deltaStart)
+    : origData.contentOffset;
+  const patchedBlocks: StoredDataBlock[] = blocks.map((b): StoredDataBlock => {
+    if (b.id !== objectId || b.payload.kind !== 'record') {
+      return b;
+    }
+    const nextRecord: StoredDataBlock = {
+      schemaVersion: b.schemaVersion,
+      id: b.id,
+      typeId: b.typeId,
+      name: b.name,
+      createdAt: b.createdAt,
+      ...(b.note !== undefined ? { note: b.note } : {}),
+      ...(b.origin !== undefined ? { origin: b.origin } : {}),
+      payload: {
+        kind: 'record',
+        data: {
+          ...origData,
+          timeSpan: { start: liveStart, duration: liveDuration },
+          contentOffset: nextOffset,
+        },
+      },
+    };
+    return nextRecord;
+  });
+  const evaluated = liveResizeEvaluator.evaluate(patchedBlocks, sceneId, { includeMuted: true });
+  const events = groupEventsByObject(evaluated.plan.events).get(objectId);
+  if (!events || events.length === 0) {
+    return undefined;
+  }
+  const effectiveWorldStart = addRational(worldStart, deltaStart);
+  const notes = toPreviewNotes(events, rationalToNumber(effectiveWorldStart));
+  const path = rectsToPath(
+    previewRects(notes, rationalToNumber(liveDuration), previewPxPerQuarter)
+  );
+  return path === '' ? undefined : path;
 }
