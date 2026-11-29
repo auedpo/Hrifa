@@ -1,12 +1,51 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   listLoadedSoundfonts,
+  loadSoundfontData,
+  loadSoundfontFile,
   soundfontVoiceId,
   subscribeSoundfontLibrary,
+  unloadSoundfont,
 } from '../../../lib/audio';
-import { ScrubNumber, Select } from '../../../ui';
+import { Button, ScrubNumber, Select } from '../../../ui';
 import type { SynthPatch } from '../audio/audioSchema';
+import { beginAudioLoad, recordAudioTelemetryEvent } from '../audio/audioTelemetryStore';
 import type { AudioEngine, InstrumentId, StaticInstrumentId } from '../audio/types';
+
+let attemptedLocalSoundfontAutoload = false;
+
+async function tryAutoloadLocalSoundfont(): Promise<void> {
+  if (attemptedLocalSoundfontAutoload || !import.meta.env.DEV || typeof fetch !== 'function') {
+    return;
+  }
+  attemptedLocalSoundfontAutoload = true;
+  if (listLoadedSoundfonts().length > 0) {
+    return;
+  }
+  const base = `${import.meta.env.BASE_URL}local-soundfonts/`;
+  try {
+    const listing = await fetch(`${base}index.json`);
+    if (!listing.ok || !listing.headers.get('content-type')?.includes('json')) {
+      return;
+    }
+    const { files, preferred } = (await listing.json()) as {
+      files: { name: string }[];
+      preferred: string | null;
+    };
+    const chosen =
+      files.find((f) => f.name === preferred) ?? (files.length === 1 ? files[0] : null);
+    if (!chosen) {
+      return;
+    }
+    const res = await fetch(`${base}${encodeURIComponent(chosen.name)}`);
+    if (!res.ok) {
+      return;
+    }
+    await loadSoundfontData(chosen.name, new Uint8Array(await res.arrayBuffer()));
+  } catch {
+    // Dev-only convenience; ignore when no local-soundfonts folder exists.
+  }
+}
 
 export const SYNTH_KIND_OPTIONS = [
   { value: 'preset', label: 'Preset (soundfont/wave)' },
@@ -119,6 +158,16 @@ export function SynthPatchControls({
 }) {
   const prefix = compact ? 'Chain ' : '';
   const fmtHz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} Hz`);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [sfLoading, setSfLoading] = useState(false);
+  const [sfError, setSfError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (patch.kind === 'preset') {
+      void tryAutoloadLocalSoundfont();
+    }
+  }, [patch.kind]);
+
   const sfVersion = useSyncExternalStore(
     subscribeSoundfontLibrary,
     () =>
@@ -127,20 +176,50 @@ export function SynthPatchControls({
         .join('|'),
     () => ''
   );
-  const presetOptions = useMemo(() => {
+  const loadedSoundfonts = useMemo(() => {
     void sfVersion;
-    const loaded = listLoadedSoundfonts();
-    if (loaded.length === 0) {
+    return listLoadedSoundfonts();
+  }, [sfVersion]);
+
+  const presetOptions = useMemo(() => {
+    if (loadedSoundfonts.length === 0) {
       return PRESET_INSTRUMENT_OPTIONS;
     }
-    const sfOptions = loaded.flatMap((sf) =>
+    const sfOptions = loadedSoundfonts.flatMap((sf) =>
       sf.presets.map((preset) => ({
         value: soundfontVoiceId(sf.id, preset),
         label: `SF2: ${preset.name} (${sf.fileName})`,
       }))
     );
     return [...PRESET_INSTRUMENT_OPTIONS, ...sfOptions];
-  }, [sfVersion]);
+  }, [loadedSoundfonts]);
+
+  const handleSoundfontPicked = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+    setSfLoading(true);
+    setSfError(null);
+    const finishLoad = beginAudioLoad(`sf2-open:${file.name}`, `Loading ${file.name}…`, null);
+    try {
+      const info = await loadSoundfontFile(file);
+      const firstPreset = info.presets[0];
+      if (firstPreset) {
+        const nextId = soundfontVoiceId(info.id, firstPreset);
+        onCommitPatch(() => ({ kind: 'preset', instrumentId: nextId }));
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      setSfError(detail);
+      recordAudioTelemetryEvent('load-error', `Failed to load SoundFont ${file.name}`, detail);
+    } finally {
+      finishLoad();
+      setSfLoading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
 
   return (
     <>
@@ -162,26 +241,75 @@ export function SynthPatchControls({
         />
       )}
 
-      {patch.kind === 'preset' &&
-        renderRow(
-          'Preset',
-          <Select
-            aria-label={compact ? 'Chain synth preset' : 'Synth preset'}
-            size="xs"
-            allowDeselect={false}
-            disabled={disabled}
-            data={presetOptions}
-            value={patch.instrumentId}
-            onChange={(value) => {
-              if (value) {
-                onCommitPatch(() => ({
-                  kind: 'preset',
-                  instrumentId: value as InstrumentId,
-                }));
-              }
-            }}
-          />
-        )}
+      {patch.kind === 'preset' && (
+        <>
+          {renderRow(
+            'Preset',
+            <Select
+              aria-label={compact ? 'Chain synth preset' : 'Synth preset'}
+              size="xs"
+              searchable
+              allowDeselect={false}
+              disabled={disabled}
+              data={presetOptions}
+              value={patch.instrumentId}
+              onChange={(value) => {
+                if (value) {
+                  onCommitPatch(() => ({
+                    kind: 'preset',
+                    instrumentId: value as InstrumentId,
+                  }));
+                }
+              }}
+            />
+          )}
+          {renderRow(
+            'SoundFont',
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%' }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".sf2,.sf3,.dls"
+                aria-label={compact ? 'Chain load SoundFont file' : 'Load SoundFont file'}
+                style={{ display: 'none' }}
+                onChange={(event) => {
+                  void handleSoundfontPicked(event.target.files?.[0]);
+                }}
+              />
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={disabled || sfLoading}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {sfLoading ? 'Loading .sf2…' : 'Load .sf2…'}
+                </Button>
+                {loadedSoundfonts.length > 0 && (
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    disabled={disabled}
+                    onClick={() => {
+                      const last = loadedSoundfonts[loadedSoundfonts.length - 1];
+                      if (last) {
+                        unloadSoundfont(last.id);
+                      }
+                    }}
+                  >
+                    Unload ({loadedSoundfonts[loadedSoundfonts.length - 1]?.fileName})
+                  </Button>
+                )}
+              </div>
+              {sfError && (
+                <span role="alert" style={{ color: 'var(--mark-red)' }}>
+                  {sfError}
+                </span>
+              )}
+            </div>
+          )}
+        </>
+      )}
 
       {patch.kind === 'subtractive' && (
         <>
