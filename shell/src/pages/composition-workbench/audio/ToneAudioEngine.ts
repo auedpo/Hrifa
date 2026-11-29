@@ -3,6 +3,7 @@ import {
   isSoundfontVoice,
   safeRampParam,
   sharedAudioContextHost,
+  warmWorkerTicker,
   type WorkletHostDeps,
 } from '../../../lib/audio';
 import type { Pitch } from '../../../lib/pitch-output/pitch';
@@ -92,7 +93,7 @@ export class ToneAudioEngine implements AudioEngine {
   }
 
   async ensureReady(): Promise<void> {
-    const tone = await this.ensureTone();
+    const [tone] = await Promise.all([this.ensureTone(), warmWorkerTicker()]);
     await this.warmConfiguredVoices(tone);
   }
 

@@ -71,7 +71,7 @@ export {
 } from './insertFxFactory';
 export { getWorkletFxSpec, type WorkletFxSpec } from './workletFxCatalog';
 export { clampAudioNumber, safeRampParam, type SafeRampOptions } from './safeParam';
-export { createWorkerTicker, type TickerHandle } from './workerTicker';
+export { createWorkerTicker, warmWorkerTicker, type TickerHandle } from './workerTicker';
 export {
   instrumentDefinition,
   instrumentRegistry,
