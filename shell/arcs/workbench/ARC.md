@@ -20,16 +20,8 @@ Deliver four contract-safe daily-workflow fixes in the Composition Workbench wit
 ### C0: Context scan — **done**
 - Verified `shell/ARCHITECTURE.md`, `DECISIONS.md` (`W-60`, `W-68`, `W-77`, `W-79`, `W-82`, `W-94`, `W-114`–`W-120`), `arcs/LOCKS.md` (`0` locks), `DATA-BLOCK-CONTRACT.md`, `router.ts`, `transportStore.ts`, and `check-boundaries.mjs` ceilings.
 
-### M1: Global Spacebar Transport Law
-- **Scope:** `audio/transportStore.ts`, `scene/useScenePlayback.ts`, `inputScope.ts`, `components/TransportBar.tsx`, `components/ArrangerPanel.tsx`, tests.
-- **Work:**
-  - Add `toggle()` to `TransportController` (`transportStore.registerController` + `requestToggle()`), keeping a controller registered even if Arranger is closed.
-  - Update `workbench.transport.toggle` (`Space`) with `allowInInputs: true` and `when: !shouldYieldSpaceToControl(target)` (reusing `isTyping`/`hasOpenOverlay`, yielding ONLY to text inputs, open overlays, and `ScrubNumber`/`PositionScrub` per `UI-RULES.md` §3).
-  - Guard `Space` `keyup` when `keydown` was consumed so focused `<button>`s (Mute, Solo, FX, Loop) never toggle on release.
-  - Move node preview shortcut to `Shift+Space`, update tooltips, and remove Arranger's duplicate local `Space` handler (net-negative bytes in `ArrangerPanel.tsx`).
-- **Acceptance:**
-  - [ ] Clicking Mute/Solo/Switch/FX/Loop then pressing `Space` toggles Arranger playback without toggling the button; `ScrubNumber` Space-to-type and text inputs still work; `ArrangerPanel.seekLoop.test.tsx` + new regression tests pass.
-- **Human checkpoint after:** no
+### M1: Global Spacebar Transport Law — **done**
+- Unified global `Space` in `TransportBar` + `transportStore.registerToggle` + `shouldYieldSpaceToControl` (`allowInInputs: true`, `ScrubNumber` yield, `keyup` guard, `Shift+Space` node preview); removed duplicate handler from `ArrangerPanel.tsx`.
 
 ### M2: Data-Block Length & Loop Inheritance + Arranger Loop Guide + Fit-to-Data
 - **Scope:** `scene/notesWindow.ts` (new), `scene/evaluateScene.ts`, `dataBlocks/types/notes.ts`, `scene/arrangerLoopSeams.ts` (new), `components/ArrangerLoopOverlay.tsx` (new), `components/ArrangerPanel.tsx`, `components/ArrangerPanel.module.css`, `scene/objectCreationOps.ts` (new), `components/DataBlockMenu.tsx`, `components/PropertiesPanel.tsx`, tests.

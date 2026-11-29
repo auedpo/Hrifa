@@ -16,6 +16,7 @@ import {
 } from '../scene/sceneTestHelpers';
 import { ArrangerPanel } from './ArrangerPanel';
 import { mockEngineState } from './sceneEngineMock';
+import { TransportBar } from './TransportBar';
 
 vi.mock('../audio/AudioEngineProvider', async () => {
   const { mockEngine } = await import('./sceneEngineMock');
@@ -38,6 +39,7 @@ async function renderArrangerOnly() {
   render(
     <CompositionSettingsProvider>
       <DeskProvider>
+        <TransportBar selectedInstanceId={null} />
         <ArrangerPanel />
       </DeskProvider>
     </CompositionSettingsProvider>
@@ -104,6 +106,70 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     // Spacebar starts playback from the timeline grid
     fireEvent.keyDown(scroller, { key: ' ', code: 'Space' });
     await waitFor(() => expect(mockEngineState.played).toHaveLength(1));
+  });
+
+  it('Spacebar toggles Arranger playback from focused buttons/switches without toggling them, but yields to text inputs and ScrubNumber', async () => {
+    await renderArrangerOnly();
+    const muteBtn = screen.getByRole('button', { name: 'Mute Track 1' });
+    muteBtn.focus();
+    expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Space keydown + keyup on focused Mute button must start playback and prevent default on keyup
+    const downEvt = new KeyboardEvent('keydown', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    muteBtn.dispatchEvent(downEvt);
+    expect(downEvt.defaultPrevented).toBe(true);
+    const upEvt = new KeyboardEvent('keyup', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    muteBtn.dispatchEvent(upEvt);
+    expect(upEvt.defaultPrevented).toBe(true);
+    await waitFor(() => expect(mockEngineState.played).toHaveLength(1));
+    expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Stop playback via Space on a checkbox/switch input
+    const switchInput = document.createElement('input');
+    switchInput.type = 'checkbox';
+    document.body.appendChild(switchInput);
+    switchInput.focus();
+    const switchDown = new KeyboardEvent('keydown', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    switchInput.dispatchEvent(switchDown);
+    expect(switchDown.defaultPrevented).toBe(true);
+    switchInput.remove();
+
+    // Text input must NOT be intercepted by Spacebar
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    document.body.appendChild(textInput);
+    textInput.focus();
+    const textDown = new KeyboardEvent('keydown', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+    });
+    textInput.dispatchEvent(textDown);
+    expect(textDown.defaultPrevented).toBe(false);
+    textInput.remove();
+
+    // ScrubNumber (role="spinbutton") in TransportBar keeps Space-to-type (does not start playback)
+    const tempoScrub = screen.getByRole('spinbutton', { name: 'Tempo' });
+    tempoScrub.focus();
+    const prevPlayedCount = mockEngineState.played.length;
+    fireEvent.keyDown(tempoScrub, { key: ' ', code: 'Space' });
+    expect(mockEngineState.played).toHaveLength(prevPlayedCount);
   });
 
   it('toggles exclusive solo on click, additive solo on Ctrl+click, and solo-in-front on Alt+click', async () => {

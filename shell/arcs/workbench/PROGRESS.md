@@ -4,8 +4,8 @@ Orchestrator updates after every milestone step. Cap ~60 lines, ONE Next action,
 
 ## Status
 - Arc: Workbench Ergonomics Arc A (`arcs/workbench`)
-- Current milestone: Ready to start M1 (Global Spacebar Transport Law)
-- State: Preconditions cleared (`W-114` typography sweep committed at `0f9e685`; Audio & DSP Arc 2 archived to `old/`); `0` open locks.
+- Current milestone: M2 (Data-Block Length & Loop Inheritance + Arranger Loop Guide + Fit-to-Data)
+- State: M1 committed and green; starting M2.
 
 ## C0 context scan (2026-11-29)
 - **Active arcs:** `workbench` (Workbench Ergonomics Arc A); Audio & DSP Arc 2 closed & archived (`old/ARC.audio-dsp-2.md`).
@@ -16,6 +16,7 @@ Orchestrator updates after every milestone step. Cap ~60 lines, ONE Next action,
 | Milestone | Result | Test status | Notes / decisions made |
 | --- | --- | --- | --- |
 | Pre-M1 + C0 (2026-11-29) | Committed `W-114` typography sweep (`0f9e685`, 61 files), closed & archived Audio & DSP Arc 2 (`old/ARC.audio-dsp-2.md`), initialized Arc A (`M1`–`M4`). | `typecheck` + `check:boundaries` (`1259/0`) green. | M5 held pending `W-77`/`W-68` decision; M6 deferred to Arc B rebased on `src/ui/Kit.tsx`. |
+| M1 (2026-11-29) | Global Spacebar transport (`transportStore.registerToggle`, `shouldYieldSpaceToControl`, `keyup` guard, `Shift+Space` node preview, removed Arranger duplicate). | `ArrangerPanel.seekLoop` 4/4, `typecheck`, `oxfmt`, `oxlint` (0 errors), `check:boundaries` (`1259/0`). | `ArrangerPanel.tsx` shrunk by 17 lines. |
 
 ## Shared touches (locks taken)
 - None.
@@ -24,4 +25,4 @@ Orchestrator updates after every milestone step. Cap ~60 lines, ONE Next action,
 - None for Arc A (`M1`–`M4`). (M5 `W-77`/`W-68` decision deferred to Arc B.)
 
 ## Next action
-Begin **M1 (Global Spacebar Transport Law)**: wire `TransportController.toggle()` in `transportStore.ts` / `useScenePlayback.ts`, update `TransportBar.tsx` + `inputScope.ts` (`allowInInputs: true`, `ScrubNumber` yield, `keyup` guard, `Shift+Space` node preview), remove duplicate Space handler in `ArrangerPanel.tsx`, and add regression tests.
+Implement **M2 (Data-Block Length & Loop Inheritance + Arranger Loop Guide + Fit-to-Data)**: `scene/notesWindow.ts`, `evaluateScene.ts` pre-modifier windowing + `cycleLengthQ`, `arrangerLoopSeams.ts` + `ArrangerLoopOverlay.tsx`, `objectCreationOps.ts` (`fitObjectToData` / `setPrimaryDataWithFit`), `Alt`-skip in `DataBlockMenu`, and **Fit to data** button.

@@ -7,6 +7,7 @@ import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { transportStore } from '../audio/transportStore';
 import { useCompositionSettings } from '../compositionSettings';
 import { useHistory } from '../history';
+import { shouldYieldSpaceToControl } from '../inputScope';
 import { useRegisteredPreview } from '../previewRegistry';
 import {
   MAX_TEMPO,
@@ -96,17 +97,6 @@ const pulseData = transportPulseOptions.map(({ value, label }) => ({
   label: `Pulse = ${label.toLowerCase()}`,
 }));
 
-function isInteractiveControlTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    Boolean(
-      target.closest(
-        'button, a, [role="slider"], [role="switch"], [role="checkbox"], [role="option"], [role="listbox"], [role="tab"]'
-      )
-    )
-  );
-}
-
 function MeterAndPulse({
   transport,
   update,
@@ -166,22 +156,59 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
     engine.setTransport(transport, metronomeSounds);
   }, [engine, transport, metronomeSounds]);
 
-  // Space toggles play/stop (unless focus is in an input or interactive control), and Ctrl/Cmd+Z /
-  // Ctrl/Cmd+Shift+Z / Ctrl+Y drive workbench undo/redo from anywhere including text boxes.
+  // Space ALWAYS toggles Arranger/Scene playback (except in text inputs, open menus/dialogs, or
+  // focused ScrubNumber/PositionScrub controls), Shift+Space auditions the selected node, and
+  // Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z / Ctrl+Y drive workbench undo/redo from anywhere.
   useEffect(() => {
     const bag = new Terminator();
+    let consumedSpaceKeyDown = false;
+    const onKeyUp = (event: KeyboardEvent) => {
+      if ((event.key === ' ' || event.code === 'Space') && consumedSpaceKeyDown) {
+        event.preventDefault();
+        consumedSpaceKeyDown = false;
+      }
+    };
+    const onBlur = () => {
+      consumedSpaceKeyDown = false;
+    };
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', onBlur);
+    bag.own({
+      terminate: () => {
+        window.removeEventListener('keyup', onKeyUp, true);
+        window.removeEventListener('blur', onBlur);
+      },
+    });
     bag.own(commandRouter.attach(window));
     bag.own(
       commandRouter.registerAll([
         {
           id: 'workbench.transport.toggle',
-          label: 'Play / Stop',
+          label: 'Play / Stop Arranger',
           scope: 'global',
           chords: [{ code: 'Space' }],
-          when: (event) => !isInteractiveControlTarget(event.target),
+          allowInInputs: true,
+          when: (event) => !shouldYieldSpaceToControl(event.target),
           run: () => {
+            consumedSpaceKeyDown = true;
             if (engine.playing || transportStore.getCoarseSnapshot().playing) {
               transportStore.requestStop();
+              engine.stopAll();
+            } else {
+              transportStore.requestToggle();
+            }
+          },
+        },
+        {
+          id: 'workbench.preview.toggle',
+          label: 'Play / Stop Selected Node',
+          scope: 'global',
+          chords: [{ code: 'Space', shift: true }],
+          allowInInputs: true,
+          when: (event) => !shouldYieldSpaceToControl(event.target),
+          run: () => {
+            consumedSpaceKeyDown = true;
+            if (engine.playing) {
               engine.stopAll();
             } else {
               playSelected?.();
@@ -247,7 +274,9 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
         </Tooltip>
       </Group>
       <Tooltip
-        label={playSelected ? 'Play the selected node (Space)' : 'The selected node has no preview'}
+        label={
+          playSelected ? 'Play the selected node (Shift+Space)' : 'The selected node has no preview'
+        }
       >
         <ActionIcon
           variant={playing ? 'light' : 'filled'}
@@ -259,7 +288,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           <PlayIcon />
         </ActionIcon>
       </Tooltip>
-      <Tooltip label="Stop all previews (Space while playing)">
+      <Tooltip label="Stop playback (Space)">
         <ActionIcon
           variant="default"
           size="sm"

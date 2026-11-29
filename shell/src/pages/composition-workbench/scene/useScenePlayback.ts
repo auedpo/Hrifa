@@ -239,6 +239,14 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     }
   }
 
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+  useEffect(() => {
+    return transportStore.registerToggle(() => {
+      void toggleRef.current();
+    });
+  }, []);
+
   const seek = useCallback(
     (quarters: number) => {
       if (

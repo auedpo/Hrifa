@@ -52,6 +52,10 @@ function stopSource(sourceId: string) {
 }
 
 export const mockEngine = {
+  get playing() {
+    return sessions.size > 0;
+  },
+  setTransport: () => undefined,
   play: async (request: PlaybackRequest) => {
     mockEngineState.played.push(request);
     const sourceId = request.plan.sourceId;

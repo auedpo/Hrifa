@@ -72,6 +72,7 @@ export class TransportStore {
   private playheadListeners = new Set<() => void>();
   private anchor: PlayheadAnchor | null = null;
   private controller: TransportController | null = null;
+  private toggleHandlers: Array<() => void> = [];
 
   subscribe = (listener: () => void): (() => void) => {
     return this.store.subscribeReact(listener);
@@ -129,6 +130,25 @@ export class TransportStore {
 
   registerController(controller: TransportController | null): void {
     this.controller = controller;
+  }
+
+  registerToggle(handler: () => void): () => void {
+    this.toggleHandlers.push(handler);
+    return () => {
+      const idx = this.toggleHandlers.lastIndexOf(handler);
+      if (idx >= 0) {
+        this.toggleHandlers.splice(idx, 1);
+      }
+    };
+  }
+
+  requestToggle(): boolean {
+    const handler = this.toggleHandlers[this.toggleHandlers.length - 1];
+    if (!handler) {
+      return false;
+    }
+    handler();
+    return true;
   }
 
   requestSeek(quarters: number): void {
@@ -244,6 +264,7 @@ export class TransportStore {
   reset(): void {
     this.anchor = null;
     this.controller = null;
+    this.toggleHandlers = [];
     this.store.reset();
     this.coarseStore.reset();
     this.notifyPlayhead();

@@ -1,3 +1,5 @@
+import { hasOpenOverlay } from '../../lib/commands';
+
 /**
  * The input scope of the workbench (design one-stage 7.2): one window-level pointer tracker and the
  * "is the pointer or the focus in an editing panel" test, shared by the data-block editor session, the
@@ -33,6 +35,52 @@ export function isTyping(target: EventTarget | null): boolean {
     !!element &&
     (element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName))
   );
+}
+
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+]);
+
+/**
+ * Whether global `Space` playback should yield to `target`: true ONLY for genuine text-entry
+ * surfaces, open menus/dialogs (`hasOpenOverlay`), and `ScrubNumber` / `PositionScrub` spinbuttons
+ * (which use `Space` to start typing per UI-RULES §3). Focused buttons, Mute/Solo/FX/Loop toggles,
+ * Mantine Switch/Checkbox/SegmentedControl inputs, and canvas/timeline surfaces do NOT yield.
+ */
+export function shouldYieldSpaceToControl(target: EventTarget | null): boolean {
+  if (hasOpenOverlay()) {
+    return true;
+  }
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if ((target as HTMLElement).isContentEditable) {
+    return true;
+  }
+  if (
+    target.closest(
+      '[contenteditable="true"], [role="textbox"], [role="combobox"], [role="spinbutton"]'
+    )
+  ) {
+    return true;
+  }
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') {
+    return true;
+  }
+  if (tag === 'INPUT') {
+    const type = ((target as HTMLInputElement).type || 'text').toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(type);
+  }
+  return false;
 }
 
 /**

@@ -946,23 +946,6 @@ function ArrangerBody() {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (
-      (event.key === ' ' || event.code === 'Space') &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
-    ) {
-      const target = event.target as HTMLElement | null;
-      if (
-        !target ||
-        (!target.isContentEditable &&
-          !['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
-      ) {
-        event.preventDefault();
-        void playback.toggle();
-        return;
-      }
-    }
     // Delete removes the selected object through the Outliner's path (children keep their place).
     if (
       event.key === 'Delete' &&
