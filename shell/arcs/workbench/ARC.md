@@ -63,9 +63,9 @@ Deliver four contract-safe daily-workflow fixes in the Composition Workbench wit
   - [ ] `rhythmRollModel.test.ts` + `rhythmPacketEdits.test.ts` + `check:workbench` + `check:boundaries` (`0`) pass.
 - **Human checkpoint after:** yes (test Rhythm editor feel + Arc A sign-off)
 
-## Follow-Up (Arc B — Parked)
-- **M5 (Held pending explicit `W-77` / `W-68` decision):** Parked Objects & Linked Object Instances (`sourceObjectRef`, Desk `Objects` tab, `migrateTracks` guard, `onRefDeleted` policy, full consumer table, `DECISIONS.md` row).
-- **M6 (After `src/ui/` lock):** Blender-philosophy Inspector & Properties audit rebased on `src/ui/Kit.tsx`'s existing `Row` and `Section` (static HTML mock first).
+## Follow-Up (Arc B — Confirmed Design)
+- **M5 (Object Library & Linked Aliases — confirmed 2026-11-29):** Dedicated `objects` dock panel (`W-68` untouched), project-wide library Objects (`trackRef: null`, `parentRef: null`, in no collection), one-level `sourceObjectRef` Aliases (`W-` decision row superseding `W-77`/`W-82` for aliases, `"Alias"` in `VOCABULARY.md`), `scene/libraryOps.ts`, `components/ObjectsPanel.tsx`, make-unique-on-delete, `M5a`–`M5d`.
+- **M6 (After M5 + `src/ui/` lock):** Blender-philosophy Inspector & Properties audit rebased on `src/ui/Kit.tsx`'s existing `Row` and `Section` (static HTML mock first; restyles Properties once after M5).
 
 ## Stop-and-ask conditions
 - Any edit would exceed `ArrangerPanel.tsx` (`63,488 B`) or `sceneOps.ts` (`49,152 B`), touch `src/ui/` or `src/components/`, or break `W-60`/`W-77`/`W-94`.
