@@ -34,15 +34,19 @@ describe('audioSchema & insertFxRegistry', () => {
     expect(formatGainDb(-12.3)).toBe('-12.30 dB');
   });
 
-  it('provides pure backend-agnostic descriptors and default slots for all 10 M3 inserts', () => {
-    expect(INSERT_FX_TYPES).toHaveLength(10);
+  it('provides pure backend-agnostic descriptors and default slots for all Tone and worklet inserts', () => {
+    expect(INSERT_FX_TYPES).toHaveLength(17);
+    const workletTypes = INSERT_FX_TYPES.filter(
+      (type) => getInsertFxDescriptor(type).backend === 'worklet'
+    );
+    expect(workletTypes).toHaveLength(7);
     for (const type of INSERT_FX_TYPES) {
       const desc = getInsertFxDescriptor(type);
-      expect(desc.backend).toBe('tone');
+      expect(['tone', 'worklet']).toContain(desc.backend);
       expect(desc.params.length).toBeGreaterThan(0);
       const slot = createInsertFxSlot(`slot-${type}`, type);
       expect(validateInsertFxList([slot])).toBeNull();
-      // JSON round-trip preserves flat numeric params with zero Tone-specific fields
+      // JSON round-trip preserves flat numeric params with zero backend-specific fields
       const parsed = JSON.parse(JSON.stringify(slot));
       expect(parsed).toEqual(slot);
     }

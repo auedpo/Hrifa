@@ -1,6 +1,16 @@
 import type { InsertFxSlot } from './audioSchema';
 import { getInsertFxDescriptor, type InsertFxTypeId } from './insertFxRegistry';
 import { clampAudioNumber, safeRampParam } from './safeParam';
+import { getWorkletFxSpec } from './workletFxCatalog';
+import {
+  connectWorkletToDestination,
+  createWorkletNode,
+  ensureWorkletModule,
+  resolveRawAudioContext,
+  supportsAudioWorklet,
+  type WorkletHostDeps,
+  type WorkletNodeLike,
+} from './workletHost';
 
 type ToneModule = typeof import('tone');
 
@@ -17,6 +27,17 @@ export interface InsertFxInstance {
 export interface CreateInsertFxDeps {
   tone: ToneModule;
   loadWorklet?: (id: string) => Promise<unknown>;
+  workletHostDeps?: WorkletHostDeps;
+  onWorkletError?: (message: string, detail?: string) => void;
+}
+
+let globalWorkletFxErrorHandler: ((message: string, detail?: string) => void) | undefined;
+
+/** Registers a global fault handler for worklet insert FX `processorerror` / load failures. */
+export function setWorkletInsertFxErrorHandler(
+  handler: ((message: string, detail?: string) => void) | undefined
+): void {
+  globalWorkletFxErrorHandler = handler;
 }
 
 const MAX_DELAY_SECONDS = 1.5;
@@ -297,10 +318,144 @@ function applyToneParam(
   }
 }
 
+function createWorkletInsertFxSync(
+  tone: ToneModule,
+  slot: InsertFxSlot,
+  hostDeps?: WorkletHostDeps,
+  onWorkletError?: (message: string, detail?: string) => void
+): InsertFxInstance {
+  const input = new tone.Gain(1);
+  const output = new tone.Gain(1);
+  // Start dry-through until the worklet node resolves, then click-guard crossfade to wet if enabled.
+  const dryGain = new tone.Gain(1);
+  const wetGain = new tone.Gain(0);
+
+  connectNodes(tone, input, dryGain);
+  connectNodes(tone, dryGain, output);
+  connectNodes(tone, wetGain, output);
+
+  const spec = getWorkletFxSpec(slot.type);
+  const paramValues: Record<string, number> = {};
+  for (const paramSpec of getInsertFxDescriptor(slot.type).params) {
+    paramValues[paramSpec.key] = clampSpecValue(
+      slot.type,
+      paramSpec.key,
+      slot.params[paramSpec.key] ??
+        (paramSpec.key === 'mix' ? (slot.mix ?? paramSpec.default) : paramSpec.default)
+    );
+  }
+  if (slot.mix !== undefined) {
+    paramValues.mix = clampAudioNumber(slot.mix, 0, 1, 0.5);
+  }
+
+  let enabled = slot.enabled;
+  let disposed = false;
+  let workletNode: WorkletNodeLike | null = null;
+  const errCb = onWorkletError ?? globalWorkletFxErrorHandler;
+
+  const applyWorkletParam = (
+    node: WorkletNodeLike,
+    key: string,
+    value: number,
+    rampSeconds: number,
+    atAudioTime?: number
+  ) => {
+    const param = node.parameters?.get(key);
+    if (!param) {
+      return;
+    }
+    setNodeParam(param, value, specBounds(slot.type, key), rampSeconds, atAudioTime);
+  };
+
+  const rawCtx = resolveRawAudioContext(tone);
+  if (spec && rawCtx && (hostDeps || supportsAudioWorklet(rawCtx))) {
+    void ensureWorkletModule(rawCtx, spec.moduleKey, spec.url, hostDeps)
+      .then(() => {
+        if (disposed) {
+          return;
+        }
+        const node = createWorkletNode(
+          rawCtx,
+          spec.processorName,
+          {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [2],
+          },
+          errCb,
+          hostDeps
+        );
+        workletNode = node;
+        connectNodes(tone, input, node);
+        connectWorkletToDestination(node, wetGain, tone);
+        for (const [key, val] of Object.entries(paramValues)) {
+          applyWorkletParam(node, key, val, 0);
+        }
+        if (enabled) {
+          setNodeParam(wetGain.gain, 1, { min: 0, max: 1, fallback: 1 }, 0.012);
+          setNodeParam(dryGain.gain, 0, { min: 0, max: 1, fallback: 0 }, 0.012);
+        }
+      })
+      .catch((error) => {
+        if (!disposed) {
+          const detail = error instanceof Error ? error.message : String(error);
+          errCb?.(`Failed to load worklet insert FX (${slot.type})`, detail);
+        }
+      });
+  }
+
+  return {
+    id: slot.id,
+    type: slot.type,
+    input,
+    output,
+    setParam(key, value, rampSeconds = 0.008, atAudioTime) {
+      const clamped = clampSpecValue(slot.type, key, value);
+      paramValues[key] = clamped;
+      if (workletNode) {
+        applyWorkletParam(workletNode, key, clamped, rampSeconds, atAudioTime);
+      }
+    },
+    setEnabled(nextEnabled, rampSeconds = 0.008) {
+      enabled = nextEnabled;
+      if (!workletNode) {
+        return;
+      }
+      setNodeParam(wetGain.gain, enabled ? 1 : 0, { min: 0, max: 1, fallback: 1 }, rampSeconds);
+      setNodeParam(dryGain.gain, enabled ? 0 : 1, { min: 0, max: 1, fallback: 0 }, rampSeconds);
+    },
+    dispose() {
+      disposed = true;
+      if (workletNode) {
+        try {
+          workletNode.disconnect();
+        } catch {
+          // Ignore disconnect errors on already-detached nodes.
+        }
+        workletNode = null;
+      }
+      input.dispose();
+      output.dispose();
+      dryGain.dispose();
+      wetGain.dispose();
+    },
+  };
+}
+
 /**
- * Synchronous Tone-backend insert builder with click-free dry/wet bypass routing.
+ * Synchronous insert builder with click-free dry/wet bypass routing.
+ * For `backend: 'worklet'` slots, returns a dry-through wrapper immediately and crossfades to the
+ * `AudioWorkletNode` over 12 ms once its module finishes loading.
  */
-export function createInsertFxSync(tone: ToneModule, slot: InsertFxSlot): InsertFxInstance {
+export function createInsertFxSync(
+  tone: ToneModule,
+  slot: InsertFxSlot,
+  hostDeps?: WorkletHostDeps,
+  onWorkletError?: (message: string, detail?: string) => void
+): InsertFxInstance {
+  if (getInsertFxDescriptor(slot.type).backend === 'worklet') {
+    return createWorkletInsertFxSync(tone, slot, hostDeps, onWorkletError);
+  }
   const input = new tone.Gain(1);
   const output = new tone.Gain(1);
   const dryGain = new tone.Gain(slot.enabled ? 0 : 1);
@@ -369,5 +524,5 @@ export async function createInsertFx(
   if (descriptor.backend === 'worklet' && deps.loadWorklet) {
     await deps.loadWorklet(descriptor.id);
   }
-  return createInsertFxSync(deps.tone, slot);
+  return createInsertFxSync(deps.tone, slot, deps.workletHostDeps, deps.onWorkletError);
 }

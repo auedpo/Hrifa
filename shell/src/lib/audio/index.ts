@@ -63,9 +63,11 @@ export {
 export {
   createInsertFx,
   createInsertFxSync,
+  setWorkletInsertFxErrorHandler,
   type CreateInsertFxDeps,
   type InsertFxInstance,
 } from './insertFxFactory';
+export { getWorkletFxSpec, type WorkletFxSpec } from './workletFxCatalog';
 export { clampAudioNumber, safeRampParam, type SafeRampOptions } from './safeParam';
 export { createWorkerTicker, type TickerHandle } from './workerTicker';
 export {

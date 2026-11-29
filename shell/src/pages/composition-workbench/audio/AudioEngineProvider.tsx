@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { SecondsPlaybackProvider } from '../../../components/SecondsPlaybackContext';
+import { setWorkletInsertFxErrorHandler } from '../../../lib/audio';
+import { recordAudioTelemetryEvent } from './audioTelemetryStore';
 import {
   createPlaybackRuntime,
   PlaybackRuntimeContext,
@@ -27,7 +29,11 @@ export function AudioEngineProvider({
     const ownedEngine = engineRef.current;
     const owns = ownsEngineRef.current;
     const runtime = runtimeRef.current;
+    setWorkletInsertFxErrorHandler((type, detail) => {
+      recordAudioTelemetryEvent('playback-error', `Worklet FX "${type}" failed`, detail);
+    });
     return () => {
+      setWorkletInsertFxErrorHandler(undefined);
       runtime?.dispose();
       if (owns) {
         ownedEngine?.dispose();

@@ -1,0 +1,73 @@
+/**
+ * MIT-attributed Airwindows `Density` AudioWorkletProcessor (`W-116`).
+ * Copyright (c) 2016 Chris Johnson / Airwindows, MIT License.
+ */
+import { createDensityState, processDensityBlock } from '../dsp/densityDsp';
+
+export const CONSOLE_SAT_PROCESSOR = 'hrifa-console-sat-processor';
+
+class HrifaConsoleSatProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      {
+        name: 'drive',
+        defaultValue: 0.45,
+        minValue: 0,
+        maxValue: 1,
+        automationRate: 'k-rate' as const,
+      },
+      {
+        name: 'highpass',
+        defaultValue: 0.1,
+        minValue: 0,
+        maxValue: 1,
+        automationRate: 'k-rate' as const,
+      },
+      {
+        name: 'output',
+        defaultValue: 1,
+        minValue: 0,
+        maxValue: 1,
+        automationRate: 'k-rate' as const,
+      },
+      { name: 'mix', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' as const },
+    ];
+  }
+
+  private state = createDensityState(sampleRate);
+  private silent = new Float32Array(128);
+
+  override process(
+    inputs: Float32Array[][],
+    outputs: Float32Array[][],
+    parameters: Record<string, Float32Array>
+  ): boolean {
+    const out = outputs[0];
+    if (!out || out.length === 0) {
+      return true;
+    }
+    const outL = out[0];
+    const outR = out[1] ?? out[0];
+    const inp = inputs[0];
+    const inL = inp && inp.length > 0 ? inp[0] : this.silent;
+    const inR = inp && inp.length > 1 ? inp[1] : inL;
+
+    processDensityBlock(
+      this.state,
+      inL,
+      inR,
+      outL,
+      outR,
+      {
+        drive: parameters.drive[0],
+        highpass: parameters.highpass[0],
+        output: parameters.output[0],
+        mix: parameters.mix[0],
+      },
+      true
+    );
+    return true;
+  }
+}
+
+registerProcessor(CONSOLE_SAT_PROCESSOR, HrifaConsoleSatProcessor);
