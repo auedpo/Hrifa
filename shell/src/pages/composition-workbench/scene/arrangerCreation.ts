@@ -2,7 +2,7 @@ import type { DragEvent, MouseEvent } from 'react';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { barQuarters } from '../meterTime';
 import { rationalFromNumber, type Rational } from '../musicalTime';
-import { placeAlias, placeCopy } from './libraryOps';
+import { placeOrCopyObject, placeOrPromoteAlias } from './libraryOps';
 import { addPopulatedObject, dropDataBlockOnTrack } from './objectCreationOps';
 import type { OpEnv, SceneOpResult } from './sceneOps';
 
@@ -104,8 +104,8 @@ export function buildLaneCreationHandlers(ctx: {
         );
         const result = ctx.commit((list) =>
           event.altKey
-            ? placeCopy(list, ctx.newEnv(), libraryId, ctx.laneId, start)
-            : placeAlias(list, ctx.newEnv(), libraryId, ctx.laneId, start)
+            ? placeOrCopyObject(list, ctx.newEnv(), libraryId, ctx.laneId, start)
+            : placeOrPromoteAlias(list, ctx.newEnv(), libraryId, ctx.laneId, start)
         );
         if (result.ok && result.created[0]) {
           ctx.onSelect(result.created[0]);

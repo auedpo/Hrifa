@@ -6,6 +6,7 @@ import type { ArrangerBand, ArrangerLane } from '../scene/arrangerLanes';
 import {
   addToLibrary,
   aliasesOfSource,
+  duplicateAsAlias,
   fitToSource,
   makeUnique,
   setAliasSource,
@@ -14,6 +15,7 @@ import { setPrimaryDataWithFit } from '../scene/objectCreationOps';
 import type { OpEnv, SceneOpResult } from '../scene/sceneOps';
 import { libraryObjectsOf, objectDataOf, TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
 import type { SharedData } from '../scene/sharedData';
+import { DataBlockPreview } from './DataBlockPreview';
 import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
 
@@ -423,50 +425,36 @@ export function ArrangerRelationLines({
   );
 }
 
+/** Solid stacked-cards icon for linked Alias Objects (W-121). */
 export function ShareLinkIcon() {
   return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      aria-hidden
-    >
-      <path d="M6.5 9.5 9.5 6.5M7 4.5 8 3.5a3 3 0 0 1 4.2 4.2L11 8.8M9 11.5 8 12.5a3 3 0 0 1-4.2-4.2L5 7.2" />
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor" />
+      <path
+        d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
-/** Muted data-block dots icon for non-alias W-79 shared data-blocks (distinct from Alias chain-link). */
+/** Open 3-dot data cluster (no box) for non-alias W-79 shared data-blocks. */
 export function SharedDataIcon() {
   return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ opacity: 0.72 }}
-      aria-hidden
-    >
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-      <circle cx="8.5" cy="14.5" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="15.5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <circle cx="4.2" cy="10.5" r="2.1" fill="currentColor" />
+      <circle cx="8.2" cy="5.2" r="2.1" fill="currentColor" />
+      <circle cx="12" cy="9.2" r="2.1" fill="currentColor" />
     </svg>
   );
 }
 
 /**
  * Header badge for an Arranger block (W-121 & W-79):
- * - Linked Alias -> clean small chain-link icon (never shows a second shared-data badge).
- * - Non-alias shared data-block -> muted data-block dots icon alongside the W-79 sibling highlight.
+ * - Linked Alias -> solid stacked-cards icon at full ink (never shows a second shared-data badge).
+ * - Non-alias shared data-block -> open 3-dot cluster alongside the W-79 sibling highlight.
  */
 export function ArrangerBlockLinkBadge({
   objectId,
@@ -490,6 +478,7 @@ export function ArrangerBlockLinkBadge({
     return (
       <span
         className={classes.shares}
+        data-kind="alias"
         data-testid="arranger-alias-badge"
         data-info={tip}
         title={tip}
@@ -503,6 +492,7 @@ export function ArrangerBlockLinkBadge({
     return (
       <span
         className={classes.shares}
+        data-kind="data"
         data-testid="arranger-shares"
         data-info={shareText}
         title={shareText}
@@ -513,6 +503,19 @@ export function ArrangerBlockLinkBadge({
     );
   }
   return null;
+}
+
+function packetMetaText(block: StoredDataBlock): string {
+  if (!isPacketBlock(block)) {
+    return '';
+  }
+  const { packet } = block.payload;
+  const extent = packet.frame?.extent;
+  const len =
+    extent === undefined
+      ? ''
+      : ` · ${Number(extent.toFixed(2))} ${packet.frame?.unit === 'quarterNote' ? 'qn' : (packet.frame?.unit ?? '')}`;
+  return `${packet.domain} · ${packet.items.length}${len}`;
 }
 
 export function ArrangerObjectContextMenu({
@@ -526,6 +529,7 @@ export function ArrangerObjectContextMenu({
   newEnv,
   onCommit,
   onReport,
+  onSelect,
   onClose,
   onDuplicate,
   onFitToData,
@@ -542,17 +546,20 @@ export function ArrangerObjectContextMenu({
   newEnv: () => OpEnv;
   onCommit: (run: (list: readonly StoredDataBlock[]) => SceneOpResult) => SceneOpResult;
   onReport: (result: SceneOpResult) => SceneOpResult;
+  onSelect?: (objectId: string) => void;
   onClose: () => void;
   onDuplicate: (linked: boolean) => void;
   onFitToData?: () => void;
   onToggleMute: () => void;
   onDelete: () => void;
 }) {
-  const objData = objectId ? objectDataOf(blocks.find((b) => b.id === objectId)) : null;
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const objData = objectId ? objectDataOf(byId.get(objectId)) : null;
   const sourceId = objData?.sourceObjectRef?.id ?? null;
   const isAlias = sourceId !== null;
   const libraryItems = libraryObjectsOf(blocks);
   const packetItems = blocks.filter(isPacketBlock);
+  const currentPrimaryId = objData?.primaryDataRef?.id ?? null;
 
   return (
     <Menu
@@ -589,24 +596,53 @@ export function ArrangerObjectContextMenu({
             >
               Fit to source
             </Menu.Item>
-            {libraryItems.length > 1 && objectId && (
+            {libraryItems.length > 0 && objectId && (
               <>
                 <Menu.Divider />
-                <Menu.Label>Swap source</Menu.Label>
-                {libraryItems
-                  .filter((lib) => lib.id !== sourceId)
-                  .slice(0, 8)
-                  .map((lib) => (
-                    <Menu.Item
-                      key={lib.id}
-                      disabled={!writable}
-                      onClick={() =>
-                        onReport(onCommit((list) => setAliasSource(list, objectId, lib.id)))
-                      }
-                    >
-                      {lib.name}
-                    </Menu.Item>
-                  ))}
+                <Menu.Sub position="right-start" offset={4}>
+                  <Menu.Sub.Target>
+                    <Menu.Sub.Item disabled={!writable}>Source object</Menu.Sub.Item>
+                  </Menu.Sub.Target>
+                  <Menu.Sub.Dropdown className={classes.swapSubDropdown}>
+                    <div className={classes.swapList}>
+                      {libraryItems.map((lib) => {
+                        const libData = objectDataOf(lib);
+                        const primary = libData?.primaryDataRef
+                          ? byId.get(libData.primaryDataRef.id)
+                          : undefined;
+                        const active = lib.id === sourceId;
+                        const uses = aliasesOfSource(blocks, lib.id).length;
+                        return (
+                          <Menu.Item
+                            key={lib.id}
+                            className={classes.swapCardItem}
+                            data-active={active}
+                            disabled={!writable || active}
+                            onClick={() =>
+                              onReport(onCommit((list) => setAliasSource(list, objectId, lib.id)))
+                            }
+                          >
+                            <div className={classes.swapCard}>
+                              <div className={classes.swapCardTop}>
+                                <span className={classes.swapCardName}>{lib.name}</span>
+                                <span className={classes.swapCardMeta}>
+                                  {active ? 'current' : `${uses} ${uses === 1 ? 'use' : 'uses'}`}
+                                </span>
+                              </div>
+                              <div className={classes.swapScreen}>
+                                {primary && isPacketBlock(primary) ? (
+                                  <DataBlockPreview packet={primary.payload.packet} />
+                                ) : (
+                                  <span className={classes.swapEmpty}>Empty</span>
+                                )}
+                              </div>
+                            </div>
+                          </Menu.Item>
+                        );
+                      })}
+                    </div>
+                  </Menu.Sub.Dropdown>
+                </Menu.Sub>
               </>
             )}
           </>
@@ -614,6 +650,22 @@ export function ArrangerObjectContextMenu({
           <>
             <Menu.Item disabled={!writable} onClick={() => onDuplicate(false)}>
               Duplicate Object
+            </Menu.Item>
+            <Menu.Item
+              disabled={!writable || !objectId}
+              onClick={() => {
+                if (!objectId) {
+                  return;
+                }
+                const result = onReport(
+                  onCommit((list) => duplicateAsAlias(list, newEnv(), objectId))
+                );
+                if (result.ok && result.created[0]) {
+                  onSelect?.(result.created[0]);
+                }
+              }}
+            >
+              Duplicate as Alias
             </Menu.Item>
             <Menu.Item disabled={!writable} onClick={() => onDuplicate(true)}>
               Duplicate Linked
@@ -634,25 +686,47 @@ export function ArrangerObjectContextMenu({
             {packetItems.length > 0 && objectId && (
               <>
                 <Menu.Divider />
-                <Menu.Label>Swap data-block</Menu.Label>
-                {packetItems
-                  .filter((pkt) => pkt.id !== objData?.primaryDataRef?.id)
-                  .slice(0, 8)
-                  .map((pkt) => (
-                    <Menu.Item
-                      key={pkt.id}
-                      disabled={!writable}
-                      onClick={() =>
-                        onReport(
-                          onCommit((list) =>
-                            setPrimaryDataWithFit(list, objectId, pkt.id, { fitDuration: true })
-                          )
-                        )
-                      }
-                    >
-                      {pkt.name}
-                    </Menu.Item>
-                  ))}
+                <Menu.Sub position="right-start" offset={4}>
+                  <Menu.Sub.Target>
+                    <Menu.Sub.Item disabled={!writable}>Data-block</Menu.Sub.Item>
+                  </Menu.Sub.Target>
+                  <Menu.Sub.Dropdown className={classes.swapSubDropdown}>
+                    <div className={classes.swapList}>
+                      {packetItems.map((pkt) => {
+                        const active = pkt.id === currentPrimaryId;
+                        return (
+                          <Menu.Item
+                            key={pkt.id}
+                            className={classes.swapCardItem}
+                            data-active={active}
+                            disabled={!writable || active}
+                            onClick={() =>
+                              onReport(
+                                onCommit((list) =>
+                                  setPrimaryDataWithFit(list, objectId, pkt.id, {
+                                    fitDuration: true,
+                                  })
+                                )
+                              )
+                            }
+                          >
+                            <div className={classes.swapCard}>
+                              <div className={classes.swapCardTop}>
+                                <span className={classes.swapCardName}>{pkt.name}</span>
+                                <span className={classes.swapCardMeta}>
+                                  {active ? 'current' : packetMetaText(pkt)}
+                                </span>
+                              </div>
+                              <div className={classes.swapScreen}>
+                                <DataBlockPreview packet={pkt.payload.packet} />
+                              </div>
+                            </div>
+                          </Menu.Item>
+                        );
+                      })}
+                    </div>
+                  </Menu.Sub.Dropdown>
+                </Menu.Sub>
               </>
             )}
           </>

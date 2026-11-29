@@ -6,25 +6,35 @@ import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useAuditionSettings } from '../auditionPreferences';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
+import { isPacketBlock } from '../dataBlocks/registry';
 import { formatLength } from '../meterTime';
 import { transportRhythmContext } from '../rhythmRealization';
 import { LIBRARY_OBJECT_DRAG_MIME } from '../scene/arrangerCreation';
 import { auditionObjectPlan } from '../scene/evaluateScene';
-import { addLibraryObject, aliasesOfSource } from '../scene/libraryOps';
-import { libraryObjectsOf, objectDataOf } from '../scene/sceneTypes';
+import {
+  addLibraryObject,
+  addToLibrary,
+  aliasesOfSource,
+  uniqueObjectsOf,
+} from '../scene/libraryOps';
+import { isLibraryObject, libraryObjectsOf, objectDataOf } from '../scene/sceneTypes';
 import { layerSound } from '../sounds';
 import { transportTimeline } from '../transport';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
+import { DataBlockPreview } from './DataBlockPreview';
 import { useOpenDataBlock } from './OpenDataBlockContext';
 import { newSceneEnv, useSceneEditor } from './SceneEditorContext';
 import classes from './ObjectsPanel.module.css';
 
 const AUDITION_VOLUME = 30;
+type ObjectsFilter = 'library' | 'all';
 
 /**
- * The Object Library dock panel (`objects`, sibling of `desk`; W-121). Lists project-wide Library
- * Objects (`trackRef: null`, `parentRef: null`, in no collection): drag onto an Arranger lane to
- * place a linked Alias, or Alt-drag for an independent copy. Desk (`W-68`) stays packet-only.
+ * The Object Library dock panel (`objects`, sibling of `desk`; W-121).
+ * - `Library`: explicit Library Objects (`trackRef: null`, `parentRef: null`, in no collection).
+ * - `All`: deduplicated view of every unique Object in the project (Library Objects + placed
+ *   non-alias Objects). Dragging any card onto an Arranger lane places a linked Alias (auto-
+ *   promoting an ordinary placed Object into the Library on first reuse); Alt-drag places a copy.
  */
 export function ObjectsPanel() {
   return (
@@ -41,13 +51,18 @@ function ObjectsPanelBody() {
   const engine = useAudioEngine();
   const { settings } = useCompositionSettings();
   const [auditionSettings] = useAuditionSettings();
+  const [filter, setFilter] = useState<ObjectsFilter>('library');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+
+  const libraryItems = libraryObjectsOf(blocks);
+  const allItems = uniqueObjectsOf(blocks);
+  const items = filter === 'library' ? libraryItems : allItems;
 
   const playingId = useSyncExternalStore(
     (listener) => engine.subscribe(listener),
     () => {
-      for (const block of libraryObjectsOf(blocks)) {
+      for (const block of allItems) {
         if (engine.clock?.(block.id) !== undefined) {
           return block.id;
         }
@@ -57,11 +72,18 @@ function ObjectsPanelBody() {
   );
 
   const byId = new Map(blocks.map((block) => [block.id, block]));
-  const items = libraryObjectsOf(blocks);
   const meter = settings.transport.meter;
 
   function handleNew() {
     const result = editor.commit((list) => addLibraryObject(list, newSceneEnv()));
+    setMessage(result.ok ? '' : result.error);
+    if (result.ok && result.created[0]) {
+      updateSession({ selectedId: result.created[0] });
+    }
+  }
+
+  function handlePromote(objectId: string) {
+    const result = editor.commit((list) => addToLibrary(list, newSceneEnv(), objectId));
     setMessage(result.ok ? '' : result.error);
     if (result.ok && result.created[0]) {
       updateSession({ selectedId: result.created[0] });
@@ -120,14 +142,33 @@ function ObjectsPanelBody() {
           >
             + New Object
           </Button>
+          <div className={classes.filterGroup} role="group" aria-label="Object filter">
+            <Button
+              variant={filter === 'library' ? 'filled' : 'default'}
+              aria-pressed={filter === 'library'}
+              data-info="Show only Library Objects."
+              onClick={() => setFilter('library')}
+            >
+              Library ({libraryItems.length})
+            </Button>
+            <Button
+              variant={filter === 'all' ? 'filled' : 'default'}
+              aria-pressed={filter === 'all'}
+              data-info="Show every unique Object in the project. Dragging a placed Object onto the Arranger auto-promotes it into a Library Object and places a linked Alias."
+              onClick={() => setFilter('all')}
+            >
+              All ({allItems.length})
+            </Button>
+          </div>
           <span className={classes.hint}>Drag = Alias · Alt = Copy</span>
         </div>
 
         <div className={classes.list} data-testid="objects-library-list">
           {items.length === 0 ? (
             <Text className={classes.empty}>
-              No Library Objects yet. Click &ldquo;+ New Object&rdquo; or right-click an Arranger
-              block and choose &ldquo;Add to Library&rdquo;.
+              {filter === 'library'
+                ? 'No Library Objects yet. Click "+ New Object", switch to All to drag any placed object as an Alias, or right-click an Arranger block and choose "Add to Library".'
+                : 'No Objects in this project yet. Click "+ New Object" or double-click a track in the Arranger.'}
             </Text>
           ) : (
             items.map((block) => {
@@ -135,14 +176,16 @@ function ObjectsPanelBody() {
               if (!data) {
                 return null;
               }
+              const isLib = isLibraryObject(blocks, block.id);
               const primary = data.primaryDataRef ? byId.get(data.primaryDataRef.id) : undefined;
-              const aliases = aliasesOfSource(blocks, block.id);
+              const aliases = isLib ? aliasesOfSource(blocks, block.id) : [];
               const aliasCount = aliases.length;
               const modCount = data.modifiers.length;
               const isSelected = session.selectedId === block.id;
               const isPlaying = playingId === block.id;
               const isConfirming = confirmDeleteId === block.id;
               const lengthLabel = formatLength(data.timeSpan.duration, meter);
+              const trackName = data.trackRef ? byId.get(data.trackRef.id)?.name : undefined;
 
               return (
                 <div
@@ -152,6 +195,7 @@ function ObjectsPanelBody() {
                   tabIndex={0}
                   data-testid={`library-object-card-${block.id}`}
                   data-selected={isSelected}
+                  data-library={isLib}
                   draggable={writable}
                   onDragStart={(event) => {
                     event.dataTransfer.setData(LIBRARY_OBJECT_DRAG_MIME, block.id);
@@ -174,18 +218,36 @@ function ObjectsPanelBody() {
                     <span className={classes.name} title={block.name}>
                       {block.name}
                     </span>
-                    <span
-                      className={classes.aliasBadge}
-                      data-active={aliasCount > 0}
-                      title={
-                        aliasCount === 1
-                          ? '1 linked Alias on the timeline'
-                          : `${aliasCount} linked Aliases on the timeline`
-                      }
-                    >
-                      {aliasCount > 0 && <ShareLinkIcon />}
-                      {aliasCount === 1 ? '1 alias' : `${aliasCount} aliases`}
-                    </span>
+                    {isLib ? (
+                      <span
+                        className={classes.aliasBadge}
+                        data-active={aliasCount > 0}
+                        title={
+                          aliasCount === 1
+                            ? '1 linked Alias on the timeline'
+                            : `${aliasCount} linked Aliases on the timeline`
+                        }
+                      >
+                        {aliasCount > 0 && <ShareLinkIcon />}
+                        {aliasCount === 1 ? '1 alias' : `${aliasCount} aliases`}
+                      </span>
+                    ) : (
+                      <span
+                        className={classes.aliasBadge}
+                        data-active="false"
+                        title="Placed on track. Drag onto the Arranger to auto-promote into a Library Object and place a linked Alias."
+                      >
+                        {trackName ?? 'On track'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={classes.previewScreen} data-testid={`object-preview-${block.id}`}>
+                    {primary && isPacketBlock(primary) ? (
+                      <DataBlockPreview packet={primary.payload.packet} />
+                    ) : (
+                      <span className={classes.previewEmpty}>No data-block</span>
+                    )}
                   </div>
 
                   <div className={classes.meta}>
@@ -210,6 +272,20 @@ function ObjectsPanelBody() {
                     >
                       {isPlaying ? 'Stop' : 'Audition'}
                     </Button>
+                    {!isLib && (
+                      <Button
+                        variant="default"
+                        disabled={!writable}
+                        data-info="Promote this placed Object into the Library and convert it into a linked Alias."
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handlePromote(block.id);
+                        }}
+                        onDoubleClick={(event) => event.stopPropagation()}
+                      >
+                        Add to Library
+                      </Button>
+                    )}
                     <span className={classes.spacer} />
                     {isConfirming ? (
                       <>

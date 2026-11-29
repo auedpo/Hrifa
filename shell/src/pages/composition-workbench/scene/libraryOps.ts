@@ -5,7 +5,7 @@ import {
   type Ref,
   type StoredDataBlock,
 } from '../dataBlocks/registry';
-import { compareRational, rational, type Rational } from '../musicalTime';
+import { addRational, compareRational, rational, type Rational } from '../musicalTime';
 import { defaultDurationOfBlock } from './objectCreationOps';
 import type { OpEnv, SceneOpResult } from './sceneOps';
 import {
@@ -349,4 +349,127 @@ export function setAliasSource(blocks: Blocks, aliasId: string, sourceId: string
       modifiers: [],
     }))
   );
+}
+
+/**
+ * Deduplicated list of unique Objects in the project for the Objects panel's `All` view: every
+ * Library Object plus every placed non-alias Object (placed Aliases are represented by their
+ * Library Object card so 4 aliases appear as 1 card).
+ */
+export function uniqueObjectsOf(blocks: Blocks): StoredDataBlock[] {
+  return blocks.filter((block) => {
+    const data = objectDataOf(block);
+    if (!data) {
+      return false;
+    }
+    if (isLibraryObject(blocks, block.id)) {
+      return true;
+    }
+    return data.trackRef !== null && !isAliasObject(data);
+  });
+}
+
+/**
+ * Places a linked Alias onto `trackId` at `start`, auto-promoting an ordinary placed Object into
+ * the Object Library first (converting the original into the first Alias) so dragging any card from
+ * the Objects panel's `All` view works in one undoable step. `created[0]` is always the new Alias.
+ */
+export function placeOrPromoteAlias(
+  blocks: Blocks,
+  env: OpEnv,
+  objectId: string,
+  trackId: string,
+  start: Rational,
+  options?: { duration?: Rational; name?: string }
+): SceneOpResult {
+  if (isLibraryObject(blocks, objectId)) {
+    return placeAlias(blocks, env, objectId, trackId, start, options);
+  }
+  const data = objectDataOf(blocks.find((b) => b.id === objectId));
+  if (!data) {
+    return fail('Select an object first.');
+  }
+  if (data.sourceObjectRef) {
+    return placeAlias(blocks, env, data.sourceObjectRef.id, trackId, start, options);
+  }
+  const promoted = addToLibrary(blocks, env, objectId);
+  if (!promoted.ok) {
+    return promoted;
+  }
+  const libraryId = promoted.created[0];
+  const placed = placeAlias(promoted.blocks, env, libraryId, trackId, start, options);
+  if (!placed.ok) {
+    return placed;
+  }
+  return done(placed.blocks, [placed.created[0], libraryId]);
+}
+
+/**
+ * Places an independent copy (`sourceObjectRef: null`) of either a Library Object or an ordinary
+ * placed Object onto `trackId` at `start` (Alt-drag from the Objects panel `All` view). Does not
+ * promote the original Object into the Library.
+ */
+export function placeOrCopyObject(
+  blocks: Blocks,
+  env: OpEnv,
+  objectId: string,
+  trackId: string,
+  start: Rational,
+  options?: { duration?: Rational; name?: string }
+): SceneOpResult {
+  if (isLibraryObject(blocks, objectId)) {
+    return placeCopy(blocks, env, objectId, trackId, start, options);
+  }
+  const sourceBlock = blocks.find((b) => b.id === objectId);
+  const source = objectDataOf(sourceBlock);
+  if (!sourceBlock || !source) {
+    return fail('Select an object first.');
+  }
+  if (source.sourceObjectRef) {
+    return placeCopy(blocks, env, source.sourceObjectRef.id, trackId, start, options);
+  }
+  const track = blocks.find((b) => b.id === trackId);
+  if (!track || !trackDataOf(track)) {
+    return fail('Drop onto a track to place a copy.');
+  }
+  const id = env.newId();
+  const clampedStart = clampNonNegative(start);
+  const duration = options?.duration ?? source.timeSpan.duration;
+  const shared = copySharedObjectFields(source);
+  const copyData: ObjectData = {
+    ...blankObjectData(),
+    trackRef: ref(trackId),
+    parentRef: null,
+    timeSpan: { start: clampedStart, duration },
+    contentOffset: rational(0),
+    ...shared,
+    modifiers: cloneModifiersWithFreshIds(env, shared.modifiers),
+    sourceObjectRef: null,
+    mute: false,
+  };
+  const copyBlock: RecordBlock = {
+    schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+    id,
+    typeId: OBJECT_TYPE_ID,
+    name: options?.name ?? uniqueLibraryName(blocks, sourceBlock.name),
+    createdAt: env.now,
+    payload: { kind: 'record', data: copyData },
+  };
+  return done([...blocks, copyBlock], [id]);
+}
+
+/**
+ * Duplicates a placed Object on its own track right after its end as a linked Alias: if the Object
+ * is not yet aliased, auto-promotes it into the Object Library so both clips become linked Aliases.
+ */
+export function duplicateAsAlias(blocks: Blocks, env: OpEnv, objectId: string): SceneOpResult {
+  const placed = blocks.find((b) => b.id === objectId);
+  const data = objectDataOf(placed);
+  if (!placed || !data || !data.trackRef) {
+    return fail('Select a placed object on a track first.');
+  }
+  const nextStart = addRational(data.timeSpan.start, data.timeSpan.duration);
+  return placeOrPromoteAlias(blocks, env, objectId, data.trackRef.id, nextStart, {
+    duration: data.timeSpan.duration,
+  });
 }

@@ -82,8 +82,21 @@ describe('ObjectsPanel and Properties alias/library views (M5d)', () => {
     expect(card).toHaveTextContent('Verse Chords');
     expect(card).toHaveTextContent('2 aliases');
     expect(card).toHaveTextContent('Verse Notes');
+    // Visual note preview renders inside the card.
+    expect(
+      within(screen.getByTestId('object-preview-lib-verse')).getByRole('img')
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('library-object-card-plain-1')).toBeNull();
     expect(screen.queryByTestId('library-object-card-alias-1')).toBeNull();
+
+    // Switching to "All" reveals deduplicated placed non-alias Objects (plain-1), never duplicate aliases.
+    fireEvent.click(screen.getByRole('button', { name: 'All (2)' }));
+    const plainCard = await screen.findByTestId('library-object-card-plain-1');
+    expect(plainCard).toHaveTextContent('Plain Block');
+    expect(plainCard).toHaveTextContent('Piano RH');
+    expect(screen.queryByTestId('library-object-card-alias-1')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Library (1)' }));
+    expect(screen.queryByTestId('library-object-card-plain-1')).toBeNull();
 
     // Alias selected in Properties shows the shared strip with Make Unique.
     const strip = await screen.findByTestId('properties-shared-strip');

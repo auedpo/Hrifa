@@ -18,6 +18,29 @@
   flex-wrap: wrap;
 }
 
+.filterGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.previewScreen {
+  background: var(--panel-well);
+  border-radius: var(--radius-hairline);
+  height: 2.75rem;
+  overflow: hidden;
+  width: 100%;
+}
+
+.previewEmpty {
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  font-size: var(--mantine-font-size-sm);
+  height: 100%;
+  padding: 0 0.45rem;
+}
+
 .hint {
   margin-left: auto;
   font-size: var(--mantine-font-size-sm);

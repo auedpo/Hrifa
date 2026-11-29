@@ -10,12 +10,16 @@ import {
   addLibraryObject,
   addToLibrary,
   aliasesOfSource,
+  duplicateAsAlias,
   fitToSource,
   makeUnique,
   placeAlias,
   placeCopy,
+  placeOrCopyObject,
+  placeOrPromoteAlias,
   setAliasSource,
   sharedEditTargetId,
+  uniqueObjectsOf,
 } from './libraryOps';
 import { SNAP_TO_PITCH_SET_ID } from './modifiers';
 import {
@@ -388,5 +392,63 @@ describe('M5 Object Library & Linked Aliases (SCENARIOS.object-library.md)', () 
     const lib2Id = rLib2.created[0];
     const rSwap = ok(setAliasSource(rLib2.blocks, 'placed-1', lib2Id));
     expect(eventMidicents(rSwap.blocks, sceneId)).toEqual([7200]);
+  });
+
+  it('auto-promotes placed Objects via placeOrPromoteAlias / duplicateAsAlias and deduplicates uniqueObjectsOf', () => {
+    const env = makeEnv();
+    const { blocks: init, sceneId } = baseProject();
+    const placedA = objectBlock(
+      'placed-a',
+      { trackRef: { id: 'rh' }, primaryDataRef: { id: 'notes-1' }, start: 0, duration: 4 },
+      'Riff A'
+    );
+    const placedB = objectBlock(
+      'placed-b',
+      { trackRef: { id: 'lh' }, primaryDataRef: { id: 'notes-fill' }, start: 0, duration: 4 },
+      'Fill B'
+    );
+    const startBlocks = [...init, placedA, placedB];
+
+    // Before promotion: 0 library objects, 2 unique objects.
+    expect(libraryObjectsOf(startBlocks)).toHaveLength(0);
+    expect(uniqueObjectsOf(startBlocks).map((b) => b.id)).toEqual(['placed-a', 'placed-b']);
+
+    // Alt-drag copy of placedB creates an independent copy without promoting placedB.
+    const rCopy = ok(placeOrCopyObject(startBlocks, env, 'placed-b', 'lh', rational(4)));
+    expect(libraryObjectsOf(rCopy.blocks)).toHaveLength(0);
+    expect(
+      objectDataOf(rCopy.blocks.find((b) => b.id === 'placed-b'))?.sourceObjectRef ?? null
+    ).toBeNull();
+    expect(
+      objectDataOf(rCopy.blocks.find((b) => b.id === rCopy.created[0]))?.sourceObjectRef
+    ).toBeNull();
+
+    // Dragging placedA onto track rh at q=8 auto-promotes placedA into a Library Object + 2 aliases.
+    const rDrop = ok(placeOrPromoteAlias(startBlocks, env, 'placed-a', 'rh', rational(8)));
+    const newAliasId = rDrop.created[0];
+    const libId = rDrop.created[1];
+    expect(isLibraryObject(rDrop.blocks, libId)).toBe(true);
+    expect(aliasesOfSource(rDrop.blocks, libId).map((b) => b.id)).toEqual(['placed-a', newAliasId]);
+    // Deduplicated uniqueObjectsOf lists the Library Object + placed-b (not the 2 aliases separately).
+    expect(
+      uniqueObjectsOf(rDrop.blocks)
+        .map((b) => b.id)
+        .sort()
+    ).toEqual([libId, 'placed-b'].sort());
+
+    // duplicateAsAlias on placedB promotes placedB and places a second alias right after q=4.
+    const rDup = ok(duplicateAsAlias(rDrop.blocks, env, 'placed-b'));
+    const dupAliasId = rDup.created[0];
+    const dupLibId = rDup.created[1];
+    expect(isLibraryObject(rDup.blocks, dupLibId)).toBe(true);
+    expect(objectDataOf(rDup.blocks.find((b) => b.id === dupAliasId))?.timeSpan.start).toEqual(
+      rational(4)
+    );
+    expect(aliasesOfSource(rDup.blocks, dupLibId).map((b) => b.id)).toEqual([
+      'placed-b',
+      dupAliasId,
+    ]);
+    // Sound intact: notes-1 x2 + notes-fill x2.
+    expect(eventMidicents(rDup.blocks, sceneId)).toEqual([6000, 7200, 6400, 7200, 6000, 6400]);
   });
 });

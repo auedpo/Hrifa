@@ -1604,6 +1604,7 @@ function ArrangerBody() {
         newEnv={newEnv}
         onCommit={editor.commit}
         onReport={report}
+        onSelect={(id) => editor.updateSession({ selectedId: id })}
         onClose={() => setMenu(null)}
         onDuplicate={(linked) => menu && duplicate(menu.id, linked)}
         onFitToData={() => menu && report(editor.commit((list) => fitObjectToData(list, menu.id)))}

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M5d icon study: Alias link vs Shared Data-block link</title>
+<style>
+:root{
+  --surface:#2a2825;--panel:#363430;--panel-slot:#44413c;--panel-well:#1e1c1a;
+  --grid:#5c5852;--control-border:#6e6a64;--text:#f1eeeb;--text-muted:#b5b0a9;
+  --accent:#4772b3;--sel:#ffffff;
+  --c-teal:#1c7d70;--c-teal-hd:#11a894;
+  --c-amber:#996426;--c-amber-hd:#c78734;
+  --c-violet:#604a8f;--c-violet-hd:#8568bf;
+  --c-neutral:#514e49;--c-neutral-hd:#66625c;
+}
+:root[data-theme=light]{
+  --surface:#f3f0ea;--panel:#fbf9f5;--panel-slot:#ece8e0;--panel-well:#ddd7cc;
+  --grid:#c9c3b8;--control-border:#b3aca0;--text:#161513;--text-muted:#5c574f;
+  --accent:#385f99;--sel:#161513;
+  --c-teal:#238b7d;--c-teal-hd:#189e8c;
+  --c-amber:#ad6f24;--c-amber-hd:#c78632;
+  --c-violet:#6a529c;--c-violet-hd:#8064b8;
+  --c-neutral:#d8d3ca;--c-neutral-hd:#c5bfb4;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);font:13px/1.4 system-ui,sans-serif;padding:1.25rem 1.5rem 3rem}
+h1{font-size:1.05rem;margin:0 0 .25rem}
+.lede{color:var(--text-muted);max-width:66rem;margin:0 0 1rem;font-size:.82rem}
+.controls{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.25rem;align-items:center}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--panel-slot);border:1px solid var(--control-border);border-radius:3px;padding:.25rem .65rem;font-size:.78rem}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(30rem,1fr));gap:1rem;max-width:86rem}
+.card{background:var(--panel);border:1px solid var(--grid);border-radius:4px;padding:.8rem .9rem;display:flex;flex-direction:column;gap:.7rem}
+.card-hd{display:flex;align-items:baseline;gap:.5rem}
+.card-hd h2{font-size:.88rem;margin:0}
+.card-hd span{font-size:.74rem;color:var(--text-muted)}
+
+/* Zoomed 4x anatomy row */
+.zoom-row{display:flex;gap:.75rem;align-items:center}
+.zoom-box{flex:1;background:var(--panel-well);border:1px solid var(--grid);border-radius:3px;padding:.5rem .7rem;display:flex;align-items:center;gap:.75rem}
+.zoom-glyph{width:40px;height:40px;display:grid;place-items:center;border-radius:3px;background:var(--c-amber-hd);color:#1d1b19;flex:none}
+.zoom-glyph.data-bg{background:var(--c-teal-hd);color:#1d1b19}
+.zoom-glyph svg{width:28px;height:28px}
+.zoom-meta{font-size:.74rem;color:var(--text-muted);line-height:1.3}
+.zoom-meta b{display:block;color:var(--text);font-size:.78rem}
+
+/* Real 1x Arranger clip strip (exact workbench header height ~18px) */
+.lane{background:repeating-linear-gradient(to right,transparent 0,transparent 79px,color-mix(in srgb,var(--grid) 45%,transparent) 79px,color-mix(in srgb,var(--grid) 45%,transparent) 80px),var(--panel-well);border:1px solid var(--grid);border-radius:3px;padding:6px 8px;display:flex;gap:8px;align-items:stretch;overflow-x:auto}
+.clip{position:relative;height:50px;border-radius:3px;border:1px solid color-mix(in srgb,var(--hd) 80%,#000);background:var(--bg);overflow:hidden;display:flex;flex-direction:column;flex:1;min-width:118px}
+.clip.narrow{flex:0 0 74px;min-width:74px}
+.clip.selected{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
+.clip.amber{--bg:var(--c-amber);--hd:var(--c-amber-hd)}
+.clip.teal{--bg:var(--c-teal);--hd:var(--c-teal-hd)}
+.clip.violet{--bg:var(--c-violet);--hd:var(--c-violet-hd)}
+.clip.neutral{--bg:var(--c-neutral);--hd:var(--c-neutral-hd)}
+
+.clip-hd{height:18px;background:var(--hd);color:#191715;display:flex;align-items:center;gap:4px;padding:0 5px;font-size:11px;line-height:1;position:relative;flex:none}
+:root:not([data-theme=light]) .clip.neutral .clip-hd{color:#f1eeeb}
+.clip-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.clip-body{flex:1;position:relative}
+.note{position:absolute;height:3.5px;border-radius:1px;background:rgba(15,25,22,.52)}
+
+/* Badge treatment */
+.badge{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:10px;font-variant-numeric:tabular-nums}
+.badge.alias-ink{color:#181614}
+.badge.data-muted{color:rgba(24,22,20,.64)}
+:root:not([data-theme=light]) .clip.neutral .badge.alias-ink{color:#f1eeeb}
+:root:not([data-theme=light]) .clip.neutral .badge.data-muted{color:rgba(241,238,235,.6)}
+.badge .cnt{font-weight:600;font-size:10px}
+body.hide-counts .badge .cnt{display:none}
+
+/* Edge-mounted notch variant (Concept C) */
+.edge-pin{position:absolute;top:0;right:6px;display:inline-flex;align-items:flex-start;pointer-events:none}
+.clip.has-edge .clip-hd{padding-right:22px}
+
+.tag-row{display:flex;gap:8px;font-size:11px;color:var(--text-muted);padding:0 2px}
+.tag-row span{flex:1;min-width:118px}
+.tag-row span.narrow{flex:0 0 74px;min-width:74px}
+
+.why{font-size:.76rem;color:var(--text-muted);margin:0}
+.why b{color:var(--text)}
+</style>
+</head>
+<body>
+<h1>Icon study: Alias link vs. Shared Data-block link (1× Arranger scale + 4× zoom)</h1>
+<p class="lede">
+  Goal: match the punchy, high-contrast silhouette weight of Bitwig's clip motif without copying its paperclip — keeping <b>Alias</b> (full Object: data + modifiers + register + mapping) unmistakably stronger than <b>Shared Data-block</b> (packet only, muted). Toggle counts and light/dark to check legibility at real 18 px header height.
+</p>
+
+<div class="controls">
+  <button id="themeBtn">Switch light / dark</button>
+  <button id="countBtn" aria-pressed="true">Show use count (e.g. 2)</button>
+</div>
+
+<div class="grid">
+
+  <!-- CONCEPT A: Heavy Twin-Diamond / Facet Alias + Muted 3-Dot Data -->
+  <div class="card">
+    <div class="card-hd"><h2>A. Twin Diamonds (Alias) + Muted Data Dots</h2><span>Blender-Object geometric feel</span></div>
+    <div class="zoom-row">
+      <div class="zoom-box">
+        <div class="zoom-glyph">
+          <svg viewBox="0 0 16 16" fill="none">
+            <path d="M5.5 2.2 10.3 8 5.5 13.8.7 8Z" fill="currentColor"/>
+            <path d="M9.6 2.8 14.3 8 9.6 13.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Alias link</b>Solid diamond + bold offset twin echo</div>
+      </div>
+      <div class="zoom-box">
+        <div class="zoom-glyph data-bg">
+          <svg viewBox="0 0 16 16" fill="none" style="opacity:.62">
+            <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/>
+            <circle cx="5.4" cy="10" r="1.25" fill="currentColor"/>
+            <circle cx="8" cy="6.2" r="1.25" fill="currentColor"/>
+            <circle cx="10.6" cy="8.4" r="1.25" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Shared data-block</b>Muted Properties Data box + 3 dots</div>
+      </div>
+    </div>
+    <div class="tag-row"><span>Alias (Amber)</span><span>Alias (Selected)</span><span class="narrow">Narrow</span><span>Shared Data</span></div>
+    <div class="lane">
+      <div class="clip amber"><div class="clip-hd"><span class="clip-title">Verse Chords</span><span class="badge alias-ink"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M5.5 2.2 10.3 8 5.5 13.8.7 8Z" fill="currentColor"/><path d="M9.6 2.8 14.3 8 9.6 13.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip violet selected"><div class="clip-hd"><span class="clip-title">Verse (Var)</span><span class="badge alias-ink"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M5.5 2.2 10.3 8 5.5 13.8.7 8Z" fill="currentColor"/><path d="M9.6 2.8 14.3 8 9.6 13.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip amber narrow"><div class="clip-hd"><span class="clip-title">Verse</span><span class="badge alias-ink"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M5.5 2.2 10.3 8 5.5 13.8.7 8Z" fill="currentColor"/><path d="M9.6 2.8 14.3 8 9.6 13.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:10%;top:45%;width:70%"></div></div></div>
+      <div class="clip teal"><div class="clip-hd"><span class="clip-title">Lead Melody</span><span class="badge data-muted"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="5.4" cy="10" r="1.25" fill="currentColor"/><circle cx="8" cy="6.2" r="1.25" fill="currentColor"/><circle cx="10.6" cy="8.4" r="1.25" fill="currentColor"/></svg><span class="cnt">2</span></span></div><div class="clip-body"><div class="note" style="left:12%;top:28%;width:26%"></div><div class="note" style="left:46%;top:54%;width:32%"></div></div></div>
+    </div>
+    <p class="why"><b>Why it works:</b> Solid front facet gives immediate visual mass at 13 px; the second echoing chevron reads as "linked twin / instance" without looking like a web hyperlink.</p>
+  </div>
+
+  <!-- CONCEPT B: Bold Horizontal Chain-Link (Heavy Weight) + Muted Data Dots -->
+  <div class="card">
+    <div class="card-hd"><h2>B. Heavy Horizontal Link + Muted Data Dots</h2><span>Upgraded weight on familiar link motif</span></div>
+    <div class="zoom-row">
+      <div class="zoom-box">
+        <div class="zoom-glyph">
+          <svg viewBox="0 0 18 14" fill="none">
+            <path d="M7.2 3.2H4.8a3.8 3.8 0 0 0 0 7.6h2.4M10.8 3.2h2.4a3.8 3.8 0 0 1 0 7.6h-2.4M5.8 7h6.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Alias link</b>Chunky 2.4px horizontal chain-link</div>
+      </div>
+      <div class="zoom-box">
+        <div class="zoom-glyph data-bg">
+          <svg viewBox="0 0 16 16" fill="none" style="opacity:.62">
+            <circle cx="4.2" cy="10.5" r="2.1" fill="currentColor"/>
+            <circle cx="8.2" cy="5.2" r="2.1" fill="currentColor"/>
+            <circle cx="12" cy="9.2" r="2.1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Shared data-block</b>Muted open 3-dot note cluster (no box)</div>
+      </div>
+    </div>
+    <div class="tag-row"><span>Alias (Amber)</span><span>Alias (Selected)</span><span class="narrow">Narrow</span><span>Shared Data</span></div>
+    <div class="lane">
+      <div class="clip amber"><div class="clip-hd"><span class="clip-title">Verse Chords</span><span class="badge alias-ink"><svg width="14" height="12" viewBox="0 0 18 14" fill="none"><path d="M7.2 3.2H4.8a3.8 3.8 0 0 0 0 7.6h2.4M10.8 3.2h2.4a3.8 3.8 0 0 1 0 7.6h-2.4M5.8 7h6.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip violet selected"><div class="clip-hd"><span class="clip-title">Verse (Var)</span><span class="badge alias-ink"><svg width="14" height="12" viewBox="0 0 18 14" fill="none"><path d="M7.2 3.2H4.8a3.8 3.8 0 0 0 0 7.6h2.4M10.8 3.2h2.4a3.8 3.8 0 0 1 0 7.6h-2.4M5.8 7h6.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip amber narrow"><div class="clip-hd"><span class="clip-title">Verse</span><span class="badge alias-ink"><svg width="14" height="12" viewBox="0 0 18 14" fill="none"><path d="M7.2 3.2H4.8a3.8 3.8 0 0 0 0 7.6h2.4M10.8 3.2h2.4a3.8 3.8 0 0 1 0 7.6h-2.4M5.8 7h6.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:10%;top:45%;width:70%"></div></div></div>
+      <div class="clip teal"><div class="clip-hd"><span class="clip-title">Lead Melody</span><span class="badge data-muted"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="4.2" cy="10.5" r="2.1" fill="currentColor"/><circle cx="8.2" cy="5.2" r="2.1" fill="currentColor"/><circle cx="12" cy="9.2" r="2.1" fill="currentColor"/></svg><span class="cnt">2</span></span></div><div class="clip-body"><div class="note" style="left:12%;top:28%;width:26%"></div><div class="note" style="left:46%;top:54%;width:32%"></div></div></div>
+    </div>
+    <p class="why"><b>Why it works:</b> Horizontal orientation uses the wide header strip far better than the current tiny diagonal 10 px link; 2.4 px stroke gives it Bitwig-level visual punch.</p>
+  </div>
+
+  <!-- CONCEPT C: Top-Edge Architectural Bookmark / Pin Tab + Muted Data Box -->
+  <div class="card">
+    <div class="card-hd"><h2>C. Edge-Anchored Pennant (Alias) + Muted Data Box</h2><span>Bitwig-style physical edge attachment, original shape</span></div>
+    <div class="zoom-row">
+      <div class="zoom-box">
+        <div class="zoom-glyph" style="align-items:start;padding-top:0">
+          <svg viewBox="0 0 16 18" fill="none">
+            <path d="M3 0h10v14.5L8 10.5 3 14.5V0Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Alias link</b>Solid top-edge ribbon notch pinned to clip rim</div>
+      </div>
+      <div class="zoom-box">
+        <div class="zoom-glyph data-bg">
+          <svg viewBox="0 0 16 16" fill="none" style="opacity:.62">
+            <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/>
+            <circle cx="5.4" cy="10" r="1.25" fill="currentColor"/>
+            <circle cx="8" cy="6.2" r="1.25" fill="currentColor"/>
+            <circle cx="10.6" cy="8.4" r="1.25" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Shared data-block</b>In-flow muted data-block box (not edge-pinned)</div>
+      </div>
+    </div>
+    <div class="tag-row"><span>Alias (Amber)</span><span>Alias (Selected)</span><span class="narrow">Narrow</span><span>Shared Data</span></div>
+    <div class="lane">
+      <div class="clip amber has-edge"><span class="edge-pin"><svg width="10" height="12" viewBox="0 0 14 16" fill="#23211e"><path d="M1 0h12v14.5L7 10.2 1 14.5V0Z"/></svg></span><div class="clip-hd"><span class="clip-title">Verse Chords</span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip violet selected has-edge"><span class="edge-pin"><svg width="10" height="12" viewBox="0 0 14 16" fill="#23211e"><path d="M1 0h12v14.5L7 10.2 1 14.5V0Z"/></svg></span><div class="clip-hd"><span class="clip-title">Verse (Var)</span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip amber narrow has-edge"><span class="edge-pin"><svg width="10" height="12" viewBox="0 0 14 16" fill="#23211e"><path d="M1 0h12v14.5L7 10.2 1 14.5V0Z"/></svg></span><div class="clip-hd"><span class="clip-title">Verse</span></div><div class="clip-body"><div class="note" style="left:10%;top:45%;width:70%"></div></div></div>
+      <div class="clip teal"><div class="clip-hd"><span class="clip-title">Lead Melody</span><span class="badge data-muted"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="5.4" cy="10" r="1.25" fill="currentColor"/><circle cx="8" cy="6.2" r="1.25" fill="currentColor"/><circle cx="10.6" cy="8.4" r="1.25" fill="currentColor"/></svg><span class="cnt">2</span></span></div><div class="clip-body"><div class="note" style="left:12%;top:28%;width:26%"></div><div class="note" style="left:46%;top:54%;width:32%"></div></div></div>
+    </div>
+    <p class="why"><b>Why it works:</b> Captures the exact physical "clipped onto the top border" weight you liked in Bitwig — zero text clutter, zero confusion with a paperclip, and visually distinct from in-row shared data.</p>
+  </div>
+
+  <!-- CONCEPT D: Heavy Stacked Twin Cards (Filled + Frame) + Muted Data Box -->
+  <div class="card">
+    <div class="card-hd"><h2>D. Solid Stacked Cards (Alias) + Muted Data Box</h2><span>Reads directly as "object instance / alias"</span></div>
+    <div class="zoom-row">
+      <div class="zoom-box">
+        <div class="zoom-glyph">
+          <svg viewBox="0 0 16 16" fill="none">
+            <rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor"/>
+            <path d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Alias link</b>Filled front card + heavy back echo frame</div>
+      </div>
+      <div class="zoom-box">
+        <div class="zoom-glyph data-bg">
+          <svg viewBox="0 0 16 16" fill="none" style="opacity:.62">
+            <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/>
+            <circle cx="5.4" cy="10" r="1.25" fill="currentColor"/>
+            <circle cx="8" cy="6.2" r="1.25" fill="currentColor"/>
+            <circle cx="10.6" cy="8.4" r="1.25" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Shared data-block</b>Hollow box with 3 dots (clearly lighter)</div>
+      </div>
+    </div>
+    <div class="tag-row"><span>Alias (Amber)</span><span>Alias (Selected)</span><span class="narrow">Narrow</span><span>Shared Data</span></div>
+    <div class="lane">
+      <div class="clip amber"><div class="clip-hd"><span class="clip-title">Verse Chords</span><span class="badge alias-ink"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor"/><path d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip violet selected"><div class="clip-hd"><span class="clip-title">Verse (Var)</span><span class="badge alias-ink"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor"/><path d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip amber narrow"><div class="clip-hd"><span class="clip-title">Verse</span><span class="badge alias-ink"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor"/><path d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:10%;top:45%;width:70%"></div></div></div>
+      <div class="clip teal"><div class="clip-hd"><span class="clip-title">Lead Melody</span><span class="badge data-muted"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="5.4" cy="10" r="1.25" fill="currentColor"/><circle cx="8" cy="6.2" r="1.25" fill="currentColor"/><circle cx="10.6" cy="8.4" r="1.25" fill="currentColor"/></svg><span class="cnt">2</span></span></div><div class="clip-body"><div class="note" style="left:12%;top:28%;width:26%"></div><div class="note" style="left:46%;top:54%;width:32%"></div></div></div>
+    </div>
+    <p class="why"><b>Why it works:</b> Solid mass makes Alias pop immediately on any track hue, while the hollow dotted box keeps Shared Data visibly quieter in the same rectangular grammar.</p>
+  </div>
+
+  <!-- CONCEPT E: Heavy Twin-Node Dumbbell / Bound Nodes + Hollow Ring Pair -->
+  <div class="card">
+    <div class="card-hd"><h2>E. Bound Nodes (Alias) + Open Triad (Shared Data)</h2><span>Ultra-minimal DAW hardware stamp</span></div>
+    <div class="zoom-row">
+      <div class="zoom-box">
+        <div class="zoom-glyph">
+          <svg viewBox="0 0 18 14" fill="none">
+            <circle cx="4.2" cy="7" r="3.2" fill="currentColor"/>
+            <circle cx="13.8" cy="7" r="3.2" fill="currentColor"/>
+            <path d="M6.5 7h5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Alias link</b>Solid twin nodes fused by heavy bar (●━━●)</div>
+      </div>
+      <div class="zoom-box">
+        <div class="zoom-glyph data-bg">
+          <svg viewBox="0 0 18 14" fill="none" style="opacity:.65">
+            <circle cx="4.5" cy="7" r="2.7" stroke="currentColor" stroke-width="1.7"/>
+            <circle cx="13.5" cy="7" r="2.7" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M7.6 7h2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Shared data-block</b>Hollow twin rings — same family, lighter link</div>
+      </div>
+    </div>
+    <div class="tag-row"><span>Alias (Amber)</span><span>Alias (Selected)</span><span class="narrow">Narrow</span><span>Shared Data</span></div>
+    <div class="lane">
+      <div class="clip amber"><div class="clip-hd"><span class="clip-title">Verse Chords</span><span class="badge alias-ink"><svg width="14" height="12" viewBox="0 0 18 14" fill="none"><circle cx="4.2" cy="7" r="3.2" fill="currentColor"/><circle cx="13.8" cy="7" r="3.2" fill="currentColor"/><path d="M6.5 7h5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip violet selected"><div class="clip-hd"><span class="clip-title">Verse (Var)</span><span class="badge alias-ink"><svg width="14" height="12" viewBox="0 0 18 14" fill="none"><circle cx="4.2" cy="7" r="3.2" fill="currentColor"/><circle cx="13.8" cy="7" r="3.2" fill="currentColor"/><path d="M6.5 7h5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip amber narrow"><div class="clip-hd"><span class="clip-title">Verse</span><span class="badge alias-ink"><svg width="14" height="12" viewBox="0 0 18 14" fill="none"><circle cx="4.2" cy="7" r="3.2" fill="currentColor"/><circle cx="13.8" cy="7" r="3.2" fill="currentColor"/><path d="M6.5 7h5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:10%;top:45%;width:70%"></div></div></div>
+      <div class="clip teal"><div class="clip-hd"><span class="clip-title">Lead Melody</span><span class="badge data-muted"><svg width="14" height="12" viewBox="0 0 18 14" fill="none"><circle cx="4.5" cy="7" r="2.7" stroke="currentColor" stroke-width="1.7"/><circle cx="13.5" cy="7" r="2.7" stroke="currentColor" stroke-width="1.7"/><path d="M7.6 7h2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="cnt">2</span></span></div><div class="clip-body"><div class="note" style="left:12%;top:28%;width:26%"></div><div class="note" style="left:46%;top:54%;width:32%"></div></div></div>
+    </div>
+    <p class="why"><b>Why it works:</b> Zero sub-pixel mush at any size; solid vs. hollow immediately communicates strong bind (full Object alias) vs. soft link (data-block only).</p>
+  </div>
+
+  <!-- CONCEPT F: Heavy Infinity Loop + Muted Data Triad -->
+  <div class="card">
+    <div class="card-hd"><h2>F. Heavy Infinity (Alias) + Muted Data Triad</h2><span>Continuous linked-loop feel</span></div>
+    <div class="zoom-row">
+      <div class="zoom-box">
+        <div class="zoom-glyph">
+          <svg viewBox="0 0 20 14" fill="none">
+            <path d="M6.3 3.4c2.1 0 3.1 2.2 3.7 3.6.6 1.4 1.6 3.6 3.7 3.6a3.6 3.6 0 1 0 0-7.2c-2.1 0-3.1 2.2-3.7 3.6-.6 1.4-1.6 3.6-3.7 3.6a3.6 3.6 0 1 1 0-7.2Z" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Alias link</b>Heavy figure-8 / infinity bind</div>
+      </div>
+      <div class="zoom-box">
+        <div class="zoom-glyph data-bg">
+          <svg viewBox="0 0 16 16" fill="none" style="opacity:.62">
+            <circle cx="4.2" cy="10.5" r="2.1" fill="currentColor"/>
+            <circle cx="8.2" cy="5.2" r="2.1" fill="currentColor"/>
+            <circle cx="12" cy="9.2" r="2.1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="zoom-meta"><b>Shared data-block</b>Muted 3-dot data cluster</div>
+      </div>
+    </div>
+    <div class="tag-row"><span>Alias (Amber)</span><span>Alias (Selected)</span><span class="narrow">Narrow</span><span>Shared Data</span></div>
+    <div class="lane">
+      <div class="clip amber"><div class="clip-hd"><span class="clip-title">Verse Chords</span><span class="badge alias-ink"><svg width="15" height="12" viewBox="0 0 20 14" fill="none"><path d="M6.3 3.4c2.1 0 3.1 2.2 3.7 3.6.6 1.4 1.6 3.6 3.7 3.6a3.6 3.6 0 1 0 0-7.2c-2.1 0-3.1 2.2-3.7 3.6-.6 1.4-1.6 3.6-3.7 3.6a3.6 3.6 0 1 1 0-7.2Z" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip violet selected"><div class="clip-hd"><span class="clip-title">Verse (Var)</span><span class="badge alias-ink"><svg width="15" height="12" viewBox="0 0 20 14" fill="none"><path d="M6.3 3.4c2.1 0 3.1 2.2 3.7 3.6.6 1.4 1.6 3.6 3.7 3.6a3.6 3.6 0 1 0 0-7.2c-2.1 0-3.1 2.2-3.7 3.6-.6 1.4-1.6 3.6-3.7 3.6a3.6 3.6 0 1 1 0-7.2Z" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:8%;top:32%;width:34%"></div><div class="note" style="left:48%;top:58%;width:38%"></div></div></div>
+      <div class="clip amber narrow"><div class="clip-hd"><span class="clip-title">Verse</span><span class="badge alias-ink"><svg width="15" height="12" viewBox="0 0 20 14" fill="none"><path d="M6.3 3.4c2.1 0 3.1 2.2 3.7 3.6.6 1.4 1.6 3.6 3.7 3.6a3.6 3.6 0 1 0 0-7.2c-2.1 0-3.1 2.2-3.7 3.6-.6 1.4-1.6 3.6-3.7 3.6a3.6 3.6 0 1 1 0-7.2Z" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="cnt">3</span></span></div><div class="clip-body"><div class="note" style="left:10%;top:45%;width:70%"></div></div></div>
+      <div class="clip teal"><div class="clip-hd"><span class="clip-title">Lead Melody</span><span class="badge data-muted"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="4.2" cy="10.5" r="2.1" fill="currentColor"/><circle cx="8.2" cy="5.2" r="2.1" fill="currentColor"/><circle cx="12" cy="9.2" r="2.1" fill="currentColor"/></svg><span class="cnt">2</span></span></div><div class="clip-body"><div class="note" style="left:12%;top:28%;width:26%"></div><div class="note" style="left:46%;top:54%;width:32%"></div></div></div>
+    </div>
+    <p class="why"><b>Why it works:</b> Bold continuous loop with clear silhouette, though can slightly overlap semantically with "Loop mapping" — worth comparing against A, B, C, D, E.</p>
+  </div>
+
+</div>
+
+<script>
+document.getElementById('themeBtn').onclick = () => {
+  const r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light';
+};
+const countBtn = document.getElementById('countBtn');
+countBtn.onclick = () => {
+  const on = countBtn.getAttribute('aria-pressed') === 'true';
+  countBtn.setAttribute('aria-pressed', String(!on));
+  document.body.classList.toggle('hide-counts', on);
+};
+</script>
+</body>
+</html>
