@@ -15,6 +15,8 @@ const START_LEAD_SECONDS = 0.02;
 const SEEK_LEAD_SECONDS = 0.01;
 const PAST_EVENT_TOLERANCE_SECONDS = 0.02;
 const STALL_FAST_FORWARD_SECONDS = 1.0;
+const HORIZON_EPSILON_SECONDS = 1e-6;
+const POSITION_EPSILON_QUARTERS = 1e-9;
 const DEFAULT_BPM = 120;
 
 interface IndexedEvent {
@@ -278,14 +280,15 @@ export class RollingScheduler {
       this.deps.onUnderrun?.(this._underrunCount);
     }
 
-    // Schedule chunks up to the lookahead horizon.
+    // Schedule chunks up to the lookahead horizon. Use an epsilon on the horizon check so
+    // non-power-of-two BPM round-trips (e.g. 92 BPM) never run a sub-ULP phantom iteration.
     let guard = 0;
-    while (this.nextWindowAudioTime < horizon && guard < 32) {
+    while (this.nextWindowAudioTime < horizon - HORIZON_EPSILON_SECONDS && guard < 32) {
       guard += 1;
       const loop = this.deps.store.getSnapshot().loop;
       if (loop.enabled) {
         this.finishAtAudioTime = undefined;
-        if (this.nextWindowStartQ >= loop.endQuarters) {
+        if (this.nextWindowStartQ >= loop.endQuarters - POSITION_EPSILON_QUARTERS) {
           this.nextWindowStartQ = loop.startQuarters;
         }
         const startSec = quartersToSeconds(this.nextWindowStartQ, tempoMap);
@@ -293,8 +296,11 @@ export class RollingScheduler {
         const candidateEndQ = secondsToQuarters(startSec + dtSec, tempoMap);
         const chunkEndQ = Math.min(candidateEndQ, loop.endQuarters);
         if (chunkEndQ <= this.nextWindowStartQ) {
-          this.nextWindowStartQ = loop.startQuarters;
-          continue;
+          if (this.nextWindowStartQ >= loop.endQuarters - POSITION_EPSILON_QUARTERS) {
+            this.nextWindowStartQ = loop.startQuarters;
+            continue;
+          }
+          break;
         }
         const chunkSec = quartersToSeconds(chunkEndQ, tempoMap) - startSec;
         const chunkAudioEnd = this.nextWindowAudioTime + chunkSec;
@@ -313,10 +319,13 @@ export class RollingScheduler {
           qEnd: chunkEndQ,
         });
         this.nextWindowAudioTime = chunkAudioEnd;
-        this.nextWindowStartQ = chunkEndQ >= loop.endQuarters ? loop.startQuarters : chunkEndQ;
+        this.nextWindowStartQ =
+          chunkEndQ >= loop.endQuarters - POSITION_EPSILON_QUARTERS
+            ? loop.startQuarters
+            : chunkEndQ;
       } else {
         const planDurationQ = rationalToNumber(plan.duration.quarterNotes);
-        if (this.nextWindowStartQ >= planDurationQ) {
+        if (this.nextWindowStartQ >= planDurationQ - POSITION_EPSILON_QUARTERS) {
           this.finishAtAudioTime ??= this.nextWindowAudioTime;
           break;
         }
@@ -325,7 +334,10 @@ export class RollingScheduler {
         const candidateEndQ = secondsToQuarters(startSec + dtSec, tempoMap);
         const chunkEndQ = Math.min(candidateEndQ, planDurationQ);
         if (chunkEndQ <= this.nextWindowStartQ) {
-          this.finishAtAudioTime ??= this.nextWindowAudioTime;
+          // Only mark finished if genuinely at the end of the plan — never on a tiny float dtSec.
+          if (this.nextWindowStartQ >= planDurationQ - POSITION_EPSILON_QUARTERS) {
+            this.finishAtAudioTime ??= this.nextWindowAudioTime;
+          }
           break;
         }
         const chunkSec = quartersToSeconds(chunkEndQ, tempoMap) - startSec;
@@ -346,7 +358,7 @@ export class RollingScheduler {
         });
         this.nextWindowAudioTime = chunkAudioEnd;
         this.nextWindowStartQ = chunkEndQ;
-        if (chunkEndQ >= planDurationQ) {
+        if (chunkEndQ >= planDurationQ - POSITION_EPSILON_QUARTERS) {
           this.finishAtAudioTime = chunkAudioEnd;
           break;
         }

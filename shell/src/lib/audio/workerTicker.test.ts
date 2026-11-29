@@ -59,22 +59,31 @@ describe('createWorkerTicker', () => {
 
     expect(handle.mode).toBe('worker');
     expect(createObjectURL).toHaveBeenCalledTimes(1);
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-worker');
+    expect(revokeObjectURL).not.toHaveBeenCalled();
     expect(posted[0]).toEqual({ cmd: 'start', ms: 20 });
 
+    // Bootstrap interval keeps ticking while a cold-start Worker is still spinning up.
+    vi.advanceTimersByTime(20);
+    expect(ticks).toHaveBeenCalledTimes(1);
+
     workerRef.current?.onmessage?.({ data: 0 } as MessageEvent);
-    workerRef.current?.onmessage?.({ data: 0 } as MessageEvent);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-worker');
+    // Bootstrap interval is cleared once the worker takes over (advancing timers fires 0 extra ticks).
+    vi.advanceTimersByTime(40);
     expect(ticks).toHaveBeenCalledTimes(2);
+
+    workerRef.current?.onmessage?.({ data: 0 } as MessageEvent);
+    expect(ticks).toHaveBeenCalledTimes(3);
 
     // Runtime worker failure switches cleanly to setInterval fallback without dropping ticks.
     workerRef.current?.onerror?.(new Event('error'));
     expect(terminated).toHaveBeenCalledTimes(1);
     expect(handle.mode).toBe('interval');
     vi.advanceTimersByTime(40);
-    expect(ticks).toHaveBeenCalledTimes(4);
+    expect(ticks).toHaveBeenCalledTimes(5);
 
     handle.stop();
     vi.advanceTimersByTime(40);
-    expect(ticks).toHaveBeenCalledTimes(4);
+    expect(ticks).toHaveBeenCalledTimes(5);
   });
 });

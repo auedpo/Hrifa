@@ -209,4 +209,69 @@ describe('RollingScheduler & TransportStore', () => {
     expect(store.getSnapshot().playheadQuarters).toBeLessThan(2);
     scheduler.dispose();
   });
+
+  it('does not prematurely finish or jump to end at non-power-of-two BPM (e.g. 92 BPM) due to floating-point rounding', () => {
+    vi.useFakeTimers();
+    const store = createTransportStore();
+    let audioNow = 0.488;
+    const onComplete = vi.fn();
+    const plan = makePlan([makeEvent('e0', 0), makeEvent('e4', 4)], 128, 92);
+
+    const scheduler = new RollingScheduler({
+      store,
+      getPlan: () => plan,
+      getAudioTime: () => audioNow,
+      triggerAt: () => undefined,
+      releaseAllChannels: vi.fn(),
+      onComplete,
+    });
+
+    scheduler.start();
+    // Advance in realistic ~25ms audio steps for 10 seconds (~15 beats of a 128-beat plan at 92 BPM).
+    for (let i = 0; i < 400; i += 1) {
+      audioNow += 0.025;
+      vi.advanceTimersByTime(25);
+    }
+
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(store.getSnapshot().playing).toBe(true);
+    expect(store.getSnapshot().playheadQuarters).toBeGreaterThan(10);
+    expect(store.getSnapshot().playheadQuarters).toBeLessThan(25);
+    scheduler.dispose();
+  });
+
+  it('does not spuriously wrap loop mid-region at non-power-of-two BPM (92 BPM)', () => {
+    vi.useFakeTimers();
+    const store = createTransportStore();
+    store.setLoop({ enabled: true, startQuarters: 0, endQuarters: 16 });
+    let audioNow = 0.488;
+    const triggered: number[] = [];
+    const plan = makePlan(
+      [makeEvent('e0', 0), makeEvent('e4', 4), makeEvent('e8', 8), makeEvent('e12', 12)],
+      16,
+      92
+    );
+
+    const scheduler = new RollingScheduler({
+      store,
+      getPlan: () => plan,
+      getAudioTime: () => audioNow,
+      triggerAt: (_bus, event) => triggered.push(event.pitch.kind === 'edo' ? 1 : 0),
+      releaseAllChannels: vi.fn(),
+    });
+
+    scheduler.start();
+    // 10 seconds at 92 BPM is ~15.33 beats (< 16), so it should NOT wrap back to 0 yet.
+    let prevQ = 0;
+    for (let i = 0; i < 400; i += 1) {
+      audioNow += 0.025;
+      vi.advanceTimersByTime(25);
+      const q = store.getSnapshot().playheadQuarters;
+      expect(q).toBeGreaterThanOrEqual(prevQ - 1e-6);
+      prevQ = q;
+    }
+
+    expect(triggered).toHaveLength(4);
+    scheduler.dispose();
+  });
 });

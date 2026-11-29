@@ -47,17 +47,33 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
       };
 
       let activeMode: 'worker' | 'interval' = 'worker';
+      // Bridge the ~300–500 ms cold-start Web Worker thread spin-up with a temporary interval so
+      // lookahead scheduling never starves on the first play after page load; cleared on first worker tick.
+      let bootstrapId: ReturnType<typeof globalThis.setInterval> | undefined =
+        globalThis.setInterval(() => {
+          if (!stopped) {
+            onTick();
+          }
+        }, ms);
+      const clearBootstrap = () => {
+        if (bootstrapId !== undefined) {
+          globalThis.clearInterval(bootstrapId);
+          bootstrapId = undefined;
+        }
+      };
 
       worker.onmessage = () => {
         // Revoke blob URL only after the worker has booted and posted its first tick,
         // preventing a cold-load fetch race on fresh page reload.
         revokeBlob();
+        clearBootstrap();
         if (!stopped) {
           onTick();
         }
       };
       worker.onerror = () => {
         revokeBlob();
+        clearBootstrap();
         try {
           worker.terminate();
         } catch {
@@ -85,6 +101,7 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
           }
           stopped = true;
           revokeBlob();
+          clearBootstrap();
           try {
             worker.postMessage({ cmd: 'stop' });
           } catch {
