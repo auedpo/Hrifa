@@ -24,30 +24,34 @@
   text-align: center;
 }
 
-.faultPill {
-  background: var(--tint-orange-bg);
-  border: 1px solid var(--mark-orange);
+.faultPill,
+.loadPill,
+.underrunPill,
+.statusPill {
+  align-items: center;
   border-radius: var(--radius-control);
-  color: var(--mark-orange);
-  cursor: pointer;
-  font-size: var(--mantine-font-size-xs);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  height: 1.375rem;
+  justify-content: center;
+  line-height: 1;
+  margin: 0;
   max-width: 14rem;
   overflow: hidden;
-  padding: 0 0.35rem;
+  padding: 0 0.5rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.loadPill,
+.faultPill,
 .underrunPill {
-  border-radius: var(--radius-control);
-  font-size: var(--mantine-font-size-xs);
-  font-variant-numeric: tabular-nums;
-  max-width: 14rem;
-  overflow: hidden;
-  padding: 0 0.35rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: var(--tint-orange-bg);
+  border: 1px solid var(--mark-orange);
+  color: var(--mark-orange);
+  cursor: pointer;
 }
 
 .loadPill {
@@ -56,27 +60,12 @@
   color: var(--text);
 }
 
-.underrunPill {
-  background: var(--tint-orange-bg);
-  border: 1px solid var(--mark-orange);
-  color: var(--mark-orange);
-  cursor: pointer;
-}
-
 .statusPill {
-  align-items: center;
   background: transparent;
   border: 1px solid color-mix(in srgb, var(--grid) 55%, transparent);
-  border-radius: var(--radius-control);
   color: var(--text-muted);
   cursor: pointer;
-  display: inline-flex;
-  flex-shrink: 0;
-  font-size: var(--mantine-font-size-xs);
-  font-variant-numeric: tabular-nums;
   gap: 0.35rem;
-  padding: 0 0.45rem;
-  white-space: nowrap;
 }
 
 .statusPill[data-tone='active'] {
@@ -93,8 +82,15 @@
 
 .statusDot {
   background: currentcolor;
+  border: 1.25px solid currentcolor;
   border-radius: 50%;
-  height: 0.4rem;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  height: 0.45rem;
   opacity: 0.85;
-  width: 0.4rem;
+  width: 0.45rem;
+}
+
+.statusPill[data-tone='idle'] .statusDot {
+  background: transparent;
 }
