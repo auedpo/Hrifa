@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { createStore } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
+import { recordAudioTelemetryEvent } from '../audio/audioTelemetryStore';
 import type { AudioEngine } from '../audio/types';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { effectiveReturnBuses } from './sceneOps';
@@ -185,6 +186,7 @@ export function useSceneAudioSync(
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Audio sync error.';
       audioSyncFaultStore.set(msg);
+      recordAudioTelemetryEvent('sync-fault', msg);
     }
   }, [engine, blocks, sceneId]);
 }

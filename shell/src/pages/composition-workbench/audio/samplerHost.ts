@@ -2,7 +2,11 @@ import type { Gain } from 'tone';
 import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { addDuration, musicalPositionToSeconds } from '../musicalTime';
 import { clampGain } from './audioGraph';
-import { beginAudioLoad, updateAudioLoadProgress } from './audioTelemetryStore';
+import {
+  beginAudioLoad,
+  recordAudioTelemetryEvent,
+  updateAudioLoadProgress,
+} from './audioTelemetryStore';
 import type { Voice } from './channelVoiceFactory';
 import { instrumentDefinition, type SampledInstrumentDefinition } from './instrumentRegistry';
 import { soundfontVoice } from './soundfontLibrary';
@@ -186,6 +190,11 @@ export class SamplerHost {
         this.sampled.delete(id);
         activeEntry.out.dispose();
       }
+      recordAudioTelemetryEvent(
+        'load-error',
+        `Failed to load ${definition.label}`,
+        error instanceof Error ? error.message : String(error)
+      );
       throw error;
     });
     try {

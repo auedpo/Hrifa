@@ -6,16 +6,29 @@ export interface AudioLoadingStatus {
   progress: number | null;
 }
 
+export type AudioTelemetryEventKind = 'underrun' | 'sync-fault' | 'playback-error' | 'load-error';
+
+export interface AudioTelemetryEvent {
+  id: number;
+  atMs: number;
+  kind: AudioTelemetryEventKind;
+  message: string;
+  detail?: string;
+}
+
 export interface AudioTelemetrySnapshot {
   underrunCount: number;
   lastUnderrunAtMs: number | null;
   loading: AudioLoadingStatus;
+  events: readonly AudioTelemetryEvent[];
 }
 
 interface ActiveLoadEntry {
   label: string;
   progress: number | null;
 }
+
+const MAX_TELEMETRY_EVENTS = 50;
 
 const INITIAL_LOADING: AudioLoadingStatus = {
   activeCount: 0,
@@ -27,11 +40,30 @@ const defaultTelemetrySnapshot = (): AudioTelemetrySnapshot => ({
   underrunCount: 0,
   lastUnderrunAtMs: null,
   loading: INITIAL_LOADING,
+  events: [],
 });
 
 export const audioTelemetryStore = createStore<AudioTelemetrySnapshot>(defaultTelemetrySnapshot);
 
 const activeLoads = new Map<string, ActiveLoadEntry>();
+let nextEventSeq = 1;
+
+function prependEvent(
+  events: readonly AudioTelemetryEvent[],
+  kind: AudioTelemetryEventKind,
+  message: string,
+  detail?: string,
+  atMs = Date.now()
+): readonly AudioTelemetryEvent[] {
+  const entry: AudioTelemetryEvent = {
+    id: nextEventSeq++,
+    atMs,
+    kind,
+    message,
+    ...(detail ? { detail } : {}),
+  };
+  return [entry, ...events].slice(0, MAX_TELEMETRY_EVENTS);
+}
 
 function computeLoadingStatus(): AudioLoadingStatus {
   if (activeLoads.size === 0) {
@@ -64,15 +96,35 @@ function syncLoading(): void {
   }));
 }
 
-/** Increments the global audio scheduler underrun counter. */
-export function reportAudioUnderrun(delta = 1): void {
+/** Increments the global audio scheduler underrun counter and records a session event. */
+export function reportAudioUnderrun(delta = 1, detail?: string): void {
   const step = Number.isFinite(delta) ? Math.max(1, Math.round(delta)) : 1;
   const now = Date.now();
+  const message =
+    step > 1 ? `${step} scheduler underruns detected` : 'Audio scheduler underrun detected';
   audioTelemetryStore.set((prev) => ({
     ...prev,
     underrunCount: prev.underrunCount + step,
     lastUnderrunAtMs: now,
+    events: prependEvent(prev.events, 'underrun', message, detail, now),
   }));
+}
+
+/** Appends an audio diagnostic/error entry to the capped session event log. */
+export function recordAudioTelemetryEvent(
+  kind: AudioTelemetryEventKind,
+  message: string,
+  detail?: string
+): void {
+  audioTelemetryStore.set((prev) => ({
+    ...prev,
+    events: prependEvent(prev.events, kind, message, detail),
+  }));
+}
+
+/** Clears the session error & event log. */
+export function clearAudioTelemetryEvents(): void {
+  audioTelemetryStore.set((prev) => (prev.events.length === 0 ? prev : { ...prev, events: [] }));
 }
 
 /** Clears the accumulated underrun counter in response to user acknowledgment. */
@@ -127,5 +179,6 @@ export function endAudioLoad(id: string): void {
 /** Resets all telemetry and active loads (intended for tests). */
 export function resetAudioTelemetry(): void {
   activeLoads.clear();
+  nextEventSeq = 1;
   audioTelemetryStore.reset();
 }

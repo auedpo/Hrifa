@@ -62,3 +62,39 @@
   color: var(--mark-orange);
   cursor: pointer;
 }
+
+.statusPill {
+  align-items: center;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--grid) 55%, transparent);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  gap: 0.35rem;
+  padding: 0 0.45rem;
+  white-space: nowrap;
+}
+
+.statusPill[data-tone='active'] {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--text);
+}
+
+.statusPill[data-tone='warn'],
+.statusPill[data-tone='fault'] {
+  background: var(--tint-orange-bg);
+  border-color: var(--mark-orange);
+  color: var(--mark-orange);
+}
+
+.statusDot {
+  background: currentcolor;
+  border-radius: 50%;
+  height: 0.4rem;
+  opacity: 0.85;
+  width: 0.4rem;
+}

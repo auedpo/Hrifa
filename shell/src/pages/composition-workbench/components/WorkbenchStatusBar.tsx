@@ -1,13 +1,31 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text } from '@mantine/core';
+import { sharedAudioContextHost } from '../../../lib/audio';
 import { ActionIcon } from '../../../ui';
 import { audioTelemetryStore, resetAudioUnderruns } from '../audio/audioTelemetryStore';
 import { audioSyncFaultStore } from '../scene/useSceneAudioSync';
+import { AudioTelemetryModal } from './AudioTelemetryModal';
 import { useHoverInfo } from './hoverInfo';
 import classes from './WorkbenchStatusBar.module.css';
 
 /** What the bar says when the pointer is on nothing that has an explanation. */
 const idleText = 'Hover over a control, a note or a line for details.';
+
+function readContextStatus(): { state: AudioContextState | 'standby'; sampleRate: number | null } {
+  const ctx = sharedAudioContextHost.peekContext();
+  return {
+    state: ctx ? ctx.state : 'standby',
+    sampleRate: ctx && Number.isFinite(ctx.sampleRate) ? ctx.sampleRate : null,
+  };
+}
+
+function formatSampleRateKhz(sampleRate: number | null): string {
+  if (sampleRate === null || sampleRate <= 0) {
+    return 'Ready';
+  }
+  const khz = sampleRate / 1000;
+  return Number.isInteger(khz) ? `${khz} kHz` : `${khz.toFixed(1)} kHz`;
+}
 
 /**
  * The strip along the bottom of the workbench, after Bitwig's: the inspector toggle and the Panels menu at
@@ -39,6 +57,36 @@ export function WorkbenchStatusBar({
     audioTelemetryStore.subscribeReact,
     audioTelemetryStore.get
   );
+  const [contextStatus, setContextStatus] = useState(readContextStatus);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+
+  useEffect(() => {
+    setContextStatus(readContextStatus());
+    return sharedAudioContextHost.onStateChange(() => {
+      setContextStatus(readContextStatus());
+    });
+  }, []);
+
+  const statusTone =
+    audioFault !== null
+      ? 'fault'
+      : telemetry.underrunCount > 0 || contextStatus.state === 'suspended'
+        ? 'warn'
+        : contextStatus.state === 'running'
+          ? 'active'
+          : 'idle';
+
+  const statusLabel =
+    audioFault !== null
+      ? 'Audio · Fault'
+      : telemetry.underrunCount > 0
+        ? 'Audio · Warn'
+        : contextStatus.state === 'running'
+          ? `Audio · ${formatSampleRateKhz(contextStatus.sampleRate)}`
+          : contextStatus.state === 'suspended'
+            ? 'Audio · Suspended'
+            : 'Audio · Standby';
+
   const loadingPercent =
     telemetry.loading.progress !== null ? ` ${Math.round(telemetry.loading.progress * 100)}%` : '';
   return (
@@ -114,6 +162,19 @@ export function WorkbenchStatusBar({
             Audio fault: {audioFault}
           </button>
         )}
+        <button
+          type="button"
+          className={classes.statusPill}
+          data-role="audio-status"
+          data-tone={statusTone}
+          aria-haspopup="dialog"
+          aria-expanded={diagnosticsOpen}
+          data-info="Audio engine status and diagnostics. Click for sample rate, latency, output device, and error log."
+          onClick={() => setDiagnosticsOpen(true)}
+        >
+          <span className={classes.statusDot} aria-hidden />
+          <span>{statusLabel}</span>
+        </button>
         <ActionIcon
           variant="subtle"
           color={settingsOpen ? 'var(--accent)' : undefined}
@@ -141,6 +202,7 @@ export function WorkbenchStatusBar({
           </svg>
         </ActionIcon>
       </div>
+      <AudioTelemetryModal opened={diagnosticsOpen} onClose={() => setDiagnosticsOpen(false)} />
     </div>
   );
 }

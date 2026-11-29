@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
-import { reportAudioUnderrun } from '../audio/audioTelemetryStore';
+import { recordAudioTelemetryEvent, reportAudioUnderrun } from '../audio/audioTelemetryStore';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { RollingScheduler } from '../audio/rollingScheduler';
 import { transportStore, type LoopRegion } from '../audio/transportStore';
@@ -233,7 +233,9 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
       if (error instanceof Error && error.name === 'AbortError') {
         return;
       }
-      setNote(error instanceof Error ? error.message : 'The scene could not start.');
+      const msg = error instanceof Error ? error.message : 'The scene could not start.';
+      recordAudioTelemetryEvent('playback-error', msg);
+      setNote(msg);
     }
   }
 
