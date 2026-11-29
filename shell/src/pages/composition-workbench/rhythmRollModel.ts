@@ -596,6 +596,10 @@ export function buildRhythmRollRows(
     }
     slotNumber += 1;
   }
+  // Sort AFTER filling default empty slots so drawing on slot 2/3/4 never jumps rows to the top.
+  orderedPresent.sort(
+    (a, b) => a.info.order - b.info.order || a.info.label.localeCompare(b.info.label)
+  );
 
   const voices: RhythmVoiceInfo[] = [];
   const voiceByRowId = new Map<string, RhythmVoiceInfo>();

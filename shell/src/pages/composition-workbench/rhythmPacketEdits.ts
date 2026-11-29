@@ -37,6 +37,8 @@ export interface RhythmAttackEntry {
   rowId: string;
   startQuarters: number;
   durationQuarters: number;
+  /** True when the user explicitly drew or resized this hit's duration (emits a rest if shorter than the gap). */
+  explicitDuration?: boolean;
   provenance: Provenance[];
 }
 
@@ -100,10 +102,7 @@ export function rhythmPacketToRoll(
       marker: 'root',
     };
     const startQuarters = Math.max(0, attack.atPulses * pulseQuarters);
-    const durationQuarters = Math.max(
-      pulseQuarters * 0.25,
-      attack.slotPulses * pulseQuarters * 0.85
-    );
+    const durationQuarters = Math.max(pulseQuarters * 0.25, attack.slotPulses * pulseQuarters);
     return {
       id: attack.itemId ?? `attack:${index}`,
       startQuarters,
@@ -117,17 +116,14 @@ export function rhythmPacketToRoll(
   const defaultMc = (idx: number) => DEFAULT_VOICE_MIDICENTS[idx] ?? 6000;
   for (const entry of rawEntries) {
     if (!voiceOrder.has(entry.voice.id)) {
-      const mc = defaultMc(voiceOrder.size);
       voiceOrder.set(entry.voice.id, {
         ...entry.voice,
-        defaultMidicents: mc,
-        defaultPitch: pitchFromMidicents(mc),
+        defaultMidicents: 6000,
+        defaultPitch: pitchFromMidicents(6000),
       });
     }
   }
-  const orderedVoices = [...voiceOrder.values()].sort(
-    (a, b) => a.order - b.order || a.label.localeCompare(b.label)
-  );
+  const orderedVoices = [...voiceOrder.values()];
   // Always provide at least 4 voice lanes so users can move or draw without folding rows away
   const usedIds = new Set(orderedVoices.map((v) => v.id));
   const usedLabels = new Set(orderedVoices.map((v) => v.label));
@@ -140,7 +136,6 @@ export function rhythmPacketToRoll(
     }
     const id = `voice:${slot}`;
     if (!usedIds.has(id)) {
-      const mc = defaultMc(orderedVoices.length);
       usedIds.add(id);
       usedLabels.add(label);
       orderedVoices.push({
@@ -148,12 +143,20 @@ export function rhythmPacketToRoll(
         label,
         order: 1000 + slot,
         marker: 'root',
-        defaultMidicents: mc,
-        defaultPitch: pitchFromMidicents(mc),
+        defaultMidicents: 6000,
+        defaultPitch: pitchFromMidicents(6000),
       });
     }
     slot += 1;
   }
+  // Sort AFTER filling default slots so adding a hit to lane 2/3/4 never jumps rows around,
+  // and assign default pitches by final sorted row index so pitches stay stable on first hit.
+  orderedVoices.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+  orderedVoices.forEach((voice, idx) => {
+    const mc = defaultMc(idx);
+    voice.defaultMidicents = mc;
+    voice.defaultPitch = pitchFromMidicents(mc);
+  });
 
   const voiceByRowId = new Map<string, RhythmVoiceInfo>();
   const descriptors: Array<Omit<RollRowDescriptor, 'index'>> = orderedVoices.map((voice) => {
@@ -227,7 +230,13 @@ function cleanPulse(value: number): number {
  */
 export function attacksToRhythmPacket(
   basePacket: DataPacket,
-  attacks: ReadonlyArray<{ id: string; startQuarters: number; provenance: Provenance[] }>,
+  attacks: ReadonlyArray<{
+    id: string;
+    startQuarters: number;
+    durationQuarters?: number;
+    explicitDuration?: boolean;
+    provenance: Provenance[];
+  }>,
   pulseQuarters: number
 ): DataPacket {
   const sorted = [...attacks]
@@ -302,18 +311,44 @@ export function attacksToRhythmPacket(
   const prevExtent = basePacket.frame?.extent ?? 0;
   for (let i = 0; i < deduped.length; i += 1) {
     const current = deduped[i];
-    const dur =
-      i < deduped.length - 1
-        ? Math.max(1 / 64, cleanPulse(deduped[i + 1].pulseAt - current.pulseAt))
-        : Math.max(
-            1,
-            prevExtent > current.pulseAt + 1e-4 ? cleanPulse(prevExtent - current.pulseAt) : 1
-          );
-    nextItems.push({
-      id: current.id,
-      value: dur,
-      provenance: [...current.provenance],
-    });
+    const requestedPulses =
+      current.explicitDuration && current.durationQuarters !== undefined
+        ? Math.max(1 / 64, cleanPulse(current.durationQuarters / pulseQuarters))
+        : null;
+    if (i < deduped.length - 1) {
+      const gap = Math.max(1 / 64, cleanPulse(deduped[i + 1].pulseAt - current.pulseAt));
+      if (requestedPulses !== null && requestedPulses < gap - 1e-4) {
+        nextItems.push({
+          id: current.id,
+          value: requestedPulses,
+          provenance: [...current.provenance],
+        });
+        nextItems.push({
+          id: `rhythm:rest:${(restIdx += 1)}`,
+          value: -cleanPulse(gap - requestedPulses),
+          provenance: [],
+        });
+      } else {
+        nextItems.push({
+          id: current.id,
+          value: gap,
+          provenance: [...current.provenance],
+        });
+      }
+    } else {
+      const dur =
+        requestedPulses !== null
+          ? requestedPulses
+          : Math.max(
+              1,
+              prevExtent > current.pulseAt + 1e-4 ? cleanPulse(prevExtent - current.pulseAt) : 1
+            );
+      nextItems.push({
+        id: current.id,
+        value: dur,
+        provenance: [...current.provenance],
+      });
+    }
   }
   const totalSpan = cleanPulse(nextItems.reduce((acc, item) => acc + Math.abs(item.value), 0));
   return {

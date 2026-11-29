@@ -180,17 +180,56 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     const id = newNoteItemId(dataBlock.id);
     const voice =
       (note.rowId ? rolled.voiceByRowId.get(note.rowId) : undefined) ?? rolled.voices[0];
+    const durationQuarters =
+      Number.isFinite(note.duration) && note.duration > 0 ? note.duration : rolled.pulseQuarters;
     commitEntries((entries) => [
       ...entries,
       {
         id,
         rowId: voice.id,
         startQuarters: Math.max(0, note.start),
-        durationQuarters: rolled.pulseQuarters,
+        durationQuarters,
+        explicitDuration: true,
         provenance: withRhythmVoiceProvenance([], voice),
       },
     ]);
     setSelectedIds([id]);
+  }
+
+  function handleResizeNotes(ids: readonly string[], deltaDuration: number) {
+    const chosen = new Set(ids);
+    const minDur = Math.max(1 / 64, rolled.pulseQuarters * 0.25);
+    commitEntries((entries) =>
+      entries.map((entry) =>
+        chosen.has(entry.id)
+          ? {
+              ...entry,
+              durationQuarters: Math.max(minDur, entry.durationQuarters + deltaDuration),
+              explicitDuration: true,
+            }
+          : entry
+      )
+    );
+  }
+
+  function handleResizeNotesStart(ids: readonly string[], deltaStart: number) {
+    const chosen = new Set(ids);
+    const minDur = Math.max(1 / 64, rolled.pulseQuarters * 0.25);
+    commitEntries((entries) =>
+      entries.map((entry) => {
+        if (!chosen.has(entry.id)) {
+          return entry;
+        }
+        const maxShift = entry.durationQuarters - minDur;
+        const clampedDelta = Math.max(-entry.startQuarters, Math.min(maxShift, deltaStart));
+        return {
+          ...entry,
+          startQuarters: Math.max(0, entry.startQuarters + clampedDelta),
+          durationQuarters: Math.max(minDur, entry.durationQuarters - clampedDelta),
+          explicitDuration: true,
+        };
+      })
+    );
   }
 
   function handleMoveNotes(
@@ -310,6 +349,8 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
           onToolChange={setTool}
           onAddNote={handleAddNote}
           onMoveNotes={handleMoveNotes}
+          onResizeNotes={handleResizeNotes}
+          onResizeNotesStart={handleResizeNotesStart}
           onDeleteNotes={handleDeleteNotes}
         />
       </div>
@@ -355,7 +396,8 @@ const RhythmRollHeader = memo(function RhythmRollHeader({
         <span className={classes.count}>{entryCount} hits</span>
       </div>
       <Text className={classes.notice} c="dimmed" aria-live="polite">
-        {notice ?? 'Rhythm data-block (inter-onset durations).'}
+        {notice ??
+          'Monophonic rhythm sequence (inter-onset durations). Convert to Notes for multi-voice polyrhythms.'}
       </Text>
       <div className={classes.controls}>
         <Button variant="default" onClick={onConvertToNotes}>

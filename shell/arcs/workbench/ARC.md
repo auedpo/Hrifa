@@ -30,15 +30,9 @@ Deliver four contract-safe daily-workflow fixes in the Composition Workbench wit
 ### M3: Streamlined Object + Data-Block Creation — **done**
 - Added `addPopulatedObject`, `createAndLinkDataBlock`, and `dropDataBlockOnTrack` (`scene/objectCreationOps.ts`), `buildLaneCreationHandlers` + `DESK_DATABLOCK_DRAG_MIME` (`scene/arrangerCreation.ts`), Arranger double-click & Desk drag-and-drop, Outliner `Add Notes`/`Add Rhythm`, and Properties `New ▾` on Empty.
 
-### M4: Contract-Safe Rhythm Editor Fixes
-- **Scope:** `rhythmPacketEdits.ts`, `rhythmRollModel.ts`, `components/RhythmRollEditor.tsx`, tests.
-- **Work:**
-  - Fix row-jumping bug in both `rhythmPacketToRoll` and `buildRhythmRollRows` (NotesEditor Rhythm mode) by sorting after filling default empty slots.
-  - Fix pitch-by-insertion-index in `rhythmPacketEdits.ts` so a lane's pitch stays stable on first hit and in `Convert to Notes`.
-  - Wire `PianoRoll`'s existing `onResizeNotes` / `onResizeNotesStart` in `RhythmRollEditor.tsx` (no `PianoRoll` edits/lock) and clarify `Convert to Notes` → Notes Rhythm mode for multi-voice polyrhythms (preserving `DATA-BLOCK-CONTRACT.md`, `W-60`, `W-94`).
-- **Acceptance:**
-  - [ ] `rhythmRollModel.test.ts` + `rhythmPacketEdits.test.ts` + `check:workbench` + `check:boundaries` (`0`) pass.
-- **Human checkpoint after:** yes (test Rhythm editor feel + Arc A sign-off)
+### M4: Contract-Safe Rhythm Editor Fixes — **done**
+- Fixed row-jumping sort in `rhythmPacketEdits.ts` and `rhythmRollModel.ts` (sort after filling empty slots), fixed pitch-by-insertion-index (assign by final sorted index), wired `onResizeNotes` / `onResizeNotesStart` + Pencil duration in `RhythmRollEditor.tsx` (preserving `list | duration`, `W-60`, `W-94`, `DATA-BLOCK-CONTRACT.md`).
+- **Human checkpoint:** awaiting final Arc A sign-off before transitioning to Arc B (M5 Object Library & Linked Aliases → M6 Blender Inspector Audit).
 
 ## Follow-Up (Arc B — Confirmed Design)
 - **M5 (Object Library & Linked Aliases — confirmed 2026-11-29):** Dedicated `objects` dock panel (`W-68` untouched), project-wide library Objects (`trackRef: null`, `parentRef: null`, in no collection), one-level `sourceObjectRef` Aliases (`W-` decision row superseding `W-77`/`W-82` for aliases, `"Alias"` in `VOCABULARY.md`), `scene/libraryOps.ts`, `components/ObjectsPanel.tsx`, make-unique-on-delete, `M5a`–`M5d`.

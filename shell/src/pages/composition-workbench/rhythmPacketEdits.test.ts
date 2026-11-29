@@ -6,7 +6,7 @@ import {
   rhythmBlockToNotesBlock,
   rhythmPacketToRoll,
 } from './rhythmPacketEdits';
-import { defaultEditorModeForPacket } from './rhythmRollModel';
+import { defaultEditorModeForPacket, withRhythmVoiceProvenance } from './rhythmRollModel';
 
 describe('rhythmPacketEdits (M4 Option A)', () => {
   it('projects list | duration with generator provenance onto named voice rows and commits edits cleanly', () => {
@@ -125,5 +125,48 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
       )
     ).toBe(2);
     expect(defaultEditorModeForPacket(notesBlock.payload.packet)).toBe('rhythm');
+  });
+
+  it('keeps row order and default pitches stable when adding a hit to lane 3 (no row jumping)', () => {
+    const empty = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const before = rhythmPacketToRoll(empty, musicalDuration(1));
+    expect(before.voices.map((v) => v.id)).toEqual(['voice:1', 'voice:2', 'voice:3', 'voice:4']);
+    const lane3Before = before.voiceByRowId.get('voice:3')!;
+
+    const withHitOnLane3 = attacksToRhythmPacket(
+      empty,
+      [
+        {
+          id: 'h1',
+          startQuarters: 0,
+          durationQuarters: 2,
+          explicitDuration: true,
+          provenance: withRhythmVoiceProvenance([], lane3Before),
+        },
+      ],
+      before.pulseQuarters
+    );
+    const after = rhythmPacketToRoll(withHitOnLane3, musicalDuration(1));
+    expect(after.voices.map((v) => v.id)).toEqual(['voice:1', 'voice:2', 'voice:3', 'voice:4']);
+    expect(after.voiceByRowId.get('voice:3')?.defaultMidicents).toBe(lane3Before.defaultMidicents);
+    expect(after.entries[0].durationQuarters).toBe(2);
+  });
+
+  it('preserves explicit resized duration by emitting a rest before the next attack', () => {
+    const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const updated = attacksToRhythmPacket(
+      base,
+      [
+        { id: 'a1', startQuarters: 0, durationQuarters: 1, explicitDuration: true, provenance: [] },
+        { id: 'a2', startQuarters: 3, durationQuarters: 2, explicitDuration: true, provenance: [] },
+      ],
+      1
+    );
+    expect(updated.items.map((i) => i.value)).toEqual([1, -2, 2]);
+    const view = rhythmPacketToRoll(updated, musicalDuration(1));
+    expect(view.entries.map((e) => [e.startQuarters, e.durationQuarters])).toEqual([
+      [0, 1],
+      [3, 2],
+    ]);
   });
 });
