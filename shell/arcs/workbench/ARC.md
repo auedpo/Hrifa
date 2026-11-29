@@ -1,42 +1,62 @@
-# ARC: Workbench Ergonomics Arc A (workbench)
+# ARC: Workbench Ergonomics Arc B — Object Library, Aliases & Inspector Audit (workbench)
 
 ## Goal
-Deliver four contract-safe daily-workflow fixes in the Composition Workbench without breaking stored schemas, `DATA-BLOCK-CONTRACT.md`, `W-60`/`W-94`, or `check:boundaries` file-size ratchets: global Spacebar transport law, pre-modifier Notes data-block length/loop inheritance + Arranger loop visual guide + Fit-to-data, one-step Object + Data-block creation, and Rhythm editor row-stability + resize wiring.
+Deliver **M5 (Object Library & Linked Aliases)** — project-wide library Objects in a dedicated `objects` dock panel with one-level `sourceObjectRef` linked Aliases, confirmed share/keep semantics, and make-unique-on-delete — followed by **M6 (Blender-Philosophy Inspector & Properties Audit)** rebased on `src/ui/Kit.tsx`'s existing `Row` and `Section`.
 
 ## Parameters
 - **Workstream & prefix:** `arcs/workbench/`, `DECISIONS.md` prefix `W-`.
 - **Owned paths:** `src/pages/composition-workbench/**`, `arcs/workbench/`.
-- **Shared paths:** None planned in Arc A (`src/ui/` and `src/components/PianoRoll/` stay untouched; `0` locks needed).
-- **Check command:** `npm run typecheck && npm run check:boundaries` + targeted `vitest` per edit; `corepack yarn check:workbench` (or `npm run` equivalent) once per milestone before commit.
-- **File-size ratchets (hard rule):** Never grow `ArrangerPanel.tsx` (`63,271 / 63,488 B`) or `sceneOps.ts` (`48,022 / 49,152 B`). Extract new logic into `scene/notesWindow.ts`, `scene/arrangerLoopSeams.ts`, `scene/objectCreationOps.ts`, `scene/arrangerCreation.ts`, and `components/ArrangerLoopOverlay.tsx`.
+- **Shared paths:**
+  - M5: None (`src/ui/` and `src/components/` stay untouched; `0` locks needed).
+  - M6: `src/ui/` (must take a lock in `arcs/LOCKS.md` before editing `Kit.tsx`, run `check:stage` + `check:workbench`, commit, then release lock).
+- **Check command:** `npm run typecheck && npm run check:boundaries` + targeted `vitest` per edit; full `check:workbench` gate per milestone.
+- **File-size ratchets (hard rule):** Never grow `components/ArrangerPanel.tsx` (`63,488 B` ceiling) or `scene/sceneOps.ts` (`49,152 B` ceiling). Put M5 operations in new `scene/libraryOps.ts`, Arranger drop & menu items in a new helper/hook file, and the panel in new `components/ObjectsPanel.tsx`.
 - **Concurrency:** Same checkout/branch; path-scoped `git add` / `git commit -- <paths>` only.
 
 ## Preconditions
-- Audio & DSP Arc 2 checkpoints passed and archived to `old/ARC.audio-dsp-2.md`, `old/PROGRESS.audio-dsp-2.md`, `old/HANDOFF.dsp-arc-2.md`.
-- `W-114` typography sweep committed (`0f9e685`), `0` open locks in `arcs/LOCKS.md`, `typecheck` and `check:boundaries` (`1259` files, `0` violations) green.
+- Workbench Ergonomics Arc A (`M1`–`M4`) + header transport single source of truth + audio playback fixes (`566d932`, `4f8c061`, `aa17689`) committed and archived in `old/ARC.ergonomics-a.md`, `old/PROGRESS.ergonomics-a.md`.
+- All 9 M5 human design decisions confirmed (2026-11-29; do not re-open or re-propose alternatives).
+- `arcs/LOCKS.md` has `0` open locks; `typecheck` and `check:boundaries` (`1266/0`) green.
+
+## Confirmed M5 Human Decisions (2026-11-29)
+1. **Library Object** = ordinary `ObjectData` with `trackRef: null`, `parentRef: null`, in no collection's `memberRefs`. Project-wide, not per scene; survives load (`migrateTracks` only claims trackless objects listed by a collection) and never plays (evaluator walks scene root only).
+2. **Own dock panel:** `OBJECTS_PANEL = 'objects'` in `layout/workbenchWorkspaces.ts` (`WORKBENCH_PANEL_IDS` + default workspace next to `desk`) and `layout/workbenchPanels.tsx`. Desk (`W-68`) stays packet-only; NOT a tab or filter inside Desk.
+3. **Drag from Objects panel onto Arranger lane** = linked **Alias** (Bitwig clip aliases / FL pattern clips). **Alt-drag** = independent copy.
+4. **Alias storage:** optional `sourceObjectRef?: Ref | null` on `ObjectData`. One level only (source must be a library Object, never another alias; validated in `sceneTypes.ts`, no chains/cycles).
+5. **Share/keep table:**
+   - **Shared from source:** `primaryDataRef`, `modifiers`, `registerSpan`, `registerMapping`, `mapping`, future object automation.
+   - **Per alias:** `trackRef`, `parentRef`, `lane`, `timeSpan.start`, `timeSpan.duration`, `contentOffset`, `mute`.
+   - Library Object's duration is default on drop; **Fit to source** resets one alias's duration.
+6. **Operations:** **Make Unique** (copy shared fields, clear `sourceObjectRef`); **Add to Library** (new library Object takes shared fields, placed Object becomes its first alias); **Duplicate** of an alias = another alias of same source; **Deleting a library Object with aliases** makes each alias unique first so timeline stays intact.
+7. **Editing:** Double-click Arranger block or Objects card opens data-block editor (unchanged). Selecting shows Properties → Object/Modifiers tabs. Aliases show top strip `"Shared Object · N uses · Make Unique"`; shared fields edit the source, per-alias fields edit only that alias. Trackless library Objects hide Track tab/path segment.
+8. **Alias marker** on Arranger blocks (and Outliner rows), distinct from `W-79`'s shared-data badge.
+9. **Vocabulary & Decision:** Add `"Alias"` to `VOCABULARY.md` (Bitwig authority per `UI-RULES.md`); add `DECISIONS.md` (`W-`) row recording the decision and superseding `W-77`/`W-82` "Object = one placement" for aliases.
 
 ## Milestones
 
-### C0: Context scan — **done**
-- Verified `shell/ARCHITECTURE.md`, `DECISIONS.md` (`W-60`, `W-68`, `W-77`, `W-79`, `W-82`, `W-94`, `W-114`–`W-120`), `arcs/LOCKS.md` (`0` locks), `DATA-BLOCK-CONTRACT.md`, `router.ts`, `transportStore.ts`, and `check-boundaries.mjs` ceilings.
+### M5a: Object Library & Aliases static mock + scenarios — **in progress (Human checkpoint)**
+- `arcs/workbench/mock-object-library.html`: Objects panel cards, distinct alias marker on Arranger blocks (contrasted with W-79 shared-data badge), Properties shared strip (`Shared Object · N uses · Make Unique`) + trackless library Object view.
+- `arcs/workbench/SCENARIOS.object-library.md`: 8 behavioral scenarios from the share/keep table + consumer table.
 
-### M1: Global Spacebar Transport Law — **done**
-- Unified global `Space` in `TransportBar` + `transportStore.registerToggle` + `shouldYieldSpaceToControl` (`allowInInputs: true`, `ScrubNumber` yield, `keyup` guard, `Shift+Space` node preview); removed duplicate handler from `ArrangerPanel.tsx`.
+### M5b: Schema, validation & ref slots — **pending**
+- Add `DECISIONS.md` (`W-` row) and `VOCABULARY.md` (`Alias`).
+- Add optional `sourceObjectRef?: Ref | null` on `ObjectData` with one-level validation in `scene/sceneTypes.ts`.
+- Add hand-written `source-object` slot to `refs`, `mapRefs`, and `onRefDeleted` (make-unique-on-delete) in `scene/sceneTypes.ts`, with unit tests.
 
-### M2: Data-Block Length & Loop Inheritance + Arranger Loop Guide + Fit-to-Data — **done**
-- Added `scene/notesWindow.ts` (pre-modifier source-only windowing when `metadata.notes` is stored, silent empty windows, unaligned phrases preserved), `cycleLengthQ` on `ObjectRealization`, `arrangerLoopSeams.ts` + `ArrangerLoopOverlay.tsx` (gradient + dashed seams), `objectCreationOps.ts` (`defaultDurationOfBlock`, `fitObjectToData`, `setPrimaryDataWithFit`), `Alt`-skip in `DataBlockMenu`, and **Fit to data** in Properties & Arranger context menu.
-- **Human checkpoint:** awaiting visual check of Arranger loop gradient/seams & Fit-to-data feel.
+### M5c: Evaluator, `libraryOps.ts` & duplicate rules — **pending**
+- Resolve shared fields from `sourceObjectRef` in `scene/evaluateScene.ts` (sharing cycle cache across aliases) and export audition helper around `computeStackCycle`.
+- Create `scene/libraryOps.ts` (`addLibraryObject`, `addToLibrary`, `placeAlias`, `placeCopy`, `makeUnique`, `fitToSource`).
+- Preserve aliases across `copyObject`, `duplicateObject`, `duplicateObjectLinked` (`sceneOps.ts`), and duplicate Track (`trackOps.ts`).
+- Implement all 8 M5a scenario tests + `projects.ts` save/load round-trip test.
 
-### M3: Streamlined Object + Data-Block Creation — **done**
-- Added `addPopulatedObject`, `createAndLinkDataBlock`, and `dropDataBlockOnTrack` (`scene/objectCreationOps.ts`), `buildLaneCreationHandlers` + `DESK_DATABLOCK_DRAG_MIME` (`scene/arrangerCreation.ts`), Arranger double-click & Desk drag-and-drop, Outliner `Add Notes`/`Add Rhythm`, and Properties `New ▾` on Empty.
+### M5d: UI (`ObjectsPanel`, Arranger drop/menus, Alias marker, Properties strip) — **pending (Human checkpoint)**
+- New `components/ObjectsPanel.tsx` + register `OBJECTS_PANEL = 'objects'` in `layout/workbenchWorkspaces.ts` & `layout/workbenchPanels.tsx`.
+- Dedicated drag MIME type (distinct from `text/plain` reorder and Desk MIME), Arranger drop & menu items (`Make Unique`, `Add to Library`, `Fit to source`) in new helper/hook file beside `ArrangerPanel.tsx`.
+- Distinct alias marker on Arranger blocks & `scene/outlinerRows.ts`.
+- Properties shared strip, source/alias routing, and trackless library Object handling.
 
-### M4: Contract-Safe Rhythm Editor Fixes — **done**
-- Fixed row-jumping sort in `rhythmPacketEdits.ts` and `rhythmRollModel.ts` (sort after filling empty slots), fixed pitch-by-insertion-index (assign by final sorted index), wired `onResizeNotes` / `onResizeNotesStart` + Pencil duration in `RhythmRollEditor.tsx` (preserving `list | duration`, `W-60`, `W-94`, `DATA-BLOCK-CONTRACT.md`).
-- **Human checkpoint:** awaiting final Arc A sign-off before transitioning to Arc B (M5 Object Library & Linked Aliases → M6 Blender Inspector Audit).
-
-## Follow-Up (Arc B — Confirmed Design)
-- **M5 (Object Library & Linked Aliases — confirmed 2026-11-29):** Dedicated `objects` dock panel (`W-68` untouched), project-wide library Objects (`trackRef: null`, `parentRef: null`, in no collection), one-level `sourceObjectRef` Aliases (`W-` decision row superseding `W-77`/`W-82` for aliases, `"Alias"` in `VOCABULARY.md`), `scene/libraryOps.ts`, `components/ObjectsPanel.tsx`, make-unique-on-delete, `M5a`–`M5d`.
-- **M6 (After M5 + `src/ui/` lock):** Blender-philosophy Inspector & Properties audit rebased on `src/ui/Kit.tsx`'s existing `Row` and `Section` (static HTML mock first; restyles Properties once after M5).
+### M6: Blender-Philosophy Inspector & Properties Audit — **pending (after M5)**
+- Lock `src/ui/` in `arcs/LOCKS.md`; static HTML mock `arcs/workbench/mock-inspector-blender.html` (Human checkpoint); rebase `PropertiesPanel`, `ChannelStripInspector`, and `CompositionInspector` on `src/ui/Kit.tsx`'s `Row` & `Section`.
 
 ## Stop-and-ask conditions
-- Any edit would exceed `ArrangerPanel.tsx` (`63,488 B`) or `sceneOps.ts` (`49,152 B`), touch `src/ui/` or `src/components/`, or break `W-60`/`W-77`/`W-94`.
+- Any edit would exceed `ArrangerPanel.tsx` (`63,488 B`) or `sceneOps.ts` (`49,152 B`), break `W-68` (Desk packet-only), or touch `src/ui/` before M6 lock.
