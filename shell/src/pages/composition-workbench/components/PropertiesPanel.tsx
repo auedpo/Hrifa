@@ -267,9 +267,13 @@ function PropertiesBody() {
     }
   }
 
-  const renameField = (target: StoredDataBlock | undefined, disabled: string | null) => (
+  const renameField = (
+    target: StoredDataBlock | undefined,
+    disabled: string | null,
+    ariaLabel = 'Name'
+  ) => (
     <CommitField
-      ariaLabel="Name"
+      ariaLabel={ariaLabel}
       value={target?.name ?? ''}
       disabled={disabled !== null || !target}
       onCommit={(text) => (target ? apply((list) => renameBlock(list, target.id, text)) : null)}
@@ -354,11 +358,82 @@ function PropertiesBody() {
     );
   };
 
+  function renderPrimaryDataIdRow(indented = false) {
+    const unlinkReason = lock('data') ?? (object?.primaryDataRef ? null : 'Already an Empty.');
+    const row = (
+      <IdRow
+        tab="data"
+        picker={
+          <DataBlockMenu
+            spec={{ accepts: PACKET_TYPE_IDS() }}
+            label={<TabIcon tab="data" />}
+            ariaLabel="Data"
+            info="Browse data to be linked. None is an Empty: silent."
+            selectedId={primary?.id ?? null}
+            disabledReason={lock('data')}
+            onPick={(row) => apply((list) => setPrimaryData(list, id, row.block.id))}
+          />
+        }
+      >
+        <div className={tabsClasses.idname}>
+          {renameField(primary, deskReason, indented ? 'Data-block name' : 'Name')}
+        </div>
+        <Button
+          variant="default"
+          aria-label="Make single user"
+          disabled={!primary || !mine || deskReason !== null || users.length < 2}
+          data-info={
+            users.length < 2
+              ? 'Only one place uses this data-block, so it is already single user.'
+              : 'Make single user: give this object its own copy, named as a variation. The other places keep the original.'
+          }
+          onClick={() => {
+            if (primary && mine) {
+              const result = ops.makeSingleUser(primary.id, mine);
+              setMessage(result.ok ? '' : result.error);
+            }
+          }}
+        >
+          {primary ? users.length : 0}
+        </Button>
+        <Button
+          variant="default"
+          aria-label="New"
+          disabled={!primary || !mine || deskReason !== null}
+          data-info={
+            !primary
+              ? 'There is no data to copy.'
+              : 'Duplicate this data-block and use the copy here. The other places keep the original.'
+          }
+          onClick={() => {
+            if (primary && mine) {
+              const result = ops.makeSingleUser(primary.id, mine);
+              setMessage(result.ok ? '' : result.error);
+            }
+          }}
+        >
+          +
+        </Button>
+        <Button
+          variant="default"
+          aria-label="Unlink"
+          disabled={unlinkReason !== null}
+          data-info={unlinkReason ?? 'Unlink: the object becomes an Empty.'}
+          onClick={() => apply((list) => setPrimaryData(list, id, null))}
+        >
+          ×
+        </Button>
+      </IdRow>
+    );
+    return indented ? <div style={{ paddingLeft: '1.1rem' }}>{row}</div> : row;
+  }
+
   function objectTab() {
     return (
       <>
         <PathLine steps={pathSteps} />
         <IdRow tab="object">{renameField(selected, deskReason)}</IdRow>
+        {renderPrimaryDataIdRow(true)}
         <Section heading="Placement">
           <Field label="Track">
             <Text
@@ -480,7 +555,7 @@ function PropertiesBody() {
                   ? `${formatMidicents(range.lowMc, settings.notation, settings.notationRoot)} to ${formatMidicents(range.highMc, settings.notation, settings.notationRoot)}`
                   : 'none'}
               </Text>
-              <Text size="xs" c="dimmed">
+              <Text size="sm" c="dimmed">
                 {object?.registerMapping === 'filter'
                   ? `${realization?.dropped ?? 0} dropped`
                   : object?.registerMapping === 'fold'
@@ -528,7 +603,6 @@ function PropertiesBody() {
   }
 
   function dataTab() {
-    const unlinkReason = lock('data') ?? (object?.primaryDataRef ? null : 'Already an Empty.');
     const editDataReason =
       deskReason ??
       (!primary
@@ -544,67 +618,7 @@ function PropertiesBody() {
             { tab: 'data', name: primary?.name ?? 'None' },
           ]}
         />
-        <IdRow
-          tab="data"
-          picker={
-            <DataBlockMenu
-              spec={{ accepts: PACKET_TYPE_IDS() }}
-              label={<TabIcon tab="data" />}
-              ariaLabel="Data"
-              info="Browse data to be linked. None is an Empty: silent."
-              selectedId={primary?.id ?? null}
-              disabledReason={lock('data')}
-              onPick={(row) => apply((list) => setPrimaryData(list, id, row.block.id))}
-            />
-          }
-        >
-          <div className={tabsClasses.idname}>{renameField(primary, deskReason)}</div>
-          <Button
-            variant="default"
-            aria-label="Make single user"
-            disabled={!primary || !mine || deskReason !== null || users.length < 2}
-            data-info={
-              users.length < 2
-                ? 'Only one place uses this data-block, so it is already single user.'
-                : 'Make single user: give this object its own copy, named as a variation. The other places keep the original.'
-            }
-            onClick={() => {
-              if (primary && mine) {
-                const result = ops.makeSingleUser(primary.id, mine);
-                setMessage(result.ok ? '' : result.error);
-              }
-            }}
-          >
-            {primary ? users.length : 0}
-          </Button>
-          <Button
-            variant="default"
-            aria-label="New"
-            disabled={!primary || !mine || deskReason !== null}
-            data-info={
-              !primary
-                ? 'There is no data to copy.'
-                : 'Duplicate this data-block and use the copy here. The other places keep the original.'
-            }
-            onClick={() => {
-              if (primary && mine) {
-                const result = ops.makeSingleUser(primary.id, mine);
-                setMessage(result.ok ? '' : result.error);
-              }
-            }}
-          >
-            +
-          </Button>
-          <Button
-            variant="default"
-            aria-label="Unlink"
-            disabled={unlinkReason !== null}
-            data-info={unlinkReason ?? 'Unlink: the object becomes an Empty.'}
-            onClick={() => apply((list) => setPrimaryData(list, id, null))}
-          >
-            ×
-          </Button>
-        </IdRow>
+        {renderPrimaryDataIdRow(false)}
         <Button
           variant="default"
           aria-label="Edit data"
