@@ -53,8 +53,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         >
           <span
             style={{
-              fontSize: 'var(--mantine-font-size-xs)',
-              fontWeight: 600,
               color: 'var(--mark-orange)',
             }}
           >
@@ -62,7 +60,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           </span>
           <span
             style={{
-              fontSize: 'var(--mantine-font-size-xs)',
               color: 'var(--text-muted)',
               wordBreak: 'break-word',
             }}

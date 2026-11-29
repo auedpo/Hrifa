@@ -137,7 +137,7 @@ export function UiShowcasePage() {
                       borderRadius: 'var(--radius-panel)',
                     }}
                   >
-                    <Text size="xs" fw={600} ff="monospace">
+                    <Text size="xs" ff="monospace">
                       {tier.name}
                     </Text>
                     <Text size="xs" c="dimmed">

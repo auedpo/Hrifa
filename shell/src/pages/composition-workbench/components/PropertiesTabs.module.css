@@ -169,7 +169,7 @@
   all: unset;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .foldToggle:focus-visible {

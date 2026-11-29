@@ -290,7 +290,7 @@ export function AudioTelemetryModal({
             </div>
           </div>
           {telemetry.events.length === 0 ? (
-            <Text size="xs" c="dimmed" data-role="telemetry-empty-log">
+            <Text size="sm" c="dimmed" data-role="telemetry-empty-log">
               No audio underruns or errors recorded in this session.
             </Text>
           ) : (

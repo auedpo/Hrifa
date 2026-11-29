@@ -122,7 +122,7 @@ export function WorkbenchStatusBar({
       </div>
       <Text
         className={classes.info}
-        size="xs"
+        size="sm"
         c={info ? undefined : 'dimmed'}
         truncate
         aria-live="polite"

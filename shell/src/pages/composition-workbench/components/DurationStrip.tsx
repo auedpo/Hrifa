@@ -160,14 +160,13 @@ export function DurationStrip({
   const heading = (
     <Text
       className={classes.stickyLabel}
-      fw={600}
       size="sm"
       mb={labelPlacement === 'above' ? 4 : 0}
       mt={labelPlacement === 'below' ? 4 : 0}
     >
       {label}
       {start && (
-        <Text span c="dimmed" size="sm" fw={400}>
+        <Text span c="dimmed" size="sm">
           {' '}
           · {start}
         </Text>

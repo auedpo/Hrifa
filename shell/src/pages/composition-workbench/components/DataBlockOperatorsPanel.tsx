@@ -230,7 +230,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
     return (
       <Stack key={`${op.group}:${op.id}`} gap={4} role="group" aria-label={op.label}>
         <Group gap={4} wrap="wrap">
-          <Text size="xs">{op.label}</Text>
+          <Text size="md">{op.label}</Text>
           {op.presets?.map((preset) => (
             <span key={preset.label}>
               {button(op.id, preset.label, preset.ariaLabel ?? preset.label, () =>
@@ -293,7 +293,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
     return (
       <Stack key="scale" gap={4} role="group" aria-label="Scale">
         <Group gap={4} wrap="wrap">
-          <Text size="xs">Scale</Text>
+          <Text size="md">Scale</Text>
           {button('scale', '×2', 'Scale by 2', () => run('scale', scaleParams(2)))}
           {button('scale', '÷2', 'Scale by one half', () => run('scale', scaleParams(0.5)))}
         </Group>
@@ -368,7 +368,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       (!available('rotate-values') && !available('rotate-durations') && !available('rotate-time'));
     return (
       <Stack key="rotate" gap={4} role="group" aria-label="Rotate">
-        <Text size="xs">Rotate</Text>
+        <Text size="md">Rotate</Text>
         <Group gap={4} wrap="wrap">
           <TextInput
             aria-label="Rotate amount"
@@ -487,7 +487,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
           {hasOp('scale', timeGroups) && scaleControl(true)}
           {(hasRevTime || hasRevOrder) && (
             <Group gap={4} wrap="wrap" role="group" aria-label="Reverse">
-              <Text size="xs">Reverse</Text>
+              <Text size="md">Reverse</Text>
               {hasRevTime &&
                 button('reverse-time', 'In time', 'Reverse in time', () => run('reverse-time'))}
               {hasRevOrder &&
@@ -517,7 +517,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
         <>
           {transposeOp && (
             <Stack gap={4} role="group" aria-label="Transpose">
-              <Text size="xs">Transpose</Text>
+              <Text size="md">Transpose</Text>
               <Group gap={4} wrap="wrap">
                 <TextInput
                   aria-label={isSemitoneTranspose ? 'Transpose semitones' : 'Transpose steps'}
@@ -559,7 +559,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
           {invertOp && (
             <Stack gap={4} role="group" aria-label="Invert">
               <Group gap={4} wrap="wrap">
-                <Text size="xs">Invert</Text>
+                <Text size="md">Invert</Text>
                 {button('invert', 'Invert', 'Invert', () => {
                   if (!invertUsesPicker) {
                     run('invert');
@@ -608,7 +608,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
           )}
           {hasOp('equal-pitch', pitchGroups) && (
             <Group gap={4} wrap="wrap" role="group" aria-label="Make equal pitch">
-              <Text size="xs">Make all equal</Text>
+              <Text size="md">Make all equal</Text>
               {button('equal-pitch', 'Pitch', 'Make all pitches equal', () =>
                 pick(
                   'equal-pitch',
@@ -623,7 +623,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             <Stack gap={4} role="group" aria-label="Reverse">
               {listScopeControl('pitch-order-scope')}
               <Group gap={4} wrap="wrap">
-                <Text size="xs">Order</Text>
+                <Text size="md">Order</Text>
                 {button('reverse-order', 'Reverse order', 'Reverse order', () =>
                   run('reverse-order', scopeParams())
                 )}
@@ -652,7 +652,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
           {offsetOp && (
             <Stack gap={4} role="group" aria-label="Offset">
               <Group gap={4} wrap="wrap">
-                <Text size="xs">{offsetOp.label}</Text>
+                <Text size="md">{offsetOp.label}</Text>
                 {offsetOp.presets?.map((preset) => (
                   <span key={preset.label}>
                     {button('offset', preset.label, preset.ariaLabel ?? preset.label, () =>
@@ -682,7 +682,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
           )}
           {(hasEqDuration || hasEqVelocity) && (
             <Stack gap={4} role="group" aria-label="Make equal">
-              <Text size="xs">Make all equal</Text>
+              <Text size="md">Make all equal</Text>
               {hasEqDuration && (
                 <Group gap={4} wrap="nowrap">
                   <TextInput
@@ -727,7 +727,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             <Stack gap={4} role="group" aria-label="Reverse">
               {listScopeControl('values-order-scope')}
               <Group gap={4} wrap="wrap">
-                <Text size="xs">Order</Text>
+                <Text size="md">Order</Text>
                 {button('reverse-order', 'Reverse order', 'Reverse order', () =>
                   run('reverse-order', scopeParams())
                 )}
@@ -789,15 +789,15 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       onMouseDown={keepFocus}
     >
       <div className={classes.headerRow}>
-        <Text size="xs" fw={600}>
+        <Text size="md">
           Operators
         </Text>
-        <Text className={classes.scopeText} c="dimmed" size="xs" aria-live="polite">
+        <Text className={classes.scopeText} c="dimmed" size="sm" aria-live="polite">
           Acts on {scope}.
         </Text>
       </div>
       {sections.length === 0 ? (
-        <Text c="dimmed" size="xs">
+        <Text c="dimmed" size="sm">
           No operators for this data-block type.
         </Text>
       ) : (
@@ -829,7 +829,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       )}
       {editor?.picking && (
         <Group gap={4} wrap="nowrap" role="status">
-          <Text size="xs">Pick a pitch in the roll.</Text>
+          <Text size="sm">Pick a pitch in the roll.</Text>
           <Button variant="default" aria-label="Cancel pick" onClick={() => editor.cancelPick?.()}>
             Cancel
           </Button>
@@ -837,7 +837,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       )}
       {notice && (
         <Text
-          size="xs"
+          size="sm"
           c={notice.refused ? 'var(--mantine-color-error)' : 'dimmed'}
           role={notice.refused ? 'alert' : 'status'}
         >

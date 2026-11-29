@@ -87,12 +87,11 @@
 
 .title {
   color: var(--category, var(--text));
-  font-weight: 700;
 }
 
 .subtitle {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-weight: 400;
 }
 
@@ -101,7 +100,7 @@
   border-top: 1px solid var(--grid);
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-weight: 400;
   margin-inline: -0.3rem;
   padding: 0.18rem 0.3rem;
@@ -141,7 +140,7 @@
   color: var(--text);
   display: inline-flex;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-weight: 400;
   height: 1.1rem;
   justify-content: center;

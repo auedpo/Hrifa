@@ -126,13 +126,13 @@ export function AudioOutputControl({
             }}
           />
         ) : (
-          <Text size="xs" c="dimmed" data-role="audio-output-unsupported">
+          <Text size="sm" c="dimmed" data-role="audio-output-unsupported">
             System default (output switching unsupported in this browser)
           </Text>
         )}
       </Row>
       {errorMessage && (
-        <Text size="xs" c="red" data-role="audio-output-error">
+        <Text size="sm" c="red" data-role="audio-output-error">
           {errorMessage}
         </Text>
       )}

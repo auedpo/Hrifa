@@ -67,7 +67,7 @@
 
 .headerCell {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .cursor {

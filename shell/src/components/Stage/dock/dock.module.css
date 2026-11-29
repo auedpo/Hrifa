@@ -84,7 +84,6 @@
   flex: none;
   font: inherit;
   font-size: var(--mantine-font-size-md);
-  font-weight: var(--kit-strip-title-weight);
   max-width: 10rem;
   overflow: hidden;
   padding: 0 0.25rem;
@@ -274,7 +273,7 @@
   background: var(--panel-slot);
   border-radius: var(--radius-control);
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   padding: 0.0625rem 0.375rem;
   pointer-events: none;
   position: absolute;
@@ -401,7 +400,7 @@
 
 .goToKey {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 /* a panel body reached by Escape from a strip: a visible ring while it has keyboard focus */

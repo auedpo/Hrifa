@@ -155,7 +155,7 @@ export function ForteCatalogBrowser({
                 aria-label={`Select Forte ${entry.forteNumber}`}
                 onClick={() => setSelectedNumber(entry.forteNumber)}
               >
-                <Text fw={700} ff="monospace" size="sm">
+                <Text ff="monospace" size="sm">
                   {entry.forteNumber}
                 </Text>
                 <Text ff="monospace" size="sm">
@@ -194,7 +194,7 @@ export function ForteCatalogBrowser({
         <Stack className={classes.preview} gap="sm">
           <Group justify="space-between" align="start">
             <div>
-              <Title order={3} size="h4">
+              <Title order={3} size="md">
                 {selectedEntry.forteNumber}
               </Title>
               <Text ff="monospace" c="dimmed" size="sm">
@@ -231,7 +231,7 @@ export function ForteCatalogBrowser({
             onChange={(value) => value && setTransposition(value)}
           />
 
-          <Text className={classes.realizedSet} ff="monospace" size="lg" fw={700}>
+          <Text className={classes.realizedSet} ff="monospace" size="md">
             {formatPitchClassGroup(selection.pitchClasses)}
           </Text>
           <Text c="dimmed">

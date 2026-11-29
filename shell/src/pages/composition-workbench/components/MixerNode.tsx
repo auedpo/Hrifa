@@ -471,7 +471,7 @@ export function MixerNode({
         <div className={classes.resultInspector}>
           <Group justify="space-between" align="start" mb="md">
             <div>
-              <Title order={2} size="h3">
+              <Title order={2} size="md">
                 {instanceLabel}
               </Title>
               <Text c="dimmed" size="sm">
@@ -585,7 +585,7 @@ export function MixerNode({
                                 width: 10,
                               }}
                             />
-                            <Text fw={700}>Ch {channelRoll.index + 1}</Text>
+                            <Text>Ch {channelRoll.index + 1}</Text>
                             <Text c="dimmed">
                               {describeChannelLength(
                                 channelRoll.period,
@@ -693,7 +693,7 @@ export function MixerNode({
                             width: 14,
                           }}
                         />
-                        <Text fw={700} size="sm">
+                        <Text size="sm">
                           Ch {index + 1}
                         </Text>
                         <Text

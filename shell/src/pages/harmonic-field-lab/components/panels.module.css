@@ -1019,10 +1019,6 @@
   color: var(--mark-green);
 }
 
-.lat3dLabel[data-sel='true'] {
-  font-weight: 700;
-}
-
 .lat3dRoot {
   pointer-events: none;
 }
@@ -1045,7 +1041,6 @@
   color: var(--text-subtle);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
   pointer-events: none;
 }
 
@@ -1105,7 +1100,6 @@
   fill: var(--mark-violet);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
   paint-order: stroke;
   stroke: var(--panel-inset);
   stroke-width: 3px;
@@ -1236,7 +1230,6 @@
 
 .dissNote[data-state='lit'] {
   fill: var(--mark-green);
-  font-weight: 700;
 }
 
 .dissDip {
@@ -1312,7 +1305,6 @@
 
 .isoLabel[data-state='on'] {
   fill: var(--text);
-  font-weight: 700;
 }
 
 .isoDot {
@@ -1689,7 +1681,6 @@
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
   padding: 0 0.25rem;
 }
 

@@ -74,7 +74,7 @@ export const NotesEditorHeader = memo(function NotesEditorHeader({
   return (
     <div className={classes.header}>
       <div className={classes.title}>
-        <Title order={2} size="xs">
+        <Title order={2} size="md">
           {name}
         </Title>
         <span className={classes.count}>{itemCount} notes</span>

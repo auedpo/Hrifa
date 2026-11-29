@@ -41,7 +41,6 @@
 .stripTitle {
   font-family: inherit;
   font-size: var(--mantine-font-size-md);
-  font-weight: var(--kit-strip-title-weight);
   letter-spacing: var(--kit-strip-title-tracking);
   margin: 0;
   overflow: hidden;
@@ -86,7 +85,6 @@
   align-items: center;
   display: flex;
   font-size: var(--mantine-font-size-md);
-  font-weight: var(--kit-section-head-weight);
   gap: var(--kit-row-gap);
   justify-content: space-between;
   margin: 0;
@@ -121,7 +119,7 @@
 }
 
 .num {
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
 }
 
@@ -135,7 +133,7 @@
 .scope .segRoot .segLabel {
   --sc-padding: 0 0.375rem;
 
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
   line-height: calc(var(--kit-row-height) - 4px);
 }
 
@@ -257,13 +255,13 @@
 
 .scrubLabel {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   line-height: 1.2;
 }
 
 .scrubDescription {
   color: var(--text-subtle);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   line-height: 1.25;
 }
 

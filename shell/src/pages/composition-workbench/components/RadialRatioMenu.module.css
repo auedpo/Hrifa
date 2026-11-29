@@ -56,7 +56,7 @@
 
 .barHint {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   white-space: nowrap;
 }
 
@@ -68,7 +68,7 @@
   cursor: pointer;
   flex: 0 0 auto;
   font-family: inherit;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   height: 1.25rem;
   line-height: 1;
   padding: 0 0.4rem;
@@ -92,8 +92,7 @@
   color: var(--text);
   flex: 0 0 auto;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
   padding: 0.1rem 0.35rem;
   white-space: nowrap;
 }
@@ -106,8 +105,7 @@
   cursor: pointer;
   flex: 0 0 auto;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
   height: 1.375rem;
   padding: 0 0.35rem;
 }
@@ -129,7 +127,7 @@
   color: var(--text);
   flex: 1 1 0;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   height: 1.375rem;
   min-width: 0;
   padding: 0 0.35rem;
@@ -152,7 +150,7 @@
   cursor: pointer;
   flex: 0 0 auto;
   font-family: inherit;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   height: 1.375rem;
   padding: 0 0.45rem;
 }
@@ -210,7 +208,7 @@
 .tag {
   fill: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   paint-order: stroke;
   pointer-events: none;
   stroke: var(--panel);
@@ -227,7 +225,7 @@
 .label {
   fill: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   pointer-events: none;
 }
 
@@ -332,14 +330,13 @@
 .hubText {
   fill: var(--text);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
   pointer-events: none;
 }
 
 .hubSub {
   fill: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   pointer-events: none;
 }

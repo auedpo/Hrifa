@@ -50,7 +50,7 @@
 .count {
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -58,7 +58,7 @@
 .notice {
   color: var(--text-muted);
   flex: 1 1 0;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -126,7 +126,7 @@
   border-radius: var(--radius-control);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   height: 1.25rem;
   padding: 0 0.35rem;
   width: 6rem;

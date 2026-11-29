@@ -67,7 +67,7 @@ function FolderAccordion({ node, first }: { node: FolderNode; first: boolean }) 
       {node.folders.map((folder, index) => (
         <Accordion.Item key={folder.label} value={String(index)}>
           <Accordion.Control>
-            <Text size="sm" fw={600}>
+            <Text size="sm">
               {folder.label}
             </Text>
           </Accordion.Control>
@@ -97,7 +97,7 @@ function FamilyAccordion({
       {families.map((family) => (
         <Accordion.Item key={family.cycle} value={String(family.cycle)}>
           <Accordion.Control>
-            <Text size="sm" fw={600}>
+            <Text size="sm">
               {cycleLabel(family.cycle)}
               <Text span c="dimmed" ml="xs">
                 {family.forms.length} rotations · {family.inversions} swap
@@ -174,7 +174,7 @@ export function ScaleConstructionNode({ instanceId, instanceLabel }: ScaleConstr
     generated.result && (
       <>
         <div>
-          <Text fw={600} mb={4}>
+          <Text mb={4}>
             Scale (from root{' '}
             {pitchClassName(rootValue, edo, settings.notation, settings.notationRoot)})
           </Text>

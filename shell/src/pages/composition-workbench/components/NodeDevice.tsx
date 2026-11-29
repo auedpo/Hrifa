@@ -39,7 +39,7 @@ export function NodeDevice({
       <Group className={classes.header} justify="space-between" wrap="nowrap" gap="xs">
         <Group gap="xs" wrap="nowrap" className={classes.title}>
           <span className={classes.indicator} aria-hidden="true" />
-          <Title order={2} size="xs">
+          <Title order={2} size="md">
             {name}
           </Title>
           {status && (

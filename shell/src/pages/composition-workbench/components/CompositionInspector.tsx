@@ -110,7 +110,7 @@ function CanvasPart({
 
   return (
     <Stack gap="xs">
-      <Text className={classes.heading} c="dimmed" fw={700} tt="uppercase">
+      <Text className={classes.heading} c="dimmed" tt="uppercase">
         Route · {definition.label} input
       </Text>
       <Row name="Treatment">
@@ -178,7 +178,7 @@ function NodePart({
     return (
       <Stack gap="xs">
         <div className={classes.blockHeader}>
-          <Title order={3} size="h6" className={classes.blockTitle}>
+          <Title order={3} size="md" className={classes.blockTitle}>
             {dataBlock.name}
           </Title>
           <span className={classes.blockMeta} title={packetShape}>
@@ -200,7 +200,7 @@ function NodePart({
   const nodeName = compositionInstanceLabel(instance, instances);
   return (
     <Stack gap="xs">
-      <Title order={3} size="h6" data-info={nodeDescriptions[instance.nodeId]}>
+      <Title order={3} size="md" data-info={nodeDescriptions[instance.nodeId]}>
         {nodeName} node
       </Title>
       <Actions>

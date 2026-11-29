@@ -433,7 +433,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
         <Popover.Dropdown>
           <Stack gap="sm">
             <div>
-              <Text fw={600} size="sm">
+              <Text size="sm">
                 Projects
               </Text>
               <Text c="dimmed" truncate title={currentName}>
@@ -559,7 +559,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
               </ScrollArea.Autosize>
             )}
             <div>
-              <Text fw={600} size="sm">
+              <Text size="sm">
                 Demo projects
               </Text>
               <Stack gap={6} mt={4}>
@@ -569,7 +569,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                       <Text size="sm" truncate title={demo.name}>
                         {demo.name}
                       </Text>
-                      <Text c="dimmed" size="xs" truncate title={demo.description}>
+                      <Text c="dimmed" size="sm" truncate title={demo.description}>
                         {demo.description}
                       </Text>
                     </div>

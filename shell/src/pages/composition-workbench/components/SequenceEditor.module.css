@@ -31,7 +31,7 @@
   border-radius: var(--radius-hairline);
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   padding: 0.1rem 0.35rem;
 }
 
@@ -79,7 +79,7 @@
   color: var(--text-muted);
   cursor: pointer;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   min-width: 2.2rem;
   padding: 0.2rem 0.3rem;
   text-align: left;
@@ -87,7 +87,6 @@
 
 .row[data-selected='true'] .rowIndex {
   color: var(--accent-tint-text);
-  font-weight: 700;
 }
 
 .rowBody {
@@ -109,7 +108,7 @@
 .rowSublabel {
   color: var(--text-muted);
   flex: 0 0 auto;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .empty {

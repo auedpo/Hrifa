@@ -198,7 +198,7 @@ export function InterferenceNode({ instanceId, instanceLabel }: InterferenceNode
         />
 
         <div>
-          <Text fw={600} mb={4}>
+          <Text mb={4}>
             Generator attacks
           </Text>
           {generated.result.recurrence <= 128 ? (

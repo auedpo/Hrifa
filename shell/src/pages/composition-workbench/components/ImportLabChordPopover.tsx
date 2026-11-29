@@ -123,7 +123,7 @@ export function ImportLabChordPopover({
                 onChange={handleSelectChord}
               />
               <Stack gap={4}>
-                <Text fw={500}>Frame</Text>
+                <Text>Frame</Text>
                 <SegmentedControl
                   aria-label="Import frame"
                   data={[

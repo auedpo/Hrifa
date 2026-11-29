@@ -23,7 +23,7 @@ export function DeveloperMenu() {
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="sm">
-          <Text fw={600} size="sm">
+          <Text size="sm">
             Developer
           </Text>
           <Switch
@@ -33,7 +33,7 @@ export function DeveloperMenu() {
             onChange={(event) => update({ openIncludesSettings: event.currentTarget.checked })}
           />
           <Stack gap={4}>
-            <Text fw={500}>Chord anchor note name</Text>
+            <Text>Chord anchor note name</Text>
             <SegmentedControl
               aria-label="Chord anchor note name placement"
               data={[
@@ -50,7 +50,7 @@ export function DeveloperMenu() {
             </Text>
           </Stack>
           <Stack gap={4}>
-            <Text fw={500}>Chord preview</Text>
+            <Text>Chord preview</Text>
             <SegmentedControl
               aria-label="Preview: on click / Ctrl+click"
               data={[

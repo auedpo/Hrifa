@@ -335,7 +335,6 @@
 
 .sendName {
   color: var(--text);
-  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -620,7 +619,6 @@
   color: var(--mark-orange);
   font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
   position: relative;
   z-index: 1;
 }
@@ -662,7 +660,6 @@
   display: flex;
   flex: 1 1 auto;
   font-size: var(--mantine-font-size-sm);
-  font-weight: 600;
   gap: 3px;
   justify-content: center;
   min-width: 0;
@@ -722,7 +719,6 @@
   flex: 1 1 auto;
   font: inherit;
   font-size: var(--mantine-font-size-sm);
-  font-weight: 700;
   gap: 3px;
   height: 1rem;
   min-width: 0;
@@ -744,5 +740,4 @@
   flex: 0 0 auto;
   font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }

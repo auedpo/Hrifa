@@ -216,7 +216,6 @@
   background: var(--panel);
   border-color: var(--text);
   color: var(--text);
-  font-weight: 600;
   outline: 1px solid var(--text);
 }
 
@@ -258,7 +257,6 @@
   background: var(--panel);
   border-color: var(--text);
   color: var(--text);
-  font-weight: 600;
   outline: 1px solid var(--text);
 }
 
@@ -390,12 +388,10 @@
 
 .ringLabelText[data-active='true'] {
   fill: var(--text);
-  font-weight: 600;
 }
 
 .ringLabelText[data-target='true'] {
   fill: var(--mark-blue);
-  font-weight: 600;
 }
 
 .stageRight {
@@ -431,7 +427,6 @@
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
   min-width: 6ch;
   white-space: nowrap;
 }
@@ -961,12 +956,10 @@
 
 .graphNodeLabel[data-seed='true'] {
   fill: var(--mark-yellow);
-  font-weight: 700;
 }
 
 .graphNodeLabel[data-trajectory='true'] {
   fill: var(--mark-blue);
-  font-weight: 600;
 }
 
 .graphFooter {

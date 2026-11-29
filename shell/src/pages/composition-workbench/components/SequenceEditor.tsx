@@ -450,13 +450,13 @@ export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
     <div className={classes.root} role="region" aria-label={`${typeLabel} sequence editor`}>
       <div className={classes.toolbar}>
         <div className={classes.meta}>
-          <Text size="xs" fw={600}>
+          <Text size="sm">
             {dataBlock.name}
           </Text>
           <span className={classes.shapeBadge}>
             {packet.kind} | {packet.domain}
           </span>
-          <Text size="xs" c="dimmed">
+          <Text size="sm" c="dimmed">
             {packet.items.length} {packet.items.length === 1 ? 'item' : 'items'}
           </Text>
         </div>
@@ -487,7 +487,7 @@ export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
 
       {notice && (
         <div className={classes.notice}>
-          <Text size="xs" c="var(--mantine-color-error)" role="alert">
+          <Text size="sm" c="var(--mantine-color-error)" role="alert">
             {notice}
           </Text>
         </div>

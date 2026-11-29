@@ -179,7 +179,7 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
           </Button>
         </Popover.Target>
         <Popover.Dropdown>
-          <Text fw={600}>Delete these {purgeIds.length} unused data-blocks?</Text>
+          <Text>Delete these {purgeIds.length} unused data-blocks?</Text>
           <ul className={classes.impactList}>
             {purgeIds.map((id) => (
               <li key={id}>
@@ -473,7 +473,7 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
                   <Popover.Dropdown>
                     {impact && (
                       <>
-                        <Text fw={600}>Delete {dataBlock.name}?</Text>
+                        <Text>Delete {dataBlock.name}?</Text>
                         {impact.users.length > 0 ? (
                           <Text>
                             Used by {impact.users.length}:{' '}

@@ -49,7 +49,7 @@
   bottom: 0.45rem;
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   padding: 0.1rem 0.35rem;
@@ -67,7 +67,7 @@
   cursor: pointer;
   flex: 0 0 auto;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   padding: 0.1rem 0.35rem;
@@ -189,7 +189,6 @@
 .band .name {
   background: var(--panel-header);
   color: var(--text-muted);
-  font-weight: 600;
 }
 
 .name[data-drop-pos='before'] {
@@ -261,7 +260,7 @@
 .colorNeutral::after {
   color: var(--text-muted);
   content: 'Neutral';
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   line-height: 1.15rem;
 }
 
@@ -323,7 +322,7 @@
 .markLabel {
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   left: 0.3rem;
   line-height: 1.75rem;
@@ -543,8 +542,7 @@
 
 .blockName {
   flex: 0 1 auto;
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -560,7 +558,7 @@
 .dataName {
   color: var(--text-muted);
   flex: 1 1 2.5rem;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -656,7 +654,7 @@
 .follows {
   color: var(--text-muted);
   flex: 0 0 auto;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   margin-right: -0.2rem;
 }
 
@@ -666,7 +664,7 @@
   color: var(--text-muted);
   display: inline-flex;
   flex: 0 0 auto;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   gap: 0.15rem;
 }
 

@@ -42,7 +42,7 @@
   background: var(--panel-well);
   border-left: 3px solid var(--text-muted);
   border-radius: var(--radius-hairline);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   line-height: 1.35;
   margin: 0;
   overflow-wrap: anywhere;

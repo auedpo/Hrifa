@@ -24,7 +24,7 @@ export function NodeShell({ name, status, output, footer, onReset, children }: N
       <Group className={classes.header} justify="space-between" wrap="nowrap">
         <Group gap="xs" wrap="nowrap">
           <span className={classes.nodeIndicator} aria-hidden="true" />
-          <Text fw={700} truncate>
+          <Text truncate>
             {name}
           </Text>
           {status && (
@@ -84,7 +84,7 @@ export function NodeOutput({
   if (stacked) {
     return (
       <div className={classes.outputStacked}>
-        <Text fw={600}>{name}</Text>
+        <Text>{name}</Text>
         <Text c="dimmed">
           {description} | {packet.items.length} items
           {extentDescription ? ` | ${extentDescription}` : ''}
@@ -97,10 +97,10 @@ export function NodeOutput({
   return (
     <Group justify="space-between" gap="xs" wrap="nowrap">
       <Group gap="xs" wrap="nowrap" className={classes.outputSummary}>
-        <Text fw={700} tt="uppercase" c="dimmed">
+        <Text tt="uppercase" c="dimmed">
           Output
         </Text>
-        <Text fw={600} truncate>
+        <Text truncate>
           {name}
         </Text>
         <Text c="dimmed" truncate>
@@ -117,7 +117,7 @@ export function NodeOutput({
 export function NodeSection({ label, grow, children }: NodeSectionProps) {
   return (
     <section className={classes.section} data-grow={grow || undefined}>
-      <Text className={classes.sectionLabel} fw={700} tt="uppercase">
+      <Text className={classes.sectionLabel} tt="uppercase">
         {label}
       </Text>
       <div className={classes.sectionContent}>{children}</div>

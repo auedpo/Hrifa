@@ -870,7 +870,7 @@ export function Tip({
       events={{ hover: true, focus: true, touch: true }}
       label={
         <>
-          <Text span fw={600} display="block">
+          <Text span display="block">
             {term}
           </Text>
           {text}

@@ -78,7 +78,7 @@
 .label {
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .toggle {
@@ -207,7 +207,7 @@
   border-radius: var(--radius-hairline);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   left: 10px;
   line-height: 1;
@@ -292,7 +292,7 @@
   border-radius: var(--radius-hairline);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   margin: -1.4rem 0 0 8px;

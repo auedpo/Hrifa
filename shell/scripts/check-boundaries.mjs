@@ -26,8 +26,13 @@ const RAW_RAMP_TO_RE = /\.rampTo\s*\(/;
 const RAW_FREQ_RAMP_TO_RE = /\.frequency\.rampTo\s*\(/;
 const RAW_RAF_RE = /\brequestAnimationFrame\s*\(/;
 const RAW_LOCAL_STORAGE_RE = /\blocalStorage\b/;
+const TYPO_WEIGHT_RE = /\bfw\s*=|\bfontWeight\s*[:=]|<b>|<strong>/;
+const TYPO_HEADING_SIZE_RE = /\bsize\s*=\s*(?:["']h[1-6]["']|\{\s*["']h[1-6]["']\s*\})/;
+const TYPO_TEXT_SIZE_RE =
+  /<(?:Text|Title)\b[^>]*\bsize\s*=\s*(?:["'](xs|lg|xl)["']|\{\s*["'](xs|lg|xl)["']\s*\})/;
+const TYPO_INLINE_FS_RE = /\bfontSize\s*:/;
 const DECISION_ID_RE = /\b[A-Z]+-\d+\b/;
-const TEST_FILE_RE = /\.test\.(ts|tsx)$/;
+const TEST_FILE_RE = /\.(test|stories)\.(ts|tsx)$/;
 
 function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -220,6 +225,73 @@ const LEGACY_FILE_SIZE_CEILINGS = {
   },
 };
 
+/**
+ * Frozen allowlist of legacy non-workbench files with ad-hoc TSX typography (`fw=`, `fontWeight`,
+ * `<b>`/`<strong>`, `size="h1..h6"`, `<Text|Title size="xs|lg|xl">`, inline `fontSize`).
+ * Composition Workbench, `src/ui/`, `src/components/`, and all new files are at hard zero (`W-114`).
+ */
+const LEGACY_TYPOGRAPHY_ALLOWLIST = {
+  'src/pages/Home.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/IntervalPlacement.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/NotFound.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/PointConstruction.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/RadialGrowthTree.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/RagaExplorer.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/ScaleExplorer.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/SegmentTangentConstruction.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/ThemeEditor.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/UiShowcase.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/UsernameSeeds.page.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/affine-focus/components/ClosureOrbitView.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/affine-focus/components/FamilyTrajectoryView.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/affine-focus/components/FocusStage.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/affine-focus/components/InspectorRail.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/affine-focus/components/TrajectoryTraceStrip.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/affine-focus/components/UniverseGraphView.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/DeveloperMenu.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/DissonanceView.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/FillCards.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/GlossaryDrawer.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/HeBlurSlider.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/KeysPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/LibraryRing.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/RetunerPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/ReverbControls.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/RingStats.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/RoughnessView.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/Send.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/TopBar.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/harmonic-field-lab/components/ui.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/FretboardView.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/HoverInfoPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/IntervalClassGrid.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/IntervalCountsPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/KeyboardView.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/PlacementForm.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/ResultsList.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/interval-placement/components/ScoringInfoModal.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/LadderDiagram.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/LinkedRagas.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/MurchanaMatches.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/RagaDetail.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/RagaList.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/RingDiagram.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/ScaleTransformRings.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/TanpuraSequenceEditor.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/raga-explorer/components/TheoryPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/CompareTab.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/EditVectorTab.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/InfoDrawer.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/InputPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/ModesPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/NeighboursPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/PlaybackPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/SpacesTab.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/scale-explorer/components/SummaryPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/segment-tangent-construction/PeriodicityBlockPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+  'src/pages/segment-tangent-construction/RatioAnalysisPanel.tsx': { reason: 'W-114: legacy typography ratchet' },
+};
+
 function toShellPosix(filePath) {
   return path.relative(SHELL_ROOT, filePath).split(path.sep).join('/');
 }
@@ -283,6 +355,7 @@ checkAllowlistMetadata('LEGACY_RAF_ALLOWLIST', LEGACY_RAF_ALLOWLIST);
 checkAllowlistMetadata('LEGACY_LOCALSTORAGE_ALLOWLIST', LEGACY_LOCALSTORAGE_ALLOWLIST);
 checkAllowlistMetadata('LEGACY_TONE_CTX_ALLOWLIST', LEGACY_TONE_CTX_ALLOWLIST);
 checkAllowlistMetadata('LEGACY_FILE_SIZE_CEILINGS', LEGACY_FILE_SIZE_CEILINGS);
+checkAllowlistMetadata('LEGACY_TYPOGRAPHY_ALLOWLIST', LEGACY_TYPOGRAPHY_ALLOWLIST);
 
 const files = walkSourceFiles(SRC_ROOT);
 
@@ -364,6 +437,32 @@ for (const { full, rel, size } of files) {
     violations.push(
       `[raw-local-storage] ${rel} -> use createPersistedStore or StorageHost from src/lib/core/ (FOUNDATION-1)`
     );
+  }
+
+  if (
+    !rel.startsWith('src/theme/') &&
+    !Object.hasOwn(LEGACY_TYPOGRAPHY_ALLOWLIST, rel)
+  ) {
+    if (TYPO_WEIGHT_RE.test(codeOnly)) {
+      violations.push(
+        `[typography-weight] ${rel} -> bold/weight overrides (fw=, fontWeight, <b>, <strong>) are disallowed; all UI text is regular weight 400 (W-114)`
+      );
+    }
+    if (TYPO_HEADING_SIZE_RE.test(codeOnly)) {
+      violations.push(
+        `[typography-heading-size] ${rel} -> size="h1..h6" is disallowed; use md (13px) or sm (12px) per studio type scale (W-114)`
+      );
+    }
+    if (TYPO_TEXT_SIZE_RE.test(codeOnly)) {
+      violations.push(
+        `[typography-text-size] ${rel} -> <Text>/<Title> size="xs|lg|xl" is disallowed; use md (13px) primary or sm (12px) micro (W-114)`
+      );
+    }
+    if (TYPO_INLINE_FS_RE.test(codeOnly)) {
+      violations.push(
+        `[typography-inline-size] ${rel} -> inline fontSize is disallowed; use CSS module tokens md/sm (W-114)`
+      );
+    }
   }
 
   const ceilingEntry = LEGACY_FILE_SIZE_CEILINGS[rel];

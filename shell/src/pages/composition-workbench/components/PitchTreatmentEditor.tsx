@@ -120,7 +120,7 @@ export function PitchTreatmentEditor({ treatment, source, onChange }: PitchTreat
       </Stack>
 
       <Stack className={classes.section} gap={4}>
-        <Text c="dimmed" fw={700} tt="uppercase">
+        <Text c="dimmed" tt="uppercase">
           Voicing
         </Text>
         {sourceIsPitchClass && (

@@ -117,13 +117,13 @@ export function PairCompositionNode({ instanceId, instanceLabel }: PairCompositi
           playhead={{ sourceId: instanceId, unitSeconds: pulseSeconds(settings.transport) }}
         />
         <div className={classes.candidateList}>
-          <Text fw={600} mb={4}>
+          <Text mb={4}>
             Segments
           </Text>
           <Stack gap={6}>
             {generated.result.segments.map((segment, index) => (
               <div key={index}>
-                <Text fw={600}>{segment.label}</Text>
+                <Text>{segment.label}</Text>
                 <Text ff="monospace" c="dimmed" className={classes.durationText}>
                   {segment.durations.join(' + ')}
                 </Text>

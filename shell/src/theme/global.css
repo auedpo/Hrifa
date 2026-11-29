@@ -1,5 +1,32 @@
 @import './fonts.css';
 
+:root {
+  font-synthesis-weight: none;
+}
+
+/* Regular weight (400) for HTML defaults and Mantine controls that ship bold/semibold by default. */
+b,
+strong,
+th,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.mantine-Button-root,
+.mantine-Badge-root,
+.mantine-Kbd-root,
+.mantine-InputWrapper-label,
+.mantine-Menu-label,
+.mantine-SegmentedControl-label,
+.mantine-Modal-title,
+.mantine-Drawer-title,
+.mantine-Tabs-tab,
+.mantine-Alert-title {
+  font-weight: 400;
+}
+
 body {
   background: var(--surface);
   color: var(--text);
@@ -31,6 +58,15 @@ body {
 .mantine-Input-input {
   background-color: var(--input-bg);
   border-color: var(--grid);
+  font-size: var(--mantine-font-size-md);
+}
+
+.mantine-InputWrapper-label {
+  font-size: var(--mantine-font-size-md);
+}
+
+.mantine-InputWrapper-description,
+.mantine-InputWrapper-error {
   font-size: var(--mantine-font-size-sm);
 }
 
@@ -82,7 +118,7 @@ body {
 
 .mantine-Button-root[data-size='sm'],
 .mantine-Button-root[data-size='xs'] {
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
   height: 1.375rem;
   line-height: 1.375rem;
   min-height: 1.375rem;
@@ -132,7 +168,7 @@ body {
 
 .mantine-SegmentedControl-root[data-size='sm'] .mantine-SegmentedControl-label,
 .mantine-SegmentedControl-root[data-size='xs'] .mantine-SegmentedControl-label {
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
   line-height: calc(1.375rem - 4px);
   padding-block: 0;
 }
@@ -143,7 +179,7 @@ body {
   --switch-width-sm: 1.875rem;
   --switch-thumb-size-sm: 0.75rem;
   --switch-radius: var(--radius-control);
-  --switch-label-font-size-sm: var(--mantine-font-size-sm);
+  --switch-label-font-size-sm: var(--mantine-font-size-md);
 }
 
 .mantine-Switch-track {
@@ -160,7 +196,7 @@ body {
 
 .mantine-Checkbox-label,
 .mantine-Radio-label {
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
 }
 
 .mantine-Radio-root {
@@ -170,8 +206,8 @@ body {
 .mantine-Badge-root {
   --badge-height-xs: 1rem;
   --badge-height-sm: 1.125rem;
-  --badge-fz-xs: var(--mantine-font-size-xs);
-  --badge-fz-sm: var(--mantine-font-size-sm);
+  --badge-fz-xs: var(--mantine-font-size-sm);
+  --badge-fz-sm: var(--mantine-font-size-md);
 }
 
 .mantine-Chip-root {
@@ -185,13 +221,13 @@ body {
   --table-hover-color: var(--mantine-color-default-hover);
   --table-border-color: var(--grid);
 
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
 }
 
 .mantine-Table-th {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 400;
 }
 
 /* Floating menus, popovers, comboboxes & tooltips (Blender crisp flat panels) */
@@ -207,14 +243,14 @@ body {
 .mantine-Menu-item,
 .mantine-Combobox-option {
   border-radius: var(--radius-hairline);
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
   min-height: 1.375rem;
   padding: 0.2rem 0.5rem;
 }
 
 .mantine-Menu-label {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   padding: 0.2rem 0.5rem;
 }
 
@@ -227,6 +263,6 @@ body {
   background: var(--panel-well);
   border: 1px solid var(--grid);
   color: var(--text);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   padding: 0.2rem 0.45rem;
 }

@@ -236,10 +236,6 @@
   color: var(--text-muted);
 }
 
-.primeCell[data-nonzero='true'] {
-  font-weight: 600;
-}
-
 /* F17: one column of 13 rows (22 px each = 286 px, inside the strip area, whose height does not change with the view) */
 .rowsGrid {
   display: grid;
@@ -274,7 +270,6 @@
 /* M9e: a used exponent is bold in its prime's wheel color (inline), like the matrix header */
 .rowValue[data-nonzero='true'] {
   color: var(--text);
-  font-weight: 600;
 }
 
 /* the left column of exponent labels */
@@ -362,7 +357,6 @@
 
 .expLabel[data-zero='true'] {
   color: var(--text);
-  font-weight: 600;
 }
 
 /* the always-visible matrix: one column per prime; the pointer paints values; the sparkline sits on top */
@@ -405,7 +399,6 @@
   background: color-mix(in srgb, var(--accent) 30%, transparent);
   box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--text);
-  font-weight: 600;
 }
 
 .stripCell[data-now='true'][data-zero='true'] {

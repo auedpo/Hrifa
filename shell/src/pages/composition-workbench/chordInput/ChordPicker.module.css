@@ -112,7 +112,7 @@
 .roleHeader {
   background: var(--panel);
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   padding: 0.1rem 0.4rem;
   position: sticky;
   top: 0;

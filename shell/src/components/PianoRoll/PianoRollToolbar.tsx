@@ -47,7 +47,7 @@ export function PianoRollToolbar({
             >
               −
             </ActionIcon>
-            <Text size="xs" ff="monospace" className={classes.zoomReadout}>
+            <Text size="sm" ff="monospace" className={classes.zoomReadout}>
               Time
             </Text>
             <ActionIcon
@@ -66,7 +66,7 @@ export function PianoRollToolbar({
             >
               −
             </ActionIcon>
-            <Text size="xs" ff="monospace" className={classes.zoomReadout}>
+            <Text size="sm" ff="monospace" className={classes.zoomReadout}>
               Pitch
             </Text>
             <ActionIcon

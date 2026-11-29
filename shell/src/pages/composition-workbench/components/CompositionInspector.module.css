@@ -33,14 +33,14 @@
   color: var(--text-muted);
   flex: 0 0 auto;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   line-height: 1.2;
   padding: 0.1rem 0.3rem;
 }
 
 .blockShape {
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   margin-top: -0.25rem;
 }
 
@@ -73,7 +73,7 @@
   background: var(--panel-well);
   border-radius: var(--radius-control);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   overflow: hidden;
   padding: 0.35rem 0.45rem;
   text-overflow: ellipsis;

@@ -58,7 +58,7 @@ export function ReadyLine({ value }: { value: ReadyValue }) {
       <span className={classes.text}>
         {parts ? (
           <>
-            <b>{parts.lead}</b>
+            <span>{parts.lead}</span>
             {parts.rest}
           </>
         ) : (

@@ -42,7 +42,15 @@ export function createAppTheme(tokens: ThemeTokens) {
     fontFamilyMonospace: '"DM Mono", BravuraText, monospace',
     headings: {
       fontFamily: 'Figtree, sans-serif',
-      fontWeight: '600',
+      fontWeight: '400',
+      sizes: {
+        h1: { fontSize: rem(15), lineHeight: '1.3' },
+        h2: { fontSize: rem(13), lineHeight: '1.3' },
+        h3: { fontSize: rem(13), lineHeight: '1.3' },
+        h4: { fontSize: rem(13), lineHeight: '1.3' },
+        h5: { fontSize: rem(13), lineHeight: '1.3' },
+        h6: { fontSize: rem(13), lineHeight: '1.3' },
+      },
     },
     fontSizes: {
       xs: rem(11),

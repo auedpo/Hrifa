@@ -129,7 +129,7 @@
   bottom: 0.2rem;
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   padding-left: 0.25rem;
@@ -174,7 +174,7 @@
   color: var(--piano-key-white-text);
   display: flex;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   justify-content: flex-end;
   line-height: 1;
@@ -271,9 +271,8 @@
   color: var(--mantine-color-white);
   display: flex;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
   line-height: 1.3;
   overflow: hidden;
   padding-inline: 0.25rem;
@@ -500,7 +499,7 @@
   border-radius: var(--radius-hairline);
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   padding: 0.2rem 0.35rem;
@@ -744,7 +743,7 @@
   display: flex;
   flex: 0 0 auto;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   padding: 0 0.45rem;
   white-space: nowrap;
@@ -757,7 +756,7 @@
   bottom: 0.45rem;
   color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   padding: 0.1rem 0.35rem;
@@ -997,7 +996,7 @@
 
 .rowSublabel {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   margin-left: auto;
   opacity: 0.85;
   white-space: nowrap;
@@ -1015,11 +1014,13 @@
 
 .root[data-label-size='lg'] .key,
 .root[data-label-size='lg'] .note {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list */
   font-size: var(--mantine-font-size-lg);
 }
 
 .root[data-label-size='xl'] .key,
 .root[data-label-size='xl'] .note {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list */
   font-size: var(--mantine-font-size-xl);
 }
 

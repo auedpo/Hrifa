@@ -61,7 +61,7 @@
   color: var(--text-muted);
   flex: 0 0 auto;
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   height: 1rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -132,7 +132,7 @@
   color: var(--text-muted);
   cursor: pointer;
   flex: 0 0 1rem;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   height: var(--ui-row-height);
   padding: 0;
   width: 1rem;
@@ -149,7 +149,7 @@
 .glyph {
   color: var(--text-muted);
   flex: 0 0 auto;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 /* The type icon (Collection yellow, Object orange): the same icons and colors as the Properties rail. */
@@ -182,7 +182,7 @@
 .rowData {
   color: var(--text-muted);
   flex: 0 0 5rem;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -230,7 +230,6 @@
   color: var(--text);
   flex: 1 1 0;
   font-size: var(--mantine-font-size-md);
-  font-weight: 600;
 }
 
 .cards {
@@ -273,7 +272,7 @@
 /* The Users row (L5): "Used by N" folds a small table of the users; the table scrolls sideways inside the panel. */
 .usersToggle {
   color: var(--text-muted);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   text-align: left;
 }
 

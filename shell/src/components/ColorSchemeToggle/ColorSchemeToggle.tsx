@@ -54,7 +54,7 @@ export function ColorSchemeToggle() {
         {schemeOptions.map((option) => (
           <Menu.Item
             key={option.value}
-            fw={colorScheme === option.value ? 700 : 400}
+            c={colorScheme === option.value ? "var(--accent)" : undefined}
             onClick={() => setColorScheme(option.value)}
           >
             {option.label}

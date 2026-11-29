@@ -191,7 +191,22 @@ modals), and focus rings. A scroll edge is shown by clipping content, not by a f
 In a parameter list or readout, the name is `--text-muted` and the value is `--text`. Module and
 device titles are `--text`, not muted. Do not use accent or a category hue to tell names from values.
 
-### 6. One icon family
+### 6. Studio type scale (2-tier flat)
+
+Dense studio panels (Inspector, Outliner, Mixer, Device Chain, Arranger) use two sizes and one weight
+from the canonical token ramp (`xs = 11px`, `sm = 12px`, `md = 13px`, `lg = 15px`, `xl = 18px`):
+
+- **Primary (`md`, `13px`, `--mantine-font-size-md`)**: default body text, section headings, card
+  titles, dock headers, field labels, and all 22px controls (`TextInput`, `Select`, `Button`,
+  `SegmentedControl`, `Switch`, `ScrubNumber`, `Toggle`). Hierarchy comes from surface tiers,
+  spacing, and `--text` vs `--text-muted`, not larger or bolder text.
+- **Micro (`sm`, `12px`, `--mantine-font-size-sm`)**: compact badges and secondary metadata (`S`/`M`
+  letter toggles, meter scales, dB readouts, status/ready lines, fold carets, helper descriptions,
+  compact tables). `xs` (`11px`) is reserved for genuinely tiny sub-micro annotations.
+- **Regular weight (`400`) everywhere** until a specific UI scenario earns bold, with
+  `font-synthesis-weight: none` in `global.css` so `DM Mono` never synthesizes faux bold.
+
+### 7. One icon family
 
 Icons come from the library Mantine already uses, at one size per context and the library's default
 stroke width. A custom SVG matches that weight and grid before it ships. Never mix filled and outline

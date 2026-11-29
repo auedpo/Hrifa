@@ -11,7 +11,7 @@
 }
 
 .scopeText {
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .item {
@@ -33,8 +33,7 @@
 
 .label {
   color: var(--text);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-size: var(--mantine-font-size-md);
   padding: 0.05rem 0;
 }
 
