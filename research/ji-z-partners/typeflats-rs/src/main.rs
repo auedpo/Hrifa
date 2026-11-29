@@ -808,6 +808,1527 @@ fn ternary_locally_isotropic(d1: Rat, d2: Rat, d3: Rat) -> bool {
     true
 }
 
+/// Rule R0: necessary condition for a flat with F2 inertia (pos, neg, null) and min(pos, neg) + null == min_dim:
+/// any min_dim-D totally isotropic subspace T must contain ker(G) = span(null_rows), so the P and Q interval
+/// difference multisets projected to ker(G) (mod sign, keeping 0 diffs) must agree. Returns None on overflow.
+fn check_radical_multiset(k: usize, p: &[Pt], q: &[Pt], null_rows: &[Vec<i128>]) -> Option<bool> {
+    let z = null_rows.len();
+    let project = |pts: &[Pt]| -> Option<Vec<Vec<i128>>> {
+        let mut out = Vec::with_capacity(k);
+        for pt in pts {
+            let mut row = Vec::with_capacity(z);
+            for nr in null_rows {
+                let mut s = 0i128;
+                for (&xv, &nv) in pt.iter().zip(nr.iter()) {
+                    s = s.checked_add((xv as i128).checked_mul(nv)?)?;
+                }
+                row.push(s);
+            }
+            out.push(row);
+        }
+        Some(out)
+    };
+    let pp = project(p)?;
+    let qq = project(q)?;
+    let collect_diffs = |pts: &[Vec<i128>]| -> Option<Vec<Vec<i128>>> {
+        let mut ds = Vec::with_capacity(k * (k - 1) / 2);
+        for i in 0..k {
+            for j in (i + 1)..k {
+                let mut d = Vec::with_capacity(z);
+                for r in 0..z {
+                    d.push(pts[j][r].checked_sub(pts[i][r])?);
+                }
+                if let Some(&first_nz) = d.iter().find(|&&x| x != 0) {
+                    if first_nz < 0 {
+                        for x in d.iter_mut() {
+                            *x = x.checked_neg()?;
+                        }
+                    }
+                }
+                ds.push(d);
+            }
+        }
+        ds.sort_unstable();
+        Some(ds)
+    };
+    Some(collect_diffs(&pp)? == collect_diffs(&qq)?)
+}
+
+fn mod_inv_u64(a: u64, m: u64) -> Option<u64> {
+    if m == 1 {
+        return Some(0);
+    }
+    let (mut old_r, mut r) = (m as i128, (a % m) as i128);
+    let (mut old_t, mut t) = (0i128, 1i128);
+    while r != 0 {
+        let q = old_r / r;
+        (old_r, r) = (r, old_r - q * r);
+        (old_t, t) = (t, old_t - q * t);
+    }
+    if old_r != 1 {
+        return None;
+    }
+    Some(old_t.rem_euclid(m as i128) as u64)
+}
+
+fn pollard_rho_u64(n: u64) -> u64 {
+    if n % 2 == 0 {
+        return 2;
+    }
+    let mu = n as u128;
+    for c in 1u128.. {
+        let cm = c % mu;
+        let step = |v: u128| (((v * v) % mu) + cm) % mu;
+        let mut x = 2u128;
+        let mut y = 2u128;
+        let mut d = 1u64;
+        while d == 1 {
+            x = step(x);
+            y = step(step(y));
+            let diff = if x > y { x - y } else { y - x };
+            d = gcd_u128(diff, mu) as u64;
+        }
+        if d < n {
+            return d;
+        }
+    }
+    n
+}
+
+fn factor_u64(mut n: u64) -> Vec<u64> {
+    let mut facs = Vec::new();
+    if n <= 1 {
+        return facs;
+    }
+    while n % 2 == 0 {
+        facs.push(2);
+        n /= 2;
+    }
+    for &p in SMALL_ODD_PRIMES {
+        let pu = p as u64;
+        if pu * pu > n {
+            break;
+        }
+        while n % pu == 0 {
+            facs.push(pu);
+            n /= pu;
+        }
+    }
+    if n == 1 {
+        return facs;
+    }
+    let mut stack = vec![n];
+    while let Some(m) = stack.pop() {
+        if m <= 1 {
+            continue;
+        }
+        if is_prime_u64(m) {
+            facs.push(m);
+            continue;
+        }
+        let d = pollard_rho_u64(m);
+        if d == m || d <= 1 {
+            facs.push(m);
+        } else {
+            stack.push(d);
+            stack.push(m / d);
+        }
+    }
+    facs.sort_unstable();
+    facs
+}
+
+fn tonelli_shanks(n: u64, p: u64) -> Option<u64> {
+    let n = n % p;
+    if p == 2 {
+        return Some(n & 1);
+    }
+    if n == 0 {
+        return Some(0);
+    }
+    if mod_pow_u64(n, (p - 1) / 2, p) != 1 {
+        return None;
+    }
+    if p % 4 == 3 {
+        return Some(mod_pow_u64(n, (p + 1) / 4, p));
+    }
+    let mut q = p - 1;
+    let mut s = 0u32;
+    while q & 1 == 0 {
+        q >>= 1;
+        s += 1;
+    }
+    let mut z = 2u64;
+    while z < p && mod_pow_u64(z, (p - 1) / 2, p) != p - 1 {
+        z += 1;
+    }
+    let mut m = s;
+    let mut c = mod_pow_u64(z, q, p);
+    let mut t = mod_pow_u64(n, q, p);
+    let mut r = mod_pow_u64(n, (q + 1) / 2, p);
+    while t != 1 {
+        let mut i = 1u32;
+        let mut tt = ((t as u128 * t as u128) % p as u128) as u64;
+        while i < m && tt != 1 {
+            tt = ((tt as u128 * tt as u128) % p as u128) as u64;
+            i += 1;
+        }
+        if i == m {
+            return None;
+        }
+        let b = mod_pow_u64(c, 1u64 << (m - i - 1), p);
+        m = i;
+        c = ((b as u128 * b as u128) % p as u128) as u64;
+        t = ((t as u128 * c as u128) % p as u128) as u64;
+        r = ((r as u128 * b as u128) % p as u128) as u64;
+    }
+    Some(r)
+}
+
+fn sqrt_mod_squarefree(rhs: i128, m: u64) -> Option<u64> {
+    if m <= 1 {
+        return Some(0);
+    }
+    let mut primes = factor_u64(m);
+    primes.dedup();
+    let mut rem = 0u64;
+    let mut mod_acc = 1u64;
+    for p in primes {
+        let rp = rhs.rem_euclid(p as i128) as u64;
+        let xp = tonelli_shanks(rp, p)?;
+        let inv = mod_inv_u64(mod_acc % p, p)?;
+        let delta = (xp + p - (rem % p)) % p;
+        let k = ((delta as u128 * inv as u128) % p as u128) as u64;
+        rem += mod_acc * k;
+        mod_acc *= p;
+    }
+    Some(rem)
+}
+
+fn crt2_u64(r1: u64, m1: u64, r2: u64, m2: u64) -> Option<u128> {
+    if m1 == 1 {
+        return Some((r2 % m2) as u128);
+    }
+    if m2 == 1 {
+        return Some((r1 % m1) as u128);
+    }
+    let r1m = r1 % m1;
+    let r2m = r2 % m2;
+    let inv = mod_inv_u64(m1 % m2, m2)?;
+    let delta = (r2m + m2 - (r1m % m2)) % m2;
+    let k = ((delta as u128 * inv as u128) % m2 as u128) as u64;
+    Some(r1m as u128 + (m1 as u128).checked_mul(k as u128)?)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum TernarySolve {
+    Found(i128, i128, i128),
+    Insoluble,
+    Overflow(&'static str),
+}
+
+/// Exact solver for a0*x^2 + b0*y^2 = c0*z^2 (a0, b0, c0 > 0) returning a nonzero primitive (x, y, z).
+fn solve_ternary_isotropic(a0: i128, b0: i128, c0: i128) -> TernarySolve {
+    solve_ternary_isotropic_depth(a0, b0, c0, 0)
+}
+
+fn solve_ternary_isotropic_depth(a0: i128, b0: i128, c0: i128, depth: usize) -> TernarySolve {
+    let g0 = gcd(a0, gcd(b0, c0));
+    let (mut a, mut b, mut c) = (a0 / g0, b0 / g0, c0 / g0);
+    let (mut sx, mut sy, mut sz) = (1i128, 1i128, 1i128);
+
+    let (Ok(mut au), Ok(mut bu), Ok(mut cu)) = (u64::try_from(a), u64::try_from(b), u64::try_from(c)) else {
+        return TernarySolve::Overflow("u64_in");
+    };
+
+    let strip_squares_u64 = |val: &mut u64, s1: &mut i128, s2: &mut i128| -> Option<()> {
+        let facs = factor_u64(*val);
+        let mut i = 0;
+        while i + 1 < facs.len() {
+            if facs[i] == facs[i + 1] {
+                let p = facs[i] as i128;
+                *val /= facs[i] * facs[i];
+                *s1 = s1.checked_mul(p)?;
+                *s2 = s2.checked_mul(p)?;
+                i += 2;
+            } else {
+                i += 1;
+            }
+        }
+        Some(())
+    };
+    if strip_squares_u64(&mut au, &mut sy, &mut sz).is_none()
+        || strip_squares_u64(&mut bu, &mut sx, &mut sz).is_none()
+        || strip_squares_u64(&mut cu, &mut sx, &mut sy).is_none()
+    {
+        return TernarySolve::Overflow("sq");
+    }
+    let gs0 = gcd(sx, gcd(sy, sz));
+    sx /= gs0;
+    sy /= gs0;
+    sz /= gs0;
+    a = au as i128;
+    b = bu as i128;
+    c = cu as i128;
+
+    let strip_pair = |x: &mut i128, y: &mut i128, z: &mut i128, sz_f: &mut i128| -> Option<()> {
+        let g = gcd(*x, *y);
+        if g > 1 {
+            *x /= g;
+            *y /= g;
+            *z = z.checked_mul(g)?;
+            *sz_f = sz_f.checked_mul(g)?;
+        }
+        Some(())
+    };
+    if strip_pair(&mut a, &mut b, &mut c, &mut sz).is_none()
+        || strip_pair(&mut a, &mut c, &mut b, &mut sy).is_none()
+        || strip_pair(&mut b, &mut c, &mut a, &mut sx).is_none()
+    {
+        return TernarySolve::Overflow("pair");
+    }
+    let gs1 = gcd(sx, gcd(sy, sz));
+    sx /= gs1;
+    sy /= gs1;
+    sz /= gs1;
+
+    let lift_return = |x: i128, y: i128, z: i128| -> TernarySolve {
+        let (Some(lx), Some(ly), Some(lz)) = (sx.checked_mul(x), sy.checked_mul(y), sz.checked_mul(z)) else {
+            return TernarySolve::Overflow("lift_mul");
+        };
+        let g = gcd(lx, gcd(ly, lz)).max(1);
+        let (rx, ry, rz) = (lx / g, ly / g, lz / g);
+        let check = (|| -> Option<bool> {
+            let t1 = a0.checked_mul(rx.checked_mul(rx)?)?;
+            let t2 = b0.checked_mul(ry.checked_mul(ry)?)?;
+            let t3 = c0.checked_mul(rz.checked_mul(rz)?)?;
+            Some(t1.checked_add(t2)? == t3)
+        })();
+        match check {
+            Some(true) if (rx != 0 || ry != 0 || rz != 0) => TernarySolve::Found(rx, ry, rz),
+            Some(_) => TernarySolve::Overflow("lift_chk"),
+            None => TernarySolve::Overflow("lift_ovf"),
+        }
+    };
+
+    if a == 1 && c == 1 {
+        return lift_return(1, 0, 1);
+    }
+    if b == 1 && c == 1 {
+        return lift_return(0, 1, 1);
+    }
+    if a.checked_add(b) == Some(c) {
+        return lift_return(1, 1, 1);
+    }
+    if !ternary_locally_isotropic((a, 1), (b, 1), (-c, 1)) {
+        return TernarySolve::Insoluble;
+    }
+
+    let (Ok(au64), Ok(bu64), Ok(cu64)) = (u64::try_from(a), u64::try_from(b), u64::try_from(c)) else {
+        return TernarySolve::Overflow("u64_red");
+    };
+    let (Some(bc_i), Some(ac_i), Some(ab_i)) = (b.checked_mul(c), a.checked_mul(c), a.checked_mul(b)) else {
+        return TernarySolve::Overflow("prod");
+    };
+    let Some(abc) = ab_i.checked_mul(c) else {
+        return TernarySolve::Overflow("abc");
+    };
+    let Some(ra) = sqrt_mod_squarefree(bc_i, au64) else {
+        return TernarySolve::Insoluble;
+    };
+    let Some(rb) = sqrt_mod_squarefree(ac_i, bu64) else {
+        return TernarySolve::Insoluble;
+    };
+    let Some(rc) = sqrt_mod_squarefree(-ab_i, cu64) else {
+        return TernarySolve::Insoluble;
+    };
+
+    let ka = if au64 == 1 {
+        0u64
+    } else {
+        let Some(inv_b) = mod_inv_u64(bu64 % au64, au64) else {
+            return TernarySolve::Overflow("inv");
+        };
+        ((ra as u128 * inv_b as u128) % au64 as u128) as u64
+    };
+    let kb = if bu64 == 1 {
+        0u64
+    } else {
+        let Some(inv_a) = mod_inv_u64(au64 % bu64, bu64) else {
+            return TernarySolve::Overflow("inv");
+        };
+        ((rb as u128 * inv_a as u128) % bu64 as u128) as u64
+    };
+    let kc = if cu64 == 1 {
+        0u64
+    } else {
+        let Some(inv_a) = mod_inv_u64(au64 % cu64, cu64) else {
+            return TernarySolve::Overflow("inv");
+        };
+        ((rc as u128 * inv_a as u128) % cu64 as u128) as u64
+    };
+
+    let r_c1 = ((kc as u128 * (au64 % cu64) as u128) % cu64 as u128) as u64;
+    let r_c2 = ((kc as u128 * (ka % cu64) as u128) % cu64 as u128) as u64;
+    let Some(x2) = crt2_u64(0, bu64, r_c1, cu64) else {
+        return TernarySolve::Overflow("crt");
+    };
+    let Some(x3) = crt2_u64(kb, bu64, r_c2, cu64) else {
+        return TernarySolve::Overflow("crt");
+    };
+    let (Some(x2i), Some(x3i)) = (i128::try_from(x2).ok(), i128::try_from(x3).ok()) else {
+        return TernarySolve::Overflow("x23");
+    };
+
+    let center_mod = |x: i128, m: i128| -> i128 {
+        let mut r = x.rem_euclid(m);
+        if 2 * r > m {
+            r -= m;
+        }
+        r
+    };
+    let mut basis: [[i128; 3]; 3] = [
+        [bc_i, 0, 0],
+        [center_mod(x2i, bc_i), a, 0],
+        [center_mod(x3i, bc_i), ka as i128, 1],
+    ];
+
+    let bq = |u: &[i128; 3], v: &[i128; 3]| -> Option<i128> {
+        let t0 = a.checked_mul(u[0].checked_mul(v[0])?)?;
+        let t1 = b.checked_mul(u[1].checked_mul(v[1])?)?;
+        let t2 = c.checked_mul(u[2].checked_mul(v[2])?)?;
+        t0.checked_add(t1)?.checked_sub(t2)
+    };
+
+    // 3-D LLL reduction under positive-definite form bp via Modified Gram-Schmidt
+    let sa = (a as f64).sqrt();
+    let sb = (b as f64).sqrt();
+    let sc = (c as f64).sqrt();
+    for _iter in 0..500 {
+        let w: [[f64; 3]; 3] = [
+            [sa * basis[0][0] as f64, sb * basis[0][1] as f64, sc * basis[0][2] as f64],
+            [sa * basis[1][0] as f64, sb * basis[1][1] as f64, sc * basis[1][2] as f64],
+            [sa * basis[2][0] as f64, sb * basis[2][1] as f64, sc * basis[2][2] as f64],
+        ];
+        let mut bstar = w;
+        let mut gs_mu = [[0f64; 3]; 3];
+        let mut gs_norm = [0f64; 3];
+        for i in 0..3 {
+            for j in 0..i {
+                let dot = bstar[i][0] * bstar[j][0] + bstar[i][1] * bstar[j][1] + bstar[i][2] * bstar[j][2];
+                if gs_norm[j] <= 0.0 || !gs_norm[j].is_finite() {
+                    return TernarySolve::Overflow("gs_norm");
+                }
+                let mu = dot / gs_norm[j];
+                gs_mu[i][j] = mu;
+                bstar[i][0] -= mu * bstar[j][0];
+                bstar[i][1] -= mu * bstar[j][1];
+                bstar[i][2] -= mu * bstar[j][2];
+            }
+            gs_norm[i] = bstar[i][0] * bstar[i][0] + bstar[i][1] * bstar[i][1] + bstar[i][2] * bstar[i][2];
+        }
+        let mut reduced_any = false;
+        'red: for i in 1..3 {
+            for j in (0..i).rev() {
+                let q = gs_mu[i][j].round();
+                if q != 0.0 {
+                    if !q.is_finite() || q.abs() > 1e15 {
+                        return TernarySolve::Overflow("q_big");
+                    }
+                    let qi = q as i128;
+                    for r in 0..3 {
+                        let Some(prod) = qi.checked_mul(basis[j][r]) else {
+                            return TernarySolve::Overflow("lll_ovf");
+                        };
+                        let Some(nv) = basis[i][r].checked_sub(prod) else {
+                            return TernarySolve::Overflow("lll_ovf");
+                        };
+                        basis[i][r] = nv;
+                    }
+                    reduced_any = true;
+                    break 'red;
+                }
+            }
+        }
+        if reduced_any {
+            continue;
+        }
+        let mut swapped = false;
+        for k in 1..3 {
+            let mu = gs_mu[k][k - 1];
+            if gs_norm[k] < (0.75 - mu * mu) * gs_norm[k - 1] {
+                basis.swap(k, k - 1);
+                swapped = true;
+                break;
+            }
+        }
+        if !swapped {
+            break;
+        }
+    }
+
+    for v in &basis {
+        if bq(v, v) == Some(0) && (v[0] != 0 || v[1] != 0 || v[2] != 0) {
+            return lift_return(v[0], v[1], v[2]);
+        }
+    }
+
+    let mut m = [[0i128; 3]; 3];
+    for i in 0..3 {
+        for j in i..3 {
+            let Some(val) = bq(&basis[i], &basis[j]) else {
+                return TernarySolve::Overflow("bq_ovf");
+            };
+            if val % abc != 0 {
+                return TernarySolve::Overflow("mod_abc");
+            }
+            m[i][j] = val / abc;
+            m[j][i] = m[i][j];
+        }
+    }
+
+    for bound in [1i128, 2, 4, 8] {
+        for c0 in -bound..=bound {
+            for c1 in -bound..=bound {
+                for c2 in -bound..=bound {
+                    if c0 == 0 && c1 == 0 && c2 == 0 {
+                        continue;
+                    }
+                    if c0.abs().max(c1.abs()).max(c2.abs()) != bound {
+                        continue;
+                    }
+                    let cs = [c0, c1, c2];
+                    let mut qsum = 0i128;
+                    for i in 0..3 {
+                        for j in 0..3 {
+                            let Some(term) = cs[i].checked_mul(cs[j]).and_then(|p| p.checked_mul(m[i][j])) else {
+                                return TernarySolve::Overflow("qsum_ovf");
+                            };
+                            let Some(ns) = qsum.checked_add(term) else {
+                                return TernarySolve::Overflow("qsum_ovf");
+                            };
+                            qsum = ns;
+                        }
+                    }
+                    if qsum == 0 {
+                        let mut sol = [0i128; 3];
+                        for r in 0..3 {
+                            let mut s = 0i128;
+                            for i in 0..3 {
+                                let Some(t) = cs[i].checked_mul(basis[i][r]) else {
+                                    return TernarySolve::Overflow("sol_ovf");
+                                };
+                                let Some(ns) = s.checked_add(t) else {
+                                    return TernarySolve::Overflow("sol_ovf");
+                                };
+                                s = ns;
+                            }
+                            sol[r] = s;
+                        }
+                        return lift_return(sol[0], sol[1], sol[2]);
+                    }
+                }
+            }
+        }
+    }
+
+    if depth < 8 {
+        let m_vec = vec![m[0].to_vec(), m[1].to_vec(), m[2].to_vec()];
+        if let Some(mf) = F2Fact::new(&m_vec) {
+            if ((mf.pos == 2 && mf.neg == 1) || (mf.pos == 1 && mf.neg == 2)) && mf.piv_rows.len() == 3 {
+                let want_pos = mf.pos == 2;
+                let same: Vec<usize> = (0..3).filter(|&idx| (mf.piv_q[idx].0 > 0) == want_pos).collect();
+                let opp: Vec<usize> = (0..3).filter(|&idx| (mf.piv_q[idx].0 > 0) != want_pos).collect();
+                if same.len() == 2 && opp.len() == 1 {
+                    let (i0, i1, i2) = (same[0], same[1], opp[0]);
+                    let q0 = (mf.piv_q[i0].0.abs(), mf.piv_q[i0].1);
+                    let q1 = (mf.piv_q[i1].0.abs(), mf.piv_q[i1].1);
+                    let q2 = (mf.piv_q[i2].0.abs(), mf.piv_q[i2].1);
+                    let g12 = gcd(q0.1, q1.1);
+                    if let Some(l01) = (q0.1 / g12).checked_mul(q1.1) {
+                        let g123 = gcd(l01, q2.1);
+                        if let Some(lcm) = (l01 / g123).checked_mul(q2.1) {
+                            if let (Some(ap), Some(bp), Some(cp)) = (
+                                q0.0.checked_mul(lcm / q0.1),
+                                q1.0.checked_mul(lcm / q1.1),
+                                q2.0.checked_mul(lcm / q2.1),
+                            ) {
+                                let gg = gcd(ap, gcd(bp, cp)).max(1);
+                                match solve_ternary_isotropic_depth(ap / gg, bp / gg, cp / gg, depth + 1) {
+                                    TernarySolve::Found(x, y, z) => {
+                                        let mut cs = [0i128; 3];
+                                        for r in 0..3 {
+                                            let Some(t0) = x.checked_mul(mf.piv_rows[i0][r]) else {
+                                                return TernarySolve::Overflow("rec_cs");
+                                            };
+                                            let Some(t1) = y.checked_mul(mf.piv_rows[i1][r]) else {
+                                                return TernarySolve::Overflow("rec_cs");
+                                            };
+                                            let Some(t2) = z.checked_mul(mf.piv_rows[i2][r]) else {
+                                                return TernarySolve::Overflow("rec_cs");
+                                            };
+                                            let Some(s) = t0.checked_add(t1).and_then(|v| v.checked_add(t2)) else {
+                                                return TernarySolve::Overflow("rec_cs");
+                                            };
+                                            cs[r] = s;
+                                        }
+                                        let mut sol = [0i128; 3];
+                                        for r in 0..3 {
+                                            let mut s = 0i128;
+                                            for i in 0..3 {
+                                                let Some(t) = cs[i].checked_mul(basis[i][r]) else {
+                                                    return TernarySolve::Overflow("rec_sol");
+                                                };
+                                                let Some(ns) = s.checked_add(t) else {
+                                                    return TernarySolve::Overflow("rec_sol");
+                                                };
+                                                s = ns;
+                                            }
+                                            sol[r] = s;
+                                        }
+                                        return lift_return(sol[0], sol[1], sol[2]);
+                                    }
+                                    TernarySolve::Insoluble => return TernarySolve::Insoluble,
+                                    TernarySolve::Overflow(tag) => return TernarySolve::Overflow(tag),
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    TernarySolve::Overflow("box")
+}
+
+fn bilin_vec(g: &[Vec<i128>], u: &[i128], v: &[i128]) -> Option<i128> {
+    let m = u.len();
+    let mut s = 0i128;
+    for r in 0..m {
+        if u[r] == 0 {
+            continue;
+        }
+        let mut row_dot = 0i128;
+        for c in 0..m {
+            if v[c] != 0 {
+                row_dot = row_dot.checked_add(g[r][c].checked_mul(v[c])?)?;
+            }
+        }
+        s = s.checked_add(u[r].checked_mul(row_dot)?)?;
+    }
+    Some(s)
+}
+
+fn quad_vec(g: &[Vec<i128>], u: &[i128]) -> Option<i128> {
+    bilin_vec(g, u, u)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Hyperbolic4Res {
+    Ok(([Vec<i128>; 4], i128, i128)),
+    Insoluble,
+    Overflow,
+}
+
+/// Builds an exact primitive hyperbolic basis (u1, u2, u3, u4) for a 4-D (2, 2, 0) quadratic form
+/// with u_i^T G u_i = 0, u1^T G u2 = l1, u3^T G u4 = l2, cross terms 0, returning reduced (l1/g, l2/g).
+fn hyperbolic_basis_4d(g: &[Vec<i128>], fact: &F2Fact) -> Hyperbolic4Res {
+    let mut u1_opt: Option<Vec<i128>> = None;
+
+    // Fast path 1: standard basis vector isotropic
+    for r in 0..4 {
+        if g[r][r] == 0 {
+            let mut v = vec![0i128; 4];
+            v[r] = 1;
+            u1_opt = Some(v);
+            break;
+        }
+    }
+
+    // Fast path 2: binary diagonal split among the 4 orthogonal pivot vectors
+    if u1_opt.is_none() && fact.piv_rows.len() == 4 {
+        let mut pos_idx = Vec::new();
+        let mut neg_idx = Vec::new();
+        for idx in 0..4 {
+            if fact.piv_q[idx].0 > 0 {
+                pos_idx.push(idx);
+            } else {
+                neg_idx.push(idx);
+            }
+        }
+        if pos_idx.len() == 2 && neg_idx.len() == 2 {
+            'bin_loop: for &pi in &pos_idx {
+                for &ni in &neg_idx {
+                    let qp = fact.piv_q[pi];
+                    let qn_abs = (fact.piv_q[ni].0.abs(), fact.piv_q[ni].1);
+                    if let Some((a, b)) = rat_sqrt_ratio(qn_abs, qp) {
+                        let mut v = vec![0i128; 4];
+                        let mut ok = true;
+                        for r in 0..4 {
+                            if let (Some(t1), Some(t2)) = (a.checked_mul(fact.piv_rows[pi][r]), b.checked_mul(fact.piv_rows[ni][r])) {
+                                if let Some(s) = t1.checked_add(t2) {
+                                    v[r] = s;
+                                } else {
+                                    ok = false;
+                                    break;
+                                }
+                            } else {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if ok {
+                            primitive(&mut v);
+                            if quad_vec(g, &v) == Some(0) {
+                                u1_opt = Some(v);
+                                break 'bin_loop;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Fast path 3: small vectors in {-1, 0, 1}^4
+    if u1_opt.is_none() {
+        'small_loop: for c0 in -1i128..=1 {
+            for c1 in -1i128..=1 {
+                for c2 in -1i128..=1 {
+                    for c3 in -1i128..=1 {
+                        let v = vec![c0, c1, c2, c3];
+                        let Some(&fnz) = v.iter().find(|&&x| x != 0) else {
+                            continue;
+                        };
+                        if fnz < 0 {
+                            continue;
+                        }
+                        if quad_vec(g, &v) == Some(0) {
+                            u1_opt = Some(v);
+                            break 'small_loop;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // General path: solve smallest ternary subform among fact's 4 orthogonal vectors
+    if u1_opt.is_none() && fact.piv_rows.len() == 4 {
+        let mut pos_idx = Vec::new();
+        let mut neg_idx = Vec::new();
+        for idx in 0..4 {
+            if fact.piv_q[idx].0 > 0 {
+                pos_idx.push(idx);
+            } else {
+                neg_idx.push(idx);
+            }
+        }
+        if pos_idx.len() == 2 && neg_idx.len() == 2 {
+            let mut candidates: Vec<(i128, i128, i128, usize, usize, usize)> = Vec::new();
+            let configs = [
+                (pos_idx[0], pos_idx[1], neg_idx[0]),
+                (pos_idx[0], pos_idx[1], neg_idx[1]),
+                (neg_idx[0], neg_idx[1], pos_idx[0]),
+                (neg_idx[0], neg_idx[1], pos_idx[1]),
+            ];
+            for (i0, i1, i2) in configs {
+                let q0 = (fact.piv_q[i0].0.abs(), fact.piv_q[i0].1);
+                let q1 = (fact.piv_q[i1].0.abs(), fact.piv_q[i1].1);
+                let q2 = (fact.piv_q[i2].0.abs(), fact.piv_q[i2].1);
+                let g12 = gcd(q0.1, q1.1);
+                let Some(l01) = (q0.1 / g12).checked_mul(q1.1) else {
+                    continue;
+                };
+                let g123 = gcd(l01, q2.1);
+                let Some(lcm) = (l01 / g123).checked_mul(q2.1) else {
+                    continue;
+                };
+                let (Some(a0), Some(b0), Some(c0)) = (
+                    q0.0.checked_mul(lcm / q0.1),
+                    q1.0.checked_mul(lcm / q1.1),
+                    q2.0.checked_mul(lcm / q2.1),
+                ) else {
+                    continue;
+                };
+                let gg = gcd(a0, gcd(b0, c0)).max(1);
+                candidates.push((a0 / gg, b0 / gg, c0 / gg, i0, i1, i2));
+            }
+            candidates.sort_by_key(|c| (c.0 as u128).saturating_mul(c.1 as u128).saturating_mul(c.2 as u128));
+            let mut saw_insoluble = false;
+            for (a0, b0, c0, i0, i1, i2) in candidates {
+                match solve_ternary_isotropic(a0, b0, c0) {
+                    TernarySolve::Insoluble => {
+                        saw_insoluble = true;
+                        break;
+                    }
+                    TernarySolve::Overflow(_) => continue,
+                    TernarySolve::Found(x, y, z) => {
+                        let mut v = vec![0i128; 4];
+                        let mut ok = true;
+                        for r in 0..4 {
+                            let Some(t0) = x.checked_mul(fact.piv_rows[i0][r]) else {
+                                ok = false;
+                                break;
+                            };
+                            let Some(t1) = y.checked_mul(fact.piv_rows[i1][r]) else {
+                                ok = false;
+                                break;
+                            };
+                            let Some(t2) = z.checked_mul(fact.piv_rows[i2][r]) else {
+                                ok = false;
+                                break;
+                            };
+                            let Some(sum) = t0.checked_add(t1).and_then(|s| s.checked_add(t2)) else {
+                                ok = false;
+                                break;
+                            };
+                            v[r] = sum;
+                        }
+                        if ok {
+                            primitive(&mut v);
+                            if quad_vec(g, &v) == Some(0) {
+                                u1_opt = Some(v);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if saw_insoluble {
+                return Hyperbolic4Res::Insoluble;
+            }
+        }
+    }
+
+    let Some(u1) = u1_opt else {
+        return Hyperbolic4Res::Overflow;
+    };
+
+    // Complete u1 to a hyperbolic pair (u1, u2)
+    let mut w = vec![0i128; 4];
+    for r in 0..4 {
+        let mut s = 0i128;
+        for c in 0..4 {
+            let Some(p) = g[r][c].checked_mul(u1[c]) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            let Some(ns) = s.checked_add(p) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            s = ns;
+        }
+        w[r] = s;
+    }
+    let mut best_u2: Option<(i128, Vec<i128>)> = None;
+    for j in 0..4 {
+        if w[j] == 0 {
+            continue;
+        }
+        let mut cand = vec![0i128; 4];
+        let mut ok = true;
+        for r in 0..4 {
+            let Some(t1) = (if r == j { 2i128.checked_mul(w[j]) } else { Some(0) }) else {
+                ok = false;
+                break;
+            };
+            let Some(t2) = g[j][j].checked_mul(u1[r]) else {
+                ok = false;
+                break;
+            };
+            let Some(d) = t1.checked_sub(t2) else {
+                ok = false;
+                break;
+            };
+            cand[r] = d;
+        }
+        if !ok {
+            continue;
+        }
+        primitive(&mut cand);
+        if quad_vec(g, &cand) != Some(0) || bilin_vec(g, &u1, &cand).unwrap_or(0) == 0 {
+            continue;
+        }
+        let max_abs = cand.iter().map(|x| x.abs()).max().unwrap_or(i128::MAX);
+        if best_u2.as_ref().map_or(true, |b| max_abs < b.0) {
+            best_u2 = Some((max_abs, cand));
+        }
+    }
+    let Some((_, u2)) = best_u2 else {
+        return Hyperbolic4Res::Overflow;
+    };
+    let Some(l1) = bilin_vec(g, &u1, &u2) else {
+        return Hyperbolic4Res::Overflow;
+    };
+    if l1 == 0 {
+        return Hyperbolic4Res::Overflow;
+    }
+
+    // 2-D orthogonal complement H2 = ker([G*u1; G*u2])
+    let mut row2 = vec![0i128; 4];
+    for r in 0..4 {
+        let mut s = 0i128;
+        for c in 0..4 {
+            let Some(p) = g[r][c].checked_mul(u2[c]) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            let Some(ns) = s.checked_add(p) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            s = ns;
+        }
+        row2[r] = s;
+    }
+    let mut mat = [w, row2];
+    let mut piv_cols = [0usize; 2];
+    let mut cur_row = 0usize;
+    for col in 0..4 {
+        if cur_row == 2 {
+            break;
+        }
+        let Some(p) = (cur_row..2).find(|&r| mat[r][col] != 0) else {
+            continue;
+        };
+        mat.swap(cur_row, p);
+        for r in 0..2 {
+            if r != cur_row && mat[r][col] != 0 {
+                let a = mat[cur_row][col];
+                let b = mat[r][col];
+                for c in 0..4 {
+                    let Some(t1) = mat[r][c].checked_mul(a) else {
+                        return Hyperbolic4Res::Overflow;
+                    };
+                    let Some(t2) = mat[cur_row][c].checked_mul(b) else {
+                        return Hyperbolic4Res::Overflow;
+                    };
+                    let Some(d) = t1.checked_sub(t2) else {
+                        return Hyperbolic4Res::Overflow;
+                    };
+                    mat[r][c] = d;
+                }
+                primitive(&mut mat[r]);
+            }
+        }
+        piv_cols[cur_row] = col;
+        cur_row += 1;
+    }
+    if cur_row != 2 {
+        return Hyperbolic4Res::Overflow;
+    }
+    let free_cols: Vec<usize> = (0..4).filter(|&c| c != piv_cols[0] && c != piv_cols[1]).collect();
+    let Some(den_p) = mat[0][piv_cols[0]].checked_mul(mat[1][piv_cols[1]]) else {
+        return Hyperbolic4Res::Overflow;
+    };
+    let build_null_vec = |fcol: usize| -> Option<Vec<i128>> {
+        let mut v = vec![0i128; 4];
+        v[fcol] = den_p;
+        v[piv_cols[0]] = -(mat[0][fcol].checked_mul(mat[1][piv_cols[1]])?);
+        v[piv_cols[1]] = -(mat[1][fcol].checked_mul(mat[0][piv_cols[0]])?);
+        primitive(&mut v);
+        Some(v)
+    };
+    let (Some(w1), Some(w2)) = (build_null_vec(free_cols[0]), build_null_vec(free_cols[1])) else {
+        return Hyperbolic4Res::Overflow;
+    };
+
+    let (Some(alpha), Some(beta), Some(gamma)) = (quad_vec(g, &w1), bilin_vec(g, &w1, &w2), quad_vec(g, &w2)) else {
+        return Hyperbolic4Res::Overflow;
+    };
+    let (mut u3, mut u4) = if alpha == 0 {
+        let u3 = w1.clone();
+        let mut u4 = vec![0i128; 4];
+        for r in 0..4 {
+            let Some(t1) = 2i128.checked_mul(beta).and_then(|x| x.checked_mul(w2[r])) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            let Some(t2) = gamma.checked_mul(w1[r]) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            let Some(d) = t1.checked_sub(t2) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            u4[r] = d;
+        }
+        (u3, u4)
+    } else if gamma == 0 {
+        let u3 = w2.clone();
+        let mut u4 = vec![0i128; 4];
+        for r in 0..4 {
+            let Some(t1) = 2i128.checked_mul(beta).and_then(|x| x.checked_mul(w1[r])) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            let Some(t2) = alpha.checked_mul(w2[r]) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            let Some(d) = t1.checked_sub(t2) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            u4[r] = d;
+        }
+        (u3, u4)
+    } else {
+        let Some(b2) = beta.checked_mul(beta) else {
+            return Hyperbolic4Res::Overflow;
+        };
+        let Some(ag) = alpha.checked_mul(gamma) else {
+            return Hyperbolic4Res::Overflow;
+        };
+        let Some(d2) = b2.checked_sub(ag) else {
+            return Hyperbolic4Res::Overflow;
+        };
+        if d2 <= 0 {
+            return Hyperbolic4Res::Insoluble;
+        }
+        let Ok(d2u) = u128::try_from(d2) else {
+            return Hyperbolic4Res::Overflow;
+        };
+        let su = isqrt_u128(d2u);
+        if su * su != d2u {
+            return Hyperbolic4Res::Insoluble;
+        }
+        let s = su as i128;
+        let mut u3 = vec![0i128; 4];
+        let mut u4 = vec![0i128; 4];
+        let (Some(c3), Some(c4)) = ((-beta).checked_add(s), (-beta).checked_sub(s)) else {
+            return Hyperbolic4Res::Overflow;
+        };
+        for r in 0..4 {
+            let Some(p3) = c3.checked_mul(w1[r]).and_then(|a| a.checked_add(alpha.checked_mul(w2[r])?)) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            let Some(p4) = c4.checked_mul(w1[r]).and_then(|a| a.checked_add(alpha.checked_mul(w2[r])?)) else {
+                return Hyperbolic4Res::Overflow;
+            };
+            u3[r] = p3;
+            u4[r] = p4;
+        }
+        (u3, u4)
+    };
+    primitive(&mut u3);
+    primitive(&mut u4);
+    let Some(l2) = bilin_vec(g, &u3, &u4) else {
+        return Hyperbolic4Res::Overflow;
+    };
+    if l2 == 0 {
+        return Hyperbolic4Res::Overflow;
+    }
+
+    // Verify all orthogonality & isotropy conditions
+    if quad_vec(g, &u1) != Some(0)
+        || quad_vec(g, &u2) != Some(0)
+        || quad_vec(g, &u3) != Some(0)
+        || quad_vec(g, &u4) != Some(0)
+        || bilin_vec(g, &u1, &u3) != Some(0)
+        || bilin_vec(g, &u1, &u4) != Some(0)
+        || bilin_vec(g, &u2, &u3) != Some(0)
+        || bilin_vec(g, &u2, &u4) != Some(0)
+    {
+        return Hyperbolic4Res::Overflow;
+    }
+
+    let g12 = gcd(l1, l2).max(1);
+    Hyperbolic4Res::Ok(([u1, u2, u3, u4], l1 / g12, l2 / g12))
+}
+
+fn primes_61bit() -> &'static [u64; 4] {
+    static PRIMES: std::sync::OnceLock<[u64; 4]> = std::sync::OnceLock::new();
+    PRIMES.get_or_init(|| {
+        let mut out = [0u64; 4];
+        let mut found = 0usize;
+        let mut c = (1u64 << 61) - 1;
+        while found < 4 {
+            if is_prime_u64(c) {
+                out[found] = c;
+                found += 1;
+            }
+            c -= 2;
+        }
+        out
+    })
+}
+
+#[inline]
+fn mmul(a: u64, b: u64, p: u64) -> u64 {
+    ((a as u128 * b as u128) % p as u128) as u64
+}
+#[inline]
+fn madd(a: u64, b: u64, p: u64) -> u64 {
+    let s = a as u128 + b as u128;
+    if s >= p as u128 { (s - p as u128) as u64 } else { s as u64 }
+}
+#[inline]
+fn msub(a: u64, b: u64, p: u64) -> u64 {
+    if a >= b { a - b } else { p - (b - a) }
+}
+
+fn poly_trim(a: &mut Vec<u64>) {
+    while a.last() == Some(&0) {
+        a.pop();
+    }
+}
+
+fn poly_monic(mut a: Vec<u64>, p: u64) -> Vec<u64> {
+    poly_trim(&mut a);
+    if let Some(&lc) = a.last() {
+        if lc != 1 {
+            let inv = mod_inv_u64(lc, p).unwrap();
+            for c in a.iter_mut() {
+                *c = mmul(*c, inv, p);
+            }
+        }
+    }
+    a
+}
+
+fn poly_eval(a: &[u64], x: u64, p: u64) -> u64 {
+    let mut acc = 0u64;
+    for &c in a.iter().rev() {
+        acc = madd(mmul(acc, x, p), c, p);
+    }
+    acc
+}
+
+fn poly_mul(a: &[u64], b: &[u64], p: u64) -> Vec<u64> {
+    if a.is_empty() || b.is_empty() {
+        return vec![];
+    }
+    let mut c = vec![0u64; a.len() + b.len() - 1];
+    for (i, &ai) in a.iter().enumerate() {
+        if ai == 0 {
+            continue;
+        }
+        for (j, &bj) in b.iter().enumerate() {
+            if bj != 0 {
+                c[i + j] = madd(c[i + j], mmul(ai, bj, p), p);
+            }
+        }
+    }
+    poly_trim(&mut c);
+    c
+}
+
+fn poly_div_rem(mut a: Vec<u64>, b: &[u64], p: u64) -> (Vec<u64>, Vec<u64>) {
+    poly_trim(&mut a);
+    if b.is_empty() {
+        panic!("poly div by zero");
+    }
+    if a.len() < b.len() {
+        return (vec![], a);
+    }
+    let da = a.len() - 1;
+    let db = b.len() - 1;
+    let inv_lc = mod_inv_u64(b[db], p).unwrap();
+    let mut q = vec![0u64; da - db + 1];
+    for shift in (0..=da - db).rev() {
+        let cur = a[shift + db];
+        if cur != 0 {
+            let fac = mmul(cur, inv_lc, p);
+            q[shift] = fac;
+            for j in 0..=db {
+                a[shift + j] = msub(a[shift + j], mmul(fac, b[j], p), p);
+            }
+        }
+    }
+    poly_trim(&mut q);
+    poly_trim(&mut a);
+    (q, a)
+}
+
+fn poly_gcd(mut a: Vec<u64>, mut b: Vec<u64>, p: u64) -> Vec<u64> {
+    poly_trim(&mut a);
+    poly_trim(&mut b);
+    while !b.is_empty() {
+        let (_, r) = poly_div_rem(a, &b, p);
+        a = b;
+        b = r;
+    }
+    poly_monic(a, p)
+}
+
+fn poly_mul_mod(a: &[u64], b: &[u64], m: &[u64], p: u64) -> Vec<u64> {
+    poly_div_rem(poly_mul(a, b, p), m, p).1
+}
+
+fn poly_pow_mod(mut base: Vec<u64>, mut exp: u64, m: &[u64], p: u64) -> Vec<u64> {
+    let mut res = poly_div_rem(vec![1], m, p).1;
+    base = poly_div_rem(base, m, p).1;
+    while exp > 0 {
+        if exp & 1 == 1 {
+            res = poly_mul_mod(&res, &base, m, p);
+        }
+        exp >>= 1;
+        if exp > 0 {
+            base = poly_mul_mod(&base, &base, m, p);
+        }
+    }
+    res
+}
+
+fn find_roots_mod_p(f: &[u64], p: u64) -> Vec<u64> {
+    let mut f = poly_monic(f.to_vec(), p);
+    if f.len() <= 1 {
+        return vec![];
+    }
+    let mut roots = Vec::new();
+    if f[0] == 0 {
+        roots.push(0);
+        while !f.is_empty() && f[0] == 0 {
+            f.remove(0);
+        }
+    }
+    if f.len() <= 1 {
+        roots.sort_unstable();
+        roots.dedup();
+        return roots;
+    }
+    if f.len() == 2 {
+        roots.push((p - f[0]) % p);
+        roots.sort_unstable();
+        roots.dedup();
+        return roots;
+    }
+    if f.len() == 3 {
+        // x^2 + b x + c = 0 mod p
+        let b = f[1];
+        let c = f[0];
+        let disc = msub(mmul(b, b, p), mmul(4, c, p), p);
+        if let Some(sd) = tonelli_shanks(disc, p) {
+            let inv2 = (p + 1) / 2;
+            let r1 = mmul(msub(sd, b, p), inv2, p);
+            let r2 = mmul(msub(0, madd(sd, b, p), p), inv2, p);
+            roots.push(r1);
+            if r2 != r1 {
+                roots.push(r2);
+            }
+        }
+        roots.sort_unstable();
+        roots.dedup();
+        return roots;
+    }
+    // deg >= 3: x^p - x mod f
+    let xp = poly_pow_mod(vec![0, 1], p, &f, p);
+    let mut xpmx = xp;
+    if xpmx.len() < 2 {
+        xpmx.resize(2, 0);
+    }
+    xpmx[1] = msub(xpmx[1], 1, p);
+    let g = poly_gcd(f, xpmx, p);
+    if g.len() <= 1 {
+        roots.sort_unstable();
+        roots.dedup();
+        return roots;
+    }
+    let mut work = vec![g];
+    let mut shift = 0u64;
+    while let Some(mut cur) = work.pop() {
+        cur = poly_monic(cur, p);
+        if cur.len() <= 1 {
+            continue;
+        }
+        if cur.len() == 2 {
+            roots.push((p - cur[0]) % p);
+            continue;
+        }
+        if cur.len() == 3 {
+            roots.extend(find_roots_mod_p(&cur, p));
+            continue;
+        }
+        // Cantor-Zassenhaus split on deg >= 3 split polynomial
+        loop {
+            let a = shift % p;
+            shift += 1;
+            let mut h = poly_pow_mod(vec![a, 1], (p - 1) / 2, &cur, p);
+            if h.is_empty() {
+                h = vec![p - 1];
+            } else {
+                h[0] = msub(h[0], 1, p);
+                poly_trim(&mut h);
+            }
+            let d = poly_gcd(cur.clone(), h, p);
+            if d.len() > 1 && d.len() < cur.len() {
+                let (q, _) = poly_div_rem(cur, &d, p);
+                work.push(d);
+                work.push(q);
+                break;
+            }
+            if shift > 64 {
+                break;
+            }
+        }
+    }
+    roots.sort_unstable();
+    roots.dedup();
+    roots
+}
+
+/// Rational reconstruction of r mod p: returns (s, t) with |s|, t <= sqrt(p/2), t > 0, gcd(|s|, t) = 1, s = r*t mod p.
+fn rat_reconstruct(r: u64, p: u64) -> Option<(i128, i128)> {
+    if r == 0 {
+        return Some((0, 1));
+    }
+    let bound = isqrt_u128((p / 2) as u128) as i128;
+    let (mut r0, mut r1) = (p as i128, r as i128);
+    let (mut t0, mut t1) = (0i128, 1i128);
+    while r1.abs() > bound {
+        let q = r0 / r1;
+        (r0, r1) = (r1, r0 - q * r1);
+        (t0, t1) = (t1, t0 - q * t1);
+    }
+    if t1 < 0 {
+        r1 = -r1;
+        t1 = -t1;
+    }
+    if t1 == 0 || t1 > bound || r1.abs() > bound || gcd(r1, t1) != 1 {
+        return None;
+    }
+    if (r1 - (r as i128) * t1).rem_euclid(p as i128) != 0 {
+        return None;
+    }
+    Some((r1, t1))
+}
+
+fn eval_ruling_p04_mod_p(
+    pairs: &[(usize, usize)],
+    p_pts: &[Pt],
+    q_pts: &[Pt],
+    a0_v: &[i128],
+    a1_v: &[i128],
+    b0_v: &[i128],
+    b1_v: &[i128],
+    tl1: i128,
+    tl2: i128,
+    p: u64,
+) -> [[u64; 5]; 5] {
+    let pi = p as i128;
+    let red = |x: i128| -> u64 { x.rem_euclid(pi) as u64 };
+    let dot_mod = |pts: &[Pt], i: usize, j: usize, v: &[i128]| -> u64 {
+        let mut acc = 0i128;
+        for r in 0..4 {
+            let d = (pts[j][r] - pts[i][r]) as i128;
+            if d != 0 && v[r] != 0 {
+                acc = (acc + (d % pi) * (v[r] % pi)) % pi;
+            }
+        }
+        acc.rem_euclid(pi) as u64
+    };
+    let tl1m = red(tl1);
+    let ntl2m = red(-tl2);
+    let mut polys = [[0u64; 5]; 5];
+    for (pts, pos_sg) in [(p_pts, true), (q_pts, false)] {
+        for &(i, j) in pairs {
+            let alpha0 = dot_mod(pts, i, j, a0_v);
+            let alpha1 = dot_mod(pts, i, j, a1_v);
+            let beta0 = mmul(dot_mod(pts, i, j, b0_v), tl1m, p);
+            let beta1 = mmul(dot_mod(pts, i, j, b1_v), ntl2m, p);
+            // Powers of A(s, t) = alpha0 s + alpha1 t and B(s, t) = beta0 s + beta1 t
+            let mut pow_a = [[0u64; 5]; 5];
+            let mut pow_b = [[0u64; 5]; 5];
+            pow_a[0][0] = 1;
+            pow_b[0][0] = 1;
+            for deg in 0..4 {
+                for r in 0..=deg {
+                    let va = pow_a[deg][r];
+                    if va != 0 {
+                        pow_a[deg + 1][r] = madd(pow_a[deg + 1][r], mmul(va, alpha0, p), p);
+                        pow_a[deg + 1][r + 1] = madd(pow_a[deg + 1][r + 1], mmul(va, alpha1, p), p);
+                    }
+                    let vb = pow_b[deg][r];
+                    if vb != 0 {
+                        pow_b[deg + 1][r] = madd(pow_b[deg + 1][r], mmul(vb, beta0, p), p);
+                        pow_b[deg + 1][r + 1] = madd(pow_b[deg + 1][r + 1], mmul(vb, beta1, p), p);
+                    }
+                }
+            }
+            for jj in 0..5 {
+                let da = 4 - jj;
+                for ra in 0..=da {
+                    let va = pow_a[da][ra];
+                    if va == 0 {
+                        continue;
+                    }
+                    for rb in 0..=jj {
+                        let vb = pow_b[jj][rb];
+                        if vb != 0 {
+                            let prod = mmul(va, vb, p);
+                            let idx = ra + rb;
+                            if pos_sg {
+                                polys[jj][idx] = madd(polys[jj][idx], prod, p);
+                            } else {
+                                polys[jj][idx] = msub(polys[jj][idx], prod, p);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    polys
+}
+
+fn hom_gcd_mod_p(polys: &[[u64; 5]; 5], p: u64) -> Option<(usize, Vec<u64>)> {
+    let mut z_min = usize::MAX;
+    let mut g: Option<Vec<u64>> = None;
+    for poly in polys {
+        let Some(z) = poly.iter().position(|&c| c != 0) else {
+            continue;
+        };
+        z_min = z_min.min(z);
+        // Set t = 1, x = s: deg is 4 - z; coeff of x^i is coeff of s^i t^(4-i) = poly[4 - i]
+        let mut f = vec![0u64; 5 - z];
+        for i in 0..=(4 - z) {
+            f[i] = poly[4 - i];
+        }
+        poly_trim(&mut f);
+        g = Some(match g {
+            None => poly_monic(f, p),
+            Some(prev) => poly_gcd(prev, f, p),
+        });
+    }
+    g.map(|h| (z_min, h))
+}
+
+fn verify_root_exact_f4(
+    pairs: &[(usize, usize)],
+    p_pts: &[Pt],
+    q_pts: &[Pt],
+    a_vec: &[i128],
+    b_vec: &[i128],
+) -> Option<bool> {
+    let mut s = [0i128; 5];
+    let dot_i = |pts: &[Pt], i: usize, j: usize, v: &[i128]| -> Option<i128> {
+        let mut acc = 0i128;
+        for r in 0..4 {
+            let d = (pts[j][r] - pts[i][r]) as i128;
+            if d != 0 && v[r] != 0 {
+                acc = acc.checked_add(d.checked_mul(v[r])?)?;
+            }
+        }
+        Some(acc)
+    };
+    for (pts, sg) in [(p_pts, 1i128), (q_pts, -1i128)] {
+        for &(i, j) in pairs {
+            let da = dot_i(pts, i, j, a_vec)?;
+            let db = dot_i(pts, i, j, b_vec)?;
+            let mut pow_a = [1i128; 5];
+            let mut pow_b = [1i128; 5];
+            for e in 1..5 {
+                pow_a[e] = pow_a[e - 1].checked_mul(da)?;
+                pow_b[e] = pow_b[e - 1].checked_mul(db)?;
+            }
+            for jj in 0..5 {
+                let term = sg.checked_mul(pow_a[4 - jj].checked_mul(pow_b[jj])?)?;
+                s[jj] = s[jj].checked_add(term)?;
+            }
+        }
+    }
+    Some(s.iter().all(|&v| v == 0))
+}
+
+enum RulingResult {
+    Solved(Vec<(Vec<i128>, Vec<i128>)>),
+    AllZero,
+    Fallback,
+}
+
+fn solve_ruling_f4(
+    pairs: &[(usize, usize)],
+    p_pts: &[Pt],
+    q_pts: &[Pt],
+    a0_v: &[i128],
+    a1_v: &[i128],
+    b0_v: &[i128],
+    b1_v: &[i128],
+    tl1: i128,
+    tl2: i128,
+) -> RulingResult {
+    let primes = primes_61bit();
+    let mut verified: Vec<(i128, i128)> = Vec::new();
+    let mut verified_vecs: Vec<(Vec<i128>, Vec<i128>)> = Vec::new();
+    let mut all_zero_primes = 0usize;
+
+    let build_pair = |s: i128, t: i128| -> Option<(Vec<i128>, Vec<i128>)> {
+        let g = gcd(s, t).max(1);
+        let (s, t) = (s / g, t / g);
+        let (s, t) = if s < 0 || (s == 0 && t < 0) { (-s, -t) } else { (s, t) };
+        let mut av = vec![0i128; 4];
+        let mut bv = vec![0i128; 4];
+        let st1 = s.checked_mul(tl1)?;
+        let ntt2 = t.checked_neg()?.checked_mul(tl2)?;
+        for r in 0..4 {
+            av[r] = s.checked_mul(a0_v[r])?.checked_add(t.checked_mul(a1_v[r])?)?;
+            bv[r] = st1.checked_mul(b0_v[r])?.checked_add(ntt2.checked_mul(b1_v[r])?)?;
+        }
+        primitive(&mut av);
+        primitive(&mut bv);
+        Some((av, bv))
+    };
+
+    let divide_root = |z_rem: &mut usize, h_rem: &mut Vec<u64>, s: i128, t: i128, p: u64| {
+        let tm = t.rem_euclid(p as i128) as u64;
+        if tm == 0 {
+            *z_rem = z_rem.saturating_sub(1);
+        } else {
+            let sm = s.rem_euclid(p as i128) as u64;
+            let inv_t = mod_inv_u64(tm, p).unwrap();
+            let r = mmul(sm, inv_t, p);
+            let lin = vec![msub(0, r, p), 1];
+            if h_rem.len() >= 2 && poly_eval(h_rem, r, p) == 0 {
+                let (q, rem) = poly_div_rem(std::mem::take(h_rem), &lin, p);
+                debug_assert!(rem.is_empty());
+                *h_rem = q;
+            }
+        }
+    };
+
+    for &p in primes {
+        let polys = eval_ruling_p04_mod_p(pairs, p_pts, q_pts, a0_v, a1_v, b0_v, b1_v, tl1, tl2, p);
+        let Some((mut z_rem, mut h_rem)) = hom_gcd_mod_p(&polys, p) else {
+            all_zero_primes += 1;
+            continue;
+        };
+        for &(vs, vt) in &verified {
+            divide_root(&mut z_rem, &mut h_rem, vs, vt, p);
+        }
+        let mut cand_roots: Vec<(Option<u64>, (i128, i128))> = Vec::new();
+        if z_rem > 0 {
+            cand_roots.push((None, (1, 0)));
+        }
+        for r in find_roots_mod_p(&h_rem, p) {
+            if let Some((rs, rt)) = rat_reconstruct(r, p) {
+                let g = gcd(rs, rt).max(1);
+                let (ns, nt) = (rs / g, rt / g);
+                let norm = if ns < 0 || (ns == 0 && nt < 0) { (-ns, -nt) } else { (ns, nt) };
+                cand_roots.push((Some(r), norm));
+            }
+        }
+        for (_, (rs, rt)) in cand_roots {
+            if verified.contains(&(rs, rt)) {
+                continue;
+            }
+            let Some((av, bv)) = build_pair(rs, rt) else {
+                return RulingResult::Fallback;
+            };
+            match verify_root_exact_f4(pairs, p_pts, q_pts, &av, &bv) {
+                None => return RulingResult::Fallback,
+                Some(true) => {
+                    verified.push((rs, rt));
+                    verified_vecs.push((av, bv));
+                    divide_root(&mut z_rem, &mut h_rem, rs, rt, p);
+                }
+                Some(false) => {}
+            }
+        }
+        if z_rem == 0 && find_roots_mod_p(&h_rem, p).is_empty() {
+            return RulingResult::Solved(verified_vecs);
+        }
+    }
+    if all_zero_primes == primes.len() {
+        RulingResult::AllZero
+    } else {
+        RulingResult::Fallback
+    }
+}
+
 fn run_f2_rat_unit_tests() {
     assert_eq!(isqrt_u128(0), 0);
     assert_eq!(isqrt_u128(1), 1);
@@ -826,6 +2347,118 @@ fn run_f2_rat_unit_tests() {
     assert!(!ternary_locally_isotropic((1, 1), (1, 1), (-6, 1)));
     assert!(!ternary_locally_isotropic((1, 1), (-2, 1), (-3, 1)));
     assert!(ternary_locally_isotropic((2, 1), (3, 1), (-5, 1)));
+
+    // v3 unit tests: ternary solver
+    for (a, b, c) in [
+        (1i128, 1, 2),
+        (2, 3, 5),
+        (1, 3, 7),
+        (3, 5, 2),
+        (5, 7, 12),
+        (4, 9, 13),
+        (18, 50, 8),
+        (13, 17, 30),
+        (101, 103, 204),
+        (1009, 2003, 3012),
+        (1009, 1013, 13153),
+    ] {
+        match solve_ternary_isotropic(a, b, c) {
+            TernarySolve::Found(x, y, z) => {
+                assert!(x != 0 || y != 0 || z != 0);
+                assert_eq!(a * x * x + b * y * y, c * z * z, "bad sol for ({a},{b},{c})");
+            }
+            other => panic!("expected Found for ({a},{b},{c}), got {other:?}"),
+        }
+    }
+    for (a, b, c) in [(1i128, 1, 3), (1, 1, 7), (3, 5, 11), (3, 5, 7), (3, 11, 2)] {
+        assert_eq!(solve_ternary_isotropic(a, b, c), TernarySolve::Insoluble, "expected Insoluble for ({a},{b},{c})");
+    }
+
+    // v3 unit tests: hyperbolic_basis_4d on diagonal and unimodular-conjugated (2,2,0) square-det forms
+    let g_diag = vec![
+        vec![2, 0, 0, 0],
+        vec![0, 3, 0, 0],
+        vec![0, 0, -5, 0],
+        vec![0, 0, 0, -30],
+    ];
+    let f_diag = F2Fact::new(&g_diag).unwrap();
+    match hyperbolic_basis_4d(&g_diag, &f_diag) {
+        Hyperbolic4Res::Ok(([u1, u2, u3, u4], tl1, tl2)) => {
+            assert_eq!(quad_vec(&g_diag, &u1), Some(0));
+            assert_eq!(quad_vec(&g_diag, &u2), Some(0));
+            assert_eq!(quad_vec(&g_diag, &u3), Some(0));
+            assert_eq!(quad_vec(&g_diag, &u4), Some(0));
+            assert_ne!(bilin_vec(&g_diag, &u1, &u2), Some(0));
+            assert_ne!(bilin_vec(&g_diag, &u3, &u4), Some(0));
+            assert_eq!(bilin_vec(&g_diag, &u1, &u3), Some(0));
+            assert_eq!(bilin_vec(&g_diag, &u1, &u4), Some(0));
+            assert_eq!(bilin_vec(&g_diag, &u2, &u3), Some(0));
+            assert_eq!(bilin_vec(&g_diag, &u2, &u4), Some(0));
+            // Check ruling isotropy at (s, t) = (3, -5)
+            let (s, t) = (3i128, -5i128);
+            let mut ra = vec![0i128; 4];
+            let mut rb = vec![0i128; 4];
+            for r in 0..4 {
+                ra[r] = s * u1[r] + t * u3[r];
+                rb[r] = s * tl1 * u4[r] - t * tl2 * u2[r];
+            }
+            assert_eq!(quad_vec(&g_diag, &ra), Some(0));
+            assert_eq!(quad_vec(&g_diag, &rb), Some(0));
+            assert_eq!(bilin_vec(&g_diag, &ra, &rb), Some(0));
+        }
+        other => panic!("hyperbolic_basis_4d failed on g_diag: {other:?}"),
+    }
+    let u_mat: [[i128; 4]; 4] = [
+        [1, 1, 0, 1],
+        [0, 1, 1, 0],
+        [1, 0, 1, 2],
+        [0, 0, 1, 1],
+    ];
+    let mut g_conj = vec![vec![0i128; 4]; 4];
+    for r in 0..4 {
+        for c in 0..4 {
+            let mut acc = 0i128;
+            for a in 0..4 {
+                for b in 0..4 {
+                    acc += u_mat[a][r] * g_diag[a][b] * u_mat[b][c];
+                }
+            }
+            g_conj[r][c] = acc;
+        }
+    }
+    let f_conj = F2Fact::new(&g_conj).unwrap();
+    match hyperbolic_basis_4d(&g_conj, &f_conj) {
+        Hyperbolic4Res::Ok(_) => {}
+        other => panic!("hyperbolic_basis_4d failed on g_conj: {other:?}"),
+    }
+
+    // v3 unit tests: hom_gcd_mod_p, find_roots_mod_p, rat_reconstruct
+    let p0 = primes_61bit()[0];
+    assert_eq!(rat_reconstruct(0, p0), Some((0, 1)));
+    for (num, den) in [(3i128, 7i128), (-11, 5), (12345, 67891)] {
+        let r = ((num.rem_euclid(p0 as i128) as u128 * mod_inv_u64(den as u64, p0).unwrap() as u128) % p0 as u128) as u64;
+        assert_eq!(rat_reconstruct(r, p0), Some((num, den)));
+    }
+    // f(x) = (x - 5)(x - 17)(x - 99)(x - 1024) mod p0
+    let mut f4 = vec![1u64];
+    for root in [5u64, 17, 99, 1024] {
+        f4 = poly_mul(&f4, &[p0 - root, 1], p0);
+    }
+    assert_eq!(find_roots_mod_p(&f4, p0), vec![5, 17, 99, 1024]);
+    let f3 = poly_mul(&poly_mul(&[p0 - 3, 1], &[p0 - 8, 1], p0), &[p0 - 42, 1], p0);
+    assert_eq!(find_roots_mod_p(&f3, p0), vec![3, 8, 42]);
+    let f2 = poly_mul(&[p0 - 11, 1], &[p0 - 29, 1], p0);
+    assert_eq!(find_roots_mod_p(&f2, p0), vec![11, 29]);
+    assert_eq!(find_roots_mod_p(&[p0 - 13, 1], p0), vec![13]);
+
+    // hom_gcd_mod_p with common factors t ([1:0]) and s ([0:1]): P(s,t) = s^2 t^2, s t^2 (s - 3t)
+    let mut polys_hg = [[0u64; 5]; 5];
+    polys_hg[0] = [0, 0, 1, 0, 0]; // s^2 t^2
+    polys_hg[1] = [0, 1, p0 - 3, 0, 0]; // s^2 t - 3 s t^2 = s t (s t - 3 t^2) -> wait s t^2 (s-3t) = s^2 t^2 - 3 s t^3 => idx 2 and 3
+    polys_hg[1] = [0, 0, 1, p0 - 3, 0]; // s^2 t^2 - 3 s t^3
+    let hg = hom_gcd_mod_p(&polys_hg, p0).unwrap();
+    assert_eq!(hg.0, 2); // t^2 at [1:0]
+    assert_eq!(hg.1, vec![0, 1]); // s = 0 at [0:1]
 }
 
 fn h128<T: Hash + ?Sized>(x: &T) -> u128 {
@@ -923,6 +2556,7 @@ struct Stats {
     bad: u64,
     f2cut: u64,
     dup: u64,
+    r0_cuts: u64,
     r1_jumps: u64,
     r2_splits: u64,
     r2_cuts: u64,
@@ -930,6 +2564,12 @@ struct Stats {
     r3_cuts: u64,
     r3b_cuts: u64,
     r4_cuts: u64,
+    r5_solved: u64,
+    r5_roots: u64,
+    r5_allzero: u64,
+    r5_fallback: u64,
+    dim3_leaf_pass: u64,
+    dim3_leaf_reject: u64,
     leaf2_pass: u64,
     leaf2_reject: u64,
     f2rat_ovf: u64,
@@ -942,6 +2582,7 @@ impl Stats {
         self.bad += o.bad;
         self.f2cut += o.f2cut;
         self.dup += o.dup;
+        self.r0_cuts += o.r0_cuts;
         self.r1_jumps += o.r1_jumps;
         self.r2_splits += o.r2_splits;
         self.r2_cuts += o.r2_cuts;
@@ -949,6 +2590,12 @@ impl Stats {
         self.r3_cuts += o.r3_cuts;
         self.r3b_cuts += o.r3b_cuts;
         self.r4_cuts += o.r4_cuts;
+        self.r5_solved += o.r5_solved;
+        self.r5_roots += o.r5_roots;
+        self.r5_allzero += o.r5_allzero;
+        self.r5_fallback += o.r5_fallback;
+        self.dim3_leaf_pass += o.dim3_leaf_pass;
+        self.dim3_leaf_reject += o.dim3_leaf_reject;
         self.leaf2_pass += o.leaf2_pass;
         self.leaf2_reject += o.leaf2_reject;
         self.f2rat_ovf += o.f2rat_ovf;
@@ -1436,6 +3083,14 @@ impl Search {
                             }
                         }
                     }
+                    if fact.iso() == self.min_dim && fact.null >= 1 {
+                        if check_radical_multiset(self.k, &an.p, &an.q, &fact.null_rows) == Some(false) {
+                            st.r0_cuts += 1;
+                            st.bad += 1;
+                            st.f2cut += 1;
+                            continue;
+                        }
+                    }
                     if fact.pos > 0 || fact.neg > 0 {
                         // Rule R1: Semi-definite jump -> ker(G)
                         if fact.pos == 0 || fact.neg == 0 {
@@ -1651,6 +3306,87 @@ impl Search {
                                     continue;
                                 }
                             }
+                            // Rule R5: Klein-quadric ruling intersection with {F4 = 0} on (4, 2, 2, 0)
+                            if frontier == 0 && self.min_dim == 2 && m == 4 {
+                                if let Some(g) = &gram_cache {
+                                    match hyperbolic_basis_4d(g, fact) {
+                                        Hyperbolic4Res::Insoluble => {
+                                            st.r3b_cuts += 1;
+                                            st.bad += 1;
+                                            st.f2cut += 1;
+                                            continue;
+                                        }
+                                        Hyperbolic4Res::Overflow => {
+                                            st.r5_fallback += 1;
+                                        }
+                                        Hyperbolic4Res::Ok(([u1, u2, u3, u4], tl1, tl2)) => {
+                                            if self.check_f2_rat {
+                                                for ui in [&u1, &u2, &u3, &u4] {
+                                                    assert_eq!(quad_vec(g, ui), Some(0), "R5 basis vector not isotropic");
+                                                }
+                                                assert_eq!(bilin_vec(g, &u1, &u3), Some(0));
+                                                assert_eq!(bilin_vec(g, &u1, &u4), Some(0));
+                                                assert_eq!(bilin_vec(g, &u2, &u3), Some(0));
+                                                assert_eq!(bilin_vec(g, &u2, &u4), Some(0));
+                                            }
+                                            let res_l = solve_ruling_f4(&self.pairs, &an.p, &an.q, &u1, &u3, &u4, &u2, tl1, tl2);
+                                            let res_r = solve_ruling_f4(&self.pairs, &an.p, &an.q, &u1, &u4, &u3, &u2, tl1, tl2);
+                                            match (res_l, res_r) {
+                                                (RulingResult::Solved(vecs_l), RulingResult::Solved(vecs_r)) => {
+                                                    let mut local_types: Vec<Basis> = Vec::new();
+                                                    let mut fallback = false;
+                                                    for (av, bv) in vecs_l.into_iter().chain(vecs_r.into_iter()) {
+                                                        st.r5_roots += 1;
+                                                        if self.check_f2_rat {
+                                                            assert_eq!(quad_vec(g, &av), Some(0), "R5 root av not isotropic");
+                                                            assert_eq!(quad_vec(g, &bv), Some(0), "R5 root bv not isotropic");
+                                                            assert_eq!(bilin_vec(g, &av, &bv), Some(0), "R5 root (av,bv) not orthogonal");
+                                                        }
+                                                        match check_dim2_leaf(self.k, &an.p, &an.q, &av, &bv) {
+                                                            Some(false) => {
+                                                                st.leaf2_reject += 1;
+                                                            }
+                                                            Some(true) => {
+                                                                if let Some(ch) = subspace_basis(&basis, &[av, bv], self.n) {
+                                                                    if ch.len() == 2 {
+                                                                        st.leaf2_pass += 1;
+                                                                        local_types.push(ch);
+                                                                        continue;
+                                                                    }
+                                                                }
+                                                                fallback = true;
+                                                                st.r5_fallback += 1;
+                                                                break;
+                                                            }
+                                                            None => {
+                                                                fallback = true;
+                                                                st.r5_fallback += 1;
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+                                                    if !fallback {
+                                                        st.r5_solved += 1;
+                                                        for ch in local_types {
+                                                            if log_types {
+                                                                eprintln!("  TYPE FLAT (R5 leaf): dim 2");
+                                                            }
+                                                            types.push(ch);
+                                                        }
+                                                        continue;
+                                                    }
+                                                }
+                                                (RulingResult::AllZero, _) | (_, RulingResult::AllZero) => {
+                                                    st.r5_allzero += 1;
+                                                }
+                                                _ => {
+                                                    st.r5_fallback += 1;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         // Rule R4: (2, 1, D-1) / (1, 2, D-1) ternary Legendre local-solubility cut
                         if ((fact.pos == 2 && fact.neg == 1) || (fact.pos == 1 && fact.neg == 2))
@@ -1797,6 +3533,41 @@ impl Search {
                                     PRECUT_F2.fetch_add(1, Ordering::Relaxed);
                                     continue;
                                 }
+                            }
+                        }
+                    }
+                    if frontier == 0 && self.f2_rat && self.min_dim == 2 && m == 3 {
+                        if let Some(c) = l.iter().position(|&x| x != 0) {
+                            let [r1, r2] = match c {
+                                0 => [1, 2],
+                                1 => [0, 2],
+                                _ => [0, 1],
+                            };
+                            let mut uv = vec![0i128; 3];
+                            uv[c] = -l[r1];
+                            uv[r1] = l[c];
+                            primitive(&mut uv);
+                            let mut vv = vec![0i128; 3];
+                            vv[c] = -l[r2];
+                            vv[r2] = l[c];
+                            primitive(&mut vv);
+                            match check_dim2_leaf(self.k, &an.p, &an.q, &uv, &vv) {
+                                Some(false) => {
+                                    st.dim3_leaf_reject += 1;
+                                    continue;
+                                }
+                                Some(true) => {
+                                    st.dim3_leaf_pass += 1;
+                                    let child = self.cut(&basis, &self.edge_form(u, v, s));
+                                    if child.len() == 2 && seen.insert(h128(&child)) {
+                                        if log_types {
+                                            eprintln!("  TYPE FLAT (dim3->2 leaf): dim 2");
+                                        }
+                                        types.push(child);
+                                    }
+                                    continue;
+                                }
+                                None => {}
                             }
                         }
                     }
@@ -2434,8 +4205,8 @@ fn main() {
     println!("good flats by dimension (past dedup): {}", hist.join(", "));
     if s.f2_rat || s.inertia_stats {
         println!(
-            "f2-rat actions: r1_jumps={}, r2_splits={}, r2_cuts={}, r2_null_jumps={}, r3_cuts={}, r3b_cuts={}, r4_cuts={}, leaf2_pass={}, leaf2_reject={}, ovf={}",
-            total.r1_jumps, total.r2_splits, total.r2_cuts, total.r2_null_jumps, total.r3_cuts, total.r3b_cuts, total.r4_cuts, total.leaf2_pass, total.leaf2_reject, total.f2rat_ovf
+            "f2-rat actions: r0_cuts={}, r1_jumps={}, r2_splits={}, r2_cuts={}, r2_null_jumps={}, r3_cuts={}, r3b_cuts={}, r4_cuts={}, r5_solved={}, r5_roots={}, r5_allzero={}, r5_fallback={}, dim3_leaf_pass={}, dim3_leaf_reject={}, leaf2_pass={}, leaf2_reject={}, ovf={}",
+            total.r0_cuts, total.r1_jumps, total.r2_splits, total.r2_cuts, total.r2_null_jumps, total.r3_cuts, total.r3b_cuts, total.r4_cuts, total.r5_solved, total.r5_roots, total.r5_allzero, total.r5_fallback, total.dim3_leaf_pass, total.dim3_leaf_reject, total.leaf2_pass, total.leaf2_reject, total.f2rat_ovf
         );
     }
     if s.inertia_stats {
