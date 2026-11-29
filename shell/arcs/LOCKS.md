@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/lib/audio/ | workbench | 2026-11-29 | Audio & DSP Arc 2 M1: workletHost, soundfontLibrary raw buffer, live SF2 AudioWorklet |
