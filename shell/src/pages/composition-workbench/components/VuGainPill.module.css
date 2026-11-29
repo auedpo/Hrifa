@@ -13,7 +13,7 @@
   height: 1.35rem;
   justify-content: flex-end;
   overflow: hidden;
-  padding: 0 0.3rem;
+  padding: 0 0.42rem 0 0.3rem;
   position: relative;
   user-select: none;
   width: 4.65rem;
@@ -84,9 +84,10 @@
     var(--mark-yellow) 88%,
     var(--mark-red) 100%
   );
+  clip-path: inset(0 100% 0 0);
   height: 100%;
-  transition: width 40ms linear;
-  width: 0%;
+  width: 100%;
+  will-change: clip-path;
 }
 
 .vuPeak {
@@ -99,12 +100,30 @@
   width: 1.5px;
 }
 
+.vuClip {
+  background: color-mix(in srgb, var(--grid) 45%, transparent);
+  border: 0;
+  border-radius: var(--radius-hairline);
+  cursor: pointer;
+  height: 5px;
+  padding: 0;
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 4px;
+  z-index: 2;
+}
+
+.vuClip[data-clipped='true'] {
+  background: var(--mark-red);
+  box-shadow: 0 0 3px var(--mark-red);
+}
+
 .readout {
   color: var(--text);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
   letter-spacing: -0.02em;
   margin-bottom: 2px;
   pointer-events: none;

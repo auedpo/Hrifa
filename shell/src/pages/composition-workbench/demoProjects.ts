@@ -1,5 +1,6 @@
 import type { Monzo } from '../../lib/harmonic-field/types';
 import { edoPitch, monzoPitch, pitchToMidicents, type Pitch } from '../../lib/pitch-output/pitch';
+import { createInsertFxSlot, type SynthPatch } from './audio/audioSchema';
 import {
   STORAGE_KEY as settingsStorageKey,
   defaultCompositionSettings,
@@ -8,6 +9,7 @@ import {
 import {
   DATA_BLOCK_SCHEMA_VERSION,
   type PacketBlock,
+  type RecordBlock,
   type StoredDataBlock,
 } from './dataBlocks/registry';
 import { blankFrame } from './dataBlocks/types/blank';
@@ -18,11 +20,26 @@ import type { NoteEventValue } from './melodicization';
 import type { DataItem, DataPacket } from './model';
 import { musicalDuration, musicalPosition, rational } from './musicalTime';
 import { DEFAULT_TIME_SIGNATURE, withNotesProperties } from './notesProperties';
+import {
+  COLLECTION_TYPE_ID,
+  OBJECT_TYPE_ID,
+  SCENE_TYPE_ID,
+  TRACK_TYPE_ID,
+  blankObjectData,
+  type CollectionData,
+  type ObjectData,
+  type SceneData,
+  type TrackData,
+} from './scene/sceneTypes';
 
 export interface DemoProjectMeta {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  readonly defaultSceneSession?: {
+    activeSceneId: string;
+    selectedId: string | null;
+  };
   build(now?: Date): ProjectRecord;
 }
 
@@ -217,7 +234,240 @@ function buildSagittalDemo(now = new Date()): ProjectRecord {
   };
 }
 
+const MIDI_SUB: SynthPatch = {
+  kind: 'subtractive',
+  oscillator: 'sawtooth',
+  detuneCents: 6,
+  subLevel: 0.35,
+  filterType: 'lowpass',
+  filterCutoffHz: 920,
+  filterQ: 2.2,
+  envelope: { attack: 0.008, decay: 0.24, sustain: 0.65, release: 0.14 },
+};
+
+const PLUCK_PATCH: SynthPatch = {
+  kind: 'pluck',
+  attackNoise: 1.2,
+  dampeningHz: 4200,
+  resonance: 0.92,
+};
+
+const FM_LEAD_PATCH: SynthPatch = {
+  kind: 'fm',
+  harmonicity: 2,
+  modulationIndex: 5.5,
+  carrierType: 'sine',
+  modulatorType: 'triangle',
+  envelope: { attack: 0.012, decay: 0.3, sustain: 0.55, release: 0.28 },
+};
+
+const PAD_PATCH: SynthPatch = {
+  kind: 'additive',
+  partials: [1, 0.5, 0.35, 0.2, 0.12],
+  envelope: { attack: 0.35, decay: 0.4, sustain: 0.78, release: 0.6 },
+};
+
+function buildDawMixFxDemo(now = new Date()): ProjectRecord {
+  const createdAt = now.toISOString();
+  const n12 = (step: number) => edoPitch(12, step);
+
+  // 16-quarter driving bass pattern (C2 / G1 / A1 / F1 region)
+  const bassSteps = [
+    -24, -24, -12, -24, -22, -22, -10, -22, -27, -27, -15, -27, -29, -29, -17, -29,
+  ];
+  const bassNotes: DemoNoteSpec[] = bassSteps.map((step, i) => ({
+    onset: i,
+    duration: 0.75,
+    pitches: [n12(step)],
+    velocity: i % 4 === 0 ? 0.9 : 0.72,
+  }));
+
+  // 8-quarter plucked arpeggio (tiled over 16 quarters)
+  const arpSteps = [0, 7, 12, 16, 12, 7, 4, 7];
+  const arpNotes: DemoNoteSpec[] = arpSteps.map((step, i) => ({
+    onset: i * 0.5,
+    duration: 0.4,
+    pitches: [n12(step)],
+    velocity: 0.75,
+  }));
+
+  // 16-quarter lyrical FM lead phrase
+  const leadSpec: readonly [number, number, number][] = [
+    [0, 1.5, 19],
+    [1.5, 1.0, 21],
+    [2.5, 1.5, 16],
+    [4, 2.0, 14],
+    [6, 2.0, 12],
+    [8, 1.5, 19],
+    [9.5, 1.0, 23],
+    [10.5, 1.5, 24],
+    [12, 2.5, 21],
+    [14.5, 1.5, 19],
+  ];
+  const leadNotes: DemoNoteSpec[] = leadSpec.map(([onset, duration, step]) => ({
+    onset,
+    duration,
+    pitches: [n12(step)],
+    velocity: 0.8,
+  }));
+
+  // 16-quarter warm pad chords (4 bars)
+  const padChords: readonly [number, number[]][] = [
+    [0, [0, 4, 7, 11]],
+    [4, [-2, 2, 7, 11]],
+    [8, [-3, 0, 4, 9]],
+    [12, [-7, -3, 0, 5]],
+  ];
+  const padNotes: DemoNoteSpec[] = padChords.map(([onset, steps]) => ({
+    onset,
+    duration: 3.75,
+    pitches: steps.map(n12),
+    velocity: 0.62,
+  }));
+
+  const makeRecord = (id: string, typeId: string, name: string, data: unknown): RecordBlock => ({
+    schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+    id,
+    typeId,
+    name,
+    createdAt,
+    payload: { kind: 'record', data },
+  });
+
+  const makeObj = (id: string, name: string, trackId: string, dataId: string, dur: number) =>
+    makeRecord(id, OBJECT_TYPE_ID, name, {
+      ...blankObjectData(),
+      trackRef: { id: trackId },
+      timeSpan: { start: rational(0), duration: rational(dur) },
+      primaryDataRef: { id: dataId },
+      mapping: 'loop',
+    } satisfies ObjectData);
+
+  const sceneData: SceneData = {
+    rootCollectionRef: { id: 'demo-mix-root' },
+    markers: [],
+    masterGainDb: -1.5,
+  };
+  const rootColData: CollectionData = {
+    memberRefs: [
+      { id: 'demo-mix-grp-rhythm' },
+      { id: 'demo-mix-trk-lead' },
+      { id: 'demo-mix-trk-pad' },
+    ],
+    mute: false,
+  };
+  const rhythmGroupData: CollectionData = {
+    memberRefs: [{ id: 'demo-mix-trk-bass' }, { id: 'demo-mix-trk-pluck' }],
+    mute: false,
+    gainDb: -1.0,
+    pan: 0,
+    inserts: [createInsertFxSlot('demo-fx-bus-comp', 'compressor')],
+    sends: [{ id: 'demo-send-grp-rev', targetBusId: 'reverb', gainDb: -18 }],
+  };
+  const bassTrackData: TrackData = {
+    mute: false,
+    color: 'blue',
+    gainDb: -2.0,
+    pan: -0.05,
+    synthPatch: MIDI_SUB,
+    inserts: [
+      createInsertFxSlot('demo-fx-bass-filter', 'filter'),
+      createInsertFxSlot('demo-fx-bass-comp', 'compressor'),
+    ],
+  };
+  const pluckTrackData: TrackData = {
+    mute: false,
+    color: 'teal',
+    gainDb: -4.5,
+    pan: 0.25,
+    synthPatch: PLUCK_PATCH,
+    inserts: [createInsertFxSlot('demo-fx-pluck-delay', 'delay')],
+    sends: [
+      { id: 'demo-send-pluck-rev', targetBusId: 'reverb', gainDb: -12 },
+      { id: 'demo-send-pluck-dly', targetBusId: 'delay', gainDb: -9 },
+    ],
+  };
+  const leadTrackData: TrackData = {
+    mute: false,
+    color: 'orange',
+    gainDb: -3.5,
+    pan: -0.2,
+    synthPatch: FM_LEAD_PATCH,
+    inserts: [
+      createInsertFxSlot('demo-fx-lead-phaser', 'phaser'),
+      createInsertFxSlot('demo-fx-lead-delay', 'delay'),
+      createInsertFxSlot('demo-fx-lead-reverb', 'reverb'),
+    ],
+    sends: [
+      { id: 'demo-send-lead-rev', targetBusId: 'reverb', gainDb: -10 },
+      { id: 'demo-send-lead-dly', targetBusId: 'delay', gainDb: -14 },
+    ],
+  };
+  const padTrackData: TrackData = {
+    mute: false,
+    color: 'violet',
+    gainDb: -6.0,
+    pan: 0.05,
+    synthPatch: PAD_PATCH,
+    inserts: [
+      createInsertFxSlot('demo-fx-pad-eq', 'eq3'),
+      createInsertFxSlot('demo-fx-pad-comp', 'compressor'),
+      createInsertFxSlot('demo-fx-pad-reverb', 'reverb'),
+    ],
+    sends: [{ id: 'demo-send-pad-rev', targetBusId: 'reverb', gainDb: -6 }],
+  };
+
+  const desk: StoredDataBlock[] = [
+    makeNotesBlock('demo-mix-notes-bass', 'Sub Bassline', createdAt, 16, bassNotes),
+    makeNotesBlock('demo-mix-notes-pluck', 'Pluck Arp', createdAt, 4, arpNotes),
+    makeNotesBlock('demo-mix-notes-lead', 'FM Lead Phrase', createdAt, 16, leadNotes),
+    makeNotesBlock('demo-mix-notes-pad', 'Additive Chords', createdAt, 16, padNotes),
+    makeRecord('demo-mix-scene', SCENE_TYPE_ID, 'Mix & FX Scene', sceneData),
+    makeRecord('demo-mix-root', COLLECTION_TYPE_ID, 'Scene Collection', rootColData),
+    makeRecord('demo-mix-grp-rhythm', COLLECTION_TYPE_ID, 'Rhythm & Bass', rhythmGroupData),
+    makeRecord('demo-mix-trk-bass', TRACK_TYPE_ID, 'Sub Bass', bassTrackData),
+    makeRecord('demo-mix-trk-pluck', TRACK_TYPE_ID, 'Pluck Arp', pluckTrackData),
+    makeRecord('demo-mix-trk-lead', TRACK_TYPE_ID, 'FM Lead', leadTrackData),
+    makeRecord('demo-mix-trk-pad', TRACK_TYPE_ID, 'Warm Pad', padTrackData),
+    makeObj('demo-mix-obj-bass', 'Bass Loop', 'demo-mix-trk-bass', 'demo-mix-notes-bass', 16),
+    makeObj('demo-mix-obj-pluck', 'Arp Loop', 'demo-mix-trk-pluck', 'demo-mix-notes-pluck', 16),
+    makeObj('demo-mix-obj-lead', 'Lead Melody', 'demo-mix-trk-lead', 'demo-mix-notes-lead', 16),
+    makeObj('demo-mix-obj-pad', 'Pad Chords', 'demo-mix-trk-pad', 'demo-mix-notes-pad', 16),
+  ];
+
+  const settings = {
+    ...defaultCompositionSettings,
+    edo: 12,
+    transport: {
+      ...defaultCompositionSettings.transport,
+      tempo: 118,
+    },
+    pitchSet: defaultProjectPitchSet(12),
+  };
+
+  return {
+    id: 'demo:daw-mix-fx-stress',
+    name: 'Demo: DAW Mix & FX Stress',
+    savedAt: createdAt,
+    entries: {
+      [settingsStorageKey]: JSON.stringify(settings),
+    },
+    desk,
+  };
+}
+
 export const DEMO_PROJECTS: readonly DemoProjectMeta[] = [
+  {
+    id: 'daw-mix-fx-stress',
+    name: 'DAW Mix & FX Stress Demo',
+    description:
+      '4-track Scene with nested Group Bus, Subtractive/FM/Pluck/Additive synths, Compressor/Delay/Reverb/Phaser inserts & live Sends.',
+    defaultSceneSession: {
+      activeSceneId: 'demo-mix-scene',
+      selectedId: 'demo-mix-trk-lead',
+    },
+    build: buildDawMixFxDemo,
+  },
   {
     id: 'sagittal-notation',
     name: 'Sagittal & Microtonal Notation',

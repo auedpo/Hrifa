@@ -287,10 +287,13 @@ describe('PersistentAudioGraph & ToneAudioEngine live channels', () => {
     expect(vlnGain.gain.value).toBeCloseTo(0.7);
     expect(fluteGain.gain.value).toBeCloseTo(0.6);
 
-    // Live pan update
+    // Live pan update (negative value avoids Param.rampTo exponential hazards via safeRampParam)
     engine.setChannelParam('vln', 'pan', -0.4, 0.02);
+    expect(fake.panners.some((p) => p.pan.value === -0.4)).toBe(true);
+
+    engine.setChannelParam('vln', 'pan', 0.4, 0.02);
     expect(
-      fake.panners.some((p) => p.pan.rampTo.mock.calls.some(([v, t]) => v === -0.4 && t === 0.02))
+      fake.panners.some((p) => p.pan.rampTo.mock.calls.some(([v, t]) => v === 0.4 && t === 0.02))
     ).toBe(true);
 
     engine.dispose();
@@ -324,10 +327,15 @@ describe('PersistentAudioGraph & ToneAudioEngine live channels', () => {
     expect(fake.monoSynths[0].triggerRelease).toHaveBeenCalledWith(10.5);
     expect(fake.monoSynths[1].triggerRelease).not.toHaveBeenCalled();
 
-    // Release tail cleanup disposes n1 after envelope release
+    // Release tail recycles n1 into the channel MonoVoicePool instead of disposing it prematurely
     vi.advanceTimersByTime(100);
-    expect(fake.monoSynths[0].dispose).toHaveBeenCalledOnce();
+    expect(fake.monoSynths[0].dispose).not.toHaveBeenCalled();
     expect(fake.monoSynths[1].dispose).not.toHaveBeenCalled();
+
+    // Pressing n3 reuses the pooled monoSynth instead of allocating a 3rd instance
+    await engine.noteOn('track-1', 'n3', centsPitch(700), 0.7);
+    expect(fake.monoSynths).toHaveLength(2);
+    expect(fake.monoSynths[0].triggerAttack).toHaveBeenCalledTimes(2);
 
     // triggerAt uses persistent PolySynth on the channel without starting Transport
     engine.triggerAt(
@@ -344,13 +352,15 @@ describe('PersistentAudioGraph & ToneAudioEngine live channels', () => {
     );
     expect(fake.tone.getTransport().start).not.toHaveBeenCalled();
 
-    // releaseChannel releases remaining held voice n2 and PolySynth without disposing the channel
+    // releaseChannel releases remaining held voices and PolySynth without disposing the channel
     engine.releaseChannel('track-1');
     expect(fake.monoSynths[1].triggerRelease).toHaveBeenCalled();
     expect(fake.polySynths[0].releaseAll).toHaveBeenCalledOnce();
     expect(fake.polySynths[0].dispose).not.toHaveBeenCalled();
 
     engine.dispose();
+    expect(fake.monoSynths[0].dispose).toHaveBeenCalledOnce();
+    expect(fake.monoSynths[1].dispose).toHaveBeenCalledOnce();
   });
 
   it('preserves overlapping ScaleExplorer drone crossfades on the same busId', async () => {

@@ -11,7 +11,8 @@ import { migrateTracks } from './scene/trackMigration';
  * `rev` counter that is bumped on every write. The stored data-block is the registry's `StoredDataBlock` (a packet or a record block;
  * a record has no card on the desk yet, O0)
  * (envelope `schemaVersion` 2, with its `typeId`), lineage included. Blocks of the earlier envelope
- * (`schemaVersion` 1) are dropped on load, not migrated (baseline reset, W-60). Every operation opens and closes its own connection, and all of them run through one
+ * (`schemaVersion` 1) are dropped on load, not migrated (baseline reset, W-60). Operations share a
+ * pooled IndexedDB connection (closed on `versionchange`, `close`, or `pagehide`), and all of them run through one
  * queue, so reads and writes never interleave within a tab. Across tabs, `rev` is compared inside
  * the write transaction, so a tab never writes over a desk it has not seen.
  *
@@ -101,16 +102,87 @@ export const OPEN_BLOCKED_DELAY_MS = 300;
 
 class BlockedError extends Error {}
 
-/** Opens the database, retrying a blocked upgrade (another tab still on the old version) shortly. */
-async function open(): Promise<IDBDatabase> {
-  for (let attempt = 0; ; attempt += 1) {
+let cachedDb: IDBDatabase | null = null;
+let cachedDbPromise: Promise<IDBDatabase> | null = null;
+let cachedFactory: IDBFactory | null = null;
+let pagehideListenerRegistered = false;
+
+/** Closes and clears any pooled IndexedDB connection. */
+export function closeDeskDb() {
+  cachedDbPromise = null;
+  cachedFactory = null;
+  const db = cachedDb;
+  cachedDb = null;
+  if (db) {
     try {
-      return await openOnce();
-    } catch (error) {
-      if (!(error instanceof BlockedError) || attempt >= OPEN_BLOCKED_RETRIES) {
-        throw error;
+      db.close();
+    } catch {
+      // Ignore close errors on an already-closed or stubbed connection.
+    }
+  }
+}
+
+function ensurePagehideListener() {
+  if (pagehideListenerRegistered || typeof window === 'undefined') {
+    return;
+  }
+  pagehideListenerRegistered = true;
+  window.addEventListener('pagehide', closeDeskDb);
+}
+
+function isInvalidStateError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as { name?: unknown }).name === 'InvalidStateError'
+  );
+}
+
+/** Opens the database, pooling one live connection and retrying a blocked upgrade shortly. */
+async function open(): Promise<IDBDatabase> {
+  ensurePagehideListener();
+  const currentFactory = typeof indexedDB !== 'undefined' ? indexedDB : null;
+  if (cachedFactory !== currentFactory) {
+    closeDeskDb();
+  }
+  if (cachedDb) {
+    return cachedDb;
+  }
+  if (cachedDbPromise) {
+    return cachedDbPromise;
+  }
+
+  const opening = (async () => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const db = await openOnce();
+        db.onversionchange = () => closeDeskDb();
+        db.onclose = () => {
+          if (cachedDb === db) {
+            cachedDb = null;
+            cachedDbPromise = null;
+            cachedFactory = null;
+          }
+        };
+        cachedDb = db;
+        cachedFactory = currentFactory;
+        return db;
+      } catch (error) {
+        if (!(error instanceof BlockedError) || attempt >= OPEN_BLOCKED_RETRIES) {
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, OPEN_BLOCKED_DELAY_MS));
       }
-      await new Promise((resolve) => setTimeout(resolve, OPEN_BLOCKED_DELAY_MS));
+    }
+  })();
+
+  cachedDbPromise = opening;
+  try {
+    return await opening;
+  } finally {
+    if (cachedDbPromise === opening && cachedDb === null) {
+      cachedDbPromise = null;
     }
   }
 }
@@ -127,8 +199,13 @@ async function withDb<T>(use: (db: IDBDatabase) => Promise<T>) {
   const db = await open();
   try {
     return await use(db);
-  } finally {
-    db.close();
+  } catch (error) {
+    if (isInvalidStateError(error)) {
+      closeDeskDb();
+      const fresh = await open();
+      return await use(fresh);
+    }
+    throw error;
   }
 }
 
@@ -219,9 +296,10 @@ export function requestPersistentStorage() {
   }
 }
 
-/** Test hook: lets a new test start the persist request flag fresh. */
+/** Test hook: lets a new test start the persist request flag and pooled DB connection fresh. */
 export function resetPersistRequest() {
   persistRequested = false;
+  closeDeskDb();
 }
 
 export interface LoadedDesk {

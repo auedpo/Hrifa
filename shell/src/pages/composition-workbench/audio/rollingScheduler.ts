@@ -1,13 +1,67 @@
+import { createWorkerTicker, type TickerHandle } from '../../../lib/audio';
 import { rationalToNumber, type TempoChange } from '../musicalTime';
 import { collectAutomationRamps, type AutomationLane } from './curveAutomation';
 import type { TransportStore } from './transportStore';
-import type { ChannelParamPath, MusicalPerformancePlan, TriggerEvent } from './types';
+import type {
+  ChannelParamPath,
+  MusicalPerformanceEvent,
+  MusicalPerformancePlan,
+  TriggerEvent,
+} from './types';
 
 export const DEFAULT_SCHEDULER_TICK_MS = 25;
 export const DEFAULT_LOOKAHEAD_SECONDS = 0.15;
 const START_LEAD_SECONDS = 0.02;
 const SEEK_LEAD_SECONDS = 0.01;
+const PAST_EVENT_TOLERANCE_SECONDS = 0.02;
+const STALL_FAST_FORWARD_SECONDS = 1.0;
 const DEFAULT_BPM = 120;
+
+interface IndexedEvent {
+  startQ: number;
+  event: MusicalPerformanceEvent;
+}
+
+interface PlanIndex {
+  sortedEvents: readonly IndexedEvent[];
+  eventIds: ReadonlySet<string>;
+}
+
+const DEFAULT_TEMPO_MAP: TempoChange[] = [
+  { at: { quarterNotes: { numerator: 0, denominator: 1 } }, bpm: DEFAULT_BPM },
+];
+const sortedTempoMapCache = new WeakMap<readonly TempoChange[], TempoChange[]>();
+const planIndexCache = new WeakMap<MusicalPerformancePlan, PlanIndex>();
+
+function getPlanIndex(plan: MusicalPerformancePlan): PlanIndex {
+  let cached = planIndexCache.get(plan);
+  if (!cached) {
+    const sortedEvents = plan.events
+      .map((event) => ({
+        startQ: rationalToNumber(event.at.quarterNotes),
+        event,
+      }))
+      .sort((a, b) => a.startQ - b.startQ);
+    const eventIds = new Set(plan.events.map((event) => event.id));
+    cached = { sortedEvents, eventIds };
+    planIndexCache.set(plan, cached);
+  }
+  return cached;
+}
+
+function lowerBoundEvents(sortedEvents: readonly IndexedEvent[], targetQ: number): number {
+  let lo = 0;
+  let hi = sortedEvents.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sortedEvents[mid].startQ < targetQ) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
 
 interface ScheduledChunk {
   audioStart: number;
@@ -37,6 +91,8 @@ export interface RollingSchedulerDeps {
   ) => void;
   releaseAllChannels: () => void;
   releaseChannel?: (busId: string) => void;
+  cancelNote?: (busId: string, noteId: string) => void;
+  onUnderrun?: (count: number) => void;
   onComplete?: () => void;
   tickMs?: number;
   lookaheadSeconds?: number;
@@ -46,12 +102,17 @@ export interface RollingSchedulerDeps {
 
 function sortedTempoMap(tempoMap: readonly TempoChange[]): TempoChange[] {
   if (tempoMap.length === 0) {
-    return [{ at: { quarterNotes: { numerator: 0, denominator: 1 } }, bpm: DEFAULT_BPM }];
+    return DEFAULT_TEMPO_MAP;
   }
-  return [...tempoMap].sort(
-    (left, right) =>
-      rationalToNumber(left.at.quarterNotes) - rationalToNumber(right.at.quarterNotes)
-  );
+  let cached = sortedTempoMapCache.get(tempoMap);
+  if (!cached) {
+    cached = [...tempoMap].sort(
+      (left, right) =>
+        rationalToNumber(left.at.quarterNotes) - rationalToNumber(right.at.quarterNotes)
+    );
+    sortedTempoMapCache.set(tempoMap, cached);
+  }
+  return cached;
 }
 
 /** Converts a musical position in quarter notes to elapsed seconds under `tempoMap`. */
@@ -115,17 +176,23 @@ export function secondsToQuarters(seconds: number, tempoMap: readonly TempoChang
  */
 export class RollingScheduler {
   private timer: unknown = undefined;
+  private ticker: TickerHandle | undefined = undefined;
   private nextWindowStartQ = 0;
   private nextWindowAudioTime = 0;
   private finishAtAudioTime: number | undefined;
   private chunks: ScheduledChunk[] = [];
   private activeNotes = new Map<string, ActiveNote>();
   private generation = 0;
+  private _underrunCount = 0;
 
   constructor(private readonly deps: RollingSchedulerDeps) {}
 
   get running(): boolean {
     return this.timer !== undefined;
+  }
+
+  get underrunCount(): number {
+    return this._underrunCount;
   }
 
   start(): void {
@@ -135,6 +202,7 @@ export class RollingScheduler {
     }
     this.stopInternal(false);
     this.generation += 1;
+    this._underrunCount = 0;
     const audioNow = this.deps.getAudioTime() ?? 0;
     const snapshot = this.deps.store.getSnapshot();
     const startQ = this.clampStartQuarters(snapshot.playheadQuarters, plan);
@@ -143,14 +211,18 @@ export class RollingScheduler {
     this.finishAtAudioTime = undefined;
     this.chunks = [];
     this.activeNotes.clear();
-    this.deps.store.setPlayheadQuarters(startQ);
+    this.deps.store.setPlayheadAnchor(null);
+    this.deps.store.setPlayheadQuartersSilent(startQ);
     this.deps.store.setPlaying(true);
 
-    const scheduleFn =
-      this.deps.setInterval ?? ((fn: () => void, ms: number) => globalThis.setInterval(fn, ms));
     const tickMs = this.deps.tickMs ?? DEFAULT_SCHEDULER_TICK_MS;
     this.tick();
-    this.timer = scheduleFn(() => this.tick(), tickMs);
+    if (this.deps.setInterval) {
+      this.timer = this.deps.setInterval(() => this.tick(), tickMs);
+    } else {
+      this.ticker = createWorkerTicker(tickMs, () => this.tick());
+      this.timer = this.ticker;
+    }
   }
 
   stop(): void {
@@ -195,6 +267,28 @@ export class RollingScheduler {
     const lookahead = this.deps.lookaheadSeconds ?? DEFAULT_LOOKAHEAD_SECONDS;
     const horizon = audioNow + lookahead;
 
+    // Recover from an extreme main-thread stall (e.g., wake from sleep > 1 s) by fast-forwarding
+    // the scheduling cursor to `audioNow` rather than firing stale catches.
+    if (audioNow - this.nextWindowAudioTime > STALL_FAST_FORWARD_SECONDS) {
+      const missedSec = audioNow - this.nextWindowAudioTime;
+      const advancedQ = secondsToQuarters(
+        quartersToSeconds(this.nextWindowStartQ, tempoMap) + missedSec,
+        tempoMap
+      );
+      if (snapshot.loop.enabled && snapshot.loop.endQuarters > snapshot.loop.startQuarters) {
+        const loopSpan = snapshot.loop.endQuarters - snapshot.loop.startQuarters;
+        const offset =
+          (((advancedQ - snapshot.loop.startQuarters) % loopSpan) + loopSpan) % loopSpan;
+        this.nextWindowStartQ = snapshot.loop.startQuarters + offset;
+      } else {
+        this.nextWindowStartQ = advancedQ;
+      }
+      this.nextWindowAudioTime = audioNow;
+      this.chunks = [];
+      this._underrunCount += 1;
+      this.deps.onUnderrun?.(this._underrunCount);
+    }
+
     // Schedule chunks up to the lookahead horizon.
     let guard = 0;
     while (this.nextWindowAudioTime < horizon && guard < 32) {
@@ -220,7 +314,8 @@ export class RollingScheduler {
           this.nextWindowStartQ,
           chunkEndQ,
           this.nextWindowAudioTime,
-          startSec
+          startSec,
+          audioNow
         );
         this.chunks.push({
           audioStart: this.nextWindowAudioTime,
@@ -251,7 +346,8 @@ export class RollingScheduler {
           this.nextWindowStartQ,
           chunkEndQ,
           this.nextWindowAudioTime,
-          startSec
+          startSec,
+          audioNow
         );
         this.chunks.push({
           audioStart: this.nextWindowAudioTime,
@@ -277,7 +373,8 @@ export class RollingScheduler {
       audioNow >= this.finishAtAudioTime
     ) {
       const planDurationQ = rationalToNumber(plan.duration.quarterNotes);
-      this.deps.store.setPlayheadQuarters(planDurationQ);
+      this.deps.store.setPlayheadAnchor(null);
+      this.deps.store.setPlayheadQuartersSilent(planDurationQ);
       this.stopInternal(true);
       this.deps.onComplete?.();
     }
@@ -304,22 +401,32 @@ export class RollingScheduler {
     windowStartQ: number,
     windowEndQ: number,
     windowAudioStart: number,
-    windowStartSec: number
+    windowStartSec: number,
+    audioNow: number
   ): void {
     const tempoMap = plan.timebase.timeline.tempoMap;
-    for (const event of plan.events) {
-      const eventStartQ = rationalToNumber(event.at.quarterNotes);
-      if (eventStartQ < windowStartQ || eventStartQ >= windowEndQ) {
-        continue;
+    const { sortedEvents } = getPlanIndex(plan);
+    const startIdx = lowerBoundEvents(sortedEvents, windowStartQ);
+    for (let i = startIdx; i < sortedEvents.length; i += 1) {
+      const { startQ: eventStartQ, event } = sortedEvents[i];
+      if (eventStartQ >= windowEndQ) {
+        break;
       }
       const eventEndQ = eventStartQ + rationalToNumber(event.duration.quarterNotes);
       const eventStartSec = quartersToSeconds(eventStartQ, tempoMap);
       const eventEndSec = quartersToSeconds(eventEndQ, tempoMap);
       const durationSeconds = Math.max(0.005, eventEndSec - eventStartSec);
       const triggerTime = windowAudioStart + (eventStartSec - windowStartSec);
+      if (triggerTime < audioNow - PAST_EVENT_TOLERANCE_SECONDS) {
+        this._underrunCount += 1;
+        this.deps.onUnderrun?.(this._underrunCount);
+        continue;
+      }
+      const noteKey = `${this.generation}:${event.id}:${triggerTime.toFixed(6)}`;
       this.deps.triggerAt(
         event.busId,
         {
+          noteId: noteKey,
           pitch: event.pitch,
           durationSeconds,
           velocity: event.velocity,
@@ -328,7 +435,7 @@ export class RollingScheduler {
         },
         triggerTime
       );
-      this.activeNotes.set(`${this.generation}:${event.id}:${triggerTime.toFixed(6)}`, {
+      this.activeNotes.set(noteKey, {
         eventId: event.id,
         busId: event.busId,
         endAudioTime: triggerTime + durationSeconds,
@@ -357,7 +464,7 @@ export class RollingScheduler {
   }
 
   private reconcileActiveNotes(audioNow: number, plan: MusicalPerformancePlan): void {
-    const liveIds = new Set(plan.events.map((event) => event.id));
+    const liveIds = getPlanIndex(plan).eventIds;
     const busesToRelease = new Set<string>();
     for (const [key, note] of this.activeNotes.entries()) {
       if (note.endAudioTime <= audioNow) {
@@ -366,7 +473,11 @@ export class RollingScheduler {
       }
       if (!liveIds.has(note.eventId)) {
         this.activeNotes.delete(key);
-        busesToRelease.add(note.busId);
+        if (this.deps.cancelNote) {
+          this.deps.cancelNote(note.busId, key);
+        } else {
+          busesToRelease.add(note.busId);
+        }
       }
     }
     if (busesToRelease.size > 0) {
@@ -381,7 +492,7 @@ export class RollingScheduler {
   private updatePlayhead(audioNow: number, tempoMap: readonly TempoChange[]): void {
     while (this.chunks.length > 0 && this.chunks[0].audioEnd <= audioNow) {
       const finished = this.chunks.shift()!;
-      this.deps.store.setPlayheadQuarters(finished.qEnd);
+      this.deps.store.setPlayheadQuartersSilent(finished.qEnd);
     }
     const active = this.chunks[0];
     if (!active || audioNow < active.audioStart) {
@@ -390,11 +501,25 @@ export class RollingScheduler {
     const baseSec = quartersToSeconds(active.qStart, tempoMap);
     const currentQ = secondsToQuarters(baseSec + (audioNow - active.audioStart), tempoMap);
     const clamped = Math.max(active.qStart, Math.min(active.qEnd, currentQ));
-    this.deps.store.setPlayheadQuarters(clamped);
+    const chunkDurationQ = Math.max(1e-6, active.qEnd - active.qStart);
+    const secPerQuarter = Math.max(1e-4, (active.audioEnd - active.audioStart) / chunkDurationQ);
+    this.deps.store.setPlayheadAnchor({
+      audioTime: audioNow,
+      quarters: clamped,
+      secPerQuarter,
+      minQ: active.qStart,
+      maxQ: active.qEnd,
+      playing: true,
+    });
+    this.deps.store.setPlayheadQuartersSilent(clamped);
   }
 
   private stopInternal(releaseAudio: boolean): void {
-    if (this.timer !== undefined) {
+    if (this.ticker) {
+      this.ticker.stop();
+      this.ticker = undefined;
+      this.timer = undefined;
+    } else if (this.timer !== undefined) {
       const clearFn =
         this.deps.clearInterval ??
         ((id: unknown) =>
@@ -408,6 +533,7 @@ export class RollingScheduler {
     this.activeNotes.clear();
     this.chunks = [];
     this.finishAtAudioTime = undefined;
+    this.deps.store.setPlayheadAnchor(null);
     this.deps.store.setPlaying(false);
   }
 }

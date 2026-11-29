@@ -1,10 +1,51 @@
 import { useEffect } from 'react';
+import { createStore } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
 import type { AudioEngine } from '../audio/types';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { effectiveReturnBuses } from './sceneOps';
 import { collectionDataOf, sceneDataOf, trackDataOf } from './sceneTypes';
+
+export const audioSyncFaultStore = createStore<string | null>(null);
+
+interface SyncedEngineTopology {
+  channels: Set<string>;
+  groups: Set<string>;
+  sends: Map<string, Set<string>>;
+}
+
+const syncedTopologyByEngine = new WeakMap<object, SyncedEngineTopology>();
+
+function pruneSyncedTopology(engine: Partial<AudioEngine>, next: SyncedEngineTopology) {
+  const prev = syncedTopologyByEngine.get(engine);
+  if (prev) {
+    for (const oldChannel of prev.channels) {
+      if (!next.channels.has(oldChannel)) {
+        engine.removeChannel?.(oldChannel);
+      }
+    }
+    for (const oldGroup of prev.groups) {
+      if (!next.groups.has(oldGroup)) {
+        engine.removeGroupBus?.(oldGroup);
+      }
+    }
+    if (engine.setChannelParam) {
+      for (const [busId, oldTargets] of prev.sends.entries()) {
+        if (!next.channels.has(busId) && !next.groups.has(busId)) {
+          continue;
+        }
+        const nextTargets = next.sends.get(busId);
+        for (const oldTarget of oldTargets) {
+          if (!nextTargets?.has(oldTarget)) {
+            engine.setChannelParam(busId, `send:${oldTarget}`, 0);
+          }
+        }
+      }
+    }
+  }
+  syncedTopologyByEngine.set(engine, next);
+}
 
 /**
  * Pushes the active scene's Master, Return Buses, nested Collection Group Buses, and Track mix state
@@ -16,13 +57,21 @@ export function syncSceneToAudioEngine(
   blocks: readonly StoredDataBlock[],
   sceneId: string | null
 ): void {
+  const nextTopology: SyncedEngineTopology = {
+    channels: new Set(),
+    groups: new Set(),
+    sends: new Map(),
+  };
+
   if (!sceneId) {
+    pruneSyncedTopology(engine, nextTopology);
     return;
   }
   const byId = new Map(blocks.map((block) => [block.id, block]));
   const scene = sceneDataOf(byId.get(sceneId));
   const rootId = scene?.rootCollectionRef?.id;
   if (!scene || !rootId) {
+    pruneSyncedTopology(engine, nextTopology);
     return;
   }
 
@@ -33,27 +82,34 @@ export function syncSceneToAudioEngine(
 
   const returnBuses = effectiveReturnBuses(scene);
   for (const rb of returnBuses) {
+    nextTopology.groups.add(rb.id);
     engine.configureGroupBus?.(rb.id, {
       parentGroupId: null,
       gain: dbToLinearGain(rb.gainDb === undefined ? 0 : rb.gainDb),
       pan: rb.pan ?? 0,
       muted: rb.mute ?? false,
       solo: rb.solo ?? false,
+      isReturn: true,
     });
     engine.setGroupInserts?.(rb.id, rb.inserts ?? []);
   }
 
   const syncSends = (
     busId: string,
-    sends: readonly { targetBusId: string; gainDb: number | null }[] | undefined
+    sends: readonly { targetBusId: string; gainDb: number | null; preFader?: boolean }[] | undefined
   ) => {
-    if (!engine.setChannelParam) {
-      return;
-    }
     const list = sends ?? [];
+    const targets = new Set<string>();
     for (const send of list) {
-      const lin = dbToLinearGain(send.gainDb);
-      engine.setChannelParam(busId, `send:${send.targetBusId}`, lin);
+      targets.add(send.targetBusId);
+      if (engine.setChannelParam) {
+        engine.setChannelParam(busId, `send-pre:${send.targetBusId}`, Boolean(send.preFader));
+        const lin = dbToLinearGain(send.gainDb);
+        engine.setChannelParam(busId, `send:${send.targetBusId}`, lin);
+      }
+    }
+    if (targets.size > 0) {
+      nextTopology.sends.set(busId, targets);
     }
   };
 
@@ -63,6 +119,7 @@ export function syncSceneToAudioEngine(
       return;
     }
     if (colId !== rootId) {
+      nextTopology.groups.add(colId);
       engine.configureGroupBus?.(colId, {
         parentGroupId: parentColId === rootId ? null : parentColId,
         gain: dbToLinearGain(col.gainDb === undefined ? 0 : col.gainDb),
@@ -82,6 +139,7 @@ export function syncSceneToAudioEngine(
       const track = trackDataOf(block);
       if (track) {
         visited.add(block.id);
+        nextTopology.channels.add(block.id);
         engine.configureChannel?.(block.id, {
           groupId: colId === rootId ? null : colId,
           gain: dbToLinearGain(track.gainDb === undefined ? 0 : track.gainDb),
@@ -100,6 +158,7 @@ export function syncSceneToAudioEngine(
   };
 
   walk(rootId, null);
+  pruneSyncedTopology(engine, nextTopology);
 }
 
 const lastSyncedByEngine = new WeakMap<
@@ -118,6 +177,14 @@ export function useSceneAudioSync(
       return;
     }
     lastSyncedByEngine.set(engine, { blocks, sceneId });
-    syncSceneToAudioEngine(engine, blocks, sceneId);
+    try {
+      syncSceneToAudioEngine(engine, blocks, sceneId);
+      if (audioSyncFaultStore.get() !== null) {
+        audioSyncFaultStore.set(null);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Audio sync error.';
+      audioSyncFaultStore.set(msg);
+    }
   }, [engine, blocks, sceneId]);
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { reportAudioUnderrun } from '../audio/audioTelemetryStore';
+import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { RollingScheduler } from '../audio/rollingScheduler';
 import { transportStore, type LoopRegion } from '../audio/transportStore';
-import type { MusicalPerformancePlan } from '../audio/types';
 import { useAuditionSettings } from '../auditionPreferences';
 import { useCompositionSettings } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
@@ -11,6 +12,10 @@ import { transportRhythmContext } from '../rhythmRealization';
 import { layerSound } from '../sounds';
 import { transportTimeline } from '../transport';
 import { createSceneEvaluator } from './evaluateScene';
+import {
+  createStructuralProjector,
+  useOptionalSceneEvaluationContext,
+} from './SceneEvaluationContext';
 
 /**
  * The scene's evaluation and ONE play controller (workbench O2b / M2b), shared by the Outliner's and the
@@ -37,11 +42,25 @@ function useSceneEvaluator() {
 }
 
 export function useSceneEvaluation(blocks: readonly StoredDataBlock[], sceneId: string | null) {
+  const shared = useOptionalSceneEvaluationContext();
   const evaluator = useSceneEvaluator();
-  return useMemo(
-    () => (sceneId ? evaluator.evaluate(blocks, sceneId) : null),
-    [evaluator, blocks, sceneId]
+  const projectorRef = useRef<ReturnType<typeof createStructuralProjector> | null>(null);
+  if (!projectorRef.current) {
+    projectorRef.current = createStructuralProjector();
+  }
+  const sharedHit =
+    shared !== null &&
+    sceneId !== null &&
+    shared.activeSceneId === sceneId &&
+    shared.sourceBlocks === blocks;
+  const structuralBlocks = projectorRef.current(blocks);
+
+  const localEvaluation = useMemo(
+    () => (sharedHit || !sceneId ? null : evaluator.evaluate(structuralBlocks, sceneId)),
+    [sharedHit, evaluator, structuralBlocks, sceneId]
   );
+
+  return sharedHit ? shared.evaluation : localEvaluation;
 }
 
 /**
@@ -52,46 +71,50 @@ export function useScenePreviewEvaluation(
   blocks: readonly StoredDataBlock[],
   sceneId: string | null
 ) {
+  const shared = useOptionalSceneEvaluationContext();
   const evaluator = useSceneEvaluator();
-  return useMemo(
-    () => (sceneId ? evaluator.evaluate(blocks, sceneId, { includeMuted: true }) : null),
-    [evaluator, blocks, sceneId]
+  const projectorRef = useRef<ReturnType<typeof createStructuralProjector> | null>(null);
+  if (!projectorRef.current) {
+    projectorRef.current = createStructuralProjector();
+  }
+  const sharedHit =
+    shared !== null &&
+    sceneId !== null &&
+    shared.activeSceneId === sceneId &&
+    shared.sourceBlocks === blocks;
+  const structuralBlocks = projectorRef.current(blocks);
+
+  const localEvaluation = useMemo(
+    () =>
+      sharedHit || !sceneId
+        ? null
+        : evaluator.evaluate(structuralBlocks, sceneId, { includeMuted: true }),
+    [sharedHit, evaluator, structuralBlocks, sceneId]
   );
+
+  return sharedHit ? shared.previewEvaluation : localEvaluation;
 }
 
 type Evaluation = ReturnType<typeof useSceneEvaluation>;
 
 const SCENE_VOLUME = 30;
 
-/**
- * Scenes whose start is pending (the engine's async start: Tone start, sample loading), by scene id,
- * with the request that is pending. ONE store shared by every panel using the controller.
- */
-const startingRequests = new Map<string, number>();
-const startingListeners = new Set<() => void>();
-let requestCounter = 0;
-let activeScheduler: RollingScheduler | null = null;
-let livePlan: MusicalPerformancePlan | null = null;
-const notifyStarting = () => startingListeners.forEach((listener) => listener());
-const subscribeStarting = (listener: () => void) => {
-  startingListeners.add(listener);
-  return () => {
-    startingListeners.delete(listener);
-  };
-};
-
 export function useScenePlayback(sceneId: string | null, evaluation: Evaluation) {
   const engine = useAudioEngine();
+  const runtime = usePlaybackRuntimeFor(engine);
   const [note, setNote] = useState('');
   const supportsRolling =
     typeof engine.triggerAt === 'function' && typeof engine.ensureReady === 'function';
 
-  const transport = useSyncExternalStore(transportStore.subscribe, transportStore.getSnapshot);
+  const transport = useSyncExternalStore(
+    transportStore.subscribeCoarse,
+    transportStore.getCoarseSnapshot
+  );
   if (
     sceneId !== null &&
     (transport.activeSceneId === null || transport.activeSceneId === sceneId)
   ) {
-    livePlan = evaluation?.plan ?? null;
+    runtime.livePlan = evaluation?.plan ?? null;
   }
 
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
@@ -99,10 +122,11 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     subscribe,
     () => sceneId !== null && engine.clock?.(sceneId) !== undefined
   );
-  const starting = useSyncExternalStore(
-    subscribeStarting,
-    () => sceneId !== null && startingRequests.has(sceneId)
+  const subscribeStarting = useCallback(
+    (listener: () => void) => runtime.subscribeStarting(listener),
+    [runtime]
   );
+  const starting = useSyncExternalStore(subscribeStarting, () => runtime.hasStarting(sceneId));
   const rollingPlaying =
     supportsRolling && sceneId !== null && transport.playing && transport.activeSceneId === sceneId;
   const playing = supportsRolling ? rollingPlaying || starting : sessionLive || starting;
@@ -113,15 +137,13 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     const previous = previousScene.current;
     previousScene.current = sceneId;
     if (previous !== null && previous !== sceneId) {
-      if (startingRequests.delete(previous)) {
-        notifyStarting();
-      }
-      if (activeScheduler && transportStore.getSnapshot().activeSceneId === previous) {
-        activeScheduler.stop();
+      runtime.clearRequest(previous);
+      if (runtime.activeScheduler && transportStore.getSnapshot().activeSceneId === previous) {
+        runtime.stopActiveScheduler();
       }
       engine.stopSource(previous);
     }
-  }, [engine, sceneId]);
+  }, [engine, runtime, sceneId]);
 
   const hasSound =
     evaluation !== null &&
@@ -139,11 +161,10 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
       return;
     }
     if (playing) {
-      if (startingRequests.delete(sceneId)) {
-        notifyStarting();
-      }
+      runtime.clearRequest(sceneId);
       if (supportsRolling) {
-        activeScheduler?.stop();
+        runtime.stopActiveScheduler();
+        transportStore.registerController(null);
         engine.releaseAllChannels?.();
       } else {
         engine.stopSource(sceneId);
@@ -154,37 +175,44 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     if (!evaluation || !hasSound) {
       return;
     }
-    requestCounter += 1;
-    const request = requestCounter;
-    startingRequests.set(sceneId, request);
-    notifyStarting();
+    const request = runtime.beginRequest(sceneId);
     setNote('');
     const settle = () => {
-      if (startingRequests.get(sceneId) === request) {
-        startingRequests.delete(sceneId);
-        notifyStarting();
-      }
+      runtime.settleRequest(sceneId, request);
     };
     try {
       if (supportsRolling) {
         await engine.ensureReady();
-        if (startingRequests.get(sceneId) !== request) {
+        if (!runtime.isCurrentRequest(sceneId, request)) {
           return;
         }
         settle();
-        livePlan = evaluation.plan;
+        runtime.livePlan = evaluation.plan;
         transportStore.setActiveSceneId(sceneId);
-        activeScheduler?.dispose();
-        activeScheduler = new RollingScheduler({
+        const scheduler = new RollingScheduler({
           store: transportStore,
-          getPlan: () => livePlan,
+          getPlan: () => runtime.livePlan,
           getAudioTime: () => engine.getAudioTime(),
           triggerAt: (busId, event, audioTime) => engine.triggerAt(busId, event, audioTime),
           releaseAllChannels: () => engine.releaseAllChannels(),
           releaseChannel: (busId) => engine.releaseChannel(busId),
-          onComplete: () => setNote('Preview complete.'),
+          cancelNote: engine.cancelNote ? (b, id) => engine.cancelNote?.(b, id) : undefined,
+          onUnderrun: () => reportAudioUnderrun(1),
+          onComplete: () => {
+            transportStore.registerController(null);
+            setNote('Preview complete.');
+          },
         });
-        activeScheduler.start();
+        runtime.replaceScheduler(scheduler);
+        transportStore.registerController({
+          seek: (q) => runtime.activeScheduler?.seek(q),
+          stop: () => {
+            runtime.stopActiveScheduler();
+            transportStore.registerController(null);
+            engine.releaseAllChannels?.();
+          },
+        });
+        scheduler.start();
         return;
       }
 
@@ -195,13 +223,16 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
         loop: false,
         onComplete: () => setNote('Preview complete.'),
       });
-      if (startingRequests.get(sceneId) !== request) {
+      if (!runtime.isCurrentRequest(sceneId, request)) {
         session.stop();
         return;
       }
       settle();
     } catch (error) {
       settle();
+      if (error instanceof Error && error.name === 'AbortError') {
+        return;
+      }
       setNote(error instanceof Error ? error.message : 'The scene could not start.');
     }
   }
@@ -210,15 +241,15 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     (quarters: number) => {
       if (
         supportsRolling &&
-        activeScheduler &&
+        runtime.activeScheduler &&
         transportStore.getSnapshot().activeSceneId === sceneId
       ) {
-        activeScheduler.seek(quarters);
+        runtime.activeScheduler.seek(quarters);
       } else {
         transportStore.setPlayheadQuarters(quarters);
       }
     },
-    [sceneId, supportsRolling]
+    [runtime, sceneId, supportsRolling]
   );
 
   const setLoop = useCallback((patch: Partial<LoopRegion>) => {
@@ -235,7 +266,7 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     refusal,
     status: playing ? 'Playing the scene.' : note,
     toggle,
-    playheadQuarters: transport.playheadQuarters,
+    playheadQuarters: transportStore.getSnapshot().playheadQuarters,
     loop: transport.loop,
     seek,
     setLoop,

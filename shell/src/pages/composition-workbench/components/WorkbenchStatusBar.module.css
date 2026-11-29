@@ -23,3 +23,42 @@
 .info {
   text-align: center;
 }
+
+.faultPill {
+  background: var(--tint-orange-bg);
+  border: 1px solid var(--mark-orange);
+  border-radius: var(--radius-control);
+  color: var(--mark-orange);
+  cursor: pointer;
+  font-size: var(--mantine-font-size-xs);
+  max-width: 14rem;
+  overflow: hidden;
+  padding: 0 0.35rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loadPill,
+.underrunPill {
+  border-radius: var(--radius-control);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  max-width: 14rem;
+  overflow: hidden;
+  padding: 0 0.35rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loadPill {
+  background: var(--surface-raised, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--text);
+}
+
+.underrunPill {
+  background: var(--tint-orange-bg);
+  border: 1px solid var(--mark-orange);
+  color: var(--mark-orange);
+  cursor: pointer;
+}

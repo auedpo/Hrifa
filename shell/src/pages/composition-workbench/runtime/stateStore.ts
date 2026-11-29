@@ -83,12 +83,12 @@ function readInitial<T>(key: string, config: StateConfig<T>): { value: T; saved:
   }
 }
 
-function writeStorage(key: string, entry: Entry) {
+function writeStorage(key: string, entry: Entry, preSerialized?: string | null) {
   if (isReloading() || entry.detached) {
     return;
   }
   try {
-    const text = JSON.stringify(entry.value);
+    const text = preSerialized ?? JSON.stringify(entry.value);
     localStorage.setItem(key, text);
     entry.storedRaw = text;
     entry.unsynced = false;
@@ -229,13 +229,13 @@ export function setState<T>(key: string, action: Action<T>, options?: StateSetOp
     return;
   }
   entry.value = next;
-  writeStorage(key, entry);
+  const nextRaw = serialize(next);
+  writeStorage(key, entry, nextRaw);
   notify(entry);
   if (!(options?.recorded ?? isRecordedStateKey(key))) {
     return;
   }
   const previousRaw = entry.raw ?? serialize(previous);
-  const nextRaw = serialize(next);
   entry.raw = nextRaw;
   if (previousRaw !== null && nextRaw !== null) {
     recordChange({ key, previous: previousRaw, next: nextRaw }, { coalesce: options?.coalesce });

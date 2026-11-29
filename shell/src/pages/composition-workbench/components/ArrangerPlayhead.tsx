@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { transportStore } from '../audio/transportStore';
 import { playheadQuarters } from '../scene/arrangerGeometry';
 import classes from './ArrangerPanel.module.css';
 
 /**
- * A line over the rows at the scene's play position, driven by the audio clock of the scene's play
- * session (source id = the scene's block id, started from either Play button). It moves by `transform` from a frame loop that touches only this element,
- * so it costs no layout and re-renders nothing.
+ * A line over the rows at the scene's play position, driven imperatively via `subscribeFrame` and
+ * `transportStore.getInterpolatedPlayheadQuarters()` (or `engine.clock()` for legacy `play()`).
+ * Updates `transform` directly on the DOM node so steady playback triggers zero React renders.
  */
 export function ArrangerPlayhead({
   sceneId,
@@ -30,8 +31,6 @@ export function ArrangerPlayhead({
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
   const startedAt = useSyncExternalStore(subscribe, () => engine.clock?.(sceneId)?.startedAtMs);
   const ref = useRef<HTMLSpanElement>(null);
-  // The tempo the scheduled audio was started with: read once when playback starts, so a tempo change
-  // mid-play cannot move the line away from the audio.
   const tempoRef = useRef(tempo);
   const pxRef = useRef(pxPerQuarter);
   const originRef = useRef(origin);
@@ -42,49 +41,60 @@ export function ArrangerPlayhead({
     originRef.current = origin;
     widthRef.current = timelineWidth;
   });
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || startedAt === undefined) {
-      return undefined;
-    }
-    const fixedTempo = tempoRef.current;
-    const sub = subscribeFrame((time) => {
-      const quarters = playheadQuarters(time, startedAt, fixedTempo);
-      if (quarters === null) {
-        element.style.visibility = 'hidden';
-      } else {
-        const x = quarters * pxRef.current - originRef.current;
-        if (x < 0 || x > widthRef.current) {
-          element.style.visibility = 'hidden';
-        } else {
-          element.style.visibility = 'visible';
-          element.style.transform = `translateX(${x}px)`;
-        }
-      }
-    });
-    return () => {
-      sub.terminate();
-      element.style.visibility = 'hidden';
-    };
-  }, [startedAt]);
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || startedAt !== undefined) {
-      return;
+    if (!element) {
+      return undefined;
     }
-    if (!isPlaying && playheadQuartersValue <= 0) {
-      element.style.visibility = 'hidden';
-      return;
+
+    const applyQuarters = (q: number | null) => {
+      if (q === null) {
+        element.style.visibility = 'hidden';
+        return;
+      }
+      const x = q * pxRef.current - originRef.current;
+      if (x < 0 || x > widthRef.current) {
+        element.style.visibility = 'hidden';
+      } else {
+        element.style.visibility = 'visible';
+        element.style.transform = `translate3d(${x}px, 0, 0)`;
+      }
+    };
+
+    if (startedAt !== undefined) {
+      const fixedTempo = tempoRef.current;
+      const sub = subscribeFrame((time) => {
+        applyQuarters(playheadQuarters(time, startedAt, fixedTempo));
+      });
+      return () => {
+        sub.terminate();
+        element.style.visibility = 'hidden';
+      };
     }
-    const x = playheadQuartersValue * pxPerQuarter - origin;
-    if (x < 0 || x > timelineWidth) {
-      element.style.visibility = 'hidden';
-    } else {
-      element.style.visibility = 'visible';
-      element.style.transform = `translateX(${x}px)`;
+
+    if (isPlaying) {
+      const renderNow = () => {
+        const q = transportStore.getInterpolatedPlayheadQuarters(engine.getAudioTime?.());
+        applyQuarters(q);
+      };
+      renderNow();
+      const sub = subscribeFrame(renderNow);
+      return () => {
+        sub.terminate();
+      };
     }
-  }, [startedAt, isPlaying, playheadQuartersValue, pxPerQuarter, origin, timelineWidth]);
+
+    const updateStatic = () => {
+      const q = transportStore.getSnapshot().playheadQuarters;
+      applyQuarters(q > 0 ? q : playheadQuartersValue > 0 ? playheadQuartersValue : null);
+    };
+    updateStatic();
+    const unsub = transportStore.subscribePlayhead(updateStatic);
+    return () => {
+      unsub();
+    };
+  }, [engine, startedAt, isPlaying, playheadQuartersValue, pxPerQuarter, origin, timelineWidth]);
 
   return (
     <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden>

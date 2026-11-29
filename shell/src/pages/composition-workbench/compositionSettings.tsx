@@ -280,3 +280,8 @@ export function useCompositionSettings() {
   }
   return context;
 }
+
+/** The composition settings when inside a provider, or null for isolated views. */
+export function useOptionalCompositionSettings() {
+  return useContext(CompositionSettingsContext);
+}

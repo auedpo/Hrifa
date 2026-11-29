@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { Text } from '@mantine/core';
 import { ActionIcon } from '../../../ui';
+import { audioTelemetryStore, resetAudioUnderruns } from '../audio/audioTelemetryStore';
+import { audioSyncFaultStore } from '../scene/useSceneAudioSync';
 import { useHoverInfo } from './hoverInfo';
 import classes from './WorkbenchStatusBar.module.css';
 
@@ -29,6 +31,16 @@ export function WorkbenchStatusBar({
   panelsMenu?: ReactNode;
 }) {
   const info = useHoverInfo();
+  const audioFault = useSyncExternalStore(
+    audioSyncFaultStore.subscribeReact,
+    audioSyncFaultStore.get
+  );
+  const telemetry = useSyncExternalStore(
+    audioTelemetryStore.subscribeReact,
+    audioTelemetryStore.get
+  );
+  const loadingPercent =
+    telemetry.loading.progress !== null ? ` ${Math.round(telemetry.loading.progress * 100)}%` : '';
   return (
     <div className={classes.bar}>
       <div className={classes.side}>
@@ -70,6 +82,38 @@ export function WorkbenchStatusBar({
         {info || idleText}
       </Text>
       <div className={classes.side} data-end="true">
+        {telemetry.loading.activeCount > 0 && (
+          <span
+            className={classes.loadPill}
+            role="status"
+            data-role="audio-loading"
+            title={telemetry.loading.label ?? 'Loading audio assets'}
+          >
+            {telemetry.loading.label ?? 'Loading audio…'}
+            {loadingPercent}
+          </span>
+        )}
+        {telemetry.underrunCount > 0 && (
+          <button
+            type="button"
+            className={classes.underrunPill}
+            data-role="audio-underrun"
+            title="Audio scheduler underruns detected (click to reset)"
+            onClick={() => resetAudioUnderruns()}
+          >
+            Underruns: {telemetry.underrunCount}
+          </button>
+        )}
+        {audioFault && (
+          <button
+            type="button"
+            className={classes.faultPill}
+            title={`${audioFault} (click to dismiss)`}
+            onClick={() => audioSyncFaultStore.set(null)}
+          >
+            Audio fault: {audioFault}
+          </button>
+        )}
         <ActionIcon
           variant="subtle"
           color={settingsOpen ? 'var(--accent)' : undefined}

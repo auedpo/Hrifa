@@ -11,6 +11,7 @@ import {
   Switch,
   TextInput,
 } from '../../../ui';
+import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps, useDataBlockOps } from '../dataBlockOps';
 import { dataBlockUsers } from '../dataBlocks/dataBlockRefs';
@@ -176,6 +177,7 @@ function PropertiesBody() {
   const editor = useSceneEditor();
   const { selectedRow, selected, rows, blocks, writable, project, scene } = editor;
   useSceneAudioSync(blocks, scene?.id ?? null);
+  const engine = useAudioEngine();
   const { settings } = useCompositionSettings();
   const ops = useDataBlockOps();
   const [message, setMessage] = useState('');
@@ -285,6 +287,7 @@ function PropertiesBody() {
             sceneId={scene.id}
             scene={activeSceneData}
             disabled={deskReason !== null}
+            engine={engine}
             apply={apply}
           />
         )}
@@ -311,9 +314,11 @@ function PropertiesBody() {
         <ChannelStripInspector
           busId={id}
           sceneId={scene?.id ?? null}
+          scene={sceneDataOf(scene ?? undefined) ?? undefined}
           track={track ?? undefined}
           collection={collection ?? undefined}
           disabled={deskReason !== null}
+          engine={engine}
           apply={apply}
         />
       </>

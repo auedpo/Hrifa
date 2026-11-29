@@ -175,9 +175,9 @@ describe('the playhead and the shared Play controller', () => {
     // 1 s at 120 beats per minute is 2 quarter notes, then 2 s is 4.
     await runFrame(2000);
     expect(line().style.visibility).toBe('visible');
-    expect(line().style.transform).toBe(`translateX(${2 * PIXELS_PER_QUARTER}px)`);
+    expect(line().style.transform).toBe(`translate3d(${2 * PIXELS_PER_QUARTER}px, 0, 0)`);
     await runFrame(3000);
-    expect(line().style.transform).toBe(`translateX(${4 * PIXELS_PER_QUARTER}px)`);
+    expect(line().style.transform).toBe(`translate3d(${4 * PIXELS_PER_QUARTER}px, 0, 0)`);
 
     await userEvent.click(buttons(/Stop/)[stopWith === 'outliner' ? 0 : 1]);
     await waitFor(() => expect(buttons(/Play/)).toHaveLength(2));

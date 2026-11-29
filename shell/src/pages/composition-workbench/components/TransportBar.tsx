@@ -4,6 +4,7 @@ import { commandRouter } from '../../../lib/commands';
 import { Terminator } from '../../../lib/core';
 import { ScrubNumber, Select, Switch, ActionIcon } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { transportStore } from '../audio/transportStore';
 import { useCompositionSettings } from '../compositionSettings';
 import { useHistory } from '../history';
 import { useRegisteredPreview } from '../previewRegistry';
@@ -148,10 +149,15 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
   const { settings, updateTransport } = useCompositionSettings();
   const transport = settings.transport;
   const engine = useAudioEngine();
-  const playing = useSyncExternalStore(
+  const enginePlaying = useSyncExternalStore(
     (listener) => engine.subscribe(listener),
     () => engine.playing
   );
+  const coarseTransport = useSyncExternalStore(
+    transportStore.subscribeCoarse,
+    transportStore.getCoarseSnapshot
+  );
+  const playing = enginePlaying || coarseTransport.playing;
   const playSelected = useRegisteredPreview(selectedInstanceId);
   const { undo, redo, canUndo, canRedo } = useHistory();
 
@@ -174,7 +180,8 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           chords: [{ code: 'Space' }],
           when: (event) => !isInteractiveControlTarget(event.target),
           run: () => {
-            if (engine.playing) {
+            if (engine.playing || transportStore.getCoarseSnapshot().playing) {
+              transportStore.requestStop();
               engine.stopAll();
             } else {
               playSelected?.();
@@ -257,7 +264,10 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           variant="default"
           size="sm"
           aria-label="Stop all previews"
-          onClick={() => engine.stopAll()}
+          onClick={() => {
+            transportStore.requestStop();
+            engine.stopAll();
+          }}
         >
           <StopIcon />
         </ActionIcon>

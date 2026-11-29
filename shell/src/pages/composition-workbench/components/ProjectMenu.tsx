@@ -27,6 +27,7 @@ import {
   type CurrentProject,
 } from '../projects';
 import { isReloading, setReloading } from '../reloading';
+import { writeSceneSession } from '../scene/sceneSession';
 
 function ProjectIcon() {
   return (
@@ -263,6 +264,9 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       const opened = { id: '', name: demo.name, dirty: false };
       currentRef.current = opened;
       writeCurrentProject(opened);
+      if (demo.defaultSceneSession) {
+        writeSceneSession(demo.defaultSceneSession);
+      }
       reload();
       try {
         engine.stopAll();

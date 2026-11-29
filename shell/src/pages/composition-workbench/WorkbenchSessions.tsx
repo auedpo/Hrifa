@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import type { ChordSession } from './chordInput/chordSession';
 import { ChordSessionProvider } from './chordInput/ChordSessionProvider';
+import { useOptionalCompositionSettings } from './compositionSettings';
 import type { CompositionInspectorTarget } from './compositionWorkspace';
 import type { DataBlockEditorSession } from './dataBlockEditorSession';
 import { DataBlockEditorSessionProvider } from './DataBlockEditorSessionProvider';
+import { useOptionalDesk } from './desk';
 import type { InputScope } from './inputScope';
 import { InputScopeProvider } from './InputScopeProvider';
+import { SceneEvaluationProvider } from './scene/SceneEvaluationContext';
 import { WorkbenchSelectionProvider } from './WorkbenchSelection';
 
 /**
@@ -43,12 +46,21 @@ export function WorkbenchSessions({
   dataBlockId?: string | null;
   children: ReactNode;
 }) {
+  const desk = useOptionalDesk();
+  const compositionSettings = useOptionalCompositionSettings();
+  const scopedChildren =
+    desk && compositionSettings ? (
+      <SceneEvaluationProvider>{children}</SceneEvaluationProvider>
+    ) : (
+      children
+    );
+
   return (
     <InputScopeProvider scope={inputScope}>
       <DataBlockEditorSessionProvider session={dataBlockEditorSession}>
         <ChordSessionProvider session={chordSession}>
           <WorkbenchSelectionProvider inspectorTarget={inspectorTarget} dataBlockId={dataBlockId}>
-            {children}
+            {scopedChildren}
           </WorkbenchSelectionProvider>
         </ChordSessionProvider>
       </DataBlockEditorSessionProvider>

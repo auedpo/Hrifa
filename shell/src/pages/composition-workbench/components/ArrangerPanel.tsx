@@ -10,7 +10,7 @@ import {
   type PointerEvent,
   type WheelEvent,
 } from 'react';
-import { Menu, Text } from '@mantine/core';
+import { Text } from '@mantine/core';
 import { gridWindow } from '../../../components/PianoRoll/grid';
 import {
   adaptiveBands,
@@ -21,8 +21,10 @@ import {
 import { HorizontalScrollbar } from '../../../components/PianoRoll/HorizontalScrollbar';
 import { clampScrollLeft, scrollRange } from '../../../components/PianoRoll/scrollSync';
 import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelineLayout';
-import { listen } from '../../../lib/core';
+import { listen, normalizeWheelDelta } from '../../../lib/core';
 import { Button } from '../../../ui';
+import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { dbToLinearGain } from '../audio/audioSchema';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
@@ -58,6 +60,14 @@ import {
   subLaneTop,
 } from '../scene/arrangerRelations';
 import {
+  computeArrangerVerticalWindow,
+  computeShownEntryHeightsPx,
+} from '../scene/arrangerVirtualization';
+import {
+  createStructuralProjector,
+  useOptionalSceneEvaluationContext,
+} from '../scene/SceneEvaluationContext';
+import {
   duplicateObject,
   duplicateObjectLinked,
   resizeSharedEdge,
@@ -68,6 +78,7 @@ import {
   type SceneOpResult,
 } from '../scene/sceneOps';
 import { ROW_HEIGHT_MAX_REM, ROW_HEIGHT_MIN_REM, rowHeightRem } from '../scene/sceneSession';
+import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
@@ -100,7 +111,12 @@ import {
 } from './arrangerController';
 import { ArrangerPlayhead } from './ArrangerPlayhead';
 import { ArrangerRuler } from './ArrangerRuler';
-import { ArrangerBandHeader, ArrangerLaneHeader, type HeaderDropPos } from './ArrangerTrackHeader';
+import {
+  ArrangerBandRow,
+  ArrangerLaneHeader,
+  ArrangerObjectContextMenu,
+  type HeaderDropPos,
+} from './ArrangerTrackHeader';
 import { useSceneEditor } from './ScenePanels';
 import classes from './ArrangerPanel.module.css';
 
@@ -130,6 +146,7 @@ function ArrangerBody() {
   const editor = useSceneEditor();
   const { blocks, scene, rows, writable, session, updateSession } = editor;
   useSceneAudioSync(blocks, scene?.id ?? null);
+  const engine = useAudioEngine();
   const { settings } = useCompositionSettings();
   const meter = settings.transport.meter;
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -145,7 +162,9 @@ function ArrangerBody() {
   } | null>(null);
   const [liveZoom, setLiveZoom] = useState<number | null>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
   const [logicalScrollLeft, setLogicalScrollLeft] = useState(0);
+  const [verticalScrollTop, setVerticalScrollTop] = useState(0);
   // A lane-height drag in progress (local until release, then kept in the viewer's session).
   const [rowDrag, setRowDrag] = useState<{
     id: string;
@@ -208,7 +227,10 @@ function ArrangerBody() {
     if (!element) {
       return undefined;
     }
-    const measure = () => setViewportWidth(element.clientWidth);
+    const measure = () => {
+      setViewportWidth(element.clientWidth);
+      setViewportHeight(element.clientHeight);
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') {
       return undefined;
@@ -218,16 +240,34 @@ function ArrangerBody() {
     return () => observer.disconnect();
   }, []);
 
-  const evaluation = useSceneEvaluation(blocks, scene?.id ?? null);
-  const previewEvaluation = useScenePreviewEvaluation(blocks, scene?.id ?? null);
-  const playback = useScenePlayback(scene?.id ?? null, evaluation);
+  const sceneId = scene?.id ?? null;
+  const evaluation = useSceneEvaluation(blocks, sceneId);
+  const previewEvaluation = useScenePreviewEvaluation(blocks, sceneId);
+  const playback = useScenePlayback(sceneId, evaluation);
   const planQuarters = evaluation ? rationalToNumber(evaluation.plan.duration.quarterNotes) : 0;
 
+  const sceneEvalCtx = useOptionalSceneEvaluationContext();
+  const localProjectorRef = useRef<ReturnType<typeof createStructuralProjector> | null>(null);
+  const structuralBlocks = useMemo(() => {
+    if (sceneEvalCtx && sceneEvalCtx.sourceBlocks === blocks) {
+      return sceneEvalCtx.structuralBlocks;
+    }
+    localProjectorRef.current ??= createStructuralProjector();
+    return localProjectorRef.current(blocks);
+  }, [sceneEvalCtx, blocks]);
+
   const byId = useMemo(() => new Map(blocks.map((block) => [block.id, block])), [blocks]);
+  const structuralById = useMemo(
+    () => new Map(structuralBlocks.map((block) => [block.id, block])),
+    [structuralBlocks]
+  );
   const step = beatStep(meter);
 
-  /** The bands and lanes, from the COMMITTED placement only (a live drag never changes a lane's size). */
-  const entries = useMemo(() => (scene ? arrangerEntries(blocks, scene.id) : []), [blocks, scene]);
+  /** The bands and lanes, from the COMMITTED structural placement only (mix edits never rebuild lanes/previews). */
+  const entries = useMemo(
+    () => (sceneId ? arrangerEntries(structuralBlocks, sceneId) : []),
+    [structuralBlocks, sceneId]
+  );
   const lanes = useMemo(
     () => entries.flatMap((entry) => (entry.kind === 'track' ? [entry.lane] : [])),
     [entries]
@@ -245,7 +285,7 @@ function ArrangerBody() {
   }, [lanes]);
 
   /** Each object's placement. */
-  const placed = useMemo(() => buildPlacedObjects(lanes, byId), [lanes, byId]);
+  const placed = useMemo(() => buildPlacedObjects(lanes, structuralById), [lanes, structuralById]);
 
   /**
    * Each object's note preview as one SVG path, from the committed placement. It reads the evaluation
@@ -276,10 +316,10 @@ function ArrangerBody() {
   const sharing = useMemo(
     () =>
       sharedDataOf(
-        blocks,
+        structuralBlocks,
         lanes.flatMap((lane) => lane.objects.map((object) => object.id))
       ),
-    [blocks, lanes]
+    [structuralBlocks, lanes]
   );
   const sharersOfSelected = useMemo(
     () =>
@@ -287,8 +327,14 @@ function ArrangerBody() {
     [sharing, session.selectedId]
   );
   /** The name of each object's primary data-block, for the title bar. */
-  const dataNameOf = useMemo(() => buildDataNameMap(lanes, byId), [lanes, byId]);
-  const parentNameOf = useMemo(() => buildParentNameMap(links, byId), [links, byId]);
+  const dataNameOf = useMemo(
+    () => buildDataNameMap(lanes, structuralById),
+    [lanes, structuralById]
+  );
+  const parentNameOf = useMemo(
+    () => buildParentNameMap(links, structuralById),
+    [links, structuralById]
+  );
 
   // The live result of the drag in progress (local state only: nothing is written until release).
   const live = drag ? dragLive(drag, meter, pxPerQuarter) : null;
@@ -760,6 +806,7 @@ function ArrangerBody() {
   }
 
   function onScrollerWheel(event: WheelEvent<HTMLDivElement>) {
+    const { dx, dy } = normalizeWheelDelta(event.nativeEvent);
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
       const scroller = scrollerRef.current;
@@ -773,9 +820,7 @@ function ArrangerBody() {
       const currentZoom = latestZoomRef.current;
       const currentScroll = clampScrollLeft(liveScrollLeftRef.current, lanePx, visibleLaneWidth);
       const musicalAnchor = (currentScroll + anchorPx) / currentZoom;
-      const next = clampArrangerZoom(
-        currentZoom * Math.exp(-event.deltaY * ZOOM_WHEEL_SENSITIVITY)
-      );
+      const next = clampArrangerZoom(currentZoom * Math.exp(-dy * ZOOM_WHEEL_SENSITIVITY));
       const nextLanePx = Math.max(
         lengthQuarters * next,
         liveEnd + 4 * quartersToPx(step, next),
@@ -799,8 +844,8 @@ function ArrangerBody() {
       }, WHEEL_ZOOM_COMMIT_MS);
       return;
     }
-    if (layout.windowed && (event.deltaX !== 0 || event.shiftKey)) {
-      const delta = event.deltaX !== 0 ? event.deltaX : event.deltaY;
+    if (layout.windowed && (dx !== 0 || event.shiftKey)) {
+      const delta = dx !== 0 ? dx : dy;
       commitProgrammaticScroll(
         clampScrollLeft(liveScrollLeftRef.current + delta, lanePx, visibleLaneWidth)
       );
@@ -932,6 +977,25 @@ function ArrangerBody() {
         (laneId) => (rowDrag && rowDrag.id === laneId ? rowDrag.rem : rowHeightRem(session, laneId))
       ),
     [shownEntries, rowDrag, session]
+  );
+  const rowHeightsPx = useMemo(
+    () =>
+      computeShownEntryHeightsPx(
+        shownEntries,
+        BAND_REM,
+        (laneId) =>
+          rowDrag && rowDrag.id === laneId ? rowDrag.rem : rowHeightRem(session, laneId),
+        rem
+      ),
+    [shownEntries, rowDrag, session, rem]
+  );
+  const vWindow = useMemo(
+    () => computeArrangerVerticalWindow(rowHeightsPx, verticalScrollTop, viewportHeight),
+    [rowHeightsPx, verticalScrollTop, viewportHeight]
+  );
+  const visibleEntries = useMemo(
+    () => shownEntries.slice(vWindow.start, vWindow.end),
+    [shownEntries, vWindow.start, vWindow.end]
   );
   const connectors = useMemo(
     () =>
@@ -1067,6 +1131,13 @@ function ArrangerBody() {
           onKeyDown={onKeyDown}
           onWheel={onScrollerWheel}
           onScroll={(event) => {
+            const nextTop = event.currentTarget.scrollTop;
+            const vH = viewportHeight > 0 ? viewportHeight : 360;
+            const vStep = Math.max(64, Math.floor(vH * 0.25));
+            const nextVBucket = Math.floor(Math.max(0, nextTop) / vStep);
+            setVerticalScrollTop((cur) =>
+              Math.floor(Math.max(0, cur) / vStep) === nextVBucket ? cur : nextTop
+            );
             if (layout.windowed) {
               return;
             }
@@ -1121,55 +1192,58 @@ function ArrangerBody() {
                 onMoveLoopDrag={moveLoopDrag}
                 onEndLoopDrag={endLoopDrag}
               />
-              {shownEntries.map((entry) => {
+              {vWindow.topSpacerPx > 0 && (
+                <div
+                  aria-hidden="true"
+                  data-role="arranger-spacer-top"
+                  style={{ height: vWindow.topSpacerPx }}
+                />
+              )}
+              {visibleEntries.map((entry) => {
                 if (entry.kind === 'band') {
                   const { band } = entry;
                   const folded = collapsed.has(band.id);
+                  const rawCol = collectionDataOf(byId.get(band.id));
+                  const bandGainDb = rawCol?.gainDb === undefined ? 0 : rawCol.gainDb;
                   return (
-                    <div
+                    <ArrangerBandRow
                       key={band.id}
-                      className={`${classes.row} ${classes.band} ${band.muted ? classes.rowMuted : ''}`}
-                      role="row"
-                      aria-level={band.depth + 1}
-                      aria-selected={band.id === session.selectedId}
-                      aria-expanded={!folded}
-                      data-band={band.id}
-                      style={{ height: `${BAND_REM}rem` }}
-                    >
-                      <ArrangerBandHeader
-                        band={band}
-                        folded={folded}
-                        writable={writable}
-                        canAcceptDrag={(targetId) =>
-                          Boolean(headerDragRef.current && headerDragRef.current !== targetId)
-                        }
-                        dropPos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
-                        onSelect={() => updateSession({ selectedId: band.id })}
-                        onDragStart={() => {
-                          headerDragRef.current = band.id;
-                        }}
-                        onDragOverPos={(pos) => setHeaderDrop({ id: band.id, pos })}
-                        onDropPos={(pos) => handleHeaderDrop(band.id, pos)}
-                        onDragEnd={() => {
-                          headerDragRef.current = null;
-                          setHeaderDrop(null);
-                        }}
-                        onToggleFold={() => toggleFold(band.id)}
-                        onToggleSolo={(exclusive) =>
-                          toggleSolo(band.id, exclusive ? true : !band.solo, exclusive)
-                        }
-                        onToggleMute={(next) => toggleMute(band.id, next)}
-                        onChangeGainDb={(next) => changeGainDb(band.id, next)}
-                      />
-                      <div
-                        className={classes.lane}
-                        style={{ width: layout.width }}
-                        role="gridcell"
-                      />
-                    </div>
+                      selected={band.id === session.selectedId}
+                      bandRem={BAND_REM}
+                      laneWidth={layout.width}
+                      band={band}
+                      folded={folded}
+                      writable={writable}
+                      canAcceptDrag={(targetId) =>
+                        Boolean(headerDragRef.current && headerDragRef.current !== targetId)
+                      }
+                      dropPos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
+                      onSelect={() => updateSession({ selectedId: band.id })}
+                      onDragStart={() => {
+                        headerDragRef.current = band.id;
+                      }}
+                      onDragOverPos={(pos) => setHeaderDrop({ id: band.id, pos })}
+                      onDropPos={(pos) => handleHeaderDrop(band.id, pos)}
+                      onDragEnd={() => {
+                        headerDragRef.current = null;
+                        setHeaderDrop(null);
+                      }}
+                      onToggleFold={() => toggleFold(band.id)}
+                      onToggleSolo={(exclusive) =>
+                        toggleSolo(band.id, exclusive ? true : !band.solo, exclusive)
+                      }
+                      onToggleMute={(next) => toggleMute(band.id, next)}
+                      gainDb={bandGainDb}
+                      onPreviewGainDb={(next) =>
+                        engine.setChannelParam?.(band.id, 'gain', dbToLinearGain(next))
+                      }
+                      onChangeGainDb={(next) => changeGainDb(band.id, next)}
+                    />
                   );
                 }
                 const { lane } = entry;
+                const rawTrack = trackDataOf(byId.get(lane.id));
+                const laneGainDb = rawTrack?.gainDb === undefined ? 0 : rawTrack.gainDb;
                 const laneSelected = lane.id === session.selectedId;
                 const subRem =
                   rowDrag && rowDrag.id === lane.id ? rowDrag.rem : rowHeightRem(session, lane.id);
@@ -1231,6 +1305,10 @@ function ArrangerBody() {
                         toggleSolo(lane.id, exclusive ? true : !lane.solo, exclusive)
                       }
                       onToggleMute={(next) => toggleMute(lane.id, next)}
+                      gainDb={laneGainDb}
+                      onPreviewGainDb={(next) =>
+                        engine.setChannelParam?.(lane.id, 'gain', dbToLinearGain(next))
+                      }
                       onChangeGainDb={(next) => changeGainDb(lane.id, next)}
                     />
                     <div className={classes.lane} style={{ width: layout.width }} role="gridcell">
@@ -1498,6 +1576,13 @@ function ArrangerBody() {
                   </div>
                 );
               })}
+              {vWindow.bottomSpacerPx > 0 && (
+                <div
+                  aria-hidden="true"
+                  data-role="arranger-spacer-bottom"
+                  style={{ height: vWindow.bottomSpacerPx }}
+                />
+              )}
               {connectors.length > 0 && (
                 <svg
                   className={classes.relations}
@@ -1539,49 +1624,22 @@ function ArrangerBody() {
           />
         </div>
       )}
-      <Menu
+      <ArrangerObjectContextMenu
         opened={menu !== null && menuObject !== undefined}
+        anchor={menu}
+        writable={writable}
+        muted={menuObject?.mute ?? false}
         onClose={() => setMenu(null)}
-        position="bottom-start"
-        withinPortal
-        transitionProps={{ duration: 0 }}
-      >
-        <Menu.Target>
-          <span
-            className={classes.menuAnchor}
-            aria-hidden
-            style={{ left: menu?.x ?? 0, top: menu?.y ?? 0 }}
-          />
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Item disabled={!writable} onClick={() => menu && duplicate(menu.id, false)}>
-            Duplicate Object
-          </Menu.Item>
-          <Menu.Item disabled={!writable} onClick={() => menu && duplicate(menu.id, true)}>
-            Duplicate Linked
-          </Menu.Item>
-          <Menu.Item
-            disabled={!writable}
-            onClick={() => {
-              if (menu) {
-                const { id } = menu;
-                const mute = menuObject?.mute ?? false;
-                report(editor.commit((list) => setMute(list, id, !mute)));
-              }
-            }}
-          >
-            {menuObject?.mute ? 'Unmute' : 'Mute'}
-          </Menu.Item>
-          <Menu.Divider />
-          <Menu.Item
-            color="red"
-            disabled={!writable}
-            onClick={() => menu && report(editor.remove(menu.id))}
-          >
-            Delete
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
+        onDuplicate={(linked) => menu && duplicate(menu.id, linked)}
+        onToggleMute={() => {
+          if (menu) {
+            const { id } = menu;
+            const mute = menuObject?.mute ?? false;
+            report(editor.commit((list) => setMute(list, id, !mute)));
+          }
+        }}
+        onDelete={() => menu && report(editor.remove(menu.id))}
+      />
     </section>
   );
 }

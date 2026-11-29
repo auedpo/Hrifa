@@ -147,12 +147,42 @@ export const blockReferencer: Referencer = {
   }),
 };
 
+const blockReverseIndex = new WeakMap<readonly StoredDataBlock[], Map<string, UserEntry[]>>();
+
+function getBlockReverseIndex(dataBlocks: readonly StoredDataBlock[]): Map<string, UserEntry[]> {
+  let index = blockReverseIndex.get(dataBlocks);
+  if (!index) {
+    index = new Map<string, UserEntry[]>();
+    for (const block of dataBlocks) {
+      for (const { slot, ref } of blockRefs(block)) {
+        const entry: UserEntry = {
+          ownerKind: 'data-block',
+          ownerId: block.id,
+          label: `${block.name} (${dataBlockTypeOf(block)?.label ?? 'data-block'})`,
+          ref: ref.version === undefined ? { id: ref.id } : { id: ref.id, version: ref.version },
+          slot,
+        };
+        const bucket = index.get(ref.id);
+        if (bucket) {
+          bucket.push(entry);
+        } else {
+          index.set(ref.id, [entry]);
+        }
+      }
+    }
+    blockReverseIndex.set(dataBlocks, index);
+  }
+  return index;
+}
+
 registerReferencer(blockReferencer);
 
 /** Everything that uses `id`, from every registered referencer, in registration then project order. */
 export function dataBlockUsers(project: RefsProject, id: string): UserEntry[] {
   return [...referencers.values()].flatMap((referencer) =>
-    referencer.refs(project).filter((entry) => entry.ref.id === id)
+    referencer === blockReferencer
+      ? [...(getBlockReverseIndex(project.dataBlocks).get(id) ?? [])]
+      : referencer.refs(project).filter((entry) => entry.ref.id === id)
   );
 }
 

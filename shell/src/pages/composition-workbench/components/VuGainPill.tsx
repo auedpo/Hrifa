@@ -8,6 +8,12 @@ import {
 import { subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
+import {
+  createMeterChannelState,
+  readStereoMeterDb,
+  resetMeterClip,
+  stepMeterChannel,
+} from './meterBallistics';
 import classes from './VuGainPill.module.css';
 
 const DB_SPAN = GAIN_DB_MAX - GAIN_DB_MIN;
@@ -30,6 +36,7 @@ export function VuGainPill({
   audible = true,
   compact = false,
   disabled = false,
+  onPreview,
   onChange,
 }: {
   busId: string;
@@ -38,42 +45,91 @@ export function VuGainPill({
   audible?: boolean;
   compact?: boolean;
   disabled?: boolean;
+  onPreview?: (nextGainDb: number | null) => void;
   onChange: (nextGainDb: number | null) => void;
 }) {
   const engine = useAudioEngine();
   const [dragging, setDragging] = useState(false);
-  const dragRef = useRef<{ startY: number; startDb: number } | null>(null);
+  const [previewGainDb, setPreviewGainDb] = useState<number | null | undefined>(undefined);
+  const dragRef = useRef<{
+    lastY: number;
+    startGainDb: number | null;
+    lastGainDb: number | null;
+    currentDb: number;
+    moved: boolean;
+  } | null>(null);
   const barLRef = useRef<HTMLDivElement>(null);
   const barRRef = useRef<HTMLDivElement>(null);
-  const peakRef = useRef<HTMLDivElement>(null);
-  const smoothRef = useRef({ l: 0, r: 0, peak: 0 });
+  const peakLRef = useRef<HTMLDivElement>(null);
+  const peakRRef = useRef<HTMLDivElement>(null);
+  const clipRef = useRef<HTMLButtonElement>(null);
+  const smoothRef = useRef({
+    l: createMeterChannelState(),
+    r: createMeterChannelState(),
+  });
 
   useEffect(() => {
-    const readMeter = engine.getChannelMeterDb;
-    if (typeof readMeter !== 'function') {
+    if (
+      typeof engine.getChannelMeterStereoDb !== 'function' &&
+      typeof engine.getChannelMeterDb !== 'function'
+    ) {
       return undefined;
     }
-    const sub = subscribeFrame(() => {
-      const db = audible ? readMeter.call(engine, busId) : Number.NEGATIVE_INFINITY;
-      const target = gainPct(db);
+    let lastNow: number | null = null;
+    const sub = subscribeFrame((nowMs) => {
+      const dtMs = lastNow === null ? 16.67 : nowMs - lastNow;
+      lastNow = nowMs;
+      const [lDb, rDb] = readStereoMeterDb(engine, busId, audible);
       const s = smoothRef.current;
-      s.l = target > s.l ? target : Math.max(0, s.l * 0.86);
-      s.r = target > s.r ? target * 0.98 : Math.max(0, s.r * 0.86);
-      s.peak = s.l > s.peak ? s.l : Math.max(0, s.peak - 0.18);
-
+      const changedL = stepMeterChannel(s.l, gainPct(lDb), dtMs, lDb);
+      const changedR = stepMeterChannel(s.r, gainPct(rDb), dtMs, rDb);
+      if (!changedL && !changedR) {
+        return;
+      }
       if (barLRef.current) {
-        barLRef.current.style.width = `${s.l.toFixed(1)}%`;
+        barLRef.current.style.clipPath = `inset(0 ${(100 - s.l.level).toFixed(1)}% 0 0)`;
       }
       if (barRRef.current) {
-        barRRef.current.style.width = `${s.r.toFixed(1)}%`;
+        barRRef.current.style.clipPath = `inset(0 ${(100 - s.r.level).toFixed(1)}% 0 0)`;
       }
-      if (peakRef.current) {
-        peakRef.current.style.left = `${s.peak.toFixed(1)}%`;
-        peakRef.current.style.opacity = s.peak > 2 ? '0.85' : '0';
+      if (peakLRef.current) {
+        peakLRef.current.style.left = `${s.l.peak.toFixed(1)}%`;
+        peakLRef.current.style.opacity = s.l.peak > 2 ? '0.85' : '0';
+      }
+      if (peakRRef.current) {
+        peakRRef.current.style.left = `${s.r.peak.toFixed(1)}%`;
+        peakRRef.current.style.opacity = s.r.peak > 2 ? '0.85' : '0';
+      }
+      if (clipRef.current) {
+        clipRef.current.dataset.clipped = String(s.l.clipped || s.r.clipped);
       }
     });
     return () => sub.terminate();
   }, [engine, busId, audible]);
+
+  useEffect(() => {
+    if (!dragging) {
+      return undefined;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !dragRef.current) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const revertTo = dragRef.current.startGainDb;
+      dragRef.current = null;
+      setDragging(false);
+      setPreviewGainDb(undefined);
+      if (onPreview) {
+        onPreview(revertTo);
+      } else {
+        onChange(revertTo);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [dragging, onChange, onPreview]);
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (disabled || event.button !== 0) {
@@ -83,9 +139,13 @@ export function VuGainPill({
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     setDragging(true);
+    const startDb = gainDb === null ? GAIN_DB_MIN - 0.5 : gainDb;
     dragRef.current = {
-      startY: event.clientY,
-      startDb: gainDb === null ? GAIN_DB_MIN - 0.5 : gainDb,
+      lastY: event.clientY,
+      startGainDb: gainDb,
+      lastGainDb: gainDb,
+      currentDb: startDb,
+      moved: false,
     };
   }
 
@@ -94,21 +154,52 @@ export function VuGainPill({
     if (!current || disabled) {
       return;
     }
-    const dy = current.startY - event.clientY;
+    const dy = current.lastY - event.clientY;
+    current.lastY = event.clientY;
+    current.moved = true;
     const rate = event.shiftKey ? 0.06 : 0.28;
-    const candidate = current.startDb + dy * rate;
-    if (candidate < GAIN_DB_MIN) {
-      onChange(null);
-      return;
+    const candidate = current.currentDb + dy * rate;
+    current.currentDb = Math.max(GAIN_DB_MIN - 1, Math.min(GAIN_DB_MAX, candidate));
+    const snappedDb =
+      !event.shiftKey && Math.abs(current.currentDb) <= 0.45 ? 0 : current.currentDb;
+    const nextGain: number | null =
+      snappedDb < GAIN_DB_MIN
+        ? null
+        : Math.max(GAIN_DB_MIN, Math.min(GAIN_DB_MAX, Math.round(snappedDb * 20) / 20));
+    if (nextGain !== current.lastGainDb) {
+      current.lastGainDb = nextGain;
+      if (onPreview) {
+        setPreviewGainDb(nextGain);
+        onPreview(nextGain);
+      } else {
+        onChange(nextGain);
+      }
     }
-    const snapped = Math.max(GAIN_DB_MIN, Math.min(GAIN_DB_MAX, Math.round(candidate * 20) / 20));
-    onChange(snapped);
   }
 
-  function endDrag() {
-    if (dragRef.current) {
-      dragRef.current = null;
-      setDragging(false);
+  function onPointerUp() {
+    const current = dragRef.current;
+    if (!current) {
+      return;
+    }
+    dragRef.current = null;
+    setDragging(false);
+    setPreviewGainDb(undefined);
+    if (onPreview && current.moved && current.lastGainDb !== current.startGainDb) {
+      onChange(current.lastGainDb);
+    }
+  }
+
+  function onPointerCancel() {
+    const current = dragRef.current;
+    if (!current) {
+      return;
+    }
+    dragRef.current = null;
+    setDragging(false);
+    setPreviewGainDb(undefined);
+    if (onPreview && current.moved) {
+      onPreview(current.startGainDb);
     }
   }
 
@@ -134,9 +225,10 @@ export function VuGainPill({
     }
   }
 
-  const pct = gainPct(gainDb);
-  const formatted = formatGainDb(gainDb);
-  const boost = gainDb !== null && gainDb > 0.005;
+  const displayedGainDb = previewGainDb !== undefined ? previewGainDb : gainDb;
+  const pct = gainPct(displayedGainDb);
+  const formatted = formatGainDb(displayedGainDb);
+  const boost = displayedGainDb !== null && displayedGainDb > 0.005;
 
   return (
     <div
@@ -146,14 +238,14 @@ export function VuGainPill({
       aria-label={`Gain ${label}`}
       aria-valuemin={GAIN_DB_MIN}
       aria-valuemax={GAIN_DB_MAX}
-      aria-valuenow={gainDb ?? GAIN_DB_MIN}
+      aria-valuenow={displayedGainDb ?? GAIN_DB_MIN}
       aria-valuetext={formatted}
       aria-disabled={disabled}
       data-compact={compact ? 'true' : undefined}
       data-dragging={dragging ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       data-boost={boost ? 'true' : undefined}
-      data-inf={gainDb === null ? 'true' : undefined}
+      data-inf={displayedGainDb === null ? 'true' : undefined}
       data-info="Drag up/down to adjust gain (-60 to +6 dB, <-60 = -∞). Double-click to reset to 0.00 dB."
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => {
@@ -164,8 +256,13 @@ export function VuGainPill({
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onLostPointerCapture={() => {
+        if (dragRef.current) {
+          onPointerUp();
+        }
+      }}
       onKeyDown={onKeyDown}
     >
       <div className={classes.fill} style={{ width: `${pct}%` }} />
@@ -173,12 +270,33 @@ export function VuGainPill({
       <div className={classes.vuMeters}>
         <div className={classes.vuTrack}>
           <div ref={barLRef} className={classes.vuBar} />
-          <div ref={peakRef} className={classes.vuPeak} />
+          <div ref={peakLRef} className={classes.vuPeak} />
         </div>
         <div className={classes.vuTrack}>
           <div ref={barRRef} className={classes.vuBar} />
+          <div ref={peakRRef} className={classes.vuPeak} />
         </div>
       </div>
+      <button
+        ref={clipRef}
+        type="button"
+        className={classes.vuClip}
+        data-role="vu-clip"
+        data-clipped="false"
+        aria-label={`Reset clip indicator for ${label}`}
+        title="Clip indicator — click to reset"
+        onPointerDown={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          const s = smoothRef.current;
+          resetMeterClip(s.l);
+          resetMeterClip(s.r);
+          if (clipRef.current) {
+            clipRef.current.dataset.clipped = 'false';
+          }
+        }}
+      />
       <span className={classes.readout}>{formatted}</span>
     </div>
   );

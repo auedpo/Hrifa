@@ -17,11 +17,14 @@ import {
   VelocityLaneToggle,
   type PianoRollNewNote,
   type PianoRollRange,
+  type PlayheadSource,
   type VelocityRamp,
 } from '../../../components/PianoRoll';
+import { commandRouter, type KeyEventLike } from '../../../lib/commands';
 import { listen } from '../../../lib/core';
 import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { pitchFromMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
+import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useLiveAudition } from '../audio/liveAudition';
 import { transportStore } from '../audio/transportStore';
 import { PREVIEW_BUS_ID } from '../audio/types';
@@ -323,25 +326,76 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     [rampState, tool, selectionKey, packet.items]
   );
   const rampActive = activeRamp !== null;
+  const picking = pick !== null;
+  const modalRouterRef = useRef({ inputScope, pick, setRampState, setPick });
+  modalRouterRef.current = { inputScope, pick, setRampState, setPick };
+
+  // While a velocity ramp or pitch pick waits, register modal bindings via commandRouter.
   useEffect(() => {
-    if (!rampActive) {
+    if (!rampActive && !picking) {
       return undefined;
     }
-    const sub = listen(window, 'keydown', (event) => {
-      const keyboardEvent = event as KeyboardEvent;
-      const target = keyboardEvent.target as HTMLElement | null;
-      const typing = isTyping(target);
-      // Only while the focus or the pointer is in the editor: not from an unrelated control.
-      if (
-        keyboardEvent.key === 'Escape' &&
-        !typing &&
-        (inputScope.pointerInside || inInputScope(target))
-      ) {
-        setRampState(null);
-      }
-    });
-    return () => sub.terminate();
-  }, [rampActive, inputScope]);
+    const detach = commandRouter.attach(window);
+    const regs = commandRouter.registerAll([
+      ...(rampActive
+        ? [
+            {
+              id: 'notes-editor.ramp-escape',
+              label: 'Cancel velocity ramp',
+              scope: 'modal' as const,
+              chords: [{ key: 'Escape' }],
+              when: (event: KeyEventLike) => {
+                const target = event.target as HTMLElement | null;
+                return (
+                  !isTyping(target) &&
+                  (modalRouterRef.current.inputScope.pointerInside || inInputScope(target))
+                );
+              },
+              run: () => {
+                modalRouterRef.current.setRampState(null);
+              },
+            },
+          ]
+        : []),
+      ...(picking
+        ? [
+            {
+              id: 'notes-editor.pick-escape',
+              label: 'Cancel pitch pick',
+              scope: 'modal' as const,
+              chords: [{ key: 'Escape' }],
+              when: (event: KeyEventLike) => !isTyping(event.target as HTMLElement | null),
+              run: () => {
+                modalRouterRef.current.setPick(null);
+              },
+            },
+            {
+              id: 'notes-editor.pick-enter',
+              label: 'Confirm default pitch pick',
+              scope: 'modal' as const,
+              chords: [{ key: 'Enter' }],
+              when: (event: KeyEventLike) => {
+                const target = event.target as HTMLElement | null;
+                return (
+                  !isTyping(target) &&
+                  Boolean(modalRouterRef.current.pick?.onDefault) &&
+                  inInputScope(target, true)
+                );
+              },
+              run: () => {
+                const applyDefault = modalRouterRef.current.pick?.onDefault;
+                modalRouterRef.current.setPick(null);
+                applyDefault?.();
+              },
+            },
+          ]
+        : []),
+    ]);
+    return () => {
+      regs.terminate();
+      detach.terminate();
+    };
+  }, [rampActive, picking]);
 
   // The rotation session is live while the notes and the selection are exactly what the last press
   // left; anything else (another edit, a selection change, an undo or redo) ends it for good.
@@ -361,38 +415,6 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       setRotationState(null);
     }
   }, [rotationEnded]);
-
-  // While a pick waits, Escape cancels it and Enter applies its default (inversion's middle axis),
-  // when the focus is in the editor or the actions panel (or nowhere: the page body), never in a text
-  // field or on an unrelated control such as a top-bar button. The selection is never touched.
-  const picking = pick !== null;
-  useEffect(() => {
-    if (!picking) {
-      return undefined;
-    }
-    const sub = listen(window, 'keydown', (event) => {
-      const keyboardEvent = event as KeyboardEvent;
-      const target = keyboardEvent.target as HTMLElement | null;
-      if (
-        isTyping(target) ||
-        keyboardEvent.ctrlKey ||
-        keyboardEvent.metaKey ||
-        keyboardEvent.altKey
-      ) {
-        return;
-      }
-      if (keyboardEvent.key === 'Escape') {
-        keyboardEvent.preventDefault();
-        setPick(null);
-      } else if (keyboardEvent.key === 'Enter' && pick?.onDefault && inInputScope(target, true)) {
-        keyboardEvent.preventDefault();
-        const apply = pick.onDefault;
-        setPick(null);
-        apply();
-      }
-    });
-    return () => sub.terminate();
-  }, [picking, pick]);
 
   // One band at a time: the cyan time band for a time selection, otherwise the faint neutral band
   // over the span the selected notes occupy.
@@ -415,10 +437,24 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const [extraRhythmVoices, setExtraRhythmVoices] = useState(0);
   const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
+  const engine = useAudioEngine();
   const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
   const transportSnapshot = useSyncExternalStore(
-    transportStore.subscribe,
-    transportStore.getSnapshot
+    transportStore.subscribeCoarse,
+    transportStore.getCoarseSnapshot
+  );
+  const playheadSource = useMemo<PlayheadSource>(
+    () => ({
+      getQuarters: () => {
+        const snap = transportStore.getSnapshot();
+        const q = snap.playing
+          ? transportStore.getInterpolatedPlayheadQuarters(engine.getAudioTime?.())
+          : snap.playheadQuarters;
+        return snap.playing || q > 0 ? q : undefined;
+      },
+      subscribe: transportStore.subscribePlayhead,
+    }),
+    [engine]
   );
   const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
   const editorMode = modeOverride ?? smartDefaultMode;
@@ -894,26 +930,28 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     commit((current) => changeVelocity(current, ids, delta));
   }
 
-  const { onRollKeyUp, onRollKeyDown } = useNotesEditorKeyboard({
-    dataBlock,
-    packet,
-    snapUnit,
-    picking: pick !== null,
-    inputScope,
-    selectionRef,
-    rhythm,
-    tuningRows,
-    blockMeter,
-    activeNotation,
-    activeNotationRoot,
-    commitDataBlockEditById,
-    latestDataBlockById,
-    commit,
-    setSelection,
-    setAnnouncement,
-    setNotice,
-    onRevealNote: (chosen) => dataBlockSession.dispatch({ type: 'reveal', target: { id: chosen } }),
-  });
+  const { onRollFocusCapture, onRollBlurCapture, onRollKeyUp, onRollKeyDown } =
+    useNotesEditorKeyboard({
+      dataBlock,
+      packet,
+      snapUnit,
+      picking: pick !== null,
+      inputScope,
+      selectionRef,
+      rhythm,
+      tuningRows,
+      blockMeter,
+      activeNotation,
+      activeNotationRoot,
+      commitDataBlockEditById,
+      latestDataBlockById,
+      commit,
+      setSelection,
+      setAnnouncement,
+      setNotice,
+      onRevealNote: (chosen) =>
+        dataBlockSession.dispatch({ type: 'reveal', target: { id: chosen } }),
+    });
 
   const actionsRef = useRef({
     remove,
@@ -1200,6 +1238,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       ref={rollAreaRef}
       className={classes.rollArea}
       role="presentation"
+      onFocusCapture={onRollFocusCapture}
+      onBlurCapture={onRollBlurCapture}
       onKeyUp={onRollKeyUp}
       onKeyDown={onRollKeyDown}
       onPointerDownCapture={(event) => {
@@ -1319,13 +1359,9 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         onEntryVelocityChange={(velocity) => updatePreferences({ entryVelocity: velocity })}
         endMarker={extent > 0 ? extent : undefined}
         loopBand={loopBand}
-        playhead={
-          transportSnapshot.playing || transportSnapshot.playheadQuarters > 0
-            ? transportSnapshot.playheadQuarters
-            : undefined
-        }
+        playheadSource={playheadSource}
         isPlaying={transportSnapshot.playing}
-        onSeek={(quarters) => transportStore.setPlayheadQuarters(quarters)}
+        onSeek={(quarters) => transportStore.requestSeek(quarters)}
         notes={notes}
         duration={duration}
         gridLines={gridLines}

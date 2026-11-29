@@ -1,0 +1,370 @@
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
+
+const DB_SPAN = GAIN_DB_MAX - GAIN_DB_MIN;
+
+export function mixerGainPct(db: number | null): number {
+  if (db === null || !Number.isFinite(db) || db <= GAIN_DB_MIN) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, ((db - GAIN_DB_MIN) / DB_SPAN) * 100));
+}
+
+export function formatMixerPan(pan: number): string {
+  if (Math.abs(pan) < 0.02) {
+    return 'center';
+  }
+  const pct = Math.round(Math.abs(pan) * 100);
+  return pan < 0 ? `${pct}% L` : `${pct}% R`;
+}
+
+function snapGainDb(rawDb: number): number | null {
+  if (rawDb < GAIN_DB_MIN) {
+    return null;
+  }
+  return Math.max(GAIN_DB_MIN, Math.min(GAIN_DB_MAX, Math.round(rawDb * 20) / 20));
+}
+
+function applyGainDom(stripEl: HTMLElement | null, db: number | null) {
+  if (!stripEl) {
+    return;
+  }
+  const pct = mixerGainPct(db);
+  const pctStr = `${pct}%`;
+  const isInf = db === null;
+  const isBoost = db !== null && db > 0.005;
+
+  const tick = stripEl.querySelector<HTMLElement>('[data-role="gain-tick"]');
+  if (tick) {
+    tick.style.bottom = pctStr;
+    if (isInf) {
+      tick.dataset.inf = 'true';
+    } else {
+      delete tick.dataset.inf;
+    }
+  }
+  const vu = stripEl.querySelector<HTMLElement>('[data-role="vu-pair"]');
+  if (vu) {
+    vu.setAttribute('aria-valuenow', String(db ?? GAIN_DB_MIN));
+  }
+  const footer = stripEl.querySelector<HTMLElement>('[data-role="db-footer-row"]');
+  if (footer) {
+    if (isBoost) {
+      footer.dataset.boost = 'true';
+    } else {
+      delete footer.dataset.boost;
+    }
+    if (isInf) {
+      footer.dataset.inf = 'true';
+    } else {
+      delete footer.dataset.inf;
+    }
+  }
+  const fill = stripEl.querySelector<HTMLElement>('[data-role="db-footer-fill"]');
+  if (fill) {
+    fill.style.width = pctStr;
+  }
+  const readout = stripEl.querySelector<HTMLElement>('[data-role="db-readout"]');
+  if (readout) {
+    readout.textContent = formatGainDb(db);
+  }
+}
+
+export function startMixerGainDrag(
+  event: ReactPointerEvent<HTMLElement>,
+  opts: {
+    writable: boolean;
+    startGainDb: number | null;
+    onPreview: (db: number | null) => void;
+    onCommit: (db: number | null) => void;
+  }
+) {
+  const { writable, startGainDb, onPreview, onCommit } = opts;
+  if (!writable || event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const target = event.currentTarget;
+  target.setPointerCapture?.(event.pointerId);
+  const stripEl = target.closest<HTMLElement>('[data-kind]');
+  if (stripEl) {
+    stripEl.dataset.dragging = 'true';
+  }
+
+  let lastY = event.clientY;
+  let currentDb = startGainDb === null ? GAIN_DB_MIN - 0.5 : startGainDb;
+  let lastSnapped: number | null = startGainDb;
+  let moved = false;
+
+  const onMove = (ev: PointerEvent) => {
+    const dy = lastY - ev.clientY;
+    lastY = ev.clientY;
+    moved = true;
+    const rate = ev.shiftKey ? 0.08 : 0.3;
+    currentDb = Math.max(GAIN_DB_MIN - 1, Math.min(GAIN_DB_MAX, currentDb + dy * rate));
+    const detented = !ev.shiftKey && Math.abs(currentDb) <= 0.45 ? 0 : currentDb;
+    const next = snapGainDb(detented);
+    if (next !== lastSnapped) {
+      lastSnapped = next;
+      applyGainDom(stripEl, next);
+      onPreview(next);
+    }
+  };
+
+  const cleanup = () => {
+    if (stripEl) {
+      delete stripEl.dataset.dragging;
+    }
+    target.removeEventListener('pointermove', onMove);
+    target.removeEventListener('pointerup', onUp);
+    target.removeEventListener('pointercancel', onCancel);
+    target.removeEventListener('lostpointercapture', onUp);
+    window.removeEventListener('keydown', onKeyDown, true);
+  };
+
+  let finished = false;
+  const onUp = () => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    cleanup();
+    if (moved && lastSnapped !== startGainDb) {
+      onCommit(lastSnapped);
+    }
+  };
+
+  const onCancel = () => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    cleanup();
+    if (moved) {
+      applyGainDom(stripEl, startGainDb);
+      onPreview(startGainDb);
+    }
+  };
+
+  const onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onCancel();
+    }
+  };
+
+  target.addEventListener('pointermove', onMove);
+  target.addEventListener('pointerup', onUp);
+  target.addEventListener('pointercancel', onCancel);
+  target.addEventListener('lostpointercapture', onUp);
+  window.addEventListener('keydown', onKeyDown, true);
+}
+
+function applyPanDom(panRowEl: HTMLElement | null, trackEl: HTMLElement, pan: number) {
+  trackEl.setAttribute('aria-valuenow', String(pan));
+  const panPct = pan * 50;
+  const bar = trackEl.querySelector<HTMLElement>('[data-role="pan-bar"]');
+  if (bar) {
+    bar.style.left = panPct >= 0 ? '50%' : `${50 + panPct}%`;
+    bar.style.width = `${Math.abs(panPct)}%`;
+  }
+  const label = panRowEl?.querySelector<HTMLElement>('[data-role="pan-label"]');
+  if (label) {
+    label.textContent = formatMixerPan(pan);
+  }
+}
+
+export function startMixerPanDrag(
+  event: ReactPointerEvent<HTMLElement>,
+  opts: {
+    writable: boolean;
+    initialPan: number;
+    onPreview: (pan: number) => void;
+    onCommit: (pan: number) => void;
+  }
+) {
+  const { writable, initialPan, onPreview, onCommit } = opts;
+  if (!writable || event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const target = event.currentTarget;
+  target.setPointerCapture?.(event.pointerId);
+  const panRowEl = target.parentElement;
+
+  let lastX = event.clientX;
+  let current = initialPan;
+  let lastSnapped = initialPan;
+  let moved = false;
+
+  const onMove = (ev: PointerEvent) => {
+    const dx = ev.clientX - lastX;
+    lastX = ev.clientX;
+    moved = true;
+    const mult = ev.shiftKey ? 0.2 : 1;
+    current = Math.max(-1, Math.min(1, current + (dx / 70) * 2 * mult));
+    const snapped = !ev.shiftKey && Math.abs(current) <= 0.05 ? 0 : Math.round(current * 100) / 100;
+    if (snapped !== lastSnapped) {
+      lastSnapped = snapped;
+      applyPanDom(panRowEl, target, snapped);
+      onPreview(snapped);
+    }
+  };
+
+  const cleanup = () => {
+    target.removeEventListener('pointermove', onMove);
+    target.removeEventListener('pointerup', onUp);
+    target.removeEventListener('pointercancel', onCancel);
+    target.removeEventListener('lostpointercapture', onUp);
+    window.removeEventListener('keydown', onKeyDown, true);
+  };
+
+  let finished = false;
+  const onUp = () => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    cleanup();
+    if (moved && lastSnapped !== initialPan) {
+      onCommit(lastSnapped);
+    }
+  };
+
+  const onCancel = () => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    cleanup();
+    if (moved) {
+      applyPanDom(panRowEl, target, initialPan);
+      onPreview(initialPan);
+    }
+  };
+
+  const onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onCancel();
+    }
+  };
+
+  target.addEventListener('pointermove', onMove);
+  target.addEventListener('pointerup', onUp);
+  target.addEventListener('pointercancel', onCancel);
+  target.addEventListener('lostpointercapture', onUp);
+  window.addEventListener('keydown', onKeyDown, true);
+}
+
+function applySendDom(sendBarEl: HTMLElement, pct: number) {
+  sendBarEl.dataset.active = String(pct > 0);
+  sendBarEl.setAttribute('aria-valuenow', String(pct));
+  const fill = sendBarEl.querySelector<HTMLElement>('[data-role="send-fill"]');
+  if (fill) {
+    fill.style.width = `${pct}%`;
+  }
+  const activeVal = sendBarEl.querySelector<HTMLElement>('[data-role="send-live"]');
+  if (activeVal) {
+    activeVal.textContent = `${pct}%`;
+  } else {
+    const val = sendBarEl.querySelector<HTMLElement>('[data-role="send-val"]');
+    if (val) {
+      val.textContent = `${pct}%`;
+    }
+  }
+}
+
+export function startMixerSendDrag(
+  event: ReactPointerEvent<HTMLElement>,
+  opts: {
+    writable: boolean;
+    initialPct: number;
+    onPreview: (pct: number) => void;
+    onCommit: (pct: number) => void;
+  }
+) {
+  const { writable, initialPct, onPreview, onCommit } = opts;
+  if (!writable || event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const target = event.currentTarget;
+  target.setPointerCapture?.(event.pointerId);
+  target.dataset.dragging = 'true';
+
+  let lastX = event.clientX;
+  let current = initialPct;
+  let lastRounded = initialPct;
+  let moved = false;
+
+  const onMove = (ev: PointerEvent) => {
+    const dx = ev.clientX - lastX;
+    lastX = ev.clientX;
+    moved = true;
+    const mult = ev.shiftKey ? 0.2 : 1;
+    current = Math.max(0, Math.min(100, current + (dx / 70) * 100 * mult));
+    const rounded = Math.max(0, Math.min(100, Math.round(current)));
+    if (rounded !== lastRounded) {
+      lastRounded = rounded;
+      applySendDom(target, rounded);
+      onPreview(rounded);
+    }
+  };
+
+  const cleanup = () => {
+    delete target.dataset.dragging;
+    target.removeEventListener('pointermove', onMove);
+    target.removeEventListener('pointerup', onUp);
+    target.removeEventListener('pointercancel', onCancel);
+    target.removeEventListener('lostpointercapture', onUp);
+    window.removeEventListener('keydown', onKeyDown, true);
+  };
+
+  let finished = false;
+  const onUp = () => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    cleanup();
+    if (moved && lastRounded !== initialPct) {
+      onCommit(lastRounded);
+    }
+  };
+
+  const onCancel = () => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    cleanup();
+    if (moved) {
+      applySendDom(target, initialPct);
+      const hoverVal = target.querySelector<HTMLElement>('[data-role="send-live"]');
+      if (hoverVal && initialPct <= 0) {
+        hoverVal.textContent = '0%';
+      }
+      onPreview(initialPct);
+    }
+  };
+
+  const onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onCancel();
+    }
+  };
+
+  target.addEventListener('pointermove', onMove);
+  target.addEventListener('pointerup', onUp);
+  target.addEventListener('pointercancel', onCancel);
+  target.addEventListener('lostpointercapture', onUp);
+  window.addEventListener('keydown', onKeyDown, true);
+}

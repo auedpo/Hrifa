@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Popover } from '@mantine/core';
+import { Menu, Popover } from '@mantine/core';
 import { MuteButton, SoloButton } from '../../../ui';
 import type { ArrangerBand, ArrangerLane } from '../scene/arrangerLanes';
 import { TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
@@ -38,6 +38,8 @@ export interface ArrangerBandHeaderProps {
   onToggleFold: () => void;
   onToggleSolo: (exclusive: boolean) => void;
   onToggleMute: (next: boolean) => void;
+  gainDb?: number | null;
+  onPreviewGainDb?: (gainDb: number | null) => void;
   onChangeGainDb: (gainDb: number | null) => void;
 }
 
@@ -55,6 +57,8 @@ export function ArrangerBandHeader({
   onToggleFold,
   onToggleSolo,
   onToggleMute,
+  gainDb,
+  onPreviewGainDb,
   onChangeGainDb,
 }: ArrangerBandHeaderProps) {
   return (
@@ -131,10 +135,11 @@ export function ArrangerBandHeader({
       <VuGainPill
         busId={band.id}
         label={band.name}
-        gainDb={band.gainDb}
+        gainDb={gainDb !== undefined ? gainDb : band.gainDb}
         audible={!band.muted}
         compact
         disabled={!writable}
+        onPreview={onPreviewGainDb}
         onChange={onChangeGainDb}
       />
     </div>
@@ -157,6 +162,8 @@ export interface ArrangerLaneHeaderProps {
   onDragEnd: () => void;
   onToggleSolo: (exclusive: boolean) => void;
   onToggleMute: (next: boolean) => void;
+  gainDb?: number | null;
+  onPreviewGainDb?: (gainDb: number | null) => void;
   onChangeGainDb: (gainDb: number | null) => void;
 }
 
@@ -176,6 +183,8 @@ export function ArrangerLaneHeader({
   onDragEnd,
   onToggleSolo,
   onToggleMute,
+  gainDb,
+  onPreviewGainDb,
   onChangeGainDb,
 }: ArrangerLaneHeaderProps) {
   return (
@@ -299,11 +308,92 @@ export function ArrangerLaneHeader({
       <VuGainPill
         busId={lane.id}
         label={lane.name}
-        gainDb={lane.gainDb}
+        gainDb={gainDb !== undefined ? gainDb : lane.gainDb}
         audible={!lane.muted}
         disabled={!writable}
+        onPreview={onPreviewGainDb}
         onChange={onChangeGainDb}
       />
     </div>
+  );
+}
+
+export function ArrangerBandRow({
+  selected,
+  bandRem,
+  laneWidth,
+  ...headerProps
+}: ArrangerBandHeaderProps & {
+  selected: boolean;
+  bandRem: number;
+  laneWidth: number;
+}) {
+  const { band, folded } = headerProps;
+  return (
+    <div
+      className={`${classes.row} ${classes.band} ${band.muted ? classes.rowMuted : ''}`}
+      role="row"
+      aria-level={band.depth + 1}
+      aria-selected={selected}
+      aria-expanded={!folded}
+      data-band={band.id}
+      style={{ height: `${bandRem}rem` }}
+    >
+      <ArrangerBandHeader {...headerProps} />
+      <div className={classes.lane} style={{ width: laneWidth }} role="gridcell" />
+    </div>
+  );
+}
+
+export function ArrangerObjectContextMenu({
+  opened,
+  anchor,
+  writable,
+  muted,
+  onClose,
+  onDuplicate,
+  onToggleMute,
+  onDelete,
+}: {
+  opened: boolean;
+  anchor: { x: number; y: number } | null;
+  writable: boolean;
+  muted: boolean;
+  onClose: () => void;
+  onDuplicate: (linked: boolean) => void;
+  onToggleMute: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <Menu
+      opened={opened}
+      onClose={onClose}
+      position="bottom-start"
+      withinPortal
+      transitionProps={{ duration: 0 }}
+    >
+      <Menu.Target>
+        <span
+          className={classes.menuAnchor}
+          aria-hidden
+          style={{ left: anchor?.x ?? 0, top: anchor?.y ?? 0 }}
+        />
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item disabled={!writable} onClick={() => onDuplicate(false)}>
+          Duplicate Object
+        </Menu.Item>
+        <Menu.Item disabled={!writable} onClick={() => onDuplicate(true)}>
+          Duplicate Linked
+        </Menu.Item>
+        <Menu.Item disabled={!writable} onClick={onToggleMute}>
+          {muted ? 'Unmute' : 'Mute'}
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item color="red" disabled={!writable} onClick={onDelete}>
+          Delete
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }

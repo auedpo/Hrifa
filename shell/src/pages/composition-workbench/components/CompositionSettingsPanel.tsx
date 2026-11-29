@@ -20,6 +20,7 @@ import {
 import { PITCH_SET_PRESETS, togglePitch, type PitchSetPreset } from '../chordInput/pitchSet';
 import { projectPitchSetFromPreset, useCompositionSettings } from '../compositionSettings';
 import { pitchClassName } from '../pitch';
+import { AudioOutputControl } from './AudioOutputControl';
 import { SoundSetEditor } from './SoundControls';
 import classes from './CompositionSettingsPanel.module.css';
 
@@ -204,6 +205,7 @@ export function CompositionSettingsSections() {
           </Tip>
         </Row>
       </Section>
+      <AudioOutputControl />
       <Section
         heading={
           <Tip

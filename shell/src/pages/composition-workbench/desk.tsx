@@ -141,7 +141,10 @@ interface DeskContextValue {
    * remap, purge): one undo step. Refused (false) while the desk is loading or locked, so a caller
    * applying instances in the same `recordGroup` can skip them. The same list changes nothing and is `true`.
    */
-  applyDataBlockList(next: StoredDataBlock[]): boolean;
+  applyDataBlockList(
+    next: StoredDataBlock[],
+    options?: { coalesce?: boolean; coalesceKey?: string }
+  ): boolean;
   /** Moves the data-block back (or forward) to a kept version; same data-block, one undo step. */
   restoreDataBlockVersionById(id: string, versionId: string): DataBlockEditResult;
   /** Adds a new data-block made from a version, directly after the original. Returns it. */
@@ -505,7 +508,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 
   const latestDataBlockList = useCallback(() => dataBlocksRef.current, []);
   const applyDataBlockList = useCallback(
-    (next: StoredDataBlock[]): boolean => {
+    (next: StoredDataBlock[], options?: { coalesce?: boolean; coalesceKey?: string }): boolean => {
       if (!loadedRef.current || !writableRef.current) {
         return false;
       }
@@ -514,7 +517,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       if (same) {
         return true;
       }
-      applyChange(() => next);
+      applyChange(() => next, options);
       return true;
     },
     [applyChange]

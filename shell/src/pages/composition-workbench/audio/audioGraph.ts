@@ -1,5 +1,6 @@
 import type { Convolver, Gain, Limiter, Meter, Panner } from 'tone';
 import { makeImpulse, DEFAULT_WET_MIX } from '../../../lib/audio/reverb';
+import { safeRampParam } from '../../../lib/audio/safeParam';
 import { MAX_LINEAR_GAIN, dbToLinearGain, type InsertFxSlot } from './audioSchema';
 import { createInsertFxSync, type InsertFxInstance } from './insertFxFactory';
 import {
@@ -12,6 +13,7 @@ import {
 type ToneModule = typeof import('tone');
 
 const DEFAULT_RAMP_SECONDS = 0.008;
+const CLICK_GUARD_SECONDS = 0.012;
 
 export function clampGain(gain: number): number {
   if (!Number.isFinite(gain)) {
@@ -44,6 +46,12 @@ const defaultGroupConfig = (): GroupBusConfig => ({
   solo: false,
 });
 
+interface SendState {
+  level: number;
+  preFader: boolean;
+  lastAppliedGain?: number;
+}
+
 interface BusNodes {
   input: Gain;
   panner?: Panner;
@@ -57,7 +65,8 @@ interface ChannelStripRecord {
   id: string;
   config: ChannelConfig;
   inserts: InsertFxSlot[];
-  sends: Map<string, number>;
+  sends: Map<string, SendState>;
+  lastAppliedGain?: number;
   nodes?: BusNodes;
 }
 
@@ -65,7 +74,8 @@ interface GroupBusRecord {
   id: string;
   config: GroupBusConfig;
   inserts: InsertFxSlot[];
-  sends: Map<string, number>;
+  sends: Map<string, SendState>;
+  lastAppliedGain?: number;
   nodes?: BusNodes;
 }
 
@@ -75,34 +85,27 @@ interface ReverbSendNodes {
   convolver?: Convolver;
 }
 
-interface ParamLike {
-  rampTo?: (value: number, time: number) => void;
-  setValueAtTime?: (value: number, time: number) => void;
-  linearRampToValueAtTime?: (value: number, time: number) => void;
-  value?: number;
+function setParamValue(param: unknown, value: number, rampSeconds: number, atAudioTime?: number) {
+  safeRampParam(param, value, { rampSeconds, atAudioTime });
 }
 
-function setParamValue(param: unknown, value: number, rampSeconds: number, atAudioTime?: number) {
-  const p = param as ParamLike | undefined;
-  if (!p) {
+interface RawAudioParamLike {
+  cancelScheduledValues?: (t: number) => void;
+  setValueAtTime?: (v: number, t: number) => void;
+}
+
+function clickGuardZero(param: unknown, now: number | undefined): void {
+  if (!param || typeof param !== 'object') {
     return;
   }
-  if (atAudioTime !== undefined) {
-    if (typeof p.linearRampToValueAtTime === 'function') {
-      p.linearRampToValueAtTime(value, atAudioTime);
-      return;
-    }
-    if (typeof p.setValueAtTime === 'function') {
-      p.setValueAtTime(value, atAudioTime);
-      return;
-    }
-  }
-  if (typeof p.rampTo === 'function') {
-    p.rampTo(value, rampSeconds);
-    return;
-  }
-  if ('value' in p) {
-    p.value = value;
+  const obj = param as { _param?: unknown } & RawAudioParamLike;
+  const raw = (obj._param ?? obj) as RawAudioParamLike;
+  const t = typeof now === 'number' && Number.isFinite(now) ? now : 0;
+  try {
+    raw.cancelScheduledValues?.(t);
+    raw.setValueAtTime?.(0, t);
+  } catch {
+    // Ignore on minimal mocks without AudioParam automation methods.
   }
 }
 
@@ -116,13 +119,24 @@ function connectNodes(tone: ToneModule, from: unknown, to: unknown): void {
   src?.connect?.(to);
 }
 
-function readMeterDb(meter: Meter | undefined): number {
+function readMeterStereoDb(meter: Meter | undefined): [number, number] {
   if (!meter || typeof meter.getValue !== 'function') {
-    return Number.NEGATIVE_INFINITY;
+    return [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
   }
   const raw = meter.getValue() as number | number[];
-  const val = Array.isArray(raw) ? Math.max(...raw) : raw;
-  return Number.isFinite(val) ? val : Number.NEGATIVE_INFINITY;
+  if (Array.isArray(raw)) {
+    const l = raw.length > 0 && Number.isFinite(raw[0]) ? raw[0] : Number.NEGATIVE_INFINITY;
+    const rSrc = raw.length > 1 ? raw[1] : raw[0];
+    const r = Number.isFinite(rSrc) ? rSrc : Number.NEGATIVE_INFINITY;
+    return [l, r];
+  }
+  const scalar = Number.isFinite(raw) ? raw : Number.NEGATIVE_INFINITY;
+  return [scalar, scalar];
+}
+
+function readMeterDb(meter: Meter | undefined): number {
+  const [l, r] = readMeterStereoDb(meter);
+  return Math.max(l, r);
 }
 
 function disposeBusNodes(nodes: BusNodes | undefined) {
@@ -218,9 +232,11 @@ export class PersistentAudioGraph {
       this.masterLimiter = undefined;
       this.masterGain.toDestination();
     }
-    const meterCtor = (tone as unknown as { Meter?: new () => Meter }).Meter;
+    const meterCtor = (
+      tone as unknown as { Meter?: new (opts?: { channelCount?: number }) => Meter }
+    ).Meter;
     if (typeof meterCtor === 'function') {
-      this.masterMeter = new meterCtor();
+      this.masterMeter = new meterCtor({ channelCount: 2 });
       connectNodes(tone, this.masterLimiter ?? this.masterGain, this.masterMeter);
     }
     this.setupReverbBus(tone);
@@ -263,6 +279,15 @@ export class PersistentAudioGraph {
 
   getMasterMeterDb(): number {
     return readMeterDb(this.masterMeter);
+  }
+
+  getChannelMeterStereoDb(busId: string): [number, number] {
+    const target = this.channels.get(busId) ?? this.groups.get(busId);
+    return readMeterStereoDb(target?.nodes?.meter);
+  }
+
+  getMasterMeterStereoDb(): [number, number] {
+    return readMeterStereoDb(this.masterMeter);
   }
 
   getChannelConfig(busId: string): ChannelConfig {
@@ -318,7 +343,7 @@ export class PersistentAudioGraph {
       groupId: nextGroupId,
     };
     if (record.nodes && nextGroupId !== prevGroupId) {
-      this.connectChannelOutput(record);
+      this.connectChannelOutput(record, true);
     }
     if (nextPan !== prev.pan) {
       this.applyBusPan(record.nodes, nextPan, DEFAULT_RAMP_SECONDS);
@@ -344,7 +369,7 @@ export class PersistentAudioGraph {
     if (sameInsertStructure(prev, next) && record.nodes.insertInstances.length === next.length) {
       applyInsertDiffs(record.nodes, prev, next);
     } else {
-      this.rebuildInsertChain(record.nodes, next);
+      this.rebuildInsertChain(record.nodes, next, true);
     }
   }
 
@@ -359,7 +384,7 @@ export class PersistentAudioGraph {
     if (sameInsertStructure(prev, next) && record.nodes.insertInstances.length === next.length) {
       applyInsertDiffs(record.nodes, prev, next);
     } else {
-      this.rebuildInsertChain(record.nodes, next);
+      this.rebuildInsertChain(record.nodes, next, true);
     }
   }
 
@@ -393,15 +418,17 @@ export class PersistentAudioGraph {
     const nextPan = clampPan(patch.pan ?? prev.pan);
     const nextMuted = patch.muted ?? prev.muted;
     const nextSolo = patch.solo ?? prev.solo;
+    const nextIsReturn = Boolean(patch.isReturn ?? prev.isReturn);
     record.config = {
       ...prev,
       ...patch,
       gain: nextGain,
       pan: nextPan,
       parentGroupId: nextParentId,
+      isReturn: nextIsReturn,
     };
     if (record.nodes && nextParentId !== prevParentId) {
-      this.connectGroupOutput(record);
+      this.connectGroupOutput(record, true);
     }
     if (nextPan !== prev.pan) {
       this.applyBusPan(record.nodes, nextPan, DEFAULT_RAMP_SECONDS);
@@ -410,7 +437,8 @@ export class PersistentAudioGraph {
       nextGain !== prev.gain ||
       nextMuted !== prev.muted ||
       nextSolo !== prev.solo ||
-      nextParentId !== prevParentId
+      nextParentId !== prevParentId ||
+      nextIsReturn !== Boolean(prev.isReturn)
     ) {
       this.recomputeAllEffectiveGains(DEFAULT_RAMP_SECONDS);
     }
@@ -425,18 +453,27 @@ export class PersistentAudioGraph {
     this.groups.forEach((childGroup) => {
       if (childGroup.id !== groupId && childGroup.config.parentGroupId === groupId) {
         childGroup.config.parentGroupId = fallbackParentId;
-        this.connectGroupOutput(childGroup);
+        this.connectGroupOutput(childGroup, true);
       }
     });
     this.channels.forEach((channel) => {
       if (channel.config.groupId === groupId) {
         channel.config.groupId = fallbackParentId;
-        this.connectChannelOutput(channel);
+        this.connectChannelOutput(channel, true);
       }
     });
     disposeBusNodes(record.nodes);
     this.groups.delete(groupId);
     this.recomputeAllEffectiveGains(DEFAULT_RAMP_SECONDS);
+  }
+
+  clickGuardChannelInput(busId: string): void {
+    const record = this.channels.get(busId);
+    if (!record?.nodes || !this.tone) {
+      return;
+    }
+    clickGuardZero(record.nodes.input.gain, this.tone.now?.());
+    setParamValue(record.nodes.input.gain, 1, CLICK_GUARD_SECONDS);
   }
 
   setParam(
@@ -452,6 +489,7 @@ export class PersistentAudioGraph {
     if (paramPath === 'gain' && typeof value === 'number') {
       target.config.gain = clampGain(value);
       if (atAudioTime !== undefined) {
+        target.lastAppliedGain = target.config.gain;
         setParamValue(target.nodes?.gain.gain, target.config.gain, rampSeconds, atAudioTime);
       } else {
         this.recomputeAllEffectiveGains(rampSeconds);
@@ -473,11 +511,34 @@ export class PersistentAudioGraph {
       this.recomputeAllEffectiveGains(rampSeconds);
       return;
     }
+    if (paramPath.startsWith('send-pre:') && typeof value === 'boolean') {
+      const sendId = paramPath.slice(9);
+      const existing = target.sends.get(sendId);
+      const state: SendState = {
+        level: existing?.level ?? 0,
+        preFader: value,
+        lastAppliedGain: existing?.lastAppliedGain,
+      };
+      target.sends.set(sendId, state);
+      this.recomputeSendForBus(target, sendId, state, rampSeconds);
+      return;
+    }
     if (paramPath.startsWith('send:') && typeof value === 'number') {
       const sendId = paramPath.slice(5);
       const level = clampGain(value);
-      target.sends.set(sendId, level);
-      this.applySendLevel(target, sendId, level, rampSeconds, atAudioTime);
+      const existing = target.sends.get(sendId);
+      const state: SendState = {
+        level,
+        preFader: existing?.preFader ?? false,
+        lastAppliedGain: existing?.lastAppliedGain,
+      };
+      target.sends.set(sendId, state);
+      if (atAudioTime !== undefined) {
+        state.lastAppliedGain = level;
+        this.applySendNodeGain(target, sendId, level, rampSeconds, atAudioTime);
+      } else {
+        this.recomputeSendForBus(target, sendId, state, rampSeconds);
+      }
       return;
     }
     if (paramPath.startsWith('insert:')) {
@@ -510,7 +571,7 @@ export class PersistentAudioGraph {
 
   getSendLevel(busId: string, sendId: string): number {
     const target = this.channels.get(busId) ?? this.groups.get(busId);
-    return target?.sends.get(sendId) ?? 0;
+    return target?.sends.get(sendId)?.level ?? 0;
   }
 
   dispose(): void {
@@ -570,6 +631,7 @@ export class PersistentAudioGraph {
       return;
     }
     if (nodes.convolver && this.appliedReverbPreset !== this.reverbPreset) {
+      clickGuardZero(nodes.wetGain.gain, tone.now?.());
       try {
         const ctx = tone.getContext();
         const sampleRate = ctx?.sampleRate ?? 48000;
@@ -641,10 +703,12 @@ export class PersistentAudioGraph {
       panner = new this.tone.Panner(clampPan(panValue)) as Panner;
       panner.connect(gain);
     }
-    const meterCtor = (this.tone as unknown as { Meter?: new () => Meter }).Meter;
+    const meterCtor = (
+      this.tone as unknown as { Meter?: new (opts?: { channelCount?: number }) => Meter }
+    ).Meter;
     let meter: Meter | undefined;
     if (typeof meterCtor === 'function') {
-      meter = new meterCtor();
+      meter = new meterCtor({ channelCount: 2 });
       connectNodes(this.tone, gain, meter);
     }
     const nodes: BusNodes = {
@@ -659,27 +723,52 @@ export class PersistentAudioGraph {
     return nodes;
   }
 
-  private rebuildInsertChain(nodes: BusNodes, inserts: InsertFxSlot[]): void {
+  private rebuildInsertChain(
+    nodes: BusNodes,
+    inserts: InsertFxSlot[],
+    isLiveRebuild = false
+  ): void {
     if (!this.tone) {
       return;
+    }
+    const tone = this.tone;
+    // Construct every next insert instance before disturbing the live graph so a bad FX throws atomically.
+    const nextInstances: InsertFxInstance[] = [];
+    try {
+      for (const slot of inserts) {
+        nextInstances.push(createInsertFxSync(tone, slot));
+      }
+    } catch (error) {
+      nextInstances.forEach((ins) => ins.dispose());
+      throw error;
+    }
+
+    if (isLiveRebuild) {
+      clickGuardZero(nodes.input.gain, tone.now?.());
     }
     nodes.input.disconnect();
     nodes.insertInstances.forEach((ins) => ins.dispose());
     nodes.insertInstances.length = 0;
 
-    const target = nodes.panner ?? nodes.gain;
-    if (inserts.length === 0) {
-      connectNodes(this.tone, nodes.input, target);
-      return;
-    }
     let head: unknown = nodes.input;
-    for (const slot of inserts) {
-      const instance = createInsertFxSync(this.tone, slot);
-      nodes.insertInstances.push(instance);
-      connectNodes(this.tone, head, instance.input);
-      head = instance.output;
+    const target = nodes.panner ?? nodes.gain;
+    if (nextInstances.length === 0) {
+      connectNodes(tone, nodes.input, target);
+    } else {
+      for (const instance of nextInstances) {
+        nodes.insertInstances.push(instance);
+        connectNodes(tone, head, instance.input);
+        head = instance.output;
+      }
+      connectNodes(tone, head, target);
     }
-    connectNodes(this.tone, head, target);
+    if (!nodes.panner && nodes.sendNodes.size > 0) {
+      nodes.sendNodes.forEach((sendGain) => connectNodes(tone, head, sendGain));
+    }
+
+    if (isLiveRebuild) {
+      setParamValue(nodes.input.gain, 1, CLICK_GUARD_SECONDS);
+    }
   }
 
   private materializeChannelNodes(record: ChannelStripRecord): void {
@@ -687,7 +776,11 @@ export class PersistentAudioGraph {
       return;
     }
     record.nodes = this.createBusNodes(record.config.pan, record.config.gain, record.inserts);
-    record.sends.forEach((level, sendId) => this.applySendLevel(record, sendId, level, 0));
+    record.lastAppliedGain = clampGain(record.config.gain);
+    record.sends.forEach((state, sendId) => {
+      state.lastAppliedGain = undefined;
+      this.recomputeSendForBus(record, sendId, state, 0);
+    });
   }
 
   private materializeGroupNodes(record: GroupBusRecord): void {
@@ -695,7 +788,11 @@ export class PersistentAudioGraph {
       return;
     }
     record.nodes = this.createBusNodes(record.config.pan, record.config.gain, record.inserts);
-    record.sends.forEach((level, sendId) => this.applySendLevel(record, sendId, level, 0));
+    record.lastAppliedGain = clampGain(record.config.gain);
+    record.sends.forEach((state, sendId) => {
+      state.lastAppliedGain = undefined;
+      this.recomputeSendForBus(record, sendId, state, 0);
+    });
     this.connectPendingSendsToGroup(record);
   }
 
@@ -716,9 +813,12 @@ export class PersistentAudioGraph {
     this.groups.forEach(reconnect);
   }
 
-  private connectChannelOutput(record: ChannelStripRecord): void {
+  private connectChannelOutput(record: ChannelStripRecord, isReparent = false): void {
     if (!record.nodes || !this.masterGain) {
       return;
+    }
+    if (isReparent) {
+      clickGuardZero(record.nodes.gain.gain, this.tone?.now?.());
     }
     record.nodes.gain.disconnect();
     if (record.nodes.meter && this.tone) {
@@ -733,9 +833,12 @@ export class PersistentAudioGraph {
     }
   }
 
-  private connectGroupOutput(record: GroupBusRecord): void {
+  private connectGroupOutput(record: GroupBusRecord, isReparent = false): void {
     if (!record.nodes || !this.masterGain) {
       return;
+    }
+    if (isReparent) {
+      clickGuardZero(record.nodes.gain.gain, this.tone?.now?.());
     }
     record.nodes.gain.disconnect();
     if (record.nodes.meter && this.tone) {
@@ -765,14 +868,23 @@ export class PersistentAudioGraph {
     return false;
   }
 
-  private anySoloActive(): boolean {
+  private hasTrackOrGroupSolo(): boolean {
     for (const channel of this.channels.values()) {
       if (channel.id !== PREVIEW_BUS_ID && channel.config.solo) {
         return true;
       }
     }
     for (const group of this.groups.values()) {
-      if (group.config.solo) {
+      if (!group.config.isReturn && group.config.solo) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private hasReturnSolo(): boolean {
+    for (const group of this.groups.values()) {
+      if (group.config.isReturn && group.config.solo) {
         return true;
       }
     }
@@ -791,7 +903,7 @@ export class PersistentAudioGraph {
       if (!group) {
         return false;
       }
-      if (group.config.solo) {
+      if (!group.config.isReturn && group.config.solo) {
         return true;
       }
       cursor = group.config.parentGroupId;
@@ -814,7 +926,7 @@ export class PersistentAudioGraph {
       }
     }
     for (const group of this.groups.values()) {
-      if (group.config.parentGroupId === groupId) {
+      if (group.config.parentGroupId === groupId && !group.config.isReturn) {
         if (group.config.solo || this.hasSoloDescendant(group.id, visited)) {
           return true;
         }
@@ -841,22 +953,99 @@ export class PersistentAudioGraph {
     );
   }
 
+  private isSendAudible(
+    target: ChannelStripRecord | GroupBusRecord,
+    anyTrackOrGroupSolo: boolean
+  ): boolean {
+    if (target.config.muted) {
+      return false;
+    }
+    if ('instrumentId' in target.config) {
+      return this.isChannelSoloAudible(target as ChannelStripRecord, anyTrackOrGroupSolo);
+    }
+    return this.isGroupSoloAudible(target as GroupBusRecord, anyTrackOrGroupSolo);
+  }
+
+  private computeSendEffectiveGain(
+    target: ChannelStripRecord | GroupBusRecord,
+    state: SendState,
+    anyTrackOrGroupSolo: boolean
+  ): number {
+    if (!this.isSendAudible(target, anyTrackOrGroupSolo)) {
+      return 0;
+    }
+    return state.preFader
+      ? clampGain(state.level)
+      : clampGain(state.level * clampGain(target.config.gain));
+  }
+
+  private setGainIfChanged(
+    record: { lastAppliedGain?: number; nodes?: BusNodes },
+    nextGain: number,
+    rampSeconds: number
+  ): void {
+    if (
+      record.lastAppliedGain !== undefined &&
+      Math.abs(record.lastAppliedGain - nextGain) <= 1e-6
+    ) {
+      return;
+    }
+    record.lastAppliedGain = nextGain;
+    setParamValue(record.nodes?.gain.gain, nextGain, rampSeconds);
+  }
+
   private recomputeAllEffectiveGains(rampSeconds: number): void {
-    const anySolo = this.anySoloActive();
+    const anyTrackOrGroupSolo = this.hasTrackOrGroupSolo();
+    const anyReturnSolo = this.hasReturnSolo();
+    const pureReturnSolo = anyReturnSolo && !anyTrackOrGroupSolo;
+
     this.groups.forEach((group) => {
-      const effective =
-        group.config.muted || !this.isGroupSoloAudible(group, anySolo)
-          ? 0
-          : clampGain(group.config.gain);
-      setParamValue(group.nodes?.gain.gain, effective, rampSeconds);
+      let effective: number;
+      if (group.config.isReturn) {
+        effective =
+          group.config.muted || (anyReturnSolo && !group.config.solo)
+            ? 0
+            : clampGain(group.config.gain);
+      } else {
+        effective =
+          group.config.muted ||
+          pureReturnSolo ||
+          !this.isGroupSoloAudible(group, anyTrackOrGroupSolo)
+            ? 0
+            : clampGain(group.config.gain);
+      }
+      this.setGainIfChanged(group, effective, rampSeconds);
+      group.sends.forEach((state, sendId) => {
+        const sendEffective = this.computeSendEffectiveGain(group, state, anyTrackOrGroupSolo);
+        this.applySendEffectiveGain(group, sendId, state, sendEffective, rampSeconds);
+      });
     });
+
     this.channels.forEach((channel) => {
+      const isPreview = channel.id === PREVIEW_BUS_ID;
       const effective =
-        channel.config.muted || !this.isChannelSoloAudible(channel, anySolo)
+        channel.config.muted ||
+        (!isPreview && pureReturnSolo) ||
+        !this.isChannelSoloAudible(channel, anyTrackOrGroupSolo)
           ? 0
           : clampGain(channel.config.gain);
-      setParamValue(channel.nodes?.gain.gain, effective, rampSeconds);
+      this.setGainIfChanged(channel, effective, rampSeconds);
+      channel.sends.forEach((state, sendId) => {
+        const sendEffective = this.computeSendEffectiveGain(channel, state, anyTrackOrGroupSolo);
+        this.applySendEffectiveGain(channel, sendId, state, sendEffective, rampSeconds);
+      });
     });
+  }
+
+  private recomputeSendForBus(
+    target: ChannelStripRecord | GroupBusRecord,
+    sendId: string,
+    state: SendState,
+    rampSeconds: number
+  ): void {
+    const anyTrackOrGroupSolo = this.hasTrackOrGroupSolo();
+    const effective = this.computeSendEffectiveGain(target, state, anyTrackOrGroupSolo);
+    this.applySendEffectiveGain(target, sendId, state, effective, rampSeconds);
   }
 
   private applyBusPan(
@@ -871,7 +1060,29 @@ export class PersistentAudioGraph {
     setParamValue(nodes.panner.pan, clampPan(pan), rampSeconds, atAudioTime);
   }
 
-  private applySendLevel(
+  private applySendEffectiveGain(
+    target: ChannelStripRecord | GroupBusRecord,
+    sendId: string,
+    state: SendState,
+    effective: number,
+    rampSeconds: number
+  ): void {
+    if (!target.nodes || !this.tone) {
+      return;
+    }
+    const existingNode = target.nodes.sendNodes.get(sendId);
+    if (
+      existingNode &&
+      state.lastAppliedGain !== undefined &&
+      Math.abs(state.lastAppliedGain - effective) <= 1e-6
+    ) {
+      return;
+    }
+    state.lastAppliedGain = effective;
+    this.applySendNodeGain(target, sendId, effective, rampSeconds);
+  }
+
+  private applySendNodeGain(
     target: ChannelStripRecord | GroupBusRecord,
     sendId: string,
     level: number,
@@ -884,7 +1095,11 @@ export class PersistentAudioGraph {
     let sendGain = target.nodes.sendNodes.get(sendId);
     if (!sendGain) {
       sendGain = new this.tone.Gain(level);
-      connectNodes(this.tone, target.nodes.gain, sendGain);
+      const sendTap =
+        target.nodes.panner ??
+        target.nodes.insertInstances[target.nodes.insertInstances.length - 1]?.output ??
+        target.nodes.input;
+      connectNodes(this.tone, sendTap, sendGain);
       const targetGroup = this.groups.get(sendId);
       if (targetGroup?.nodes) {
         connectNodes(this.tone, sendGain, targetGroup.nodes.input);

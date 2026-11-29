@@ -1,22 +1,45 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { SecondsPlaybackProvider } from '../../../components/SecondsPlaybackContext';
+import {
+  createPlaybackRuntime,
+  PlaybackRuntimeContext,
+  type PlaybackRuntime,
+} from './playbackRuntime';
 import { ToneAudioEngine } from './ToneAudioEngine';
 import type { AudioEngine } from './types';
 
 const AudioEngineContext = createContext<AudioEngine | null>(null);
 
-export function AudioEngineProvider({ children }: { children: ReactNode }) {
+export function AudioEngineProvider({
+  children,
+  engine,
+}: {
+  children: ReactNode;
+  engine?: AudioEngine;
+}) {
+  const ownsEngineRef = useRef(engine === undefined);
   const engineRef = useRef<AudioEngine | null>(null);
-  engineRef.current ??= new ToneAudioEngine();
+  engineRef.current ??= engine ?? new ToneAudioEngine();
+  const runtimeRef = useRef<PlaybackRuntime | null>(null);
+  runtimeRef.current ??= createPlaybackRuntime();
 
   useEffect(() => {
-    const engine = engineRef.current;
-    return () => engine?.dispose();
+    const ownedEngine = engineRef.current;
+    const owns = ownsEngineRef.current;
+    const runtime = runtimeRef.current;
+    return () => {
+      runtime?.dispose();
+      if (owns) {
+        ownedEngine?.dispose();
+      }
+    };
   }, []);
 
   return (
     <AudioEngineContext.Provider value={engineRef.current}>
-      <SecondsPlaybackProvider engine={engineRef.current}>{children}</SecondsPlaybackProvider>
+      <PlaybackRuntimeContext.Provider value={runtimeRef.current}>
+        <SecondsPlaybackProvider engine={engineRef.current}>{children}</SecondsPlaybackProvider>
+      </PlaybackRuntimeContext.Provider>
     </AudioEngineContext.Provider>
   );
 }

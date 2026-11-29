@@ -229,6 +229,66 @@ const PLACEMENT_MEMORY = 32;
 
 type Mapping = ObjectData['mapping'];
 
+/** Deterministic structural key serializer for cache keys without `JSON.stringify` (`W-113`). */
+export function encodeStableValue(value: unknown): string {
+  if (value === null) {
+    return 'null';
+  }
+  if (value === undefined) {
+    return 'undefined';
+  }
+  switch (typeof value) {
+    case 'string':
+      return `s:${value.length}:${value}`;
+    case 'number':
+      return `n:${value}`;
+    case 'boolean':
+      return value ? 'b:1' : 'b:0';
+    case 'bigint':
+      return `i:${value}`;
+    case 'object': {
+      if (Array.isArray(value)) {
+        return `[${value.map(encodeStableValue).join(',')}]`;
+      }
+      const record = value as Record<string, unknown>;
+      const keys = Object.keys(record)
+        .filter((key) => record[key] !== undefined)
+        .sort();
+      return `{${keys.map((key) => `${key.length}:${key}=${encodeStableValue(record[key])}`).join(',')}}`;
+    }
+    default:
+      return String(value);
+  }
+}
+
+/** Structural cache key for an object's modifier stack (`W-113`). */
+export function modifierStackCacheKey(modifiers: readonly ModifierInstance[]): string {
+  if (modifiers.length === 0) {
+    return '';
+  }
+  return modifiers
+    .map((modifier) => {
+      const refKeys = Object.keys(modifier.refs).sort();
+      const refsKey = refKeys
+        .map((slot) => `${slot.length}:${slot}=${modifier.refs[slot]?.id ?? 'null'}`)
+        .join(',');
+      return `${modifier.id.length}:${modifier.id}|${modifier.type}|${modifier.mute ? '1' : '0'}|${encodeStableValue(modifier.params)}|${refsKey}`;
+    })
+    .join(';');
+}
+
+/** Exact structural cache key for `placedEvents` lookups (`W-113`). */
+export function placedEventsCacheKey(
+  objectId: string,
+  start: Rational,
+  duration: Rational,
+  mapping: Mapping,
+  bound: Rational,
+  offset: Rational
+): string {
+  return `${objectId}|${start.numerator}/${start.denominator}|${duration.numerator}/${duration.denominator}|${mapping}|${bound.numerator}/${bound.denominator}|${offset.numerator}/${offset.denominator}`;
+}
+
 function ceilDivide(numerator: Rational, divisor: Rational): number {
   const n = numerator.numerator * divisor.denominator;
   const d = numerator.denominator * divisor.numerator;
@@ -352,7 +412,7 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
     modifiers: readonly ModifierInstance[],
     byId: ReadonlyMap<string, StoredDataBlock>
   ): CycleOutcome => {
-    const key = JSON.stringify(modifiers);
+    const key = modifierStackCacheKey(modifiers);
     const deps = modifiers
       .filter((modifier) => !modifier.mute)
       .flatMap((modifier) => Object.values(modifier.refs))
@@ -417,9 +477,7 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
       memory = new Map();
       placements.set(built, memory);
     }
-    const key = [objectId, start, duration, mapping, bound, offset]
-      .map((part) => (typeof part === 'string' ? part : JSON.stringify(part)))
-      .join('|');
+    const key = placedEventsCacheKey(objectId, start, duration, mapping, bound, offset);
     let events = memory.get(key);
     if (!events) {
       if (memory.size >= PLACEMENT_MEMORY) {

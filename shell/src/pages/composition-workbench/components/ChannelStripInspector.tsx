@@ -13,8 +13,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     >
       <span
         style={{
-          flex: '0 0 4.8rem',
-          fontSize: 'var(--mantine-font-size-xs)',
+          flex: '0 0 4.5rem',
+          fontSize: 'var(--mantine-font-size-md)',
           color: 'var(--text-muted)',
         }}
       >
@@ -47,119 +47,50 @@ import {
   type SynthPatch,
 } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
-import type { StaticInstrumentId } from '../audio/types';
+import type { AudioEngine } from '../audio/types';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { newDataBlockId } from '../desk';
 import { DEFAULT_SEND_BUSES } from '../scene/mixerModel';
 import {
-  setBusInserts,
-  setBusSends,
+  effectiveReturnBuses,
   setGainDb,
   setMasterGainDb,
   setMasterMute,
   setMute,
   setPan,
   setSolo,
-  setTrackSynthPatch,
   type SceneOpResult,
 } from '../scene/sceneOps';
 import type { CollectionData, SceneData, TrackData } from '../scene/sceneTypes';
+import {
+  readBusSolo,
+  updateBusInsertsInList,
+  updateBusSendsInList,
+  updateTrackSynthPatchInList,
+} from './busCommitHelpers';
+import { defaultPatchForKind, SynthPatchControls } from './SynthPatchControls';
 
 export type ChannelApplyOp = (
   fn: (list: readonly StoredDataBlock[]) => SceneOpResult,
   coalesceKey?: string
 ) => void;
 
-const SYNTH_KIND_OPTIONS = [
-  { value: 'preset', label: 'Preset (soundfont/wave)' },
-  { value: 'subtractive', label: 'Subtractive (Filter)' },
-  { value: 'fm', label: 'FM Synth (JI ratios)' },
-  { value: 'am', label: 'AM Synth' },
-  { value: 'pluck', label: 'Pluck (Karplus)' },
-  { value: 'additive', label: 'Additive (Partials)' },
-  { value: 'sampler', label: 'Sampler' },
-];
-
 const INSERT_ADD_OPTIONS = Object.values(INSERT_FX_REGISTRY).map((desc) => ({
   value: desc.id,
   label: desc.label,
 }));
 
-const PRESET_INSTRUMENT_OPTIONS: { value: StaticInstrumentId; label: string }[] = [
-  { value: 'sound.tone', label: 'Tone' },
-  { value: 'sound.pluck', label: 'Pluck' },
-  { value: 'sound.woodblock', label: 'Woodblock' },
-  { value: 'sound.drum', label: 'Drum' },
-  { value: 'gm.piano', label: 'GM Piano' },
-  { value: 'gm.harp', label: 'GM Harp' },
-  { value: 'gm.marimba', label: 'GM Marimba' },
-  { value: 'gm.flute', label: 'GM Flute' },
-];
-
-function defaultPatchForKind(kind: SynthPatch['kind']): SynthPatch {
-  const envelope = { attack: 0.015, decay: 0.18, sustain: 0.65, release: 0.35 };
-  switch (kind) {
-    case 'preset':
-      return { kind: 'preset', instrumentId: 'sound.tone' };
-    case 'subtractive':
-      return {
-        kind: 'subtractive',
-        oscillator: 'sawtooth',
-        detuneCents: 0,
-        subLevel: 0.25,
-        filterCutoffHz: 2400,
-        filterQ: 1.5,
-        filterType: 'lowpass',
-        envelope,
-      };
-    case 'fm':
-      return {
-        kind: 'fm',
-        harmonicity: 1.5,
-        modulationIndex: 4,
-        carrierType: 'sine',
-        modulatorType: 'triangle',
-        envelope,
-      };
-    case 'am':
-      return {
-        kind: 'am',
-        harmonicity: 2,
-        carrierType: 'sine',
-        modulatorType: 'sine',
-        envelope,
-      };
-    case 'pluck':
-      return {
-        kind: 'pluck',
-        attackNoise: 1,
-        dampeningHz: 4200,
-        resonance: 0.9,
-      };
-    case 'additive':
-      return {
-        kind: 'additive',
-        partials: [1, 0.5, 0.25, 0.125],
-        envelope,
-      };
-    case 'sampler':
-      return {
-        kind: 'sampler',
-        sampleUrls: {},
-        envelope,
-      };
-  }
-}
-
 export function MasterChannelInspector({
   sceneId,
   scene,
   disabled,
+  engine,
   apply,
 }: {
   sceneId: string;
   scene: SceneData;
   disabled: boolean;
+  engine?: AudioEngine | null;
   apply: ChannelApplyOp;
 }) {
   const masterGainDb = scene.masterGainDb === undefined ? 0 : scene.masterGainDb;
@@ -180,9 +111,15 @@ export function MasterChannelInspector({
           range={[GAIN_DB_MIN, GAIN_DB_MAX]}
           step={0.1}
           defaultValue={0}
+          detent={{ value: 0, threshold: 0.5 }}
           suffix=" dB"
           disabled={disabled}
           placeholder="-∞"
+          onPreview={
+            engine
+              ? (value) => engine.setMasterGainDb?.(value < GAIN_DB_MIN ? null : value)
+              : undefined
+          }
           onChange={(value) =>
             apply(
               (list) => setMasterGainDb(list, sceneId, value < GAIN_DB_MIN ? null : value),
@@ -205,16 +142,20 @@ export function MasterChannelInspector({
 export function ChannelStripInspector({
   busId,
   sceneId,
+  scene,
   track,
   collection,
   disabled,
+  engine,
   apply,
 }: {
   busId: string;
   sceneId: string | null;
+  scene?: SceneData;
   track?: TrackData;
   collection?: CollectionData;
   disabled: boolean;
+  engine?: AudioEngine | null;
   apply: ChannelApplyOp;
 }) {
   const bus = track ?? collection;
@@ -225,27 +166,35 @@ export function ChannelStripInspector({
   const pan = bus.pan ?? 0;
   const inserts: InsertFxSlot[] = bus.inserts ?? [];
   const sends: SendConfig[] = bus.sends ?? [];
-  const patch: SynthPatch = track?.synthPatch ?? defaultPatchForKind('preset');
+  const defaultPreset = defaultPatchForKind('preset');
+  const patch: SynthPatch = track?.synthPatch ?? defaultPreset;
+  const returnBuses = scene
+    ? effectiveReturnBuses(scene)
+    : DEFAULT_SEND_BUSES.map((b) => ({ id: b.id, name: b.label }));
 
   function updateInsertParam(slotId: string, key: string, value: number) {
-    apply((list) => {
-      const next = inserts.map((s) =>
-        s.id === slotId ? { ...s, params: { ...s.params, [key]: value } } : s
-      );
-      return setBusInserts(list, busId, next);
-    }, `${busId}:ins:${slotId}:${key}`);
+    apply(
+      (list) =>
+        updateBusInsertsInList(list, busId, (cur) =>
+          cur.map((s) => (s.id === slotId ? { ...s, params: { ...s.params, [key]: value } } : s))
+        ),
+      `${busId}:ins:${slotId}:${key}`
+    );
   }
 
   function updateSendPct(targetBusId: string, pct: number) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
     const nextDb = clamped <= 0 ? null : linearGainToDb(Math.max(0.01, clamped / 100));
-    apply((list) => {
-      const existing = sends.find((s) => s.targetBusId === targetBusId);
-      const next = existing
-        ? sends.map((s) => (s.targetBusId === targetBusId ? { ...s, gainDb: nextDb } : s))
-        : [...sends, { id: `send-${targetBusId}`, targetBusId, gainDb: nextDb }];
-      return setBusSends(list, busId, next);
-    }, `${busId}:send:${targetBusId}`);
+    apply(
+      (list) =>
+        updateBusSendsInList(list, busId, (cur) => {
+          const existing = cur.find((s) => s.targetBusId === targetBusId);
+          return existing
+            ? cur.map((s) => (s.targetBusId === targetBusId ? { ...s, gainDb: nextDb } : s))
+            : [...cur, { id: `send-${targetBusId}`, targetBusId, gainDb: nextDb }];
+        }),
+      `${busId}:send:${targetBusId}`
+    );
   }
 
   return (
@@ -260,7 +209,7 @@ export function ChannelStripInspector({
               onToggle={(_next, event) => {
                 const exclusive = event.ctrlKey || event.metaKey;
                 apply((list) =>
-                  setSolo(list, sceneId, busId, exclusive ? true : !(bus.solo ?? false), {
+                  setSolo(list, sceneId, busId, exclusive ? true : !readBusSolo(list, busId), {
                     exclusive,
                   })
                 );
@@ -283,9 +232,15 @@ export function ChannelStripInspector({
             range={[GAIN_DB_MIN, GAIN_DB_MAX]}
             step={0.1}
             defaultValue={0}
+            detent={{ value: 0, threshold: 0.5 }}
             suffix=" dB"
             placeholder="-∞"
             disabled={disabled}
+            onPreview={
+              engine
+                ? (value) => engine.setChannelParam?.(busId, 'gain', dbToLinearGain(value))
+                : undefined
+            }
             onChange={(value) => apply((list) => setGainDb(list, busId, value), `${busId}:gain`)}
           />
           <Button
@@ -304,7 +259,13 @@ export function ChannelStripInspector({
             range={[PAN_MIN, PAN_MAX]}
             step={0.02}
             defaultValue={0}
+            detent={{ value: 0, threshold: 0.05 }}
             disabled={disabled}
+            onPreview={
+              engine
+                ? (value) => engine.setChannelParam?.(busId, 'pan', Math.round(value * 100) / 100)
+                : undefined
+            }
             onChange={(value) =>
               apply((list) => setPan(list, busId, Math.round(value * 100) / 100), `${busId}:pan`)
             }
@@ -314,138 +275,20 @@ export function ChannelStripInspector({
 
       {track && (
         <Section heading="Synth">
-          <Field label="Engine">
-            <Select
-              aria-label="Synth engine"
-              size="xs"
-              allowDeselect={false}
-              disabled={disabled}
-              data={SYNTH_KIND_OPTIONS}
-              value={patch.kind}
-              onChange={(value) => {
-                if (!value) {
-                  return;
-                }
-                const nextPatch = defaultPatchForKind(value as SynthPatch['kind']);
-                apply((list) => setTrackSynthPatch(list, busId, nextPatch));
-              }}
-            />
-          </Field>
-          {patch.kind === 'preset' && (
-            <Field label="Preset">
-              <Select
-                aria-label="Synth preset"
-                size="xs"
-                allowDeselect={false}
-                disabled={disabled}
-                data={PRESET_INSTRUMENT_OPTIONS}
-                value={patch.instrumentId}
-                onChange={(value) => {
-                  if (value) {
-                    apply((list) =>
-                      setTrackSynthPatch(list, busId, {
-                        kind: 'preset',
-                        instrumentId: value as StaticInstrumentId,
-                      })
-                    );
-                  }
-                }}
-              />
-            </Field>
-          )}
-          {patch.kind === 'subtractive' && (
-            <>
-              <Field label="Cutoff">
-                <ScrubNumber
-                  aria-label="Filter cutoff Hz"
-                  value={patch.filterCutoffHz}
-                  range={[40, 18000]}
-                  step={50}
-                  defaultValue={2400}
-                  suffix=" Hz"
-                  disabled={disabled}
-                  onChange={(value) =>
-                    apply(
-                      (list) =>
-                        setTrackSynthPatch(list, busId, { ...patch, filterCutoffHz: value }),
-                      `${busId}:synth:cutoff`
-                    )
-                  }
-                />
-              </Field>
-              <Field label="Resonance">
-                <ScrubNumber
-                  aria-label="Filter Q"
-                  value={patch.filterQ}
-                  range={[0.1, 18]}
-                  step={0.1}
-                  defaultValue={1.5}
-                  disabled={disabled}
-                  onChange={(value) =>
-                    apply(
-                      (list) => setTrackSynthPatch(list, busId, { ...patch, filterQ: value }),
-                      `${busId}:synth:q`
-                    )
-                  }
-                />
-              </Field>
-            </>
-          )}
-          {(patch.kind === 'fm' || patch.kind === 'am') && (
-            <Field label="Harmonicity">
-              <ScrubNumber
-                aria-label="Harmonicity"
-                value={patch.harmonicity}
-                range={[0.25, 16]}
-                step={0.05}
-                defaultValue={1.5}
-                disabled={disabled}
-                onChange={(value) =>
-                  apply(
-                    (list) => setTrackSynthPatch(list, busId, { ...patch, harmonicity: value }),
-                    `${busId}:synth:harm`
-                  )
-                }
-              />
-            </Field>
-          )}
-          {patch.kind === 'fm' && (
-            <Field label="Mod Index">
-              <ScrubNumber
-                aria-label="Modulation index"
-                value={patch.modulationIndex}
-                range={[0, 40]}
-                step={0.25}
-                defaultValue={4}
-                disabled={disabled}
-                onChange={(value) =>
-                  apply(
-                    (list) => setTrackSynthPatch(list, busId, { ...patch, modulationIndex: value }),
-                    `${busId}:synth:mod`
-                  )
-                }
-              />
-            </Field>
-          )}
-          {patch.kind === 'pluck' && (
-            <Field label="Damping">
-              <ScrubNumber
-                aria-label="Pluck damping Hz"
-                value={patch.dampeningHz}
-                range={[200, 12000]}
-                step={100}
-                defaultValue={4200}
-                suffix=" Hz"
-                disabled={disabled}
-                onChange={(value) =>
-                  apply(
-                    (list) => setTrackSynthPatch(list, busId, { ...patch, dampeningHz: value }),
-                    `${busId}:synth:damp`
-                  )
-                }
-              />
-            </Field>
-          )}
+          <SynthPatchControls
+            busId={busId}
+            patch={patch}
+            disabled={disabled}
+            engine={engine}
+            coalescePrefix={`${busId}:synth`}
+            renderRow={(label, control) => <Field label={label}>{control}</Field>}
+            onCommitPatch={(updater, coalesceKey) =>
+              apply(
+                (list) => updateTrackSynthPatchInList(list, busId, defaultPreset, updater),
+                coalesceKey
+              )
+            }
+          />
         </Section>
       )}
 
@@ -462,11 +305,8 @@ export function ChannelStripInspector({
               if (!value) {
                 return;
               }
-              const next = [
-                ...inserts,
-                createInsertFxSlot(newDataBlockId(), value as InsertFxTypeId),
-              ];
-              apply((list) => setBusInserts(list, busId, next));
+              const slot = createInsertFxSlot(newDataBlockId(), value as InsertFxTypeId);
+              apply((list) => updateBusInsertsInList(list, busId, (cur) => [...cur, slot]));
             }}
           />
         </Field>
@@ -479,22 +319,26 @@ export function ChannelStripInspector({
                   label={`Bypass ${desc?.label ?? slot.type}`}
                   pressed={!slot.enabled}
                   disabled={disabled}
-                  onToggle={(muted) => {
-                    const next = inserts.map((s) =>
-                      s.id === slot.id ? { ...s, enabled: !muted } : s
-                    );
-                    apply((list) => setBusInserts(list, busId, next));
-                  }}
+                  onToggle={(muted) =>
+                    apply((list) =>
+                      updateBusInsertsInList(list, busId, (cur) =>
+                        cur.map((s) => (s.id === slot.id ? { ...s, enabled: !muted } : s))
+                      )
+                    )
+                  }
                 />
                 <Button
                   size="compact-xs"
                   variant="subtle"
                   disabled={disabled}
                   aria-label={`Remove ${desc?.label ?? slot.type}`}
-                  onClick={() => {
-                    const next = inserts.filter((s) => s.id !== slot.id);
-                    apply((list) => setBusInserts(list, busId, next));
-                  }}
+                  onClick={() =>
+                    apply((list) =>
+                      updateBusInsertsInList(list, busId, (cur) =>
+                        cur.filter((s) => s.id !== slot.id)
+                      )
+                    )
+                  }
                 >
                   ×
                 </Button>
@@ -507,8 +351,16 @@ export function ChannelStripInspector({
                     range={[spec.min, spec.max]}
                     step={spec.step ?? (spec.max - spec.min) / 100}
                     defaultValue={spec.default}
-                    suffix={spec.unit ? ` ${spec.unit}` : ''}
+                    scale={spec.curve === 'exp' ? 'log' : 'linear'}
+                    format={spec.format}
+                    suffix={spec.format ? '' : spec.unit ? ` ${spec.unit}` : ''}
                     disabled={disabled}
+                    onPreview={
+                      engine
+                        ? (value) =>
+                            engine.setChannelParam?.(busId, `insert:${slot.id}:${spec.key}`, value)
+                        : undefined
+                    }
                     onChange={(value) => updateInsertParam(slot.id, spec.key, value)}
                   />
                 </Field>
@@ -519,22 +371,34 @@ export function ChannelStripInspector({
       </Section>
 
       <Section heading="Sends">
-        {DEFAULT_SEND_BUSES.map((sendBus) => {
+        {returnBuses.map((sendBus) => {
           const existing = sends.find((s) => s.targetBusId === sendBus.id);
           const pct =
             existing && existing.gainDb !== null && existing.gainDb > GAIN_DB_MIN
               ? Math.round(dbToLinearGain(Math.min(0, existing.gainDb)) * 100)
               : 0;
           return (
-            <Field key={sendBus.id} label={sendBus.label}>
+            <Field key={sendBus.id} label={sendBus.name}>
               <ScrubNumber
-                aria-label={`${sendBus.label} Send`}
+                aria-label={`${sendBus.name} Send`}
                 value={pct}
                 range={[0, 100]}
                 step={1}
                 defaultValue={0}
                 suffix="%"
                 disabled={disabled}
+                onPreview={
+                  engine
+                    ? (value) => {
+                        const rounded = Math.max(0, Math.min(100, Math.round(value)));
+                        engine.setChannelParam?.(
+                          busId,
+                          `send:${sendBus.id}`,
+                          rounded <= 0 ? 0 : Math.min(1, rounded / 100)
+                        );
+                      }
+                    : undefined
+                }
                 onChange={(value) => updateSendPct(sendBus.id, value)}
               />
             </Field>

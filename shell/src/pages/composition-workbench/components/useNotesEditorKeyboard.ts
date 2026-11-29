@@ -1,4 +1,11 @@
-import { useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
+import {
+  useEffect,
+  useRef,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
+} from 'react';
+import { commandRouter, type KeyChord, type KeyEventLike } from '../../../lib/commands';
 import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { runOperator } from '../dataBlockOperatorRunner';
 import type { DataPacket } from '../model';
@@ -12,6 +19,40 @@ import {
 import { moveNotesOnRhythmRows, moveNotesOnRows } from '../notesEdits';
 import { selectIds, type NoteSelection } from '../noteSelection';
 import { describeNote } from './notesEditorController';
+
+export const NOTES_EDITOR_PANEL_ID = 'notes-editor';
+
+const IGNORED_ARROW_CONTROL_SELECTOR =
+  '[role="separator"], [role="slider"], [role="tablist"], [role="menu"], [role="menuitem"], [data-accordion-control], .mantine-Accordion-control';
+
+function isNativeControlArrowTarget(event: KeyEventLike): boolean {
+  const target = event.target as HTMLElement | null;
+  if (!target) {
+    return false;
+  }
+  return Boolean(
+    target.closest?.(IGNORED_ARROW_CONTROL_SELECTOR) ||
+    target.isContentEditable ||
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT'
+  );
+}
+
+const ARROW_CHORDS: readonly KeyChord[] = [
+  { key: 'ArrowLeft' },
+  { key: 'ArrowLeft', shift: true },
+  { key: 'ArrowLeft', alt: true },
+  { key: 'ArrowLeft', mod: true },
+  { key: 'ArrowRight' },
+  { key: 'ArrowRight', shift: true },
+  { key: 'ArrowRight', alt: true },
+  { key: 'ArrowRight', mod: true },
+  { key: 'ArrowUp' },
+  { key: 'ArrowUp', shift: true },
+  { key: 'ArrowDown' },
+  { key: 'ArrowDown', shift: true },
+];
 
 export interface UseNotesEditorKeyboardArgs {
   dataBlock: Parameters<typeof runOperator>[0]['fallback'];
@@ -34,49 +75,32 @@ export interface UseNotesEditorKeyboardArgs {
   onRevealNote: (noteId: string) => void;
 }
 
-export function useNotesEditorKeyboard({
-  dataBlock,
-  packet,
-  snapUnit,
-  picking,
-  inputScope,
-  selectionRef,
-  rhythm,
-  tuningRows,
-  blockMeter,
-  activeNotation,
-  activeNotationRoot,
-  commitDataBlockEditById,
-  latestDataBlockById,
-  commit,
-  setSelection,
-  setAnnouncement,
-  setNotice,
-  onRevealNote,
-}: UseNotesEditorKeyboardArgs) {
+export function useNotesEditorKeyboard(args: UseNotesEditorKeyboardArgs) {
   // An Alt+arrow was handled since Alt went down: its keyup must not reach the browser's menu bar.
   const altArrowHandled = useRef(false);
+  const latestRef = useRef(args);
+  latestRef.current = args;
 
-  /** Copy / paste from the keyboard: the registry action through the same runner as the inspector. */
   function runKeyAction(actionId: 'copy' | 'paste') {
+    const cur = latestRef.current;
     const outcome = runOperator({
-      dataBlockId: dataBlock.id,
-      fallback: dataBlock,
+      dataBlockId: cur.dataBlock.id,
+      fallback: cur.dataBlock,
       actionId,
-      desk: { commitDataBlockEditById, latestDataBlockById },
+      desk: {
+        commitDataBlockEditById: cur.commitDataBlockEditById,
+        latestDataBlockById: cur.latestDataBlockById,
+      },
     });
-    setNotice(outcome.status === 'committed' ? (outcome.message ?? null) : outcome.message);
+    cur.setNotice(outcome.status === 'committed' ? (outcome.message ?? null) : outcome.message);
   }
 
-  /**
-   * The arrow keys, in the editor's focus scope: act on the selected notes (note noteKeyboard.ts).
-   * Returns whether the key was taken. A time selection takes the key and does nothing.
-   */
-  function runArrowKey(event: ReactKeyboardEvent): boolean {
+  function runArrowKey(event: KeyEventLike): boolean {
+    const cur = latestRef.current;
     const edit = noteKeyEdit(
       event.key,
       { shift: event.shiftKey, alt: event.altKey, mod: event.ctrlKey || event.metaKey },
-      snapUnit
+      cur.snapUnit
     );
     if (!edit) {
       return false;
@@ -84,20 +108,20 @@ export function useNotesEditorKeyboard({
     if (edit.kind === 'navigate') {
       altArrowHandled.current = true;
     }
-    const held = selectionRef.current;
+    const held = cur.selectionRef.current;
     if (held.kind === 'time') {
       return true;
     }
     const ids = held.ids;
     if (edit.kind === 'navigate') {
-      const latest = latestDataBlockById(dataBlock.id)?.payload.packet ?? packet;
+      const latest = cur.latestDataBlockById(cur.dataBlock.id)?.payload.packet ?? cur.packet;
       const chosen = navigateSelection(latest, ids, edit.direction);
       if (chosen !== null) {
-        setSelection(() => selectIds(latest, [chosen]));
-        setAnnouncement(
-          describeNote(latest, chosen, blockMeter, activeNotation, activeNotationRoot)
+        cur.setSelection(() => selectIds(latest, [chosen]));
+        cur.setAnnouncement(
+          describeNote(latest, chosen, cur.blockMeter, cur.activeNotation, cur.activeNotationRoot)
         );
-        onRevealNote(chosen);
+        cur.onRevealNote(chosen);
       }
       return true;
     }
@@ -105,21 +129,107 @@ export function useNotesEditorKeyboard({
       return true;
     }
     if (edit.kind === 'move') {
-      commit((current) => moveNotesInTime(current, ids, edit.quarters));
+      cur.commit((current) => moveNotesInTime(current, ids, edit.quarters));
     } else if (edit.kind === 'pitch') {
-      if (rhythm) {
+      if (cur.rhythm) {
         const deltaRows = Math.round(edit.midicents / 100) || Math.sign(edit.midicents);
-        commit((current) => moveNotesOnRhythmRows(current, ids, { start: 0, deltaRows }, rhythm));
-      } else if (tuningRows) {
+        cur.commit((current) =>
+          moveNotesOnRhythmRows(current, ids, { start: 0, deltaRows }, cur.rhythm!)
+        );
+      } else if (cur.tuningRows) {
         const deltaRows = Math.round(edit.midicents / 100) || Math.sign(edit.midicents);
-        commit((current) => moveNotesOnRows(current, ids, { start: 0, deltaRows }, tuningRows));
+        cur.commit((current) =>
+          moveNotesOnRows(current, ids, { start: 0, deltaRows }, cur.tuningRows!)
+        );
       } else {
-        commit((current) => moveNotesInPitch(current, ids, edit.midicents));
+        cur.commit((current) => moveNotesInPitch(current, ids, edit.midicents));
       }
     } else {
-      commit((current) => resizeNotesByGrid(current, ids, edit.quarters, snapUnit));
+      cur.commit((current) => resizeNotesByGrid(current, ids, edit.quarters, cur.snapUnit));
     }
     return true;
+  }
+
+  useEffect(() => {
+    const regs = commandRouter.registerAll([
+      {
+        id: 'notes-editor.arrow-alt-guard',
+        label: 'Prevent browser Back/Forward on Alt+Arrow during gesture',
+        scope: 'panel',
+        panelId: NOTES_EDITOR_PANEL_ID,
+        allowRepeat: true,
+        chords: [
+          { key: 'ArrowLeft', alt: true },
+          { key: 'ArrowRight', alt: true },
+        ],
+        when: (event) =>
+          (latestRef.current.picking || latestRef.current.inputScope.pointerHeld) &&
+          !isNativeControlArrowTarget(event),
+        run: () => {
+          altArrowHandled.current = true;
+        },
+      },
+      {
+        id: 'notes-editor.arrow-edit',
+        label: 'Nudge, resize, or navigate notes',
+        scope: 'panel',
+        panelId: NOTES_EDITOR_PANEL_ID,
+        allowRepeat: true,
+        chords: ARROW_CHORDS,
+        when: (event) =>
+          !latestRef.current.picking &&
+          !latestRef.current.inputScope.pointerHeld &&
+          !isNativeControlArrowTarget(event),
+        run: (event) => runArrowKey(event),
+      },
+      {
+        id: 'notes-editor.copy',
+        label: 'Copy selected notes',
+        scope: 'panel',
+        panelId: NOTES_EDITOR_PANEL_ID,
+        allowRepeat: true,
+        chords: [{ key: 'c', mod: true }],
+        when: () => !latestRef.current.picking,
+        run: (event) => {
+          if (!event.repeat) {
+            runKeyAction('copy');
+          }
+        },
+      },
+      {
+        id: 'notes-editor.paste',
+        label: 'Paste notes',
+        scope: 'panel',
+        panelId: NOTES_EDITOR_PANEL_ID,
+        allowRepeat: true,
+        chords: [{ key: 'v', mod: true }],
+        when: () => !latestRef.current.picking,
+        run: (event) => {
+          if (!event.repeat) {
+            runKeyAction('paste');
+          }
+        },
+      },
+    ]);
+    return () => {
+      regs.terminate();
+      if (commandRouter.getFocusedPanel() === NOTES_EDITOR_PANEL_ID) {
+        commandRouter.setFocusedPanel(null);
+      }
+    };
+  }, []);
+
+  function onRollFocusCapture() {
+    commandRouter.setFocusedPanel(NOTES_EDITOR_PANEL_ID);
+  }
+
+  function onRollBlurCapture(event: ReactFocusEvent<HTMLDivElement>) {
+    if (
+      !event.currentTarget.contains(event.relatedTarget as Node | null) &&
+      commandRouter.getFocusedPanel() === NOTES_EDITOR_PANEL_ID
+    ) {
+      commandRouter.setFocusedPanel(null);
+    }
   }
 
   function onRollKeyUp(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -131,54 +241,9 @@ export function useNotesEditorKeyboard({
   }
 
   function onRollKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    // Arrow keys edit the selected notes (never in a text field, during a pitch pick, under a
-    // drag or lane gesture, or where a child already took the key, such as the lane splitter).
-    const arrowTarget = event.target as HTMLElement;
-    if (
-      !event.defaultPrevented &&
-      !arrowTarget.isContentEditable &&
-      !['INPUT', 'TEXTAREA', 'SELECT'].includes(arrowTarget.tagName)
-    ) {
-      if (picking || inputScope.pointerHeld) {
-        // Ignored while a pick waits or a gesture runs, but Alt+Left/Right is still the
-        // browser's Back/Forward and must not navigate away mid-gesture.
-        if (
-          event.altKey &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-        ) {
-          altArrowHandled.current = true;
-          event.preventDefault();
-        }
-      } else if (runArrowKey(event)) {
-        event.preventDefault();
-        return;
-      }
-    }
-    // Ctrl/Cmd+C and V anywhere in the editor's focus scope (roll, lane, panel body), never
-    // while typing in a field and not while a pitch pick waits.
-    const target = event.target as HTMLElement;
-    if (
-      picking ||
-      target.isContentEditable ||
-      ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      event.shiftKey
-    ) {
-      return;
-    }
-    const key = event.key.toLowerCase();
-    if (key === 'c' || key === 'v') {
-      event.preventDefault();
-      // Holding the keys must not repeat the action (a paste per auto-repeat tick).
-      if (event.repeat) {
-        return;
-      }
-      runKeyAction(key === 'c' ? 'copy' : 'paste');
-    }
+    commandRouter.setFocusedPanel(NOTES_EDITOR_PANEL_ID);
+    commandRouter.dispatch(event.nativeEvent);
   }
 
-  return { onRollKeyUp, onRollKeyDown };
+  return { onRollFocusCapture, onRollBlurCapture, onRollKeyUp, onRollKeyDown };
 }

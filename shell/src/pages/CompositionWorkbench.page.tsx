@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppShell, Group, Text, Title } from "@mantine/core";
-import { ColorSchemeToggle } from "../components/ColorSchemeToggle/ColorSchemeToggle";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppShell, Group, Text, Title } from '@mantine/core';
+import { ColorSchemeToggle } from '../components/ColorSchemeToggle/ColorSchemeToggle';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import {
   addWorkspace,
   buildStageRegistry,
@@ -12,30 +13,30 @@ import {
   setActiveWorkspace,
   type StageApi,
   WorkspaceTabs,
-} from "../components/Stage/dock";
-import { Surface } from "../components/Surface/Surface";
-import { dockerHolding, type Workspace } from "../lib/stage";
-import { AudioEngineProvider } from "./composition-workbench/audio/AudioEngineProvider";
-import { ChordPanelBridge } from "./composition-workbench/chordInput/ChordPanelBridge";
-import { CompositionCanvas } from "./composition-workbench/components/CompositionCanvas";
-import { CompositionInspector } from "./composition-workbench/components/CompositionInspector";
-import { CompositionSettingsPanel } from "./composition-workbench/components/CompositionSettingsPanel";
+} from '../components/Stage/dock';
+import { Surface } from '../components/Surface/Surface';
+import { dockerHolding, type Workspace } from '../lib/stage';
+import { AudioEngineProvider } from './composition-workbench/audio/AudioEngineProvider';
+import { ChordPanelBridge } from './composition-workbench/chordInput/ChordPanelBridge';
+import { CompositionCanvas } from './composition-workbench/components/CompositionCanvas';
+import { CompositionInspector } from './composition-workbench/components/CompositionInspector';
+import { CompositionSettingsPanel } from './composition-workbench/components/CompositionSettingsPanel';
 import {
   BlankFloor,
   DataBlockEditorSlot,
   EditorTargetGuard,
-} from "./composition-workbench/components/DataBlockEditorSlot";
-import { DeskView } from "./composition-workbench/components/DeskView";
-import { DeveloperMenu } from "./composition-workbench/components/DeveloperMenu";
-import { InfoBarActiveContext } from "./composition-workbench/components/hoverInfo";
-import { NodeInspectorSlotContext } from "./composition-workbench/components/NodeHost";
-import { OpenDataBlockContext } from "./composition-workbench/components/OpenDataBlockContext";
-import { ProjectMenu } from "./composition-workbench/components/ProjectMenu";
-import { TransportBar } from "./composition-workbench/components/TransportBar";
-import { WorkbenchStatusBar } from "./composition-workbench/components/WorkbenchStatusBar";
-import { nextFreePosition, type Position } from "./composition-workbench/compositionLayout";
-import type { CompositionOutputRef } from "./composition-workbench/compositionRouting";
-import { CompositionSettingsProvider } from "./composition-workbench/compositionSettings";
+} from './composition-workbench/components/DataBlockEditorSlot';
+import { DeskView } from './composition-workbench/components/DeskView';
+import { DeveloperMenu } from './composition-workbench/components/DeveloperMenu';
+import { InfoBarActiveContext } from './composition-workbench/components/hoverInfo';
+import { NodeInspectorSlotContext } from './composition-workbench/components/NodeHost';
+import { OpenDataBlockContext } from './composition-workbench/components/OpenDataBlockContext';
+import { ProjectMenu } from './composition-workbench/components/ProjectMenu';
+import { TransportBar } from './composition-workbench/components/TransportBar';
+import { WorkbenchStatusBar } from './composition-workbench/components/WorkbenchStatusBar';
+import { nextFreePosition, type Position } from './composition-workbench/compositionLayout';
+import type { CompositionOutputRef } from './composition-workbench/compositionRouting';
+import { CompositionSettingsProvider } from './composition-workbench/compositionSettings';
 import {
   acceptsCompositionInspectorTarget,
   acceptsCompositionInstances,
@@ -50,16 +51,16 @@ import {
   type CompositionNodeId,
   type CompositionNodeInstance,
   type NodeRouteStates,
-} from "./composition-workbench/compositionWorkspace";
-import { DataBlockOpsProvider } from "./composition-workbench/dataBlockOps";
-import { DeskProvider } from "./composition-workbench/desk";
-import { recordChange, recordGroup } from "./composition-workbench/history";
-import { useStageBoxRem } from "./composition-workbench/layout/useStageBoxRem";
+} from './composition-workbench/compositionWorkspace';
+import { DataBlockOpsProvider } from './composition-workbench/dataBlockOps';
+import { DeskProvider } from './composition-workbench/desk';
+import { recordChange, recordGroup } from './composition-workbench/history';
+import { useStageBoxRem } from './composition-workbench/layout/useStageBoxRem';
 import {
   WORKBENCH_KINDS,
   WorkbenchPanelsContext,
   type WorkbenchPanelNodes,
-} from "./composition-workbench/layout/workbenchPanels";
+} from './composition-workbench/layout/workbenchPanels';
 import {
   acceptsWorkspaceStore,
   bringPanelForward,
@@ -69,29 +70,29 @@ import {
   NODE_DETAIL_PANEL,
   parseStoredWorkspaces,
   workspaceForCanvas,
-} from "./composition-workbench/layout/workbenchWorkspaces";
-import { PreviewRegistryProvider } from "./composition-workbench/previewRegistry";
-import { isReloading } from "./composition-workbench/reloading";
+} from './composition-workbench/layout/workbenchWorkspaces';
+import { PreviewRegistryProvider } from './composition-workbench/previewRegistry';
+import { isReloading } from './composition-workbench/reloading';
 import {
   createEvaluationStore,
   EvaluationStoreContext,
-} from "./composition-workbench/runtime/evaluationStore";
-import { NodeEvaluationRunner } from "./composition-workbench/runtime/NodeEvaluationRunner";
-import { nodeEvaluators } from "./composition-workbench/runtime/nodeEvaluators";
-import { NodeInstanceHost } from "./composition-workbench/runtime/NodeInstanceHost";
-import { nodePorts } from "./composition-workbench/runtime/nodePorts";
-import { nodeRegistry } from "./composition-workbench/runtime/nodeRegistry";
-import { createOutputStore } from "./composition-workbench/runtime/outputStore";
-import { deleteState } from "./composition-workbench/runtime/stateStore";
-import { useOutputs } from "./composition-workbench/runtime/useOutputs";
-import { signalTypeFor, signalTypeRegistry } from "./composition-workbench/signalTypes";
+} from './composition-workbench/runtime/evaluationStore';
+import { NodeEvaluationRunner } from './composition-workbench/runtime/NodeEvaluationRunner';
+import { nodeEvaluators } from './composition-workbench/runtime/nodeEvaluators';
+import { NodeInstanceHost } from './composition-workbench/runtime/NodeInstanceHost';
+import { nodePorts } from './composition-workbench/runtime/nodePorts';
+import { nodeRegistry } from './composition-workbench/runtime/nodeRegistry';
+import { createOutputStore } from './composition-workbench/runtime/outputStore';
+import { deleteState } from './composition-workbench/runtime/stateStore';
+import { useOutputs } from './composition-workbench/runtime/useOutputs';
+import { signalTypeFor, signalTypeRegistry } from './composition-workbench/signalTypes';
 import {
   compositionInstanceStateKey,
   compositionStateKeys,
   usePersistentState,
-} from "./composition-workbench/usePersistentState";
-import { WorkbenchSessions } from "./composition-workbench/WorkbenchSessions";
-import classes from "./composition-workbench/CompositionWorkbench.module.css";
+} from './composition-workbench/usePersistentState';
+import { WorkbenchSessions } from './composition-workbench/WorkbenchSessions';
+import classes from './composition-workbench/CompositionWorkbench.module.css';
 
 function uniqueId(prefix: string) {
   return `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`;
@@ -108,7 +109,7 @@ function removeCompositionInstanceStorage(instance: CompositionNodeInstance) {
     return;
   }
   const keys = nodeRegistry[instance.nodeId].stateKeys.map((base) =>
-    compositionInstanceStateKey(base, instance.id),
+    compositionInstanceStateKey(base, instance.id)
   );
   try {
     keys.forEach((key) => {
@@ -134,20 +135,20 @@ export function CompositionWorkbenchPage() {
     string | null
   >(
     compositionStateKeys.activeCompositionNode,
-    "interference",
-    (value): value is string | null => value === null || typeof value === "string",
+    'interference',
+    (value): value is string | null => value === null || typeof value === 'string'
   );
   const [compositionInspectorTarget, setCompositionInspectorTarget] =
     usePersistentState<CompositionInspectorTarget>(
       compositionStateKeys.compositionInspectorTarget,
-      { kind: "node", instanceId: "interference" },
-      acceptsCompositionInspectorTarget,
+      { kind: 'node', instanceId: 'interference' },
+      acceptsCompositionInspectorTarget
     );
   // The bottom panel targets a node (the active one) or, when this is set, a desk data-block.
   const [editorTarget, setEditorTarget] = usePersistentState<string | null>(
     compositionStateKeys.editorTarget,
     null,
-    (value): value is string | null => value === null || typeof value === "string",
+    (value): value is string | null => value === null || typeof value === 'string'
   );
   const [compositionInstances, setCompositionInstances] = usePersistentState<
     CompositionNodeInstance[]
@@ -157,7 +158,7 @@ export function CompositionWorkbenchPage() {
     acceptsCompositionInstances,
     migrateCompositionInstances,
     // Add, remove and move are discrete actions, never merged with a neighbour.
-    { coalesce: false },
+    { coalesce: false }
   );
   // The inspector element the active node's setup controls are portaled into.
   const [nodeInspectorSlot, setNodeInspectorSlot] = useState<HTMLElement | null>(null);
@@ -167,7 +168,7 @@ export function CompositionWorkbenchPage() {
     compositionStateKeys.workspaces,
     defaultWorkbenchWorkspaces,
     acceptsWorkspaceStore,
-    parseStoredWorkspaces,
+    parseStoredWorkspaces
   );
   const workspace: Workspace = workspaceStore.workspaces[workspaceStore.active];
   const updateWorkspace = useCallback(
@@ -179,7 +180,7 @@ export function CompositionWorkbenchPage() {
           ? store
           : { ...store, workspaces: { ...store.workspaces, [store.active]: next } };
       }),
-    [setWorkspaceStore],
+    [setWorkspaceStore]
   );
   // The Stage's functions, for the callbacks below (show a panel, which also expands its docker) and the Panels menu.
   const stageBox = useStageBoxRem();
@@ -193,7 +194,7 @@ export function CompositionWorkbenchPage() {
   const [settingsOpened, setSettingsOpened] = usePersistentState<boolean>(
     compositionStateKeys.settingsOpen,
     false,
-    (value): value is boolean => typeof value === "boolean",
+    (value): value is boolean => typeof value === 'boolean'
   );
   // Published outputs live outside React: a publish reaches only the nodes that read them.
   const [outputStore] = useState(createOutputStore);
@@ -203,14 +204,14 @@ export function CompositionWorkbenchPage() {
   const [nodeRouteStates, setNodeRouteStates] = usePersistentState<NodeRouteStates>(
     compositionStateKeys.nodeRouteStates,
     { melodicization: createDefaultNodeRouteState(nodePorts.melodicization!) },
-    acceptsNodeRouteStates,
+    acceptsNodeRouteStates
   );
   // While a data-block is open nothing else is selected: no node counts as active or highlighted.
   const nodeShown = editorTarget === null;
   const shownInstanceId = nodeShown ? activeCompositionInstanceId : null;
   const shownInspectorTarget = useMemo<CompositionInspectorTarget>(
-    () => (nodeShown ? compositionInspectorTarget : { kind: "canvas" }),
-    [nodeShown, compositionInspectorTarget],
+    () => (nodeShown ? compositionInspectorTarget : { kind: 'canvas' }),
+    [nodeShown, compositionInspectorTarget]
   );
   // The panel is blank when neither a data-block nor an existing node is open.
   const panelBlank =
@@ -230,12 +231,12 @@ export function CompositionWorkbenchPage() {
   // The same for the inspector target (selection is not history, so this is never a step).
   useEffect(() => {
     if (
-      compositionInspectorTarget.kind !== "canvas" &&
+      compositionInspectorTarget.kind !== 'canvas' &&
       !compositionInstances.some(
-        (instance) => instance.id === compositionInspectorTarget.instanceId,
+        (instance) => instance.id === compositionInspectorTarget.instanceId
       )
     ) {
-      setCompositionInspectorTarget({ kind: "canvas" });
+      setCompositionInspectorTarget({ kind: 'canvas' });
     }
   }, [compositionInspectorTarget, compositionInstances, setCompositionInspectorTarget]);
 
@@ -270,14 +271,14 @@ export function CompositionWorkbenchPage() {
       instanceId: string,
       nodeId: CompositionNodeId,
       port: string,
-      source: CompositionOutputRef | null,
+      source: CompositionOutputRef | null
     ) => {
       setNodeRouteStates((current) => {
         const ports = nodeRegistry[nodeId].ports ?? [];
         const receiver = current[instanceId] ?? createDefaultNodeRouteState(ports);
         const existing = receiver[port];
         const preferredSignalType =
-          ports.find((candidate) => candidate.id === port)?.signalType ?? "numeric";
+          ports.find((candidate) => candidate.id === port)?.signalType ?? 'numeric';
         const sourcePacket = source ? outputStore.get(source)?.packet : undefined;
         // A port with its own declared preference (Melodicization's rhythm/pitch inlets) always
         // gets the Quick Adjust panel relevant to what IT expects, regardless of the connected
@@ -288,7 +289,7 @@ export function CompositionWorkbenchPage() {
         // defers to whatever the connected source actually is.
         const sourceSignalType = source ? signalTypeFor(sourcePacket) : preferredSignalType;
         const signalType =
-          preferredSignalType === "numeric" ? sourceSignalType : preferredSignalType;
+          preferredSignalType === 'numeric' ? sourceSignalType : preferredSignalType;
         const treatment =
           existing && existing.signalType === signalType
             ? existing.treatment
@@ -303,16 +304,11 @@ export function CompositionWorkbenchPage() {
       });
       // Wiring is not a request to open anything: while a data-block is open, leave what is open alone.
       if (editorTargetRef.current === null) {
-        setCompositionInspectorTarget({ kind: "route", instanceId, port });
+        setCompositionInspectorTarget({ kind: 'route', instanceId, port });
         setActiveCompositionInstanceId(instanceId);
       }
     },
-    [
-      outputStore,
-      setActiveCompositionInstanceId,
-      setCompositionInspectorTarget,
-      setNodeRouteStates,
-    ],
+    [outputStore, setActiveCompositionInstanceId, setCompositionInspectorTarget, setNodeRouteStates]
   );
 
   const addMixerChannel = useCallback(
@@ -321,11 +317,11 @@ export function CompositionWorkbenchPage() {
         ...current,
         [instanceId]: {
           ...current[instanceId],
-          ...createDefaultNodeRouteState([{ id: newMixerChannelId(), signalType: "numeric" }]),
+          ...createDefaultNodeRouteState([{ id: newMixerChannelId(), signalType: 'numeric' }]),
         },
       }));
     },
-    [setNodeRouteStates],
+    [setNodeRouteStates]
   );
 
   const removeMixerChannel = useCallback(
@@ -338,17 +334,17 @@ export function CompositionWorkbenchPage() {
         return {
           ...current,
           [instanceId]: Object.fromEntries(
-            Object.entries(receiver).filter(([key]) => key !== port),
+            Object.entries(receiver).filter(([key]) => key !== port)
           ),
         };
       });
       setCompositionInspectorTarget((target) =>
-        target.kind === "route" && target.instanceId === instanceId && target.port === port
-          ? { kind: "node", instanceId }
-          : target,
+        target.kind === 'route' && target.instanceId === instanceId && target.port === port
+          ? { kind: 'node', instanceId }
+          : target
       );
     },
-    [setCompositionInspectorTarget, setNodeRouteStates],
+    [setCompositionInspectorTarget, setNodeRouteStates]
   );
 
   const updateRouteTreatment = useCallback(
@@ -362,46 +358,46 @@ export function CompositionWorkbenchPage() {
         return { ...current, [instanceId]: { ...receiver, [port]: { ...binding, treatment } } };
       });
     },
-    [setNodeRouteStates],
+    [setNodeRouteStates]
   );
 
   // Stable identities: the canvas memoizes its cards on these callbacks.
   const selectCompositionNode = useCallback(
     (instanceId: string) => {
       setActiveCompositionInstanceId(instanceId);
-      setCompositionInspectorTarget({ kind: "node", instanceId });
+      setCompositionInspectorTarget({ kind: 'node', instanceId });
       setEditorTarget(null);
       // Opening a node brings its panel forward and expands its docker if it was collapsed.
       stageApiRef.current?.show(NODE_DETAIL_PANEL);
     },
-    [setActiveCompositionInstanceId, setCompositionInspectorTarget, setEditorTarget],
+    [setActiveCompositionInstanceId, setCompositionInspectorTarget, setEditorTarget]
   );
   const openDataBlockEditor = useCallback(
     (dataBlockId: string) => {
       setEditorTarget(dataBlockId);
       stageApiRef.current?.show(DATA_BLOCK_EDITOR_PANEL);
     },
-    [setEditorTarget],
+    [setEditorTarget]
   );
   // The open data-block is gone: the panel goes blank (nothing open), not back to a node.
   const clearEditorTarget = useCallback(() => {
     setEditorTarget(null);
     setActiveCompositionInstanceId(null);
-    setCompositionInspectorTarget({ kind: "canvas" });
+    setCompositionInspectorTarget({ kind: 'canvas' });
   }, [setEditorTarget, setActiveCompositionInstanceId, setCompositionInspectorTarget]);
   const selectCompositionRoute = useCallback(
     (instanceId: string, port: string) => {
       setActiveCompositionInstanceId(instanceId);
-      setCompositionInspectorTarget({ kind: "route", instanceId, port });
+      setCompositionInspectorTarget({ kind: 'route', instanceId, port });
       setEditorTarget(null);
     },
-    [setActiveCompositionInstanceId, setCompositionInspectorTarget, setEditorTarget],
+    [setActiveCompositionInstanceId, setCompositionInspectorTarget, setEditorTarget]
   );
 
   function addCompositionNode(
     nodeId: CompositionNodeId,
     position?: Position,
-    dataBlockId?: string,
+    dataBlockId?: string
   ) {
     const instanceId = uniqueId(nodeId);
     // The instance and its route state are one undo step.
@@ -415,7 +411,7 @@ export function CompositionWorkbenchPage() {
           ...(dataBlockId ? { dataBlockId } : {}),
         },
       ]);
-      const ports = nodeId === "mixer" ? defaultMixerPorts() : nodeRegistry[nodeId].ports;
+      const ports = nodeId === 'mixer' ? defaultMixerPorts() : nodeRegistry[nodeId].ports;
       if (ports) {
         setNodeRouteStates((current) => ({
           ...current,
@@ -449,14 +445,14 @@ export function CompositionWorkbenchPage() {
     // Whatever is open stays open; only removing the open node blanks the panel.
     if (instanceId === activeCompositionInstanceId) {
       setActiveCompositionInstanceId(null);
-      setCompositionInspectorTarget({ kind: "canvas" });
+      setCompositionInspectorTarget({ kind: 'canvas' });
     }
   }
 
   // Used for both drops (one card or a whole selection) and Tidy.
   function placeCompositionNodes(positions: Record<string, Position>) {
     setCompositionInstances((current) =>
-      current.map((instance) => ({ ...instance, ...(positions[instance.id] ?? {}) })),
+      current.map((instance) => ({ ...instance, ...(positions[instance.id] ?? {}) }))
     );
   }
 
@@ -482,7 +478,7 @@ export function CompositionWorkbenchPage() {
           outputs={publishedCompositionOutputs}
           onSelectNode={selectCompositionNode}
           onSelectRoute={selectCompositionRoute}
-          onSelectCanvas={() => setCompositionInspectorTarget({ kind: "canvas" })}
+          onSelectCanvas={() => setCompositionInspectorTarget({ kind: 'canvas' })}
           onMoveNodes={placeCompositionNodes}
           onTidy={placeCompositionNodes}
           onAddNode={addCompositionNode}
@@ -493,7 +489,7 @@ export function CompositionWorkbenchPage() {
       <DeskView
         onOpenDataBlock={(dataBlock) => openDataBlockEditor(dataBlock.id)}
         onMakeSource={(dataBlock) => {
-          addCompositionNode("data-block-source", undefined, dataBlock.id);
+          addCompositionNode('data-block-source', undefined, dataBlock.id);
           // Back to a workspace that shows the canvas, where the new source node appears.
           const target = workspaceForCanvas(workspaceStore);
           if (target !== null) {
@@ -553,145 +549,149 @@ export function CompositionWorkbenchPage() {
   };
 
   return (
-    <CompositionSettingsProvider>
-      <DeskProvider>
-        <DataBlockOpsProvider
-          instances={compositionInstances}
-          setInstances={setCompositionInstances}
-        >
-          <AudioEngineProvider>
-            <PreviewRegistryProvider>
-              <InfoBarActiveContext.Provider value>
-                <EvaluationStoreContext.Provider value={evaluationStore}>
-                  <EditorTargetGuard dataBlockId={editorTarget} onMissing={clearEditorTarget} />
-                  {/* Every placed node is evaluated and publishes here, whether or not its view is
+    <ErrorBoundary label="Composition Workbench">
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <DataBlockOpsProvider
+            instances={compositionInstances}
+            setInstances={setCompositionInstances}
+          >
+            <AudioEngineProvider>
+              <PreviewRegistryProvider>
+                <InfoBarActiveContext.Provider value>
+                  <EvaluationStoreContext.Provider value={evaluationStore}>
+                    <EditorTargetGuard dataBlockId={editorTarget} onMissing={clearEditorTarget} />
+                    {/* Every placed node is evaluated and publishes here, whether or not its view is
                     mounted. Before the panels, so a view reads its evaluation on its first render. */}
-                  {compositionInstances.map(
-                    (instance) =>
-                      instance.nodeId in nodeEvaluators && (
-                        <NodeEvaluationRunner
-                          key={instance.id}
-                          outputStore={outputStore}
-                          evaluationStore={evaluationStore}
-                          instanceId={instance.id}
-                          nodeId={instance.nodeId as keyof typeof nodeEvaluators}
-                          instanceLabel={compositionInstanceLabel(instance, compositionInstances)}
-                          dataBlockId={instance.dataBlockId}
-                          routeState={nodeRouteStates[instance.id]}
-                        />
-                      ),
-                  )}
-                  {/* The page-level sessions (chord, data-block editor, input scope, selection chain) sit
+                    {compositionInstances.map(
+                      (instance) =>
+                        instance.nodeId in nodeEvaluators && (
+                          <NodeEvaluationRunner
+                            key={instance.id}
+                            outputStore={outputStore}
+                            evaluationStore={evaluationStore}
+                            instanceId={instance.id}
+                            nodeId={instance.nodeId as keyof typeof nodeEvaluators}
+                            instanceLabel={compositionInstanceLabel(instance, compositionInstances)}
+                            dataBlockId={instance.dataBlockId}
+                            routeState={nodeRouteStates[instance.id]}
+                          />
+                        )
+                    )}
+                    {/* The page-level sessions (chord, data-block editor, input scope, selection chain) sit
                     above the Stage and every editor, with no key, so nothing below remounts. */}
-                  <WorkbenchSessions
-                    inspectorTarget={shownInspectorTarget}
-                    dataBlockId={editorTarget}
-                  >
-                    {/* Shows the Chords panel while the Chords tool wants it, and reports the person closing it. */}
-                    <ChordPanelBridge workspace={workspace} api={stageApi} />
-                    <AppShell
-                      header={{ height: 30 }}
-                      footer={{ height: 26 }}
-                      padding={0}
-                      className={classes.workbench}
+                    <WorkbenchSessions
+                      inspectorTarget={shownInspectorTarget}
+                      dataBlockId={editorTarget}
                     >
-                      <AppShell.Header>
-                        <div className={classes.headerBar}>
-                          <Group gap="xs" wrap="nowrap" h="100%" align="stretch">
-                            <Title order={1} className={classes.visuallyHidden}>
-                              Composition Workbench
-                            </Title>
-                            <div
-                              className={classes.headerTabs}
-                              data-info="Workspaces: arrangements of the canvas, desk, nodes and data-block editor. Switch, add, rename or duplicate them."
-                            >
-                              <WorkspaceTabs
-                                store={workspaceStore}
-                                onActivate={(id) =>
-                                  setWorkspaceStore((st) => setActiveWorkspace(st, id))
-                                }
-                                onAdd={() => setWorkspaceStore((st) => addWorkspace(st))}
-                                onRename={(id, name) =>
-                                  setWorkspaceStore((st) => renameWorkspace(st, id, name))
-                                }
-                                onDuplicate={(id) =>
-                                  setWorkspaceStore((st) => duplicateWorkspace(st, id))
-                                }
-                                onDelete={(id) =>
-                                  setWorkspaceStore((st) => deleteWorkspace(st, id))
-                                }
-                              />
-                            </div>
-                          </Group>
-                          <TransportBar selectedInstanceId={shownInstanceId} />
-                          <Group gap="xs" wrap="nowrap" justify="flex-end" align="center">
-                            <DeveloperMenu />
-                            <ProjectMenu />
-                            <ColorSchemeToggle />
-                          </Group>
-                        </div>
-                      </AppShell.Header>
-                      <AppShell.Main
-                        style={{ paddingBottom: "var(--app-shell-footer-offset, 0px)" }}
+                      {/* Shows the Chords panel while the Chords tool wants it, and reports the person closing it. */}
+                      <ChordPanelBridge workspace={workspace} api={stageApi} />
+                      <AppShell
+                        header={{ height: 30 }}
+                        footer={{ height: 26 }}
+                        padding={0}
+                        className={classes.workbench}
                       >
-                        <div
-                          className={classes.compositionWorkspace}
-                          data-settings={settingsOpened}
-                        >
-                          <div className={classes.stageColumn} ref={stageBox.ref}>
-                            <NodeInspectorSlotContext.Provider
-                              value={inspectorShown ? nodeInspectorSlot : null}
-                            >
-                              <WorkbenchPanelsContext.Provider value={panelNodes}>
-                                <OpenDataBlockContext.Provider value={openDataBlockEditor}>
-                                  <DockStage
-                                    registry={WORKBENCH_REGISTRY}
-                                    workspace={workspace}
-                                    update={updateWorkspace}
-                                    widthRem={stageBox.widthRem}
-                                    heightRem={stageBox.heightRem}
-                                    onApi={onStageApi}
-                                  />
-                                </OpenDataBlockContext.Provider>
-                              </WorkbenchPanelsContext.Provider>
-                            </NodeInspectorSlotContext.Provider>
+                        <AppShell.Header>
+                          <div className={classes.headerBar}>
+                            <Group gap="xs" wrap="nowrap" h="100%" align="stretch">
+                              <Title order={1} className={classes.visuallyHidden}>
+                                Composition Workbench
+                              </Title>
+                              <div
+                                className={classes.headerTabs}
+                                data-info="Workspaces: arrangements of the canvas, desk, nodes and data-block editor. Switch, add, rename or duplicate them."
+                              >
+                                <WorkspaceTabs
+                                  store={workspaceStore}
+                                  onActivate={(id) =>
+                                    setWorkspaceStore((st) => setActiveWorkspace(st, id))
+                                  }
+                                  onAdd={() => setWorkspaceStore((st) => addWorkspace(st))}
+                                  onRename={(id, name) =>
+                                    setWorkspaceStore((st) => renameWorkspace(st, id, name))
+                                  }
+                                  onDuplicate={(id) =>
+                                    setWorkspaceStore((st) => duplicateWorkspace(st, id))
+                                  }
+                                  onDelete={(id) =>
+                                    setWorkspaceStore((st) => deleteWorkspace(st, id))
+                                  }
+                                />
+                              </div>
+                            </Group>
+                            <TransportBar selectedInstanceId={shownInstanceId} />
+                            <Group gap="xs" wrap="nowrap" justify="flex-end" align="center">
+                              <DeveloperMenu />
+                              <ProjectMenu />
+                              <ColorSchemeToggle />
+                            </Group>
                           </div>
-                          {settingsOpened && (
-                            <div className={classes.settingsColumn}>
-                              <CompositionSettingsPanel onClose={() => setSettingsOpened(false)} />
+                        </AppShell.Header>
+                        <AppShell.Main
+                          style={{ paddingBottom: 'var(--app-shell-footer-offset, 0px)' }}
+                        >
+                          <div
+                            className={classes.compositionWorkspace}
+                            data-settings={settingsOpened}
+                          >
+                            <div className={classes.stageColumn} ref={stageBox.ref}>
+                              <NodeInspectorSlotContext.Provider
+                                value={inspectorShown ? nodeInspectorSlot : null}
+                              >
+                                <WorkbenchPanelsContext.Provider value={panelNodes}>
+                                  <OpenDataBlockContext.Provider value={openDataBlockEditor}>
+                                    <DockStage
+                                      registry={WORKBENCH_REGISTRY}
+                                      workspace={workspace}
+                                      update={updateWorkspace}
+                                      widthRem={stageBox.widthRem}
+                                      heightRem={stageBox.heightRem}
+                                      onApi={onStageApi}
+                                    />
+                                  </OpenDataBlockContext.Provider>
+                                </WorkbenchPanelsContext.Provider>
+                              </NodeInspectorSlotContext.Provider>
                             </div>
-                          )}
-                        </div>
-                      </AppShell.Main>
-                      <AppShell.Footer>
-                        <WorkbenchStatusBar
-                          inspectorOpen={inspectorOpen}
-                          onToggleInspector={() => {
-                            if (inspectorOpen) {
-                              stageApi?.close(INSPECTOR_PANEL);
-                            } else {
-                              stageApi?.show(INSPECTOR_PANEL);
+                            {settingsOpened && (
+                              <div className={classes.settingsColumn}>
+                                <CompositionSettingsPanel
+                                  onClose={() => setSettingsOpened(false)}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </AppShell.Main>
+                        <AppShell.Footer>
+                          <WorkbenchStatusBar
+                            inspectorOpen={inspectorOpen}
+                            onToggleInspector={() => {
+                              if (inspectorOpen) {
+                                stageApi?.close(INSPECTOR_PANEL);
+                              } else {
+                                stageApi?.show(INSPECTOR_PANEL);
+                              }
+                            }}
+                            settingsOpen={settingsOpened}
+                            onToggleSettings={() => setSettingsOpened((open) => !open)}
+                            panelsMenu={
+                              <PanelsMenu
+                                registry={WORKBENCH_REGISTRY.meta}
+                                workspace={workspace}
+                                api={stageApi}
+                              />
                             }
-                          }}
-                          settingsOpen={settingsOpened}
-                          onToggleSettings={() => setSettingsOpened((open) => !open)}
-                          panelsMenu={
-                            <PanelsMenu
-                              registry={WORKBENCH_REGISTRY.meta}
-                              workspace={workspace}
-                              api={stageApi}
-                            />
-                          }
-                        />
-                      </AppShell.Footer>
-                    </AppShell>
-                  </WorkbenchSessions>
-                </EvaluationStoreContext.Provider>
-              </InfoBarActiveContext.Provider>
-            </PreviewRegistryProvider>
-          </AudioEngineProvider>
-        </DataBlockOpsProvider>
-      </DeskProvider>
-    </CompositionSettingsProvider>
+                          />
+                        </AppShell.Footer>
+                      </AppShell>
+                    </WorkbenchSessions>
+                  </EvaluationStoreContext.Provider>
+                </InfoBarActiveContext.Provider>
+              </PreviewRegistryProvider>
+            </AudioEngineProvider>
+          </DataBlockOpsProvider>
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    </ErrorBoundary>
   );
 }

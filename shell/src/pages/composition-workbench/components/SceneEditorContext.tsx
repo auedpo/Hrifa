@@ -40,7 +40,10 @@ export function useSceneEditor() {
     let accepted = true;
     recordGroup(
       () => {
-        accepted = applyDataBlockList(result.blocks);
+        accepted = applyDataBlockList(
+          result.blocks,
+          coalesceKey === undefined ? undefined : { coalesce: true, coalesceKey }
+        );
       },
       coalesceKey === undefined ? undefined : { coalesceKey }
     );

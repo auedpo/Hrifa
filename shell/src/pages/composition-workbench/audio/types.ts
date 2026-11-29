@@ -44,6 +44,7 @@ export interface GroupBusConfig {
   pan: number;
   muted: boolean;
   solo: boolean;
+  isReturn?: boolean;
 }
 
 export type ChannelParamPath =
@@ -52,6 +53,7 @@ export type ChannelParamPath =
   | 'mute'
   | 'solo'
   | `send:${string}`
+  | `send-pre:${string}`
   | `insert:${string}:${string}`;
 
 export interface LiveNoteOptions {
@@ -60,6 +62,7 @@ export interface LiveNoteOptions {
 }
 
 export interface TriggerEvent {
+  noteId?: string;
   pitch: Pitch;
   durationSeconds: number;
   velocity: number;
@@ -110,6 +113,8 @@ export interface AudioEngine {
   setReverbPreset(preset: 'dry' | 'room' | 'hall', mix?: number): void;
   getChannelMeterDb(busId: string): number;
   getMasterMeterDb(): number;
+  getChannelMeterStereoDb?(busId: string): [number, number];
+  getMasterMeterStereoDb?(): [number, number];
   noteOn(
     busId: string,
     voiceKey: string,
@@ -120,6 +125,7 @@ export interface AudioEngine {
   noteOff(busId: string, voiceKey: string, time?: number): void;
   glideVoice(busId: string, voiceKey: string, pitch: Pitch, glideMs: number): void;
   triggerAt(busId: string, event: TriggerEvent, audioTime: number): void;
+  cancelNote?(busId: string, noteId: string): void;
   setChannelParam(
     busId: string,
     paramPath: ChannelParamPath,

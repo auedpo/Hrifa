@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useRef, useState, useEffect, useMemo, type CSSProperties } from 'react';
 import { Menu } from '@mantine/core';
 import { subscribeFrame } from '../../../lib/core';
 import { Button, MuteButton, SoloButton } from '../../../ui';
@@ -14,7 +7,6 @@ import {
   createInsertFxSlot,
   dbToLinearGain,
   formatGainDb,
-  GAIN_DB_MAX,
   GAIN_DB_MIN,
   linearGainToDb,
 } from '../audio/audioSchema';
@@ -28,8 +20,7 @@ import {
 } from '../scene/mixerModel';
 import {
   addReturnBus,
-  setBusInserts,
-  setBusSends,
+  effectiveReturnBuses,
   setGainDb,
   setMasterGainDb,
   setMasterMute,
@@ -38,28 +29,28 @@ import {
   setSolo,
   updateReturnBus,
 } from '../scene/sceneOps';
+import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
+import {
+  readBusSolo,
+  updateBusInsertsInList,
+  updateBusSendsInList,
+  updateReturnInsertsInList,
+} from './busCommitHelpers';
 import { RETURN_SELECTION_PREFIX } from './DeviceChainPanel';
+import { createMeterChannelState, readStereoMeterDb, stepMeterChannel } from './meterBallistics';
+import {
+  formatMixerPan,
+  mixerGainPct,
+  startMixerGainDrag,
+  startMixerPanDrag,
+  startMixerSendDrag,
+} from './mixerDrag';
+import { MixerVuMeter, type MixerMeterEntry } from './MixerVuMeter';
 import { useSceneEditor } from './ScenePanels';
 import classes from './MixerPanel.module.css';
 
-const DB_SPAN = GAIN_DB_MAX - GAIN_DB_MIN;
 const ALL_INSERT_DEFS = Object.values(INSERT_FX_REGISTRY);
-
-function gainPct(db: number | null): number {
-  if (db === null || !Number.isFinite(db) || db <= GAIN_DB_MIN) {
-    return 0;
-  }
-  return Math.max(0, Math.min(100, ((db - GAIN_DB_MIN) / DB_SPAN) * 100));
-}
-
-function formatPan(pan: number): string {
-  if (Math.abs(pan) < 0.02) {
-    return 'center';
-  }
-  const pct = Math.round(Math.abs(pan) * 100);
-  return pan < 0 ? `${pct}% L` : `${pct}% R`;
-}
 
 function sendGainDbToPct(gainDb: number | null): number {
   if (gainDb === null || !Number.isFinite(gainDb) || gainDb <= GAIN_DB_MIN) {
@@ -73,6 +64,10 @@ function pctToSendGainDb(pct: number): number | null {
     return null;
   }
   return linearGainToDb(Math.max(0.01, Math.min(1, pct / 100)));
+}
+
+function pctToSendLinear(pct: number): number {
+  return pct <= 0 ? 0 : Math.max(0.01, Math.min(1, pct / 100));
 }
 
 /**
@@ -96,29 +91,13 @@ function MixerBody() {
   const [fxOpen, setFxOpen] = useState(true);
   const [sendsOpen, setSendsOpen] = useState(true);
   const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [hoveredZeroSend, setHoveredZeroSend] = useState<string | null>(null);
 
   const snapshot = useMemo(
     () => buildSceneMixerSnapshot(blocks, scene?.id ?? null, foldedIds),
     [blocks, scene?.id, foldedIds]
   );
 
-  const meterRefs = useRef(
-    new Map<
-      string,
-      {
-        fillL: HTMLDivElement | null;
-        fillR: HTMLDivElement | null;
-        peakL: HTMLDivElement | null;
-        peakR: HTMLDivElement | null;
-        vuL: number;
-        vuR: number;
-        peakValL: number;
-        peakValR: number;
-      }
-    >()
-  );
+  const meterRefs = useRef(new Map<string, MixerMeterEntry>());
   const limiterBadgeRef = useRef<HTMLSpanElement>(null);
 
   const audibleMap = useMemo(() => {
@@ -135,50 +114,52 @@ function MixerBody() {
   }, [snapshot]);
 
   useEffect(() => {
-    const readChannel = engine.getChannelMeterDb;
-    const readMaster = engine.getMasterMeterDb;
-    if (typeof readChannel !== 'function' && typeof readMaster !== 'function') {
+    if (
+      typeof engine.getChannelMeterStereoDb !== 'function' &&
+      typeof engine.getMasterMeterStereoDb !== 'function' &&
+      typeof engine.getChannelMeterDb !== 'function' &&
+      typeof engine.getMasterMeterDb !== 'function'
+    ) {
       return undefined;
     }
-    const sub = subscribeFrame(() => {
+    let lastNow: number | null = null;
+    const sub = subscribeFrame((nowMs) => {
+      const dtMs = lastNow === null ? 16.67 : nowMs - lastNow;
+      lastNow = nowMs;
       meterRefs.current.forEach((entry, id) => {
         const isAudible = audibleMap.get(id) ?? true;
-        const db = !isAudible
-          ? Number.NEGATIVE_INFINITY
-          : id === 'master'
-            ? (readMaster?.call(engine) ?? Number.NEGATIVE_INFINITY)
-            : (readChannel?.call(engine, id) ?? Number.NEGATIVE_INFINITY);
+        const [lDb, rDb] = readStereoMeterDb(engine, id, isAudible);
         if (id === 'master' && limiterBadgeRef.current) {
-          limiterBadgeRef.current.dataset.limiting = String(db > -1.0);
+          limiterBadgeRef.current.dataset.limiting = String(Math.max(lDb, rDb) > -1.0);
         }
-        const pct = gainPct(db);
-        entry.vuL = pct > entry.vuL ? pct : Math.max(0, entry.vuL * 0.87);
-        entry.vuR = pct > entry.vuR ? pct * 0.98 : Math.max(0, entry.vuR * 0.87);
-        entry.peakValL =
-          entry.vuL > entry.peakValL ? entry.vuL : Math.max(0, entry.peakValL - 0.16);
-        entry.peakValR =
-          entry.vuR > entry.peakValR ? entry.vuR : Math.max(0, entry.peakValR - 0.16);
-
+        const changedL = stepMeterChannel(entry.l, mixerGainPct(lDb), dtMs, lDb);
+        const changedR = stepMeterChannel(entry.r, mixerGainPct(rDb), dtMs, rDb);
+        if (!changedL && !changedR) {
+          return;
+        }
         if (entry.fillL) {
-          entry.fillL.style.height = `${entry.vuL.toFixed(1)}%`;
+          entry.fillL.style.clipPath = `inset(${(100 - entry.l.level).toFixed(1)}% 0 0 0)`;
         }
         if (entry.fillR) {
-          entry.fillR.style.height = `${entry.vuR.toFixed(1)}%`;
+          entry.fillR.style.clipPath = `inset(${(100 - entry.r.level).toFixed(1)}% 0 0 0)`;
         }
         if (entry.peakL) {
-          entry.peakL.style.bottom = `${entry.peakValL.toFixed(1)}%`;
-          entry.peakL.style.opacity = entry.peakValL > 2 ? '0.85' : '0';
+          entry.peakL.style.bottom = `${entry.l.peak.toFixed(1)}%`;
+          entry.peakL.style.opacity = entry.l.peak > 2 ? '0.85' : '0';
         }
         if (entry.peakR) {
-          entry.peakR.style.bottom = `${entry.peakValR.toFixed(1)}%`;
-          entry.peakR.style.opacity = entry.peakValR > 2 ? '0.85' : '0';
+          entry.peakR.style.bottom = `${entry.r.peak.toFixed(1)}%`;
+          entry.peakR.style.opacity = entry.r.peak > 2 ? '0.85' : '0';
+        }
+        if (entry.clipEl) {
+          entry.clipEl.dataset.clipped = String(entry.l.clipped || entry.r.clipped);
         }
       });
     });
     return () => sub.terminate();
   }, [engine, audibleMap]);
 
-  function ensureMeterEntry(id: string) {
+  function ensureMeterEntry(id: string): MixerMeterEntry {
     let entry = meterRefs.current.get(id);
     if (!entry) {
       entry = {
@@ -186,84 +167,13 @@ function MixerBody() {
         fillR: null,
         peakL: null,
         peakR: null,
-        vuL: 0,
-        vuR: 0,
-        peakValL: 0,
-        peakValR: 0,
+        clipEl: null,
+        l: createMeterChannelState(),
+        r: createMeterChannelState(),
       };
       meterRefs.current.set(id, entry);
     }
     return entry;
-  }
-
-  function startVerticalGainDrag(
-    event: ReactPointerEvent<HTMLElement>,
-    id: string,
-    startGainDb: number | null,
-    onGain: (next: number | null) => void
-  ) {
-    if (!writable || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    const target = event.currentTarget;
-    target.setPointerCapture?.(event.pointerId);
-    setDraggingId(id);
-    const startY = event.clientY;
-    const startVal = startGainDb === null ? GAIN_DB_MIN - 0.5 : startGainDb;
-
-    const onMove = (ev: PointerEvent) => {
-      const dy = startY - ev.clientY;
-      const rate = ev.shiftKey ? 0.08 : 0.3;
-      const candidate = startVal + dy * rate;
-      if (candidate < GAIN_DB_MIN) {
-        onGain(null);
-        return;
-      }
-      onGain(Math.max(GAIN_DB_MIN, Math.min(GAIN_DB_MAX, Math.round(candidate * 20) / 20)));
-    };
-    const cleanup = () => {
-      setDraggingId(null);
-      target.removeEventListener('pointermove', onMove);
-      target.removeEventListener('pointerup', cleanup);
-      target.removeEventListener('pointercancel', cleanup);
-    };
-    target.addEventListener('pointermove', onMove);
-    target.addEventListener('pointerup', cleanup);
-    target.addEventListener('pointercancel', cleanup);
-  }
-
-  function startHorizontalScrub(
-    event: ReactPointerEvent<HTMLElement>,
-    min: number,
-    max: number,
-    initial: number,
-    onChange: (next: number) => void
-  ) {
-    if (!writable || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    const target = event.currentTarget;
-    target.setPointerCapture?.(event.pointerId);
-    const startX = event.clientX;
-    const span = max - min;
-
-    const onMove = (ev: PointerEvent) => {
-      const dx = ev.clientX - startX;
-      const next = Math.max(min, Math.min(max, initial + (dx / 70) * span));
-      onChange(next);
-    };
-    const cleanup = () => {
-      target.removeEventListener('pointermove', onMove);
-      target.removeEventListener('pointerup', cleanup);
-      target.removeEventListener('pointercancel', cleanup);
-    };
-    target.addEventListener('pointermove', onMove);
-    target.addEventListener('pointerup', cleanup);
-    target.addEventListener('pointercancel', cleanup);
   }
 
   function updateStripGain(id: string, gainDb: number | null) {
@@ -291,8 +201,11 @@ function MixerBody() {
     if (!writable) {
       return;
     }
-    const next = strip.inserts.map((s) => (s.id === slotId ? { ...s, enabled: !s.enabled } : s));
-    commit((list) => setBusInserts(list, strip.id, next));
+    commit((list) =>
+      updateBusInsertsInList(list, strip.id, (cur) =>
+        cur.map((s) => (s.id === slotId ? { ...s, enabled: !s.enabled } : s))
+      )
+    );
   }
 
   function addInsert(strip: MixerStripItem, type: InsertFxTypeId) {
@@ -300,19 +213,22 @@ function MixerBody() {
       return;
     }
     const slot = createInsertFxSlot(newDataBlockId(), type);
-    commit((list) => setBusInserts(list, strip.id, [...strip.inserts, slot]));
+    commit((list) => updateBusInsertsInList(list, strip.id, (cur) => [...cur, slot]));
   }
 
   function setStripSendPct(strip: MixerStripItem, sendBus: SendBusDefinition, pct: number) {
     const rounded = Math.max(0, Math.min(100, Math.round(pct)));
     const nextDb = pctToSendGainDb(rounded);
-    commit((list) => {
-      const existing = strip.sends.find((s) => s.targetBusId === sendBus.id);
-      const nextSends = existing
-        ? strip.sends.map((s) => (s.targetBusId === sendBus.id ? { ...s, gainDb: nextDb } : s))
-        : [...strip.sends, { id: `send-${sendBus.id}`, targetBusId: sendBus.id, gainDb: nextDb }];
-      return setBusSends(list, strip.id, nextSends);
-    }, `${strip.id}:send:${sendBus.id}`);
+    commit(
+      (list) =>
+        updateBusSendsInList(list, strip.id, (cur) => {
+          const existing = cur.find((s) => s.targetBusId === sendBus.id);
+          return existing
+            ? cur.map((s) => (s.targetBusId === sendBus.id ? { ...s, gainDb: nextDb } : s))
+            : [...cur, { id: `send-${sendBus.id}`, targetBusId: sendBus.id, gainDb: nextDb }];
+        }),
+      `${strip.id}:send:${sendBus.id}`
+    );
   }
 
   function clearAllSolos() {
@@ -321,9 +237,10 @@ function MixerBody() {
     }
     commit((list) => {
       let cur = list;
-      for (const s of snapshot.strips) {
-        if (s.solo) {
-          const res = setSolo(cur, scene.id, s.id, false);
+      for (const block of list) {
+        const soloed = trackDataOf(block)?.solo || collectionDataOf(block)?.solo;
+        if (soloed) {
+          const res = setSolo(cur, scene.id, block.id, false);
           if (res.ok) {
             cur = res.blocks;
           }
@@ -409,7 +326,7 @@ function MixerBody() {
           {snapshot.strips.map((strip) => {
             const stripColor = strip.color ? `var(--mark-${strip.color})` : undefined;
             const entry = ensureMeterEntry(strip.id);
-            const pct = gainPct(strip.gainDb);
+            const pct = mixerGainPct(strip.gainDb);
             const isBoost = strip.gainDb !== null && strip.gainDb > 0.005;
             const panPct = strip.pan * 50;
 
@@ -421,7 +338,6 @@ function MixerBody() {
                 data-depth={strip.depth > 0 ? '1' : '0'}
                 data-audible={String(strip.audible)}
                 data-selected={String(session.selectedId === strip.id)}
-                data-dragging={draggingId === strip.id ? 'true' : undefined}
                 style={stripColor ? ({ '--strip-color': stripColor } as CSSProperties) : undefined}
                 onClick={() => updateSession({ selectedId: strip.id })}
               >
@@ -476,8 +392,6 @@ function MixerBody() {
                     {snapshot.sendBuses.map((sdef) => {
                       const send = strip.sends.find((s) => s.targetBusId === sdef.id);
                       const sendPct = send ? sendGainDbToPct(send.gainDb) : 0;
-                      const hoverKey = `${strip.id}:${sdef.id}`;
-                      const showZero = hoveredZeroSend === hoverKey;
                       return (
                         <div
                           key={sdef.id}
@@ -492,8 +406,6 @@ function MixerBody() {
                           style={
                             { '--send-color': `var(--mark-${sdef.colorHue})` } as CSSProperties
                           }
-                          onMouseEnter={() => sendPct === 0 && setHoveredZeroSend(hoverKey)}
-                          onMouseLeave={() => setHoveredZeroSend(null)}
                           onDoubleClick={(e) => {
                             e.stopPropagation();
                             if (writable) {
@@ -501,15 +413,36 @@ function MixerBody() {
                             }
                           }}
                           onPointerDown={(e) =>
-                            startHorizontalScrub(e, 0, 100, sendPct, (next) =>
-                              setStripSendPct(strip, sdef, next)
-                            )
+                            startMixerSendDrag(e, {
+                              writable,
+                              initialPct: sendPct,
+                              onPreview: (nextPct) =>
+                                engine.setChannelParam?.(
+                                  strip.id,
+                                  `send:${sdef.id}`,
+                                  pctToSendLinear(nextPct)
+                                ),
+                              onCommit: (nextPct) => setStripSendPct(strip, sdef, nextPct),
+                            })
                           }
                         >
-                          <div className={classes.sendFill} style={{ width: `${sendPct}%` }} />
+                          <div
+                            data-role="send-fill"
+                            className={classes.sendFill}
+                            style={{ width: `${sendPct}%` }}
+                          />
                           <span className={classes.sendName}>{sdef.label}</span>
-                          <span className={classes.sendVal}>
-                            {sendPct > 0 ? `${sendPct}%` : showZero ? '0%' : '—'}
+                          <span data-role="send-val" className={classes.sendVal}>
+                            {sendPct > 0 ? (
+                              `${sendPct}%`
+                            ) : (
+                              <>
+                                <span className={classes.sendZeroIdle}>—</span>
+                                <span data-role="send-live" className={classes.sendZeroHover}>
+                                  0%
+                                </span>
+                              </>
+                            )}
                           </span>
                         </div>
                       );
@@ -534,14 +467,18 @@ function MixerBody() {
                       }
                     }}
                     onPointerDown={(e) =>
-                      startHorizontalScrub(e, -1, 1, strip.pan, (next) => {
-                        const snapped = Math.abs(next) < 0.03 ? 0 : Math.round(next * 100) / 100;
-                        commit((list) => setPan(list, strip.id, snapped), `${strip.id}:pan`);
+                      startMixerPanDrag(e, {
+                        writable,
+                        initialPan: strip.pan,
+                        onPreview: (nextPan) => engine.setChannelParam?.(strip.id, 'pan', nextPan),
+                        onCommit: (nextPan) =>
+                          commit((list) => setPan(list, strip.id, nextPan), `${strip.id}:pan`),
                       })
                     }
                   >
                     <div className={classes.panCenter} />
                     <div
+                      data-role="pan-bar"
                       className={classes.panBar}
                       style={{
                         left: panPct >= 0 ? '50%' : `${50 + panPct}%`,
@@ -549,7 +486,9 @@ function MixerBody() {
                       }}
                     />
                   </div>
-                  <div className={classes.panLabel}>{formatPan(strip.pan)}</div>
+                  <div data-role="pan-label" className={classes.panLabel}>
+                    {formatMixerPan(strip.pan)}
+                  </div>
                 </div>
 
                 {/* Band 4: Stacked S/M + dB Scale + Skinny Direct-Drag Stereo VU */}
@@ -564,9 +503,13 @@ function MixerBody() {
                       onToggle={(_next, ev) => {
                         const exclusive = ev.ctrlKey || ev.metaKey;
                         commit((list) =>
-                          setSolo(list, scene.id, strip.id, exclusive ? true : !strip.solo, {
-                            exclusive,
-                          })
+                          setSolo(
+                            list,
+                            scene.id,
+                            strip.id,
+                            exclusive ? true : !readBusSolo(list, strip.id),
+                            { exclusive }
+                          )
                         );
                       }}
                     />
@@ -589,68 +532,29 @@ function MixerBody() {
                     <span>-∞</span>
                   </div>
 
-                  <div
-                    className={classes.vuPair}
-                    role="slider"
-                    tabIndex={writable ? 0 : -1}
-                    aria-label={`VU meter gain ${strip.name}`}
-                    aria-valuemin={GAIN_DB_MIN}
-                    aria-valuemax={GAIN_DB_MAX}
-                    aria-valuenow={strip.gainDb ?? GAIN_DB_MIN}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      if (writable) {
-                        updateStripGain(strip.id, 0);
-                      }
-                    }}
+                  <MixerVuMeter
+                    entry={entry}
+                    ariaLabel={`VU meter gain ${strip.name}`}
+                    writable={writable}
+                    gainDb={strip.gainDb}
+                    gainPct={pct}
+                    onResetGain={() => updateStripGain(strip.id, 0)}
                     onPointerDown={(e) =>
-                      startVerticalGainDrag(e, strip.id, strip.gainDb, (next) =>
-                        updateStripGain(strip.id, next)
-                      )
+                      startMixerGainDrag(e, {
+                        writable,
+                        startGainDb: strip.gainDb,
+                        onPreview: (db) =>
+                          engine.setChannelParam?.(strip.id, 'gain', dbToLinearGain(db)),
+                        onCommit: (db) => updateStripGain(strip.id, db),
+                      })
                     }
-                  >
-                    <div className={classes.unityRule} />
-                    <div className={classes.meterCol}>
-                      <div
-                        ref={(el) => {
-                          entry.fillL = el;
-                        }}
-                        className={classes.meterFill}
-                      />
-                      <div
-                        ref={(el) => {
-                          entry.peakL = el;
-                        }}
-                        className={classes.meterPeak}
-                      />
-                    </div>
-                    <div className={classes.meterCol}>
-                      <div
-                        ref={(el) => {
-                          entry.fillR = el;
-                        }}
-                        className={classes.meterFill}
-                      />
-                      <div
-                        ref={(el) => {
-                          entry.peakR = el;
-                        }}
-                        className={classes.meterPeak}
-                      />
-                    </div>
-                    <div
-                      className={classes.gainTick}
-                      data-inf={strip.gainDb === null ? 'true' : undefined}
-                      style={{ bottom: `${pct}%` }}
-                    >
-                      <div className={classes.gainTickLine} />
-                    </div>
-                  </div>
+                  />
                 </div>
 
                 {/* Band 5: REAPER-style 2-row Footer */}
                 <div className={classes.reaperFooter}>
                   <div
+                    data-role="db-footer-row"
                     className={classes.dbFooterRow}
                     data-boost={isBoost ? 'true' : undefined}
                     data-inf={strip.gainDb === null ? 'true' : undefined}
@@ -661,14 +565,24 @@ function MixerBody() {
                       }
                     }}
                     onPointerDown={(e) =>
-                      startVerticalGainDrag(e, strip.id, strip.gainDb, (next) =>
-                        updateStripGain(strip.id, next)
-                      )
+                      startMixerGainDrag(e, {
+                        writable,
+                        startGainDb: strip.gainDb,
+                        onPreview: (db) =>
+                          engine.setChannelParam?.(strip.id, 'gain', dbToLinearGain(db)),
+                        onCommit: (db) => updateStripGain(strip.id, db),
+                      })
                     }
                   >
-                    <div className={classes.dbFooterFill} style={{ width: `${pct}%` }} />
+                    <div
+                      data-role="db-footer-fill"
+                      className={classes.dbFooterFill}
+                      style={{ width: `${pct}%` }}
+                    />
                     <span className={classes.trackNum}>{strip.num}</span>
-                    <span className={classes.dbReadout}>{formatGainDb(strip.gainDb)}</span>
+                    <span data-role="db-readout" className={classes.dbReadout}>
+                      {formatGainDb(strip.gainDb)}
+                    </span>
                   </div>
 
                   <div className={classes.titleFooterWell}>
@@ -721,7 +635,7 @@ function MixerBody() {
               const rGainDb = rb.gainDb === undefined ? 0 : rb.gainDb;
               const rPan = rb.pan ?? 0;
               const rEntry = ensureMeterEntry(rb.id);
-              const rPct = gainPct(rGainDb);
+              const rPct = mixerGainPct(rGainDb);
               const rBoost = rGainDb !== null && rGainDb > 0.005;
               const rPanPct = rPan * 50;
               const rAudible = audibleMap.get(rb.id) ?? true;
@@ -736,7 +650,6 @@ function MixerBody() {
                   data-kind="return"
                   data-audible={String(rAudible)}
                   data-selected={String(session.selectedId === selKey)}
-                  data-dragging={draggingId === rb.id ? 'true' : undefined}
                   style={rColor ? ({ '--strip-color': rColor } as CSSProperties) : undefined}
                   onClick={() => updateSession({ selectedId: selKey })}
                 >
@@ -752,11 +665,10 @@ function MixerBody() {
                           title="Toggle return insert bypass"
                           onClick={(e) => {
                             e.stopPropagation();
-                            const next = rInserts.map((s) =>
-                              s.id === fx.id ? { ...s, enabled: !s.enabled } : s
-                            );
                             commit((list) =>
-                              updateReturnBus(list, scene.id, rb.id, { inserts: next })
+                              updateReturnInsertsInList(list, scene.id, rb.id, (cur) =>
+                                cur.map((s) => (s.id === fx.id ? { ...s, enabled: !s.enabled } : s))
+                              )
                             );
                           }}
                         >
@@ -785,9 +697,10 @@ function MixerBody() {
                               onClick={() => {
                                 const slot = createInsertFxSlot(newDataBlockId(), def.id);
                                 commit((list) =>
-                                  updateReturnBus(list, scene.id, rb.id, {
-                                    inserts: [...rInserts, slot],
-                                  })
+                                  updateReturnInsertsInList(list, scene.id, rb.id, (cur) => [
+                                    ...cur,
+                                    slot,
+                                  ])
                                 );
                               }}
                             >
@@ -819,17 +732,21 @@ function MixerBody() {
                         }
                       }}
                       onPointerDown={(e) =>
-                        startHorizontalScrub(e, -1, 1, rPan, (next) => {
-                          const snapped = Math.abs(next) < 0.03 ? 0 : Math.round(next * 100) / 100;
-                          commit(
-                            (list) => updateReturnBus(list, scene.id, rb.id, { pan: snapped }),
-                            `${rb.id}:pan`
-                          );
+                        startMixerPanDrag(e, {
+                          writable,
+                          initialPan: rPan,
+                          onPreview: (nextPan) => engine.setChannelParam?.(rb.id, 'pan', nextPan),
+                          onCommit: (nextPan) =>
+                            commit(
+                              (list) => updateReturnBus(list, scene.id, rb.id, { pan: nextPan }),
+                              `${rb.id}:pan`
+                            ),
                         })
                       }
                     >
                       <div className={classes.panCenter} />
                       <div
+                        data-role="pan-bar"
                         className={classes.panBar}
                         style={{
                           left: rPanPct >= 0 ? '50%' : `${50 + rPanPct}%`,
@@ -837,7 +754,9 @@ function MixerBody() {
                         }}
                       />
                     </div>
-                    <div className={classes.panLabel}>{formatPan(rPan)}</div>
+                    <div data-role="pan-label" className={classes.panLabel}>
+                      {formatMixerPan(rPan)}
+                    </div>
                   </div>
 
                   <div className={classes.meterSection}>
@@ -851,8 +770,13 @@ function MixerBody() {
                           const exclusive = ev.ctrlKey || ev.metaKey;
                           commit((list) => {
                             let cur = list;
+                            const sceneBlock = list.find((b) => b.id === scene.id);
+                            const returns = sceneBlock
+                              ? effectiveReturnBuses(sceneDataOf(sceneBlock))
+                              : snapshot.returnBuses;
+                            const currentReturn = returns.find((r) => r.id === rb.id);
                             if (exclusive) {
-                              for (const other of snapshot.returnBuses) {
+                              for (const other of returns) {
                                 if (other.id !== rb.id && other.solo) {
                                   const r = updateReturnBus(cur, scene.id, other.id, {
                                     solo: false,
@@ -864,7 +788,7 @@ function MixerBody() {
                               }
                             }
                             return updateReturnBus(cur, scene.id, rb.id, {
-                              solo: exclusive ? true : !rb.solo,
+                              solo: exclusive ? true : !currentReturn?.solo,
                             });
                           });
                         }}
@@ -889,70 +813,34 @@ function MixerBody() {
                       <span>-∞</span>
                     </div>
 
-                    <div
-                      className={classes.vuPair}
-                      role="slider"
-                      tabIndex={writable ? 0 : -1}
-                      aria-label={`VU meter gain ${rb.name}`}
-                      aria-valuemin={GAIN_DB_MIN}
-                      aria-valuemax={GAIN_DB_MAX}
-                      aria-valuenow={rGainDb ?? GAIN_DB_MIN}
-                      onDoubleClick={(e) => {
-                        e.stopPropagation();
-                        if (writable) {
-                          commit((list) => updateReturnBus(list, scene.id, rb.id, { gainDb: 0 }));
-                        }
-                      }}
-                      onPointerDown={(e) =>
-                        startVerticalGainDrag(e, rb.id, rGainDb, (next) =>
-                          commit(
-                            (list) => updateReturnBus(list, scene.id, rb.id, { gainDb: next }),
-                            `${rb.id}:gain`
-                          )
-                        )
+                    <MixerVuMeter
+                      entry={rEntry}
+                      ariaLabel={`VU meter gain ${rb.name}`}
+                      writable={writable}
+                      gainDb={rGainDb}
+                      gainPct={rPct}
+                      onResetGain={() =>
+                        commit((list) => updateReturnBus(list, scene.id, rb.id, { gainDb: 0 }))
                       }
-                    >
-                      <div className={classes.unityRule} />
-                      <div className={classes.meterCol}>
-                        <div
-                          ref={(el) => {
-                            rEntry.fillL = el;
-                          }}
-                          className={classes.meterFill}
-                        />
-                        <div
-                          ref={(el) => {
-                            rEntry.peakL = el;
-                          }}
-                          className={classes.meterPeak}
-                        />
-                      </div>
-                      <div className={classes.meterCol}>
-                        <div
-                          ref={(el) => {
-                            rEntry.fillR = el;
-                          }}
-                          className={classes.meterFill}
-                        />
-                        <div
-                          ref={(el) => {
-                            rEntry.peakR = el;
-                          }}
-                          className={classes.meterPeak}
-                        />
-                      </div>
-                      <div
-                        className={classes.gainTick}
-                        data-inf={rGainDb === null ? 'true' : undefined}
-                        style={{ bottom: `${rPct}%` }}
-                      >
-                        <div className={classes.gainTickLine} />
-                      </div>
-                    </div>
+                      onPointerDown={(e) =>
+                        startMixerGainDrag(e, {
+                          writable,
+                          startGainDb: rGainDb,
+                          onPreview: (db) =>
+                            engine.setChannelParam?.(rb.id, 'gain', dbToLinearGain(db)),
+                          onCommit: (db) =>
+                            commit(
+                              (list) => updateReturnBus(list, scene.id, rb.id, { gainDb: db }),
+                              `${rb.id}:gain`
+                            ),
+                        })
+                      }
+                    />
                   </div>
 
                   <div className={classes.reaperFooter}>
                     <div
+                      data-role="db-footer-row"
                       className={classes.dbFooterRow}
                       data-boost={rBoost ? 'true' : undefined}
                       data-inf={rGainDb === null ? 'true' : undefined}
@@ -963,17 +851,28 @@ function MixerBody() {
                         }
                       }}
                       onPointerDown={(e) =>
-                        startVerticalGainDrag(e, rb.id, rGainDb, (next) =>
-                          commit(
-                            (list) => updateReturnBus(list, scene.id, rb.id, { gainDb: next }),
-                            `${rb.id}:gain`
-                          )
-                        )
+                        startMixerGainDrag(e, {
+                          writable,
+                          startGainDb: rGainDb,
+                          onPreview: (db) =>
+                            engine.setChannelParam?.(rb.id, 'gain', dbToLinearGain(db)),
+                          onCommit: (db) =>
+                            commit(
+                              (list) => updateReturnBus(list, scene.id, rb.id, { gainDb: db }),
+                              `${rb.id}:gain`
+                            ),
+                        })
                       }
                     >
-                      <div className={classes.dbFooterFill} style={{ width: `${rPct}%` }} />
+                      <div
+                        data-role="db-footer-fill"
+                        className={classes.dbFooterFill}
+                        style={{ width: `${rPct}%` }}
+                      />
                       <span className={classes.trackNum}>{letter}</span>
-                      <span className={classes.dbReadout}>{formatGainDb(rGainDb)}</span>
+                      <span data-role="db-readout" className={classes.dbReadout}>
+                        {formatGainDb(rGainDb)}
+                      </span>
                     </div>
 
                     <div className={classes.titleFooterWell}>
@@ -990,14 +889,13 @@ function MixerBody() {
           <div className={classes.masterDock}>
             {(() => {
               const masterEntry = ensureMeterEntry('master');
-              const mPct = gainPct(snapshot.masterGainDb);
+              const mPct = mixerGainPct(snapshot.masterGainDb);
               const mBoost = snapshot.masterGainDb !== null && snapshot.masterGainDb > 0.005;
               return (
                 <div
                   className={classes.strip}
                   data-kind="master"
                   data-audible={String(!snapshot.masterMute)}
-                  data-dragging={draggingId === 'master' ? 'true' : undefined}
                 >
                   <div className={classes.insertsBox}>
                     <div className={classes.insertsInner}>
@@ -1046,65 +944,27 @@ function MixerBody() {
                       <span>-48</span>
                       <span>-∞</span>
                     </div>
-                    <div
-                      className={classes.vuPair}
-                      role="slider"
-                      tabIndex={writable ? 0 : -1}
-                      aria-label="VU meter gain Master"
-                      aria-valuemin={GAIN_DB_MIN}
-                      aria-valuemax={GAIN_DB_MAX}
-                      aria-valuenow={snapshot.masterGainDb ?? GAIN_DB_MIN}
-                      onDoubleClick={(e) => {
-                        e.stopPropagation();
-                        if (writable) {
-                          updateMasterGain(0);
-                        }
-                      }}
+                    <MixerVuMeter
+                      entry={masterEntry}
+                      ariaLabel="VU meter gain Master"
+                      writable={writable}
+                      gainDb={snapshot.masterGainDb}
+                      gainPct={mPct}
+                      onResetGain={() => updateMasterGain(0)}
                       onPointerDown={(e) =>
-                        startVerticalGainDrag(e, 'master', snapshot.masterGainDb, updateMasterGain)
+                        startMixerGainDrag(e, {
+                          writable,
+                          startGainDb: snapshot.masterGainDb,
+                          onPreview: (db) => engine.setMasterGainDb?.(db),
+                          onCommit: (db) => updateMasterGain(db),
+                        })
                       }
-                    >
-                      <div className={classes.unityRule} />
-                      <div className={classes.meterCol}>
-                        <div
-                          ref={(el) => {
-                            masterEntry.fillL = el;
-                          }}
-                          className={classes.meterFill}
-                        />
-                        <div
-                          ref={(el) => {
-                            masterEntry.peakL = el;
-                          }}
-                          className={classes.meterPeak}
-                        />
-                      </div>
-                      <div className={classes.meterCol}>
-                        <div
-                          ref={(el) => {
-                            masterEntry.fillR = el;
-                          }}
-                          className={classes.meterFill}
-                        />
-                        <div
-                          ref={(el) => {
-                            masterEntry.peakR = el;
-                          }}
-                          className={classes.meterPeak}
-                        />
-                      </div>
-                      <div
-                        className={classes.gainTick}
-                        data-inf={snapshot.masterGainDb === null ? 'true' : undefined}
-                        style={{ bottom: `${mPct}%` }}
-                      >
-                        <div className={classes.gainTickLine} />
-                      </div>
-                    </div>
+                    />
                   </div>
 
                   <div className={classes.reaperFooter}>
                     <div
+                      data-role="db-footer-row"
                       className={classes.dbFooterRow}
                       data-boost={mBoost ? 'true' : undefined}
                       data-inf={snapshot.masterGainDb === null ? 'true' : undefined}
@@ -1115,12 +975,21 @@ function MixerBody() {
                         }
                       }}
                       onPointerDown={(e) =>
-                        startVerticalGainDrag(e, 'master', snapshot.masterGainDb, updateMasterGain)
+                        startMixerGainDrag(e, {
+                          writable,
+                          startGainDb: snapshot.masterGainDb,
+                          onPreview: (db) => engine.setMasterGainDb?.(db),
+                          onCommit: (db) => updateMasterGain(db),
+                        })
                       }
                     >
-                      <div className={classes.dbFooterFill} style={{ width: `${mPct}%` }} />
+                      <div
+                        data-role="db-footer-fill"
+                        className={classes.dbFooterFill}
+                        style={{ width: `${mPct}%` }}
+                      />
                       <span className={classes.trackNum}>MST</span>
-                      <span className={classes.dbReadout}>
+                      <span data-role="db-readout" className={classes.dbReadout}>
                         {formatGainDb(snapshot.masterGainDb)}
                       </span>
                     </div>
