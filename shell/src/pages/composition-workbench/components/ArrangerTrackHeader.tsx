@@ -1,8 +1,19 @@
 import type { CSSProperties } from 'react';
 import { Menu, Popover } from '@mantine/core';
 import { MuteButton, SoloButton } from '../../../ui';
+import { isPacketBlock, type StoredDataBlock } from '../dataBlocks/registry';
 import type { ArrangerBand, ArrangerLane } from '../scene/arrangerLanes';
-import { TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
+import {
+  addToLibrary,
+  aliasesOfSource,
+  fitToSource,
+  makeUnique,
+  setAliasSource,
+} from '../scene/libraryOps';
+import { setPrimaryDataWithFit } from '../scene/objectCreationOps';
+import type { OpEnv, SceneOpResult } from '../scene/sceneOps';
+import { libraryObjectsOf, objectDataOf, TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
+import type { SharedData } from '../scene/sharedData';
 import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
 
@@ -429,12 +440,92 @@ export function ShareLinkIcon() {
   );
 }
 
+/** Muted data-block dots icon for non-alias W-79 shared data-blocks (distinct from Alias chain-link). */
+export function SharedDataIcon() {
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ opacity: 0.72 }}
+      aria-hidden
+    >
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <circle cx="8.5" cy="14.5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/**
+ * Header badge for an Arranger block (W-121 & W-79):
+ * - Linked Alias -> clean small chain-link icon (never shows a second shared-data badge).
+ * - Non-alias shared data-block -> muted data-block dots icon alongside the W-79 sibling highlight.
+ */
+export function ArrangerBlockLinkBadge({
+  objectId,
+  blocks,
+  byId,
+  share,
+  shareText,
+}: {
+  objectId: string;
+  blocks: readonly StoredDataBlock[];
+  byId: ReadonlyMap<string, StoredDataBlock>;
+  share: SharedData | undefined;
+  shareText: string | undefined;
+}) {
+  const data = objectDataOf(byId.get(objectId));
+  const sourceId = data?.sourceObjectRef?.id;
+  if (sourceId) {
+    const sourceName = byId.get(sourceId)?.name ?? 'Library Object';
+    const uses = aliasesOfSource(blocks, sourceId).length;
+    const tip = `Alias of ${sourceName} (${uses} ${uses === 1 ? 'use' : 'uses'}). Shared data, modifiers, register and mapping.`;
+    return (
+      <span
+        className={classes.shares}
+        data-testid="arranger-alias-badge"
+        data-info={tip}
+        title={tip}
+      >
+        <ShareLinkIcon />
+        <span>{uses}</span>
+      </span>
+    );
+  }
+  if (share !== undefined) {
+    return (
+      <span
+        className={classes.shares}
+        data-testid="arranger-shares"
+        data-info={shareText}
+        title={shareText}
+      >
+        <SharedDataIcon />
+        <span>{share.count}</span>
+      </span>
+    );
+  }
+  return null;
+}
+
 export function ArrangerObjectContextMenu({
   opened,
   anchor,
+  objectId,
+  blocks,
   writable,
   muted,
   hasData = false,
+  newEnv,
+  onCommit,
+  onReport,
   onClose,
   onDuplicate,
   onFitToData,
@@ -443,15 +534,26 @@ export function ArrangerObjectContextMenu({
 }: {
   opened: boolean;
   anchor: { x: number; y: number } | null;
+  objectId: string | null;
+  blocks: readonly StoredDataBlock[];
   writable: boolean;
   muted: boolean;
   hasData?: boolean;
+  newEnv: () => OpEnv;
+  onCommit: (run: (list: readonly StoredDataBlock[]) => SceneOpResult) => SceneOpResult;
+  onReport: (result: SceneOpResult) => SceneOpResult;
   onClose: () => void;
   onDuplicate: (linked: boolean) => void;
   onFitToData?: () => void;
   onToggleMute: () => void;
   onDelete: () => void;
 }) {
+  const objData = objectId ? objectDataOf(blocks.find((b) => b.id === objectId)) : null;
+  const sourceId = objData?.sourceObjectRef?.id ?? null;
+  const isAlias = sourceId !== null;
+  const libraryItems = libraryObjectsOf(blocks);
+  const packetItems = blocks.filter(isPacketBlock);
+
   return (
     <Menu
       opened={opened}
@@ -468,21 +570,97 @@ export function ArrangerObjectContextMenu({
         />
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item disabled={!writable} onClick={() => onDuplicate(false)}>
-          Duplicate Object
-        </Menu.Item>
-        <Menu.Item disabled={!writable} onClick={() => onDuplicate(true)}>
-          Duplicate Linked
-        </Menu.Item>
-        {onFitToData && (
-          <Menu.Item disabled={!writable || !hasData} onClick={onFitToData}>
-            Fit to data
-          </Menu.Item>
+        {isAlias ? (
+          <>
+            <Menu.Item disabled={!writable} onClick={() => onDuplicate(false)}>
+              Duplicate Alias
+            </Menu.Item>
+            <Menu.Item
+              disabled={!writable || !objectId}
+              onClick={() =>
+                objectId && onReport(onCommit((list) => makeUnique(list, newEnv(), objectId)))
+              }
+            >
+              Make Unique
+            </Menu.Item>
+            <Menu.Item
+              disabled={!writable || !objectId}
+              onClick={() => objectId && onReport(onCommit((list) => fitToSource(list, objectId)))}
+            >
+              Fit to source
+            </Menu.Item>
+            {libraryItems.length > 1 && objectId && (
+              <>
+                <Menu.Divider />
+                <Menu.Label>Swap source</Menu.Label>
+                {libraryItems
+                  .filter((lib) => lib.id !== sourceId)
+                  .slice(0, 8)
+                  .map((lib) => (
+                    <Menu.Item
+                      key={lib.id}
+                      disabled={!writable}
+                      onClick={() =>
+                        onReport(onCommit((list) => setAliasSource(list, objectId, lib.id)))
+                      }
+                    >
+                      {lib.name}
+                    </Menu.Item>
+                  ))}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <Menu.Item disabled={!writable} onClick={() => onDuplicate(false)}>
+              Duplicate Object
+            </Menu.Item>
+            <Menu.Item disabled={!writable} onClick={() => onDuplicate(true)}>
+              Duplicate Linked
+            </Menu.Item>
+            <Menu.Item
+              disabled={!writable || !objectId}
+              onClick={() =>
+                objectId && onReport(onCommit((list) => addToLibrary(list, newEnv(), objectId)))
+              }
+            >
+              Add to Library
+            </Menu.Item>
+            {onFitToData && (
+              <Menu.Item disabled={!writable || !hasData} onClick={onFitToData}>
+                Fit to data
+              </Menu.Item>
+            )}
+            {packetItems.length > 0 && objectId && (
+              <>
+                <Menu.Divider />
+                <Menu.Label>Swap data-block</Menu.Label>
+                {packetItems
+                  .filter((pkt) => pkt.id !== objData?.primaryDataRef?.id)
+                  .slice(0, 8)
+                  .map((pkt) => (
+                    <Menu.Item
+                      key={pkt.id}
+                      disabled={!writable}
+                      onClick={() =>
+                        onReport(
+                          onCommit((list) =>
+                            setPrimaryDataWithFit(list, objectId, pkt.id, { fitDuration: true })
+                          )
+                        )
+                      }
+                    >
+                      {pkt.name}
+                    </Menu.Item>
+                  ))}
+              </>
+            )}
+          </>
         )}
+        <Menu.Divider />
         <Menu.Item disabled={!writable} onClick={onToggleMute}>
           {muted ? 'Unmute' : 'Mute'}
         </Menu.Item>
-        <Menu.Divider />
         <Menu.Item color="red" disabled={!writable} onClick={onDelete}>
           Delete
         </Menu.Item>

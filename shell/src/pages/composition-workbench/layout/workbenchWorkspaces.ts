@@ -16,6 +16,8 @@ import {
 
 export const CANVAS_PANEL = 'canvas';
 export const DESK_PANEL = 'desk';
+/** Project-wide Object Library dock panel (W-121); sibling of Desk (keeps W-68 Desk packet-only). */
+export const OBJECTS_PANEL = 'objects';
 export const NODE_DETAIL_PANEL = 'node-detail';
 export const DATA_BLOCK_EDITOR_PANEL = 'data-block-editor';
 /** The chord picker panel; its home is the `Tools` docker. */
@@ -37,6 +39,7 @@ export const WORKBENCH_PANEL_IDS = [
   INSPECTOR_PANEL,
   CANVAS_PANEL,
   DESK_PANEL,
+  OBJECTS_PANEL,
   NODE_DETAIL_PANEL,
   DATA_BLOCK_EDITOR_PANEL,
   CHORDS_PANEL,
@@ -66,6 +69,7 @@ type Top = { id: string; name: string; panel: string; topWeight: number };
 
 /** One default workspace: `top` over (`Detail` beside an empty `Tools`). */
 function baseWorkspace(top: Top): Workspace {
+  const topPanels = top.panel === DESK_PANEL ? [DESK_PANEL, OBJECTS_PANEL] : [top.panel];
   return makeWorkspace({
     id: top.id,
     name: top.name,
@@ -73,6 +77,9 @@ function baseWorkspace(top: Top): Workspace {
     collapsed: [],
     lastDocker: {
       [top.panel]: { docker: DOCKER_TOP, name: top.name, index: 0 },
+      ...(top.panel === DESK_PANEL
+        ? { [OBJECTS_PANEL]: { docker: DOCKER_TOP, name: top.name, index: 1 } }
+        : {}),
       [NODE_DETAIL_PANEL]: { docker: DOCKER_DETAIL, name: DETAIL_NAME, index: 0 },
       [DATA_BLOCK_EDITOR_PANEL]: { docker: DOCKER_DETAIL, name: DETAIL_NAME, index: 1 },
       [CHORDS_PANEL]: { docker: DOCKER_TOOLS, name: TOOLS_NAME, index: 1 },
@@ -84,7 +91,7 @@ function baseWorkspace(top: Top): Workspace {
       children: [
         {
           weight: top.topWeight,
-          node: makeDocker(DOCKER_TOP, top.name, [top.panel], top.panel),
+          node: makeDocker(DOCKER_TOP, top.name, topPanels, top.panel),
         },
         {
           weight: 1 - top.topWeight,

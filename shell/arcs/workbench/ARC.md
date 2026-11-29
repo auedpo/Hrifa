@@ -34,26 +34,23 @@ Deliver **M5 (Object Library & Linked Aliases)** — project-wide library Object
 
 ## Milestones
 
-### M5a: Object Library & Aliases static mock + scenarios — **in progress (Human checkpoint)**
-- `arcs/workbench/mock-object-library.html`: Objects panel cards, distinct alias marker on Arranger blocks (contrasted with W-79 shared-data badge), Properties shared strip (`Shared Object · N uses · Make Unique`) + trackless library Object view.
-- `arcs/workbench/SCENARIOS.object-library.md`: 8 behavioral scenarios from the share/keep table + consumer table.
+### M5a: Object Library & Aliases static mock + scenarios — **done**
+- `arcs/workbench/mock-object-library.html`: Objects panel cards, Alias marker vs W-79 shared-data badge, Properties shared strip & trackless view (`b7e58c5`).
+- `arcs/workbench/SCENARIOS.object-library.md`: 8 behavioral scenarios + consumer table (human-confirmed 2026-11-29: Alias takes clean chain-link icon, non-alias W-79 takes muted data-block dots icon + sibling highlight, Bitwig hot-swap context menu).
 
-### M5b: Schema, validation & ref slots — **pending**
-- Add `DECISIONS.md` (`W-` row) and `VOCABULARY.md` (`Alias`).
-- Add optional `sourceObjectRef?: Ref | null` on `ObjectData` with one-level validation in `scene/sceneTypes.ts`.
-- Add hand-written `source-object` slot to `refs`, `mapRefs`, and `onRefDeleted` (make-unique-on-delete) in `scene/sceneTypes.ts`, with unit tests.
+### M5b: Schema, validation & ref slots — **done**
+- Added `W-121` in `DECISIONS.md` and `Alias` / `Objects panel` in `VOCABULARY.md`.
+- Added optional `sourceObjectRef?: Ref | null` on `ObjectData`, one-level validation (`validateAliasLink`, `isLibraryObject`, `resolvedObjectFields`), and hand-written `source-object` slot in `refs`/`mapRefs`/`onRefDeleted` (make-unique-on-delete) in `scene/sceneTypes.ts` (`504988c`).
 
-### M5c: Evaluator, `libraryOps.ts` & duplicate rules — **pending**
-- Resolve shared fields from `sourceObjectRef` in `scene/evaluateScene.ts` (sharing cycle cache across aliases) and export audition helper around `computeStackCycle`.
-- Create `scene/libraryOps.ts` (`addLibraryObject`, `addToLibrary`, `placeAlias`, `placeCopy`, `makeUnique`, `fitToSource`).
-- Preserve aliases across `copyObject`, `duplicateObject`, `duplicateObjectLinked` (`sceneOps.ts`), and duplicate Track (`trackOps.ts`).
-- Implement all 8 M5a scenario tests + `projects.ts` save/load round-trip test.
+### M5c: Evaluator, `libraryOps.ts` & duplicate rules — **done**
+- Resolved shared fields from `sourceObjectRef` in `scene/evaluateScene.ts` (sharing cycle cache across aliases) and exported `auditionObjectPlan`.
+- Created `scene/libraryOps.ts` (`addLibraryObject`, `addToLibrary`, `placeAlias`, `placeCopy`, `makeUnique`, `fitToSource`, `setAliasSource`).
+- Preserved aliases across `copyObject`, `duplicateObject`, `duplicateObjectLinked` (`sceneOps.ts`), and `duplicateTrack` (`trackOps.ts`).
+- Verified all 8 M5a scenarios + `projects.ts` save/load round-trip in `scene/libraryOps.test.ts` (`eadb004`).
 
-### M5d: UI (`ObjectsPanel`, Arranger drop/menus, Alias marker, Properties strip) — **pending (Human checkpoint)**
-- New `components/ObjectsPanel.tsx` + register `OBJECTS_PANEL = 'objects'` in `layout/workbenchWorkspaces.ts` & `layout/workbenchPanels.tsx`.
-- Dedicated drag MIME type (distinct from `text/plain` reorder and Desk MIME), Arranger drop & menu items (`Make Unique`, `Add to Library`, `Fit to source`) in new helper/hook file beside `ArrangerPanel.tsx`.
-- Distinct alias marker on Arranger blocks & `scene/outlinerRows.ts`.
-- Properties shared strip, source/alias routing, and trackless library Object handling.
+### M5d: UI (`ObjectsPanel`, Arranger drop/menus, Alias marker, Properties strip) — **done (Human checkpoint)**
+- Added `components/ObjectsPanel.tsx` + registered `OBJECTS_PANEL = 'objects'` in `layout/workbenchWorkspaces.ts` (beside `desk`) & `layout/workbenchPanels.tsx`.
+- Added `LIBRARY_OBJECT_DRAG_MIME` drop (`placeAlias` / `Alt` `placeCopy`) in `scene/arrangerCreation.ts`, Alias chain-link & muted W-79 data-dots badges + Bitwig hot-swap context menu in `components/ArrangerTrackHeader.tsx`, Outliner alias marker in `scene/outlinerRows.ts` & `components/OutlinerPanel.tsx`, and Properties shared strip + source/alias routing + trackless view in `components/PropertiesPanel.tsx` + `components/PropertiesObjectExtras.tsx`.
 
 ### M6: Blender-Philosophy Inspector & Properties Audit — **pending (after M5)**
 - Lock `src/ui/` in `arcs/LOCKS.md`; static HTML mock `arcs/workbench/mock-inspector-blender.html` (Human checkpoint); rebase `PropertiesPanel`, `ChannelStripInspector`, and `CompositionInspector` on `src/ui/Kit.tsx`'s `Row` & `Section`.

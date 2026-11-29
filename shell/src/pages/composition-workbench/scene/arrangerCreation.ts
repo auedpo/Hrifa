@@ -2,11 +2,15 @@ import type { DragEvent, MouseEvent } from 'react';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { barQuarters } from '../meterTime';
 import { rationalFromNumber, type Rational } from '../musicalTime';
+import { placeAlias, placeCopy } from './libraryOps';
 import { addPopulatedObject, dropDataBlockOnTrack } from './objectCreationOps';
 import type { OpEnv, SceneOpResult } from './sceneOps';
 
 /** Dedicated MIME type for Desk -> Arranger data-block drag-and-drop (distinct from text/plain reorder). */
 export const DESK_DATABLOCK_DRAG_MIME = 'application/x-hrifa-datablock-id';
+
+/** Dedicated MIME type for Objects panel -> Arranger drag-and-drop (plain = Alias, Alt = Copy; W-121). */
+export const LIBRARY_OBJECT_DRAG_MIME = 'application/x-hrifa-library-object-id';
 
 /** Computes a snapped quarter-note start position from a pointer/drag event over a lane element. */
 export function snappedStartFromLaneEvent(
@@ -73,6 +77,11 @@ export function buildLaneCreationHandlers(ctx: {
       if (!ctx.writable || !ctx.sceneId) {
         return;
       }
+      if (event.dataTransfer.types.includes(LIBRARY_OBJECT_DRAG_MIME)) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = event.altKey ? 'copy' : 'link';
+        return;
+      }
       if (event.dataTransfer.types.includes(DESK_DATABLOCK_DRAG_MIME)) {
         event.preventDefault();
         event.dataTransfer.dropEffect = 'copy';
@@ -80,6 +89,27 @@ export function buildLaneCreationHandlers(ctx: {
     },
     onDrop: (event: DragEvent<HTMLDivElement>) => {
       if (!ctx.writable || !ctx.sceneId) {
+        return;
+      }
+      const libraryId = event.dataTransfer.getData(LIBRARY_OBJECT_DRAG_MIME);
+      if (libraryId) {
+        event.preventDefault();
+        const rect = event.currentTarget.getBoundingClientRect();
+        const start = snappedStartFromLaneEvent(
+          event.clientX,
+          rect.left,
+          ctx.layoutOriginPx,
+          ctx.pxPerQuarter,
+          ctx.snapStepQ
+        );
+        const result = ctx.commit((list) =>
+          event.altKey
+            ? placeCopy(list, ctx.newEnv(), libraryId, ctx.laneId, start)
+            : placeAlias(list, ctx.newEnv(), libraryId, ctx.laneId, start)
+        );
+        if (result.ok && result.created[0]) {
+          ctx.onSelect(result.created[0]);
+        }
         return;
       }
       const dataId = event.dataTransfer.getData(DESK_DATABLOCK_DRAG_MIME);

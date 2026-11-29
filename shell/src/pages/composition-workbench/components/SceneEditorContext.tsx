@@ -6,7 +6,7 @@ import { recordGroup } from '../history';
 import { outlinerRows } from '../scene/outlinerRows';
 import { deleteSelected, type SceneOpResult } from '../scene/sceneOps';
 import { useSceneSession } from '../scene/sceneSession';
-import { sceneDataOf } from '../scene/sceneTypes';
+import { isLibraryObject, sceneDataOf } from '../scene/sceneTypes';
 
 export const NO_DESK = 'The desk is not accepting changes right now.';
 
@@ -25,7 +25,11 @@ export function useSceneEditor() {
   const scene = scenes.find((block) => block.id === session.activeSceneId) ?? null;
   const rows = useMemo(() => (scene ? outlinerRows(blocks, scene.id) : []), [blocks, scene]);
   const selectedRow = rows.find((row) => row.id === session.selectedId) ?? null;
-  const selected = selectedRow ? blocks.find((block) => block.id === selectedRow.id) : undefined;
+  const selected = selectedRow
+    ? blocks.find((block) => block.id === selectedRow.id)
+    : session.selectedId !== null && isLibraryObject(blocks, session.selectedId)
+      ? blocks.find((block) => block.id === session.selectedId)
+      : undefined;
   const writable = !desk.loading && !desk.locked;
 
   /** Runs an op on the LATEST list and applies the result as one undo step. */

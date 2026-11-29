@@ -16,6 +16,7 @@ import { ChordsPanel } from '../chordInput/ChordsPanel';
 import { ArrangerPanel } from '../components/ArrangerPanel';
 import { DeviceChainPanel } from '../components/DeviceChainPanel';
 import { MixerPanel } from '../components/MixerPanel';
+import { ObjectsPanel } from '../components/ObjectsPanel';
 import { OutlinerPanel, PropertiesPanel } from '../components/ScenePanels';
 import {
   CANVAS_PANEL,
@@ -26,6 +27,7 @@ import {
   INSPECTOR_PANEL,
   MIXER_PANEL,
   NODE_DETAIL_PANEL,
+  OBJECTS_PANEL,
   ARRANGER_PANEL,
   OUTLINER_PANEL,
   PROPERTIES_PANEL,
@@ -89,6 +91,14 @@ export const WORKBENCH_KINDS: readonly PanelKind[] = [
     keepMounted: true,
     home: 'Desk',
     render: () => <PanelSlot which="desk" />,
+  },
+  {
+    id: OBJECTS_PANEL,
+    title: 'Objects',
+    sizes: SIZES,
+    minSize: MIN_SIZE,
+    home: 'Desk',
+    render: () => <ObjectsPanel />,
   },
   {
     id: NODE_DETAIL_PANEL,

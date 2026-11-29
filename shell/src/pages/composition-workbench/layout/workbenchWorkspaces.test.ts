@@ -16,6 +16,7 @@ import {
   INSPECTOR_PANEL,
   isPanelShown,
   NODE_DETAIL_PANEL,
+  OBJECTS_PANEL,
   parseStoredWorkspaces,
   workspaceForCanvas,
 } from './workbenchWorkspaces';
@@ -46,7 +47,10 @@ describe('the default workspaces', () => {
       ['Tools', [INSPECTOR_PANEL]],
     ]);
     const desk = store.workspaces.desk;
-    expect(treeDockers(desk.tree).map((d) => [d.name, d.tabs])[0]).toEqual(['Desk', [DESK_PANEL]]);
+    expect(treeDockers(desk.tree).map((d) => [d.name, d.tabs])[0]).toEqual([
+      'Desk',
+      [DESK_PANEL, OBJECTS_PANEL],
+    ]);
     const row = (canvas.tree as { children: SplitChild[] }).children[1].node;
     expect(row).toMatchObject({
       kind: 'split',

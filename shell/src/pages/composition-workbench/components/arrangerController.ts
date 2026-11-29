@@ -20,6 +20,7 @@ import {
   chainPlacement,
   objectChain,
   objectDataOf,
+  resolvedObjectFields,
   type ObjectData,
   type ObjectMapping,
 } from '../scene/sceneTypes';
@@ -100,13 +101,14 @@ export function buildPlacedObjects(
       if (!data || chain === null || chain.length === 0) {
         continue;
       }
+      const { effective } = resolvedObjectFields(data, byId);
       out.set(object.id, {
         key: object.id,
         world: chainPlacement(chain).start,
         relative: data.timeSpan.start,
         duration: data.timeSpan.duration,
         offset: data.contentOffset,
-        mapping: data.mapping,
+        mapping: effective.mapping,
         chain,
       });
     }
@@ -165,7 +167,8 @@ export function buildDataNameMap(
   const names = new Map<string, string>();
   for (const lane of lanes) {
     for (const object of lane.objects) {
-      const dataId = objectDataOf(byId.get(object.id))?.primaryDataRef?.id;
+      const raw = objectDataOf(byId.get(object.id));
+      const dataId = raw ? resolvedObjectFields(raw, byId).effective.primaryDataRef?.id : undefined;
       const name = dataId === undefined ? undefined : byId.get(dataId)?.name;
       if (name !== undefined) {
         names.set(object.id, name);

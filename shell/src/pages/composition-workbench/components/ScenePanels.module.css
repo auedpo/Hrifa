@@ -45,6 +45,26 @@
   height: var(--ui-strip-height);
 }
 
+.sharedStrip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: var(--radius-hairline);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--grid));
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel-slot));
+  font-size: var(--mantine-font-size-sm);
+}
+
+.sharedStripLabel {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text);
+}
+
 .sceneName {
   color: var(--text-muted);
   flex: 1 1 0;

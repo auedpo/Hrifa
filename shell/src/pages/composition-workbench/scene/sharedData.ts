@@ -1,5 +1,5 @@
 import type { StoredDataBlock } from '../dataBlocks/registry';
-import { objectDataOf } from './sceneTypes';
+import { objectDataOf, resolvedObjectFields } from './sceneTypes';
 
 /**
  * Shared data in the Arranger (W-79), computed from the objects' primary data references only: nothing is
@@ -23,7 +23,8 @@ export function sharedDataOf(
   const byId = new Map(blocks.map((block) => [block.id, block]));
   const users = new Map<string, string[]>();
   for (const id of objectIds) {
-    const dataId = objectDataOf(byId.get(id))?.primaryDataRef?.id;
+    const raw = objectDataOf(byId.get(id));
+    const dataId = raw ? resolvedObjectFields(raw, byId).effective.primaryDataRef?.id : undefined;
     if (dataId !== undefined) {
       users.set(dataId, [...(users.get(dataId) ?? []), id]);
     }

@@ -29,6 +29,7 @@ import {
   reorderObjectInScene,
 } from '../scene/trackOps';
 import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback';
+import { ShareLinkIcon } from './ArrangerTrackHeader';
 import { useOpenDataBlock } from './OpenDataBlockContext';
 import { TRACK_COLOR, TabIcon, TrackIcon, tabColor } from './PropertiesTabs';
 import { NO_DESK, newSceneEnv, useSceneEditor } from './SceneEditorContext';
@@ -649,6 +650,24 @@ function OutlinerRowView({
         />
       ) : (
         <span className={classes.rowName}>{row.name}</span>
+      )}
+      {row.aliasOf && (
+        <button
+          type="button"
+          className={classes.toggle}
+          tabIndex={-1}
+          data-testid="outliner-alias-badge"
+          aria-label={`Alias of ${row.aliasOf.name}: select library source`}
+          title={`Alias of ${row.aliasOf.name}. Click to select the Library Object.`}
+          data-info={`Alias of ${row.aliasOf.name}. Click to select the Library Object.`}
+          draggable={false}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectParent(row.aliasOf!.id);
+          }}
+        >
+          <ShareLinkIcon />
+        </button>
       )}
       {row.childOf && (
         <button

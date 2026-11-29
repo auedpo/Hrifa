@@ -28,6 +28,7 @@ import { rational } from '../musicalTime';
 import { formatMidicents } from '../pitch';
 import { transportRhythmContext } from '../rhythmRealization';
 import { modifierProblems } from '../scene/evaluateScene';
+import { aliasesOfSource, fitToSource, makeUnique, sharedEditTargetId } from '../scene/libraryOps';
 import { HARMONIZE_ID, MELODICIZE_ID, getModifierDef, modifierDefs } from '../scene/modifiers';
 import {
   createAndLinkDataBlock,
@@ -40,8 +41,6 @@ import {
   addModifier,
   applyAll,
   applyModifier,
-  duplicateObject,
-  duplicateObjectLinked,
   moveModifier,
   objectsOnTrack,
   removeModifier,
@@ -65,7 +64,10 @@ import {
 } from '../scene/sceneSession';
 import {
   collectionDataOf,
+  isAliasObject,
+  isLibraryObject,
   objectDataOf,
+  resolvedObjectFields,
   sceneDataOf,
   trackDataOf,
   type ModifierInstance,
@@ -81,6 +83,7 @@ import { CompositionSettingsSections } from './CompositionSettingsPanel';
 import { DataBlockMenu } from './DataBlockMenu';
 import { useOpenDataBlock } from './OpenDataBlockContext';
 import { PositionScrub } from './PositionScrub';
+import { DuplicateSection, SharedAliasStrip } from './PropertiesObjectExtras';
 import { IdRow, PathLine, PropertiesRail, TabIcon, type PathKind } from './PropertiesTabs';
 import { NO_DESK, newSceneEnv, useSceneEditor } from './SceneEditorContext';
 import { UsersTable } from './UsersTable';
@@ -197,12 +200,19 @@ function PropertiesBody() {
     setMessage('');
   }, [selectedId]);
 
+  const byId = useMemo(() => new Map(blocks.map((block) => [block.id, block])), [blocks]);
   const object = objectDataOf(selected);
   const collection = collectionDataOf(selected);
   const track = trackDataOf(selected);
   const isObject = object !== null;
+  const isLibrary = isObject && selected !== undefined && isLibraryObject(blocks, selected.id);
+  const isAlias = isObject && isAliasObject(object);
+  const resolved = object ? resolvedObjectFields(object, byId) : null;
+  const effectiveObject = resolved?.effective ?? object;
+  const sourceBlock = resolved?.sourceBlock ?? null;
   const hasSelection =
-    !!selected && !!selectedRow && (object !== null || collection !== null || track !== null);
+    !!selected &&
+    (isLibrary || (!!selectedRow && (object !== null || collection !== null || track !== null)));
   const kind: PropertiesKind = !hasSelection
     ? 'none'
     : isObject
@@ -235,17 +245,20 @@ function PropertiesBody() {
   }
 
   const id = selected?.id ?? '';
+  const sharedTargetId = isObject ? sharedEditTargetId(blocks, id) : id;
+  const aliasUses = isAlias && sourceBlock ? aliasesOfSource(blocks, sourceBlock.id) : [];
+  const libraryAliases = isLibrary ? aliasesOfSource(blocks, id) : [];
   const deskReason = writable ? null : NO_DESK;
   const objectOnly = (what: string) =>
     isObject ? null : `${track ? 'A track' : 'A collection'} has no ${what}.`;
   const lock = (what: string) => deskReason ?? objectOnly(what);
   const openDataBlock = useOpenDataBlock();
 
-  const primary = object?.primaryDataRef
-    ? blocks.find((b) => b.id === object.primaryDataRef?.id)
+  const primary = effectiveObject?.primaryDataRef
+    ? blocks.find((b) => b.id === effectiveObject.primaryDataRef?.id)
     : undefined;
   const users = primary ? dataBlockUsers(project, primary.id) : [];
-  const mine = users.find((user) => user.ownerId === id && user.slot === 'data');
+  const mine = users.find((user) => user.ownerId === sharedTargetId && user.slot === 'data');
   const heardRefusal = primary ? auditionRefusal(primary) : null;
   const userRows =
     primary && editor.scene ? sharedUsersTable(project, primary.id, editor.scene.id) : [];
@@ -257,22 +270,26 @@ function PropertiesBody() {
       .map((row) => ({ value: row.id, label: row.name })),
   ];
 
-  /** Scene, then the rows the selection is listed under, then the selection itself. */
+  /** Scene, then the rows the selection is listed under, then the selection itself. Library Objects have no Track/Scene path. */
   const pathSteps: { tab: PathKind; name: string }[] = [];
-  if (scene) {
-    pathSteps.push({ tab: 'scene', name: scene.name });
-  }
-  if (selectedRow) {
-    const chain: OutlinerRow[] = [];
-    for (
-      let row: OutlinerRow | undefined = selectedRow;
-      row;
-      row = rows.find((entry) => entry.id === row?.parentRowId)
-    ) {
-      chain.unshift(row);
+  if (isLibrary && selected) {
+    pathSteps.push({ tab: 'object', name: selected.name });
+  } else {
+    if (scene) {
+      pathSteps.push({ tab: 'scene', name: scene.name });
     }
-    for (const row of chain) {
-      pathSteps.push({ tab: row.kind, name: row.name });
+    if (selectedRow) {
+      const chain: OutlinerRow[] = [];
+      for (
+        let row: OutlinerRow | undefined = selectedRow;
+        row;
+        row = rows.find((entry) => entry.id === row?.parentRowId)
+      ) {
+        chain.unshift(row);
+      }
+      for (const row of chain) {
+        pathSteps.push({ tab: row.kind, name: row.name });
+      }
     }
   }
 
@@ -345,7 +362,7 @@ function PropertiesBody() {
    * other, so Low can never pass High and no edit is refused.
    */
   const registerField = (label: string, key: 'lowMc' | 'highMc', info: string) => {
-    const span = object?.registerSpan ?? { lowMc: 0, highMc: REGISTER_MAX_MC };
+    const span = effectiveObject?.registerSpan ?? { lowMc: 0, highMc: REGISTER_MAX_MC };
     return (
       <div className={classes.grow} data-info={lock('register') ?? info}>
         <ScrubNumber
@@ -358,8 +375,8 @@ function PropertiesBody() {
           onChange={(value) => {
             const next = { ...span, [key]: Math.round(value) };
             apply(
-              (list) => setRegisterSpan(list, id, next.lowMc, next.highMc),
-              `${id}:register:${key}`
+              (list) => setRegisterSpan(list, sharedTargetId, next.lowMc, next.highMc),
+              `${sharedTargetId}:register:${key}`
             );
           }}
         />
@@ -367,8 +384,22 @@ function PropertiesBody() {
     );
   };
 
+  function renderSharedAliasStrip() {
+    if (!isAlias || !sourceBlock) {
+      return null;
+    }
+    return (
+      <SharedAliasStrip
+        uses={aliasUses.length}
+        disabled={deskReason !== null}
+        onMakeUnique={() => apply((list) => makeUnique(list, newSceneEnv(), id))}
+      />
+    );
+  }
+
   function renderPrimaryDataIdRow(indented = false) {
-    const unlinkReason = lock('data') ?? (object?.primaryDataRef ? null : 'Already an Empty.');
+    const unlinkReason =
+      lock('data') ?? (effectiveObject?.primaryDataRef ? null : 'Already an Empty.');
     const row = (
       <IdRow
         tab="data"
@@ -382,7 +413,7 @@ function PropertiesBody() {
             disabledReason={lock('data')}
             onPick={(row, pickOpts) =>
               apply((list) =>
-                setPrimaryDataWithFit(list, id, row.block.id, {
+                setPrimaryDataWithFit(list, sharedTargetId, row.block.id, {
                   fitDuration: !pickOpts?.altKey,
                 })
               )
@@ -451,7 +482,7 @@ function PropertiesBody() {
                   key={typeId}
                   onClick={() => {
                     const result = editor.commit((list) =>
-                      createAndLinkDataBlock(list, newSceneEnv(), id, typeId, {
+                      createAndLinkDataBlock(list, newSceneEnv(), sharedTargetId, typeId, {
                         duration: barQuarters(meter),
                         timeSignature: meter,
                       })
@@ -473,7 +504,7 @@ function PropertiesBody() {
           aria-label="Unlink"
           disabled={unlinkReason !== null}
           data-info={unlinkReason ?? 'Unlink: the object becomes an Empty.'}
-          onClick={() => apply((list) => setPrimaryData(list, id, null))}
+          onClick={() => apply((list) => setPrimaryData(list, sharedTargetId, null))}
         >
           ×
         </Button>
@@ -486,59 +517,66 @@ function PropertiesBody() {
     return (
       <>
         <PathLine steps={pathSteps} />
+        {renderSharedAliasStrip()}
         <IdRow tab="object">{renameField(selected, deskReason)}</IdRow>
         {renderPrimaryDataIdRow(true)}
-        <Section heading="Placement">
-          <Field label="Track">
-            <Text
-              className={classes.grow}
-              data-info="The track this object sits on. Drag it onto another track to move it."
-            >
-              {(object?.trackRef && blocks.find((b) => b.id === object.trackRef?.id)?.name) ||
-                'None'}
-            </Text>
-          </Field>
-          <Field label="Parent">
-            <Select
-              className={classes.grow}
-              aria-label="Parent"
-              allowDeselect={false}
-              disabled={lock('parent') !== null}
-              data-info={
-                lock('parent') ??
-                'Place this object relative to another object. Its start is then counted from the parent start.'
-              }
-              data={parentOptions}
-              value={
-                object?.parentRef && parentOptions.some((o) => o.value === object.parentRef?.id)
-                  ? object.parentRef.id
-                  : NONE
-              }
-              onChange={(value) =>
-                apply((list) =>
-                  setParent(list, id, value === null || value === NONE ? null : value)
-                )
-              }
-              comboboxProps={{ transitionProps: { duration: 0 } }}
-            />
-          </Field>
-          <Field label="Start">
-            <PositionScrub
-              aria-label="Start"
-              className={classes.grow}
-              kind="position"
-              meter={meter}
-              value={object?.timeSpan.start ?? rational(0)}
-              defaultValue={rational(0)}
-              disabled={lock('start') !== null}
-              info={
-                lock('start') ??
-                `Start as bar.beat.tick.% in ${meter}, counted from the parent start (or the scene start). Drag a part, or type 2, 1.3.5 or 1/4n.`
-              }
-              onError={setMessage}
-              onCommit={(start) => apply((list) => setTimeSpan(list, id, { start }), `${id}:start`)}
-            />
-          </Field>
+        <Section heading={isLibrary ? 'Library Defaults' : 'Placement'}>
+          {!isLibrary && (
+            <>
+              <Field label="Track">
+                <Text
+                  className={classes.grow}
+                  data-info="The track this object sits on. Drag it onto another track to move it."
+                >
+                  {(object?.trackRef && blocks.find((b) => b.id === object.trackRef?.id)?.name) ||
+                    'None'}
+                </Text>
+              </Field>
+              <Field label="Parent">
+                <Select
+                  className={classes.grow}
+                  aria-label="Parent"
+                  allowDeselect={false}
+                  disabled={lock('parent') !== null}
+                  data-info={
+                    lock('parent') ??
+                    'Place this object relative to another object. Its start is then counted from the parent start.'
+                  }
+                  data={parentOptions}
+                  value={
+                    object?.parentRef && parentOptions.some((o) => o.value === object.parentRef?.id)
+                      ? object.parentRef.id
+                      : NONE
+                  }
+                  onChange={(value) =>
+                    apply((list) =>
+                      setParent(list, id, value === null || value === NONE ? null : value)
+                    )
+                  }
+                  comboboxProps={{ transitionProps: { duration: 0 } }}
+                />
+              </Field>
+              <Field label="Start">
+                <PositionScrub
+                  aria-label="Start"
+                  className={classes.grow}
+                  kind="position"
+                  meter={meter}
+                  value={object?.timeSpan.start ?? rational(0)}
+                  defaultValue={rational(0)}
+                  disabled={lock('start') !== null}
+                  info={
+                    lock('start') ??
+                    `Start as bar.beat.tick.% in ${meter}, counted from the parent start (or the scene start). Drag a part, or type 2, 1.3.5 or 1/4n.`
+                  }
+                  onError={setMessage}
+                  onCommit={(start) =>
+                    apply((list) => setTimeSpan(list, id, { start }), `${id}:start`)
+                  }
+                />
+              </Field>
+            </>
+          )}
           <Field label="Duration">
             <PositionScrub
               aria-label="Duration"
@@ -557,32 +595,49 @@ function PropertiesBody() {
                 apply((list) => setTimeSpan(list, id, { duration }), `${id}:duration`)
               }
             />
-            <Button
-              variant="default"
-              aria-label="Fit to data"
-              disabled={lock('duration') !== null || !primary}
-              data-info={
-                lock('duration') ??
-                (!primary
-                  ? 'Link a data-block first to fit duration.'
-                  : 'Resize this object to match its linked data-block length.')
-              }
-              onClick={() => apply((list) => fitObjectToData(list, id))}
-            >
-              Fit
-            </Button>
+            {isAlias ? (
+              <Button
+                variant="default"
+                aria-label="Fit to source"
+                disabled={lock('duration') !== null || !sourceBlock}
+                data-info={
+                  lock('duration') ??
+                  'Reset this alias duration to match its Library Object default length.'
+                }
+                onClick={() => apply((list) => fitToSource(list, id))}
+              >
+                Fit to source
+              </Button>
+            ) : (
+              <Button
+                variant="default"
+                aria-label="Fit to data"
+                disabled={lock('duration') !== null || !primary}
+                data-info={
+                  lock('duration') ??
+                  (!primary
+                    ? 'Link a data-block first to fit duration.'
+                    : 'Resize this object to match its linked data-block length.')
+                }
+                onClick={() => apply((list) => fitObjectToData(list, id))}
+              >
+                Fit
+              </Button>
+            )}
           </Field>
           <Field label="Mapping">
             <SegmentedControl
               aria-label="Mapping"
               data={MAPPING_OPTIONS}
-              value={object?.mapping ?? 'loop'}
+              value={effectiveObject?.mapping ?? 'loop'}
               disabled={lock('mapping') !== null}
               data-info={
                 lock('mapping') ??
                 'Loop repeats the data across the span. Stretch fits one cycle to it. One-shot plays it once.'
               }
-              onChange={(value) => apply((list) => setMapping(list, id, value as ObjectMapping))}
+              onChange={(value) =>
+                apply((list) => setMapping(list, sharedTargetId, value as ObjectMapping))
+              }
             />
           </Field>
         </Section>
@@ -605,14 +660,14 @@ function PropertiesBody() {
             <SegmentedControl
               aria-label="Register mapping"
               data={REGISTER_OPTIONS}
-              value={object?.registerMapping ?? 'show'}
+              value={effectiveObject?.registerMapping ?? 'show'}
               disabled={lock('register') !== null}
               data-info={
                 lock('register') ??
                 'Show leaves the notes alone. Filter drops notes outside the span. Fold moves them in by octaves; a note with no octave inside the span is dropped.'
               }
               onChange={(value) =>
-                apply((list) => setRegisterMapping(list, id, value as RegisterMapping))
+                apply((list) => setRegisterMapping(list, sharedTargetId, value as RegisterMapping))
               }
             />
           </Field>
@@ -624,26 +679,40 @@ function PropertiesBody() {
                   : 'none'}
               </Text>
               <Text size="sm" c="dimmed">
-                {object?.registerMapping === 'filter'
+                {effectiveObject?.registerMapping === 'filter'
                   ? `${realization?.dropped ?? 0} dropped`
-                  : object?.registerMapping === 'fold'
+                  : effectiveObject?.registerMapping === 'fold'
                     ? `${realization?.moved ?? 0} moved, ${realization?.dropped ?? 0} dropped`
                     : ' '}
               </Text>
             </div>
           </Field>
         </Section>
-        <Section heading="Playback">
-          <Field label="Mute">
-            <MuteButton
-              label="Mute"
-              pressed={object?.mute ?? false}
-              disabled={deskReason !== null}
-              onToggle={(next) => apply((list) => setMute(list, id, next))}
-            />
-          </Field>
-        </Section>
-        <DuplicateSection objectId={id} deskReason={deskReason} />
+        {isLibrary ? (
+          <Section heading="Aliases">
+            <Field label="Used by">
+              <Text className={classes.grow}>
+                {libraryAliases.length === 1
+                  ? '1 alias on the timeline'
+                  : `${libraryAliases.length} aliases on the timeline`}
+              </Text>
+            </Field>
+          </Section>
+        ) : (
+          <>
+            <Section heading="Playback">
+              <Field label="Mute">
+                <MuteButton
+                  label="Mute"
+                  pressed={object?.mute ?? false}
+                  disabled={deskReason !== null}
+                  onToggle={(next) => apply((list) => setMute(list, id, next))}
+                />
+              </Field>
+            </Section>
+            <DuplicateSection objectId={id} deskReason={deskReason} />
+          </>
+        )}
       </>
     );
   }
@@ -657,10 +726,11 @@ function PropertiesBody() {
             { tab: 'modifiers', name: 'Modifiers' },
           ]}
         />
-        {object && (
+        {renderSharedAliasStrip()}
+        {effectiveObject && (
           <ModifiersSection
-            objectId={id}
-            modifiers={object.modifiers}
+            objectId={sharedTargetId}
+            modifiers={effectiveObject.modifiers}
             blocks={blocks}
             deskReason={deskReason}
             apply={apply}
@@ -686,6 +756,7 @@ function PropertiesBody() {
             { tab: 'data', name: primary?.name ?? 'None' },
           ]}
         />
+        {renderSharedAliasStrip()}
         {renderPrimaryDataIdRow(false)}
         <Button
           variant="default"
@@ -757,37 +828,6 @@ function PropertiesBody() {
         </div>
       </section>
     </KitScope>
-  );
-}
-
-/** Duplicate Object and Duplicate Linked in a Section that is folded until opened. */
-function DuplicateSection({
-  objectId,
-  deskReason,
-}: {
-  objectId: string;
-  deskReason: string | null;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Section
-      heading="Duplicate"
-      aside={
-        <UnstyledButton
-          className={tabsClasses.foldToggle}
-          aria-expanded={open}
-          aria-label="Duplicate section"
-          data-info={open ? 'Hide the duplicate buttons.' : 'Show the duplicate buttons.'}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? '▾' : '▸'}
-        </UnstyledButton>
-      }
-    >
-      <Collapse expanded={open} transitionDuration={0}>
-        <DuplicateButtons objectId={objectId} deskReason={deskReason} />
-      </Collapse>
-    </Section>
   );
 }
 
@@ -1082,56 +1122,6 @@ function ModifierCard({
       <div className={classes.line} title={problem}>
         {problem}
       </div>
-    </div>
-  );
-}
-
-/**
- * Duplicate Object (independent: its own copy of the data-block) and Duplicate Linked (shares the
- * data-block), Blender's Shift+D and Alt+D. The copy lands in the same collection right after the
- * original, in the first free space after it in time, and becomes the selection.
- */
-function DuplicateButtons({
-  objectId,
-  deskReason,
-}: {
-  objectId: string;
-  deskReason: string | null;
-}) {
-  const editor = useSceneEditor();
-  const { updateSession } = editor;
-  const duplicate = (linked: boolean) => {
-    const result = editor.commit((list) =>
-      linked
-        ? duplicateObjectLinked(list, newSceneEnv(), objectId)
-        : duplicateObject(list, newSceneEnv(), objectId)
-    );
-    if (result.ok && result.created[0]) {
-      updateSession({ selectedId: result.created[0] });
-    }
-  };
-  return (
-    <div className={classes.bar}>
-      <Button
-        variant="default"
-        disabled={deskReason !== null}
-        data-info={
-          deskReason ?? 'Copy this object with its own copy of the data. It lands right after it.'
-        }
-        onClick={() => duplicate(false)}
-      >
-        Duplicate Object
-      </Button>
-      <Button
-        variant="default"
-        disabled={deskReason !== null}
-        data-info={
-          deskReason ?? 'Copy this object but share its data: an edit to the data shows in both.'
-        }
-        onClick={() => duplicate(true)}
-      >
-        Duplicate Linked
-      </Button>
     </div>
   );
 }

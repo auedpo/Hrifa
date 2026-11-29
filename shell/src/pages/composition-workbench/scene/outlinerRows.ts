@@ -6,6 +6,7 @@ import {
   collectionDataOf,
   objectChain,
   objectDataOf,
+  resolvedObjectFields,
   sceneDataOf,
   trackDataOf,
 } from './sceneTypes';
@@ -42,6 +43,8 @@ export interface OutlinerRow {
   data: string;
   /** An object whose parent is on another Track: that parent (the row shows a child-of icon). */
   childOf: { id: string; name: string } | null;
+  /** An Alias linked to a Library Object (`sourceObjectRef`, W-121). */
+  aliasOf?: { id: string; name: string } | null;
   warnings: string[];
 }
 
@@ -88,6 +91,7 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
     sameGroup: ReadonlySet<string>
   ): OutlinerRow => {
     const object = objectDataOf(block)!;
+    const { effective, sourceBlock } = resolvedObjectFields(object, byId);
     const parentId = object.parentRef?.id;
     const parent = parentId === undefined ? undefined : byId.get(parentId);
     return {
@@ -103,11 +107,15 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
       inheritedSolo: false,
       passThroughSolo: false,
       hasChildren,
-      data: object.primaryDataRef === null ? '' : (byId.get(object.primaryDataRef.id)?.name ?? ''),
+      data:
+        effective.primaryDataRef === null
+          ? ''
+          : (byId.get(effective.primaryDataRef.id)?.name ?? ''),
       childOf:
         parent && objectDataOf(parent) && parentId !== block.id && !sameGroup.has(parent.id)
           ? { id: parent.id, name: parent.name }
           : null,
+      aliasOf: sourceBlock ? { id: sourceBlock.id, name: sourceBlock.name } : null,
       warnings: [],
     };
   };

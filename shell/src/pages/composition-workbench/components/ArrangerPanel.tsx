@@ -77,7 +77,12 @@ import {
   type SceneOpResult,
 } from '../scene/sceneOps';
 import { ROW_HEIGHT_MAX_REM, ROW_HEIGHT_MIN_REM, rowHeightRem } from '../scene/sceneSession';
-import { collectionDataOf, objectDataOf, trackDataOf } from '../scene/sceneTypes';
+import {
+  collectionDataOf,
+  objectDataOf,
+  resolvedObjectFields,
+  trackDataOf,
+} from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
@@ -112,11 +117,11 @@ import { ArrangerPlayhead } from './ArrangerPlayhead';
 import { ArrangerRuler } from './ArrangerRuler';
 import {
   ArrangerBandRow,
+  ArrangerBlockLinkBadge,
   ArrangerLaneHeader,
   ArrangerObjectContextMenu,
   ArrangerRelationLines,
   ArrangerToolbar,
-  ShareLinkIcon,
   type HeaderDropPos,
 } from './ArrangerTrackHeader';
 import { handleSceneSoloClick } from './busCommitHelpers';
@@ -1359,8 +1364,10 @@ function ArrangerBody() {
                             onDoubleClick={(event) => {
                               event.stopPropagation();
                               updateSession({ selectedId: object.id });
-                              const primaryId = objectDataOf(byId.get(object.id))?.primaryDataRef
-                                ?.id;
+                              const raw = objectDataOf(byId.get(object.id));
+                              const primaryId = raw
+                                ? resolvedObjectFields(raw, byId).effective.primaryDataRef?.id
+                                : undefined;
                               if (primaryId) {
                                 openDataBlock?.(primaryId);
                               }
@@ -1394,17 +1401,13 @@ function ArrangerBody() {
                                   </span>
                                 )}
                               </span>
-                              {share !== undefined && (
-                                <span
-                                  className={classes.shares}
-                                  data-testid="arranger-shares"
-                                  data-info={shareText}
-                                  title={shareText}
-                                >
-                                  <ShareLinkIcon />
-                                  <span>{share.count}</span>
-                                </span>
-                              )}
+                              <ArrangerBlockLinkBadge
+                                objectId={object.id}
+                                blocks={blocks}
+                                byId={byId}
+                                share={share}
+                                shareText={shareText}
+                              />
                             </div>
                             <ArrangerBlockContent
                               blocks={blocks}
@@ -1593,9 +1596,14 @@ function ArrangerBody() {
       <ArrangerObjectContextMenu
         opened={menu !== null && menuObject !== undefined}
         anchor={menu}
+        objectId={menu?.id ?? null}
+        blocks={blocks}
         writable={writable}
         muted={menuObject?.mute ?? false}
         hasData={objectDataOf(byId.get(menu?.id ?? ''))?.primaryDataRef != null}
+        newEnv={newEnv}
+        onCommit={editor.commit}
+        onReport={report}
         onClose={() => setMenu(null)}
         onDuplicate={(linked) => menu && duplicate(menu.id, linked)}
         onFitToData={() => menu && report(editor.commit((list) => fitObjectToData(list, menu.id)))}
