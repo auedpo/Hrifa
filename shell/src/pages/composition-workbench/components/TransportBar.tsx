@@ -34,6 +34,27 @@ function StopIcon() {
   );
 }
 
+function LoopIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M17 2l4 4-4 4" />
+      <path d="M3 11v-1a4 4 0 014-4h14" />
+      <path d="M7 22l-4-4 4-4" />
+      <path d="M21 13v1a4 4 0 01-4 4H3" />
+    </svg>
+  );
+}
+
 function UndoIcon() {
   return (
     <svg
@@ -273,17 +294,28 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           </ActionIcon>
         </Tooltip>
       </Group>
-      <Tooltip
-        label={
-          playSelected ? 'Play the selected node (Shift+Space)' : 'The selected node has no preview'
-        }
-      >
+      <Tooltip label={playing ? 'Playing (Space to stop)' : 'Play arranger (Space)'}>
         <ActionIcon
-          variant={playing ? 'light' : 'filled'}
+          variant={playing ? 'filled' : 'default'}
           size="sm"
-          aria-label="Play selected node"
-          disabled={!playSelected}
-          onClick={() => playSelected?.()}
+          aria-label="Play"
+          aria-pressed={playing}
+          style={
+            playing
+              ? {
+                  background: 'var(--mark-green)',
+                  borderColor: 'var(--mark-green)',
+                  color: 'var(--roll-note-colored-text)',
+                }
+              : undefined
+          }
+          onClick={() => {
+            if (!playing) {
+              if (!transportStore.requestToggle()) {
+                playSelected?.();
+              }
+            }
+          }}
         >
           <PlayIcon />
         </ActionIcon>
@@ -292,13 +324,25 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
         <ActionIcon
           variant="default"
           size="sm"
-          aria-label="Stop all previews"
+          aria-label="Stop"
           onClick={() => {
             transportStore.requestStop();
             engine.stopAll();
           }}
         >
           <StopIcon />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label="Toggle transport loop region">
+        <ActionIcon
+          variant={coarseTransport.loop.enabled ? 'filled' : 'default'}
+          size="sm"
+          aria-label="Loop"
+          aria-pressed={coarseTransport.loop.enabled}
+          data-info="Toggle transport loop region"
+          onClick={() => transportStore.toggleLoop()}
+        >
+          <LoopIcon />
         </ActionIcon>
       </Tooltip>
       <ScrubNumber

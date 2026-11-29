@@ -1072,13 +1072,8 @@ function ArrangerBody() {
   return (
     <section className={classes.panel} aria-label="Arranger">
       <ArrangerToolbar
-        playing={playback.playing}
-        refusal={playback.refusal}
-        loopEnabled={playback.loop.enabled}
         message={message}
         zoomPercent={zoomPercent}
-        onTogglePlay={playback.toggle}
-        onToggleLoop={playback.toggleLoop}
         onResetZoom={() => {
           if (wheelZoomCommitRef.current !== null) {
             globalThis.clearTimeout(wheelZoomCommitRef.current);

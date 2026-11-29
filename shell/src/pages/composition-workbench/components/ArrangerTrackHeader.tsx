@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Menu, Popover } from '@mantine/core';
-import { Button, MuteButton, SoloButton } from '../../../ui';
+import { MuteButton, SoloButton } from '../../../ui';
 import type { ArrangerBand, ArrangerLane } from '../scene/arrangerLanes';
 import { TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
 import { VuGainPill } from './VuGainPill';
@@ -359,46 +359,16 @@ export function ArrangerBandRow({
 }
 
 export function ArrangerToolbar({
-  playing,
-  refusal,
-  loopEnabled,
   message,
   zoomPercent,
-  onTogglePlay,
-  onToggleLoop,
   onResetZoom,
 }: {
-  playing: boolean;
-  refusal: string | null;
-  loopEnabled: boolean;
   message: string;
   zoomPercent: number;
-  onTogglePlay: () => void;
-  onToggleLoop: () => void;
   onResetZoom: () => void;
 }) {
   return (
     <div className={classes.bar}>
-      <Button
-        className={classes.play}
-        size="xs"
-        variant="default"
-        disabled={!playing && refusal !== null}
-        data-info={playing ? 'Stop the scene' : (refusal ?? 'Play the scene from the playhead')}
-        onClick={onTogglePlay}
-      >
-        {playing ? '■ Stop' : '▶ Play'}
-      </Button>
-      <Button
-        className={classes.loopButton}
-        size="xs"
-        variant={loopEnabled ? 'filled' : 'default'}
-        aria-pressed={loopEnabled}
-        data-info="Toggle transport loop region"
-        onClick={onToggleLoop}
-      >
-        Loop
-      </Button>
       <span className={classes.status} role="status" title={message}>
         {message}
       </span>
