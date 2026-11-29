@@ -28,6 +28,7 @@ import {
 } from './composition-workbench/components/DataBlockEditorSlot';
 import { DeskView } from './composition-workbench/components/DeskView';
 import { DeveloperMenu } from './composition-workbench/components/DeveloperMenu';
+import { ExportWavButton } from './composition-workbench/components/ExportWavModal';
 import { InfoBarActiveContext } from './composition-workbench/components/hoverInfo';
 import { NodeInspectorSlotContext } from './composition-workbench/components/NodeHost';
 import {
@@ -630,6 +631,7 @@ export function CompositionWorkbenchPage() {
                             <TransportBar selectedInstanceId={shownInstanceId} />
                             <Group gap="xs" wrap="nowrap" justify="flex-end" align="center">
                               <DeveloperMenu />
+                              <ExportWavButton />
                               <ProjectMenu />
                               <ColorSchemeToggle />
                             </Group>

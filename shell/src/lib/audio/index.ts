@@ -7,7 +7,9 @@ export {
   setAudioSinkId,
   sharedAudioContextHost,
   supportsAudioSinkId,
+  withOfflineToneContext,
   type AudioContextHost,
+  type OfflineToneContextLike,
 } from './contextHost';
 export {
   BUILT_IN,
@@ -144,6 +146,7 @@ export {
   type FileHandleLike,
   type SavedSoundfont,
 } from './soundfontStore';
+export { encodeWavPcm, type EncodeWavOptions, type WavBitDepth } from './wavEncoder';
 export {
   renderSoundfont,
   type RenderSoundfontOptions,

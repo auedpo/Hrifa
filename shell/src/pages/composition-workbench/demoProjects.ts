@@ -883,7 +883,242 @@ function buildDspShowcaseM2Demo(now = new Date()): ProjectRecord {
   };
 }
 
+/**
+ * Arc 2 M3 Human Checkpoint Demo: 4-track 31-EDO mix combining Modal (Mallet + Body),
+ * Bowed Waveguide + IronOxide5, Subtractive Bass + AW Density, and Granular Pad + Galactic Send,
+ * tuned specifically for offline 16/24-bit WAV bounce verification (Full Scene & Loop Region).
+ */
+function buildOfflineBounceM3Demo(now = new Date()): ProjectRecord {
+  const createdAt = now.toISOString();
+  const n31 = (step: number) => edoPitch(31, step);
+
+  const bellNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 2.5, pitches: [n31(0), n31(18)], velocity: 0.78 },
+    { onset: 4, duration: 2.5, pitches: [n31(10), n31(25)], velocity: 0.76 },
+    { onset: 8, duration: 3, pitches: [n31(5), n31(23)], velocity: 0.8 },
+    { onset: 12, duration: 3.5, pitches: [n31(0), n31(18), n31(31)], velocity: 0.82 },
+  ];
+  const bowNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 7.75, pitches: [n31(-13)], velocity: 0.72 },
+    { onset: 8, duration: 7.75, pitches: [n31(-8)], velocity: 0.76 },
+  ];
+  const bassNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 1.5, pitches: [n31(-31)], velocity: 0.85 },
+    { onset: 2, duration: 1.5, pitches: [n31(-31)], velocity: 0.72 },
+    { onset: 4, duration: 1.5, pitches: [n31(-21)], velocity: 0.84 },
+    { onset: 6, duration: 1.5, pitches: [n31(-21)], velocity: 0.72 },
+    { onset: 8, duration: 1.5, pitches: [n31(-26)], velocity: 0.85 },
+    { onset: 10, duration: 1.5, pitches: [n31(-26)], velocity: 0.74 },
+    { onset: 12, duration: 3.5, pitches: [n31(-31)], velocity: 0.88 },
+  ];
+  const padNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 8, pitches: [n31(0), n31(10)], velocity: 0.62 },
+    { onset: 8, duration: 8, pitches: [n31(5), n31(18)], velocity: 0.64 },
+  ];
+
+  const makeRecord = (id: string, typeId: string, name: string, data: unknown): RecordBlock => ({
+    schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+    id,
+    typeId,
+    name,
+    createdAt,
+    payload: { kind: 'record', data },
+  });
+
+  const makeObj = (id: string, name: string, trackId: string, dataId: string, dur: number) =>
+    makeRecord(id, OBJECT_TYPE_ID, name, {
+      ...blankObjectData(),
+      trackRef: { id: trackId },
+      timeSpan: { start: rational(0), duration: rational(dur) },
+      primaryDataRef: { id: dataId },
+      mapping: 'loop',
+    } satisfies ObjectData);
+
+  const sceneData: SceneData = {
+    rootCollectionRef: { id: 'demo-m3-root' },
+    markers: [],
+    masterGainDb: -1.5,
+    returnBuses: [
+      {
+        id: 'reverb',
+        name: 'Galactic Send',
+        color: 'cyan',
+        gainDb: -3,
+        pan: 0,
+        mute: false,
+        solo: false,
+        reverbPreset: 'hall',
+        inserts: [
+          {
+            id: 'demo-m3-ret-gal',
+            type: 'galactic',
+            enabled: true,
+            params: { replace: 0.45, brightness: 0.58, detune: 0.35, bigness: 0.8, mix: 0.85 },
+          },
+        ],
+      },
+    ],
+  };
+
+  const rootColData: CollectionData = {
+    memberRefs: [
+      { id: 'demo-m3-trk-bells' },
+      { id: 'demo-m3-trk-bow' },
+      { id: 'demo-m3-trk-bass' },
+      { id: 'demo-m3-trk-pad' },
+    ],
+    mute: false,
+  };
+
+  const bellsTrack: TrackData = {
+    mute: false,
+    color: 'violet',
+    gainDb: -3,
+    pan: -0.22,
+    synthPatch: {
+      kind: 'modal',
+      ratios: [1, 1.5, 2, 2.5, 3, 3.5, 4.5, 5.25],
+      decaySec: 2.0,
+      damping: 0.38,
+      strikeHardness: 0.62,
+      inharmonicity: 0.01,
+      exciter: 'mallet',
+      bodyResonance: 0.35,
+    },
+    inserts: [
+      {
+        id: 'demo-m3-fx-cream',
+        type: 'creamCoat',
+        enabled: true,
+        params: { select: 0.5, regen: 0.55, derez: 1, predelay: 0.06, mix: 0.32 },
+      },
+    ],
+    sends: [{ id: 'demo-m3-send-bells', targetBusId: 'reverb', gainDb: -8 }],
+  };
+
+  const bowTrack: TrackData = {
+    mute: false,
+    color: 'orange',
+    gainDb: -4,
+    pan: 0.2,
+    synthPatch: {
+      kind: 'waveguide',
+      pluckPosition: 0.22,
+      damping: 0.28,
+      brightness: 0.65,
+      exciter: 'bow',
+      stiffness: 0.12,
+    },
+    inserts: [
+      {
+        id: 'demo-m3-fx-iron',
+        type: 'ironOxide5',
+        enabled: true,
+        params: {
+          inputTrim: 0.55,
+          tapeHigh: 0.562341325190349,
+          tapeLow: 0.562341325190349,
+          flutter: 0.3,
+          noise: 0.12,
+          outputTrim: 0.5,
+          mix: 0.88,
+        },
+      },
+    ],
+  };
+
+  const bassTrack: TrackData = {
+    mute: false,
+    color: 'blue',
+    gainDb: -3,
+    pan: 0,
+    synthPatch: {
+      kind: 'subtractive',
+      oscillator: 'sawtooth',
+      detuneCents: 0,
+      subLevel: 0.3,
+      filterCutoffHz: 900,
+      filterQ: 2.2,
+      filterType: 'lowpass',
+      envelope: { attack: 0.015, decay: 0.25, sustain: 0.6, release: 0.3 },
+    },
+    inserts: [
+      {
+        id: 'demo-m3-fx-dens',
+        type: 'consoleSat',
+        enabled: true,
+        params: { drive: 0.52, highpass: 0.08, output: 0.95, mix: 0.9 },
+      },
+    ],
+  };
+
+  const padTrack: TrackData = {
+    mute: false,
+    color: 'teal',
+    gainDb: -5,
+    pan: 0.1,
+    synthPatch: {
+      kind: 'granular',
+      position: 0.4,
+      grainSizeMs: 120,
+      density: 16,
+      scatter: 0.2,
+      spray: 0.65,
+      reverse: 0.2,
+    },
+    sends: [{ id: 'demo-m3-send-pad', targetBusId: 'reverb', gainDb: -6 }],
+  };
+
+  const desk: StoredDataBlock[] = [
+    makeNotesBlock('demo-m3-notes-bells', '31-EDO Bells', createdAt, 16, bellNotes),
+    makeNotesBlock('demo-m3-notes-bow', '31-EDO Bowed String', createdAt, 16, bowNotes),
+    makeNotesBlock('demo-m3-notes-bass', '31-EDO Sub Bass', createdAt, 16, bassNotes),
+    makeNotesBlock('demo-m3-notes-pad', '31-EDO Granular Pad', createdAt, 16, padNotes),
+    makeRecord('demo-m3-scene', SCENE_TYPE_ID, 'Offline WAV Bounce Scene', sceneData),
+    makeRecord('demo-m3-root', COLLECTION_TYPE_ID, 'Scene Collection', rootColData),
+    makeRecord('demo-m3-trk-bells', TRACK_TYPE_ID, 'Modal Bells -> CreamCoat', bellsTrack),
+    makeRecord('demo-m3-trk-bow', TRACK_TYPE_ID, 'Bowed String -> IronOxide5', bowTrack),
+    makeRecord('demo-m3-trk-bass', TRACK_TYPE_ID, 'Sub Bass -> AW Density', bassTrack),
+    makeRecord('demo-m3-trk-pad', TRACK_TYPE_ID, 'Granular Pad -> Galactic', padTrack),
+    makeObj('demo-m3-obj-bells', 'Bells', 'demo-m3-trk-bells', 'demo-m3-notes-bells', 16),
+    makeObj('demo-m3-obj-bow', 'Bowed String', 'demo-m3-trk-bow', 'demo-m3-notes-bow', 16),
+    makeObj('demo-m3-obj-bass', 'Sub Bass', 'demo-m3-trk-bass', 'demo-m3-notes-bass', 16),
+    makeObj('demo-m3-obj-pad', 'Granular Pad', 'demo-m3-trk-pad', 'demo-m3-notes-pad', 16),
+  ];
+
+  const settings = {
+    ...defaultCompositionSettings,
+    edo: 31,
+    transport: {
+      ...defaultCompositionSettings.transport,
+      tempo: 100,
+    },
+    pitchSet: defaultProjectPitchSet(31),
+  };
+
+  return {
+    id: 'demo:offline-bounce-m3',
+    name: 'Demo: Offline WAV Bounce (M3)',
+    savedAt: createdAt,
+    entries: {
+      [settingsStorageKey]: JSON.stringify(settings),
+    },
+    desk,
+  };
+}
+
 export const DEMO_PROJECTS: readonly DemoProjectMeta[] = [
+  {
+    id: 'offline-bounce-m3',
+    name: 'Offline WAV Bounce (Arc 2 M3)',
+    description:
+      '4-track 31-EDO mix combining Tone synth, Modal, Bowed Waveguide, Granular, Airwindows FX & Galactic Send — ready for 16/24-bit WAV export.',
+    defaultSceneSession: {
+      activeSceneId: 'demo-m3-scene',
+      selectedId: 'demo-m3-trk-bells',
+    },
+    build: buildOfflineBounceM3Demo,
+  },
   {
     id: 'dsp-showcase-m2',
     name: 'DSP & Airwindows Showcase (Arc 2 M2)',

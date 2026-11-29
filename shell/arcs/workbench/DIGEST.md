@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Arc:** Audio & DSP Arc 2 (`arcs/workbench`) — predecessor `daw-hardening` closed at `ac04515` + `9ad897a`.
-- **Milestone:** M2 complete (`W-116`–`W-118`, at Human Checkpoint) -> next: M3 (Unified Offline WAV Bounce).
+- **Milestone:** M3 complete (`W-119`, Unified Offline WAV Bounce, at Human Checkpoint) -> next: M4 (Lazy `@csound/browser` WASM & Arc 2 closeout).
 - **Active locks (`arcs/LOCKS.md`):** None (`0` open `workbench` locks).
 
 ## Active Contracts (from Arc 1 `W-102`–`W-113`)

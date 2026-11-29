@@ -166,3 +166,38 @@ export function bindToneToSharedContext(tone: unknown): boolean {
     return false;
   }
 }
+
+export interface OfflineToneContextLike {
+  readonly rawContext?: unknown;
+  render(): Promise<{ numberOfChannels: number; getChannelData(channel: number): Float32Array }>;
+}
+
+/**
+ * Runs an async offline render callback with Tone.js temporarily bound to a fresh
+ * `Tone.OfflineContext`, always restoring the previous live Tone context in `finally` (`W-102`, `W-119`).
+ */
+export async function withOfflineToneContext<T>(
+  tone: unknown,
+  channels: number,
+  durationSeconds: number,
+  sampleRate: number,
+  fn: (offlineCtx: OfflineToneContextLike) => Promise<T>
+): Promise<T> {
+  const toneApi = tone as {
+    OfflineContext: new (
+      channels: number,
+      duration: number,
+      sampleRate: number
+    ) => OfflineToneContextLike;
+    getContext: () => unknown;
+    setContext: (ctx: unknown) => void;
+  };
+  const prevContext = toneApi.getContext();
+  const offlineCtx = new toneApi.OfflineContext(channels, durationSeconds, sampleRate);
+  toneApi.setContext(offlineCtx);
+  try {
+    return await fn(offlineCtx);
+  } finally {
+    toneApi.setContext(prevContext);
+  }
+}
