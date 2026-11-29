@@ -77,6 +77,36 @@ describe('modalDsp (JI Modal Resonator Bank)', () => {
     processModalBlock(state, tailL, tailR);
     expect(Math.abs(tailL[tailL.length - 1])).toBeLessThan(0.05);
   });
+
+  it('sustains smoothly in bow/breath mode with wooden body resonance', () => {
+    const sr = 48000;
+    const state = createModalBankState(sr, {
+      ratios: [1, 2, 3, 4, 5, 6, 7, 8],
+      decaySec: 1.6,
+      damping: 0.35,
+      strikeHardness: 0.5,
+      inharmonicity: 0,
+      exciter: 'bow',
+      noiseTone: 0.55,
+      attackSec: 0.05,
+      bodyResonance: 0.5,
+    });
+    modalNoteOn(state, 'b1', 261.63, 0.85);
+    const outL = new Float64Array(8192);
+    const outR = new Float64Array(8192);
+    processModalBlock(state, outL, outR);
+
+    let rms = 0;
+    for (let i = 4096; i < 8192; i += 1) {
+      rms += outL[i] * outL[i];
+      expect(Number.isFinite(outL[i])).toBe(true);
+      expect(Math.abs(outL[i])).toBeLessThanOrEqual(1.0);
+    }
+    expect(Math.sqrt(rms / 4096)).toBeGreaterThan(0.01);
+    const magFund = dftMagnitude(outL.subarray(4096), 261.63, sr);
+    const magOff = dftMagnitude(outL.subarray(4096), 310, sr);
+    expect(magFund).toBeGreaterThan(magOff * 2);
+  });
 });
 
 describe('waveguideDsp (Continuous Waveguide / Karplus-Strong)', () => {

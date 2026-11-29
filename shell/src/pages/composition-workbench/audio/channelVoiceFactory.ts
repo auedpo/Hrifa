@@ -156,7 +156,11 @@ export function sameSynthPatch(a: SynthPatch | undefined, b: SynthPatch | undefi
         a.decaySec === other.decaySec &&
         a.damping === other.damping &&
         a.strikeHardness === other.strikeHardness &&
-        a.inharmonicity === other.inharmonicity
+        a.inharmonicity === other.inharmonicity &&
+        a.exciter === other.exciter &&
+        a.noiseTone === other.noiseTone &&
+        a.attackSec === other.attackSec &&
+        a.bodyResonance === other.bodyResonance
       );
     }
     case 'waveguide': {
@@ -277,6 +281,10 @@ export function createPatchSynthVoice(
               damping: patch.damping,
               strikeHardness: patch.strikeHardness,
               inharmonicity: patch.inharmonicity,
+              exciter: patch.exciter,
+              noiseTone: patch.noiseTone,
+              attackSec: patch.attackSec,
+              bodyResonance: patch.bodyResonance,
             }
           : patch.kind === 'waveguide'
             ? {
@@ -337,6 +345,10 @@ export function createPatchSynthVoice(
               damping: next.damping,
               strikeHardness: next.strikeHardness,
               inharmonicity: next.inharmonicity,
+              exciter: next.exciter,
+              noiseTone: next.noiseTone,
+              attackSec: next.attackSec,
+              bodyResonance: next.bodyResonance,
             });
           } else if (next.kind === 'waveguide' && patch.kind === 'waveguide') {
             handle.updateParams({

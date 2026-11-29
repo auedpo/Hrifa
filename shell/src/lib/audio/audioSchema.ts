@@ -71,6 +71,10 @@ export type SynthPatch =
       damping: number;
       strikeHardness: number;
       inharmonicity: number;
+      exciter?: 'mallet' | 'bow' | 'both';
+      noiseTone?: number;
+      attackSec?: number;
+      bodyResonance?: number;
     }
   | {
       kind: 'waveguide';
@@ -267,7 +271,7 @@ export function validateSynthPatch(value: unknown): string | null {
     case 'modal':
       return Array.isArray(value.ratios) &&
         value.ratios.length > 0 &&
-        value.ratios.length <= 16 &&
+        value.ratios.length <= 24 &&
         value.ratios.every((r) => typeof r === 'number' && Number.isFinite(r) && r > 0) &&
         typeof value.decaySec === 'number' &&
         Number.isFinite(value.decaySec) &&
@@ -277,7 +281,17 @@ export function validateSynthPatch(value: unknown): string | null {
         typeof value.strikeHardness === 'number' &&
         Number.isFinite(value.strikeHardness) &&
         typeof value.inharmonicity === 'number' &&
-        Number.isFinite(value.inharmonicity)
+        Number.isFinite(value.inharmonicity) &&
+        (value.exciter === undefined ||
+          value.exciter === 'mallet' ||
+          value.exciter === 'bow' ||
+          value.exciter === 'both') &&
+        (value.noiseTone === undefined ||
+          (typeof value.noiseTone === 'number' && Number.isFinite(value.noiseTone))) &&
+        (value.attackSec === undefined ||
+          (typeof value.attackSec === 'number' && Number.isFinite(value.attackSec))) &&
+        (value.bodyResonance === undefined ||
+          (typeof value.bodyResonance === 'number' && Number.isFinite(value.bodyResonance)))
         ? null
         : 'Invalid modal synth patch.';
     case 'waveguide':

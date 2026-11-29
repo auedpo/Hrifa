@@ -58,12 +58,16 @@ export function clampSynthPatch(patch: SynthPatch): SynthPatch {
         ...patch,
         ratios:
           patch.ratios.length > 0
-            ? patch.ratios.slice(0, 16).map((r) => clampAudioNumber(r, 0.05, 32, 1))
+            ? patch.ratios.slice(0, 24).map((r) => clampAudioNumber(r, 0.05, 32, 1))
             : [1, 1.5, 2, 2.5, 3],
         decaySec: clampAudioNumber(patch.decaySec, 0.05, 12, 1.8),
         damping: clampAudioNumber(patch.damping, 0, 1, 0.45),
         strikeHardness: clampAudioNumber(patch.strikeHardness, 0, 1, 0.6),
         inharmonicity: clampAudioNumber(patch.inharmonicity, -0.25, 0.5, 0),
+        exciter: patch.exciter === 'bow' || patch.exciter === 'both' ? patch.exciter : 'mallet',
+        noiseTone: clampAudioNumber(patch.noiseTone ?? 0.55, 0, 1, 0.55),
+        attackSec: clampAudioNumber(patch.attackSec ?? 0.12, 0.005, 2, 0.12),
+        bodyResonance: clampAudioNumber(patch.bodyResonance ?? 0.25, 0, 1, 0.25),
       };
     case 'waveguide':
       return {
