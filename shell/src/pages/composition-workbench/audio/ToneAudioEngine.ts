@@ -1,4 +1,10 @@
-import { bindToneToSharedContext, safeRampParam, sharedAudioContextHost } from '../../../lib/audio';
+import {
+  bindToneToSharedContext,
+  isSoundfontVoice,
+  safeRampParam,
+  sharedAudioContextHost,
+  type WorkletHostDeps,
+} from '../../../lib/audio';
 import type { Pitch } from '../../../lib/pitch-output/pitch';
 import type { SoundSet } from '../sounds';
 import type { TransportSettings } from '../transport';
@@ -21,6 +27,7 @@ import {
 } from './samplerHost';
 import { MonoVoicePool, ScheduledVoiceQueue } from './scheduledVoiceQueue';
 import { SessionPlayer } from './sessionPlayer';
+import { SoundfontWorkletHost } from './soundfontWorkletHost';
 import {
   PREVIEW_BUS_ID,
   type AudioEngine,
@@ -52,14 +59,17 @@ export class ToneAudioEngine implements AudioEngine {
   private pendingReleaseCleanups = new Set<() => void>();
   private listeners = new Set<() => void>();
   private samplerHost: SamplerHost;
+  private soundfontHost: SoundfontWorkletHost;
   private sessionPlayer: SessionPlayer;
 
   constructor(
     private readonly loadTone: () => Promise<ToneModule> = () => import('tone'),
     loadSampler: () => Promise<SamplerModule> = () => import('smplr'),
-    loadSoundfontRenderer: () => Promise<SoundfontRenderer> = () => import('./soundfontSynth')
+    loadSoundfontRenderer: () => Promise<SoundfontRenderer> = () => import('./soundfontSynth'),
+    workletHostDeps?: WorkletHostDeps
   ) {
     this.samplerHost = new SamplerHost(loadSampler, loadSoundfontRenderer);
+    this.soundfontHost = new SoundfontWorkletHost(workletHostDeps);
     this.sessionPlayer = new SessionPlayer({
       ensureTone: () => this.ensureTone(),
       getTone: () => this.tone,
@@ -125,6 +135,13 @@ export class ToneAudioEngine implements AudioEngine {
         }
       }
     }
+    if (this.tone) {
+      const sfId =
+        config.synthPatch?.kind === 'preset' ? config.synthPatch.instrumentId : config.instrumentId;
+      if (sfId && isSoundfontVoice(sfId)) {
+        this.soundfontHost.warmUp(this.tone, busId, this.graph.getChannelInput(busId), sfId);
+      }
+    }
   }
 
   removeChannel(busId: string): void {
@@ -134,6 +151,7 @@ export class ToneAudioEngine implements AudioEngine {
     this.scheduledQueue.cancelBus(busId, this.getAudioTime() ?? 0);
     this.releaseChannel(busId);
     this.monoPool.disposeBus(busId);
+    this.soundfontHost.disposeBus(busId);
     for (const [key, entry] of this.channelVoices.entries()) {
       if (entry.busId === busId) {
         entry.voice.dispose();
@@ -207,9 +225,6 @@ export class ToneAudioEngine implements AudioEngine {
     const tone = await this.ensureTone();
     const instrumentId = options?.instrumentId ?? this.graph.getChannelConfig(busId).instrumentId;
     const definition = instrumentDefinition(instrumentId);
-    if (definition.kind === 'soundfont') {
-      throw new Error('Real-time SoundFont playback is not supported yet.');
-    }
 
     const heldKey = `${busId}\0${voiceKey}`;
     if (this.heldNotes.has(heldKey)) {
@@ -220,6 +235,23 @@ export class ToneAudioEngine implements AudioEngine {
     const vel = clampGain(velocity);
     const time = options?.time ?? this.getAudioTime() ?? tone.now();
     const channelInput = this.graph.getChannelInput(busId);
+
+    if (definition.kind === 'soundfont') {
+      const held = await this.soundfontHost.noteOn(
+        tone,
+        busId,
+        channelInput,
+        voiceKey,
+        instrumentId,
+        hz,
+        vel,
+        time
+      );
+      if (held) {
+        this.heldNotes.set(heldKey, held);
+      }
+      return;
+    }
 
     if (definition.kind === 'sampled') {
       const entry = await this.samplerHost.loadSampledVoice(tone, instrumentId, definition);
@@ -358,20 +390,12 @@ export class ToneAudioEngine implements AudioEngine {
     let voice: Voice | undefined;
     if (config.synthPatch) {
       if (config.synthPatch.kind === 'preset') {
-        const presetDef = instrumentDefinition(config.synthPatch.instrumentId);
-        if (presetDef.kind === 'soundfont') {
-          return;
-        }
         voice = this.getOrCreateChannelVoice(this.tone, busId, config.synthPatch.instrumentId);
       } else {
         voice = this.getOrCreatePatchVoice(this.tone, busId, config.synthPatch);
       }
     } else {
       const instrumentId = event.instrumentId ?? config.instrumentId;
-      const definition = instrumentDefinition(instrumentId);
-      if (definition.kind === 'soundfont') {
-        return;
-      }
       voice = this.getOrCreateChannelVoice(this.tone, busId, instrumentId);
     }
     if (!voice) {
@@ -416,6 +440,7 @@ export class ToneAudioEngine implements AudioEngine {
         entry.voice.releaseAll();
       }
     });
+    this.soundfontHost.releaseBus(busId, now);
   }
 
   releaseAllChannels(): void {
@@ -429,6 +454,7 @@ export class ToneAudioEngine implements AudioEngine {
       entry.voice.cancelFuture?.(now);
       entry.voice.releaseAll();
     });
+    this.soundfontHost.releaseAll(now);
   }
 
   setTransport(settings: TransportSettings, metronomeSounds?: SoundSet) {
@@ -466,6 +492,7 @@ export class ToneAudioEngine implements AudioEngine {
       entry.voice.dispose();
     });
     this.channelVoices.clear();
+    this.soundfontHost.disposeAll();
     this.samplerHost.dispose();
     this.graph.dispose();
     this.tone = undefined;
@@ -523,7 +550,7 @@ export class ToneAudioEngine implements AudioEngine {
     const channelInput = this.graph.getChannelInput(busId);
     const definition = instrumentDefinition(instrumentId);
     if (definition.kind === 'soundfont') {
-      return undefined;
+      return this.soundfontHost.getOrWarmVoice(tone, busId, channelInput, instrumentId);
     }
     if (definition.kind === 'sampled') {
       const entry = this.samplerHost.getSampledEntry(instrumentId);

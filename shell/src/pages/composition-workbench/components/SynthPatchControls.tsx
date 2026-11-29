@@ -1,7 +1,12 @@
-import type { ReactNode } from 'react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  listLoadedSoundfonts,
+  soundfontVoiceId,
+  subscribeSoundfontLibrary,
+} from '../../../lib/audio';
 import { ScrubNumber, Select } from '../../../ui';
 import type { SynthPatch } from '../audio/audioSchema';
-import type { AudioEngine, StaticInstrumentId } from '../audio/types';
+import type { AudioEngine, InstrumentId, StaticInstrumentId } from '../audio/types';
 
 export const SYNTH_KIND_OPTIONS = [
   { value: 'preset', label: 'Preset (soundfont/wave)' },
@@ -114,6 +119,28 @@ export function SynthPatchControls({
 }) {
   const prefix = compact ? 'Chain ' : '';
   const fmtHz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} Hz`);
+  const sfVersion = useSyncExternalStore(
+    subscribeSoundfontLibrary,
+    () =>
+      listLoadedSoundfonts()
+        .map((sf) => sf.id)
+        .join('|'),
+    () => ''
+  );
+  const presetOptions = useMemo(() => {
+    void sfVersion;
+    const loaded = listLoadedSoundfonts();
+    if (loaded.length === 0) {
+      return PRESET_INSTRUMENT_OPTIONS;
+    }
+    const sfOptions = loaded.flatMap((sf) =>
+      sf.presets.map((preset) => ({
+        value: soundfontVoiceId(sf.id, preset),
+        label: `SF2: ${preset.name} (${sf.fileName})`,
+      }))
+    );
+    return [...PRESET_INSTRUMENT_OPTIONS, ...sfOptions];
+  }, [sfVersion]);
 
   return (
     <>
@@ -143,13 +170,13 @@ export function SynthPatchControls({
             size="xs"
             allowDeselect={false}
             disabled={disabled}
-            data={PRESET_INSTRUMENT_OPTIONS}
+            data={presetOptions}
             value={patch.instrumentId}
             onChange={(value) => {
               if (value) {
                 onCommitPatch(() => ({
                   kind: 'preset',
-                  instrumentId: value as StaticInstrumentId,
+                  instrumentId: value as InstrumentId,
                 }));
               }
             }}

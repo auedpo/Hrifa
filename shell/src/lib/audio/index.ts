@@ -80,18 +80,40 @@ export {
 export {
   hasSoundfontVoice,
   isSoundfontVoice,
+  listLoadedSoundfonts,
   loadSoundfontData,
   loadSoundfontFile,
   loadedSoundfont,
   parseSoundfontVoice,
   soundfontFileId,
+  soundfontRawBuffer,
   soundfontVoice,
   soundfontVoiceId,
+  subscribeSoundfontLibrary,
   unloadSoundfont,
   type SoundfontInfo,
   type SoundfontPatch,
   type SoundfontPresetInfo,
 } from './soundfontLibrary';
+export {
+  SOUNDFONT_WORKLET_KEY,
+  SOUNDFONT_WORKLET_PROCESSOR,
+  SoundfontWorkletVoice,
+  createSoundfontWorkletVoice,
+  hzToSoundfontMidiBend,
+  type SoundfontWorkletVoiceOptions,
+} from './soundfontWorkletVoice';
+export {
+  connectWorkletToDestination,
+  createWorkletNode,
+  ensureWorkletModule,
+  resetWorkletRegistrations,
+  resolveRawAudioContext,
+  supportsAudioWorklet,
+  type WorkletHostDeps,
+  type WorkletNodeLike,
+  type WorkletPortLike,
+} from './workletHost';
 export {
   canRememberFiles,
   forgetSavedSoundfont,

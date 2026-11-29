@@ -456,7 +456,181 @@ function buildDawMixFxDemo(now = new Date()): ProjectRecord {
   };
 }
 
+function buildLiveSf2Demo(now = new Date()): ProjectRecord {
+  const createdAt = now.toISOString();
+  const n31 = (step: number) => edoPitch(31, step);
+
+  // 31-EDO septimal / meantone tetrads (0, 10=5/4, 18=3/2, 25=7/4) over 4 bars (16 quarters)
+  const chordSpec: readonly [number, number[]][] = [
+    [0, [0, 10, 18, 25]],
+    [4, [-5, 5, 13, 21]],
+    [8, [-8, 2, 10, 18]],
+    [12, [-13, -3, 5, 15]],
+  ];
+  const chordNotes: DemoNoteSpec[] = chordSpec.map(([onset, steps]) => ({
+    onset,
+    duration: 3.75,
+    pitches: steps.map(n31),
+    velocity: 0.78,
+  }));
+
+  // 31-EDO lyrical top line hitting subminor/septimal steps (7, 10, 18, 25, 31)
+  const melodySpec: readonly [number, number, number][] = [
+    [0, 1.5, 31],
+    [1.5, 1.0, 28],
+    [2.5, 1.5, 25],
+    [4, 2.0, 21],
+    [6, 2.0, 18],
+    [8, 1.5, 25],
+    [9.5, 1.0, 28],
+    [10.5, 1.5, 31],
+    [12, 2.5, 26],
+    [14.5, 1.5, 18],
+  ];
+  const melodyNotes: DemoNoteSpec[] = melodySpec.map(([onset, duration, step]) => ({
+    onset,
+    duration,
+    pitches: [n31(step)],
+    velocity: 0.84,
+  }));
+
+  const bassSteps = [
+    -31, -31, -13, -31, -36, -36, -18, -36, -39, -39, -21, -39, -44, -44, -26, -44,
+  ];
+  const bassNotes: DemoNoteSpec[] = bassSteps.map((step, i) => ({
+    onset: i,
+    duration: 0.8,
+    pitches: [n31(step)],
+    velocity: i % 4 === 0 ? 0.88 : 0.72,
+  }));
+
+  const makeRecord = (id: string, typeId: string, name: string, data: unknown): RecordBlock => ({
+    schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+    id,
+    typeId,
+    name,
+    createdAt,
+    payload: { kind: 'record', data },
+  });
+
+  const makeObj = (id: string, name: string, trackId: string, dataId: string, dur: number) =>
+    makeRecord(id, OBJECT_TYPE_ID, name, {
+      ...blankObjectData(),
+      trackRef: { id: trackId },
+      timeSpan: { start: rational(0), duration: rational(dur) },
+      primaryDataRef: { id: dataId },
+      mapping: 'loop',
+    } satisfies ObjectData);
+
+  const sceneData: SceneData = {
+    rootCollectionRef: { id: 'demo-sf2-root' },
+    markers: [],
+    masterGainDb: -1.5,
+    returnBuses: [
+      {
+        id: 'reverb',
+        name: 'Reverb',
+        color: 'cyan',
+        gainDb: -4,
+        pan: 0,
+        mute: false,
+        solo: false,
+        reverbPreset: 'room',
+        inserts: [],
+      },
+    ],
+  };
+  const rootColData: CollectionData = {
+    memberRefs: [
+      { id: 'demo-sf2-trk-chords' },
+      { id: 'demo-sf2-trk-melody' },
+      { id: 'demo-sf2-trk-bass' },
+    ],
+    mute: false,
+  };
+  const chordsTrack: TrackData = {
+    mute: false,
+    color: 'violet',
+    gainDb: -3,
+    pan: -0.1,
+    synthPatch: { kind: 'preset', instrumentId: 'gm.piano' },
+    sends: [{ id: 'demo-sf2-send-chords', targetBusId: 'reverb', gainDb: -10 }],
+  };
+  const melodyTrack: TrackData = {
+    mute: false,
+    color: 'orange',
+    gainDb: -2,
+    pan: 0.15,
+    synthPatch: { kind: 'preset', instrumentId: 'gm.flute' },
+    sends: [{ id: 'demo-sf2-send-melody', targetBusId: 'reverb', gainDb: -8 }],
+  };
+  const bassTrack: TrackData = {
+    mute: false,
+    color: 'blue',
+    gainDb: -4,
+    pan: 0,
+    synthPatch: { kind: 'preset', instrumentId: 'sound.tone' },
+  };
+
+  const desk: StoredDataBlock[] = [
+    makeNotesBlock('demo-sf2-notes-chords', '31-EDO Septimal Chords', createdAt, 16, chordNotes),
+    makeNotesBlock('demo-sf2-notes-melody', '31-EDO Melody', createdAt, 16, melodyNotes),
+    makeNotesBlock('demo-sf2-notes-bass', '31-EDO Bass', createdAt, 16, bassNotes),
+    makeRecord('demo-sf2-scene', SCENE_TYPE_ID, 'Live SF2 Microtonal Scene', sceneData),
+    makeRecord('demo-sf2-root', COLLECTION_TYPE_ID, 'Scene Collection', rootColData),
+    makeRecord('demo-sf2-trk-chords', TRACK_TYPE_ID, 'SF2 Chords (31-EDO)', chordsTrack),
+    makeRecord('demo-sf2-trk-melody', TRACK_TYPE_ID, 'SF2 Melody (31-EDO)', melodyTrack),
+    makeRecord('demo-sf2-trk-bass', TRACK_TYPE_ID, 'Bass Reference', bassTrack),
+    makeObj(
+      'demo-sf2-obj-chords',
+      'Chords Loop',
+      'demo-sf2-trk-chords',
+      'demo-sf2-notes-chords',
+      16
+    ),
+    makeObj(
+      'demo-sf2-obj-melody',
+      'Melody Loop',
+      'demo-sf2-trk-melody',
+      'demo-sf2-notes-melody',
+      16
+    ),
+    makeObj('demo-sf2-obj-bass', 'Bass Loop', 'demo-sf2-trk-bass', 'demo-sf2-notes-bass', 16),
+  ];
+
+  const settings = {
+    ...defaultCompositionSettings,
+    edo: 31,
+    transport: {
+      ...defaultCompositionSettings.transport,
+      tempo: 108,
+    },
+    pitchSet: defaultProjectPitchSet(31),
+  };
+
+  return {
+    id: 'demo:live-sf2-microtonal',
+    name: 'Demo: Live SF2 Microtonal (M1)',
+    savedAt: createdAt,
+    entries: {
+      [settingsStorageKey]: JSON.stringify(settings),
+    },
+    desk,
+  };
+}
+
 export const DEMO_PROJECTS: readonly DemoProjectMeta[] = [
+  {
+    id: 'live-sf2-microtonal',
+    name: 'Live SF2 Microtonal (Arc 2 M1)',
+    description:
+      '31-EDO 3-track Scene ready for real-time AudioWorklet SoundFont (.sf2) swapping, seeking, looping, and microtonal chord audition.',
+    defaultSceneSession: {
+      activeSceneId: 'demo-sf2-scene',
+      selectedId: 'demo-sf2-trk-chords',
+    },
+    build: buildLiveSf2Demo,
+  },
   {
     id: 'daw-mix-fx-stress',
     name: 'DAW Mix & FX Stress Demo',

@@ -37,7 +37,37 @@ export interface SoundfontPatch {
 
 const DRUM_BANK = 128;
 
-const banks = new Map<string, { info: SoundfontInfo; bank: BasicSoundBank }>();
+interface LoadedSoundfontEntry {
+  info: SoundfontInfo;
+  bank: BasicSoundBank;
+  rawBuffer: ArrayBuffer;
+}
+
+const banks = new Map<string, LoadedSoundfontEntry>();
+const listeners = new Set<() => void>();
+
+function notifyLibraryListeners(): void {
+  listeners.forEach((listener) => listener());
+}
+
+/** Subscribes to SoundFont load/unload events (for reactive UI preset selectors). */
+export function subscribeSoundfontLibrary(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Lists metadata for every SoundFont currently loaded in this session. */
+export function listLoadedSoundfonts(): SoundfontInfo[] {
+  return [...banks.values()].map((entry) => entry.info);
+}
+
+/** Returns a fresh copy of the raw SoundFont bytes for transferring into an `AudioWorklet`. */
+export function soundfontRawBuffer(fileId: string): ArrayBuffer | undefined {
+  const entry = banks.get(fileId);
+  return entry ? entry.rawBuffer.slice(0) : undefined;
+}
 
 export const isSoundfontVoice = (id: string): id is InstrumentId => id.startsWith('sf2:');
 
@@ -67,12 +97,12 @@ export async function loadSoundfontData(
   data: Uint8Array
 ): Promise<SoundfontInfo> {
   const { SoundBankLoader } = await import('spessasynth_core');
-  const buffer = (
+  const rawBuffer = (
     data.byteOffset === 0 && data.byteLength === data.buffer.byteLength
-      ? data.buffer
+      ? data.buffer.slice(0)
       : data.slice().buffer
   ) as ArrayBuffer;
-  const bank = SoundBankLoader.fromArrayBuffer(buffer);
+  const bank = SoundBankLoader.fromArrayBuffer(rawBuffer.slice(0));
   const info: SoundfontInfo = {
     id: soundfontFileId(fileName, data.byteLength),
     fileName,
@@ -93,7 +123,8 @@ export async function loadSoundfontData(
           a.program - b.program
       ),
   };
-  banks.set(info.id, { info, bank });
+  banks.set(info.id, { info, bank, rawBuffer });
+  notifyLibraryListeners();
   return info;
 }
 
@@ -142,5 +173,7 @@ export const hasSoundfontVoice = (id: string) => soundfontVoice(id) !== undefine
 
 /** Forget a file and free its samples. */
 export function unloadSoundfont(fileId: string) {
-  banks.delete(fileId);
+  if (banks.delete(fileId)) {
+    notifyLibraryListeners();
+  }
 }
