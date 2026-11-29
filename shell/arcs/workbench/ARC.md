@@ -27,17 +27,8 @@ Deliver four contract-safe daily-workflow fixes in the Composition Workbench wit
 - Added `scene/notesWindow.ts` (pre-modifier source-only windowing when `metadata.notes` is stored, silent empty windows, unaligned phrases preserved), `cycleLengthQ` on `ObjectRealization`, `arrangerLoopSeams.ts` + `ArrangerLoopOverlay.tsx` (gradient + dashed seams), `objectCreationOps.ts` (`defaultDurationOfBlock`, `fitObjectToData`, `setPrimaryDataWithFit`), `Alt`-skip in `DataBlockMenu`, and **Fit to data** in Properties & Arranger context menu.
 - **Human checkpoint:** awaiting visual check of Arranger loop gradient/seams & Fit-to-data feel.
 
-### M3: Streamlined Object + Data-Block Creation
-- **Scope:** `scene/objectCreationOps.ts`, `scene/arrangerCreation.ts` (new), `components/ArrangerPanel.tsx`, `components/DeskView.tsx`, `components/OutlinerPanel.tsx`, `components/PropertiesPanel.tsx`, tests.
-- **Work:**
-  - `addPopulatedObject` (`'notes' | 'rhythm'`) in `objectCreationOps.ts` (atomic single undo step).
-  - Double-click empty Arranger track lane → creates populated Notes object at snapped grid/bar and opens it.
-  - Outliner toolbar: add `Add Notes` (and `Add Rhythm`) alongside `Add Empty`.
-  - Properties Data `IdRow`: keep `+` as duplicate/make-single-user when linked; when Empty (`!primary`), show compact `New ▾` menu (`New Notes`, `New Rhythm`).
-  - Desk → Arranger drag-and-drop with dedicated MIME `application/x-hrifa-datablock-id` (auto-sized unless `Alt` held).
-- **Acceptance:**
-  - [ ] Unit + UI tests pass; `ArrangerPanel.tsx <= 63,488 B` and `sceneOps.ts <= 49,152 B`.
-- **Human checkpoint after:** no
+### M3: Streamlined Object + Data-Block Creation — **done**
+- Added `addPopulatedObject`, `createAndLinkDataBlock`, and `dropDataBlockOnTrack` (`scene/objectCreationOps.ts`), `buildLaneCreationHandlers` + `DESK_DATABLOCK_DRAG_MIME` (`scene/arrangerCreation.ts`), Arranger double-click & Desk drag-and-drop, Outliner `Add Notes`/`Add Rhythm`, and Properties `New ▾` on Empty.
 
 ### M4: Contract-Safe Rhythm Editor Fixes
 - **Scope:** `rhythmPacketEdits.ts`, `rhythmRollModel.ts`, `components/RhythmRollEditor.tsx`, tests.

@@ -28,6 +28,7 @@ import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
 import { compareRational, rationalToNumber, type Rational } from '../musicalTime';
+import { buildLaneCreationHandlers } from '../scene/arrangerCreation';
 import { applyDrop, dropLanding, laneAtY } from '../scene/arrangerDrop';
 import {
   DRAG_THRESHOLD_PX,
@@ -1283,7 +1284,24 @@ function ArrangerBody() {
                       }
                       onChangeGainDb={(next) => changeGainDb(lane.id, next)}
                     />
-                    <div className={classes.lane} style={{ width: layout.width }} role="gridcell">
+                    <div
+                      className={classes.lane}
+                      style={{ width: layout.width }}
+                      role="gridcell"
+                      {...buildLaneCreationHandlers({
+                        writable,
+                        sceneId: scene?.id ?? null,
+                        laneId: lane.id,
+                        meter: settings.transport.meter,
+                        layoutOriginPx: layout.origin,
+                        pxPerQuarter,
+                        snapStepQ: gridLevel(parsedMeter, undefined, pxPerQuarter).spacing,
+                        newEnv,
+                        commit: (fn) => report(editor.commit(fn)),
+                        onSelect: (oid) => updateSession({ selectedId: oid }),
+                        onOpenDataBlock: openDataBlock ?? undefined,
+                      })}
+                    >
                       {lane.objects.map((object) => {
                         const item = placed.get(object.id);
                         if (item === undefined) {

@@ -21,12 +21,20 @@ import {
   type AuditionContext,
   type StoredDataBlock,
 } from '../dataBlocks/registry';
+import { NOTES_TYPE_ID } from '../dataBlocks/types/notes';
+import { RHYTHM_TYPE_ID } from '../dataBlocks/types/rhythm';
+import { barQuarters } from '../meterTime';
 import { rational } from '../musicalTime';
 import { formatMidicents } from '../pitch';
 import { transportRhythmContext } from '../rhythmRealization';
 import { modifierProblems } from '../scene/evaluateScene';
 import { HARMONIZE_ID, MELODICIZE_ID, getModifierDef, modifierDefs } from '../scene/modifiers';
-import { fitObjectToData, setPrimaryDataWithFit } from '../scene/objectCreationOps';
+import {
+  createAndLinkDataBlock,
+  fitObjectToData,
+  setPrimaryDataWithFit,
+  type QuickDataBlockTypeId,
+} from '../scene/objectCreationOps';
 import type { OutlinerRow } from '../scene/outlinerRows';
 import {
   addModifier,
@@ -403,24 +411,63 @@ function PropertiesBody() {
         >
           {primary ? users.length : 0}
         </Button>
-        <Button
-          variant="default"
-          aria-label="New"
-          disabled={!primary || !mine || deskReason !== null}
-          data-info={
-            !primary
-              ? 'There is no data to copy.'
-              : 'Duplicate this data-block and use the copy here. The other places keep the original.'
-          }
-          onClick={() => {
-            if (primary && mine) {
-              const result = ops.makeSingleUser(primary.id, mine);
-              setMessage(result.ok ? '' : result.error);
-            }
-          }}
-        >
-          +
-        </Button>
+        {primary ? (
+          <Button
+            variant="default"
+            aria-label="New"
+            disabled={!mine || deskReason !== null}
+            data-info="Duplicate this data-block and use the copy here. The other places keep the original."
+            onClick={() => {
+              if (mine) {
+                const result = ops.makeSingleUser(primary.id, mine);
+                setMessage(result.ok ? '' : result.error);
+              }
+            }}
+          >
+            +
+          </Button>
+        ) : (
+          <Menu position="bottom-end" withinPortal transitionProps={{ duration: 0 }}>
+            <Menu.Target>
+              <Button
+                variant="default"
+                aria-label="New data-block"
+                disabled={lock('data') !== null}
+                data-info={
+                  lock('data') ?? 'Create a fresh data-block and link it to this Empty object.'
+                }
+              >
+                New ▾
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {(
+                [
+                  [NOTES_TYPE_ID, 'New Notes'],
+                  [RHYTHM_TYPE_ID, 'New Rhythm'],
+                ] as [QuickDataBlockTypeId, string][]
+              ).map(([typeId, label]) => (
+                <Menu.Item
+                  key={typeId}
+                  onClick={() => {
+                    const result = editor.commit((list) =>
+                      createAndLinkDataBlock(list, newSceneEnv(), id, typeId, {
+                        duration: barQuarters(meter),
+                        timeSignature: meter,
+                      })
+                    );
+                    setMessage(result.ok ? '' : result.error);
+                    if (result.ok && result.created[0]) {
+                      openDataBlock?.(result.created[0]);
+                    }
+                  }}
+                >
+                  {label}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+        )}
         <Button
           variant="default"
           aria-label="Unlink"

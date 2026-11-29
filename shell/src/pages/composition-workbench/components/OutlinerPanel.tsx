@@ -4,6 +4,10 @@ import { Button, MuteButton, Select, SoloButton } from '../../../ui';
 import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import type { StoredDataBlock } from '../dataBlocks/registry';
+import { NOTES_TYPE_ID } from '../dataBlocks/types/notes';
+import { RHYTHM_TYPE_ID } from '../dataBlocks/types/rhythm';
+import { barQuarters } from '../meterTime';
+import { addPopulatedObject, type QuickDataBlockTypeId } from '../scene/objectCreationOps';
 import type { OutlinerRow } from '../scene/outlinerRows';
 import {
   addChildEmpty,
@@ -85,7 +89,25 @@ function OutlinerBody() {
     report(result);
     if (result.ok && result.created[0]) {
       select(result.created[0]);
+      if (result.created[1]) {
+        openDataBlock?.(result.created[1]);
+      }
     }
+  }
+
+  function addWithData(typeId: QuickDataBlockTypeId) {
+    if (!scene) {
+      return;
+    }
+    const meter = settings.transport.meter;
+    addAndSelect(
+      editor.commit((list) =>
+        addPopulatedObject(list, newSceneEnv(), scene.id, selectedRow?.id ?? null, typeId, {
+          duration: barQuarters(meter),
+          timeSignature: meter,
+        })
+      )
+    );
   }
 
   const selectedCollection = selectedRow?.kind === 'collection' ? selectedRow.id : null;
@@ -211,6 +233,28 @@ function OutlinerBody() {
           }
         >
           Add Empty
+        </Button>
+        <Button
+          variant="default"
+          disabled={addReason !== null}
+          data-info={
+            addReason ??
+            'Add a new object with a fresh linked Notes data-block and open it in the editor.'
+          }
+          onClick={() => addWithData(NOTES_TYPE_ID)}
+        >
+          Add Notes
+        </Button>
+        <Button
+          variant="default"
+          disabled={addReason !== null}
+          data-info={
+            addReason ??
+            'Add a new object with a fresh linked Rhythm data-block and open it in the editor.'
+          }
+          onClick={() => addWithData(RHYTHM_TYPE_ID)}
+        >
+          Add Rhythm
         </Button>
         <Button
           variant="default"

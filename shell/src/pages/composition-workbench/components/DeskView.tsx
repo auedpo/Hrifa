@@ -12,6 +12,7 @@ import { dataBlockUsers, deleteImpact, unusedDeskBlocks } from '../dataBlocks/da
 import { makeSourceRefusal, type AuditionSettings } from '../dataBlocks/registry';
 import { useDesk } from '../desk';
 import { transportRhythmContext } from '../rhythmRealization';
+import { DESK_DATABLOCK_DRAG_MIME } from '../scene/arrangerCreation';
 import { allUsersTable } from '../scene/sharedUsersTable';
 import { layerSound } from '../sounds';
 import { transportTimeline } from '../transport';
@@ -319,6 +320,15 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
             <div
               key={dataBlock.id}
               className={classes.card}
+              draggable
+              onDragStart={(event) => {
+                if ((event.target as Element).closest('input, button, textarea')) {
+                  event.preventDefault();
+                  return;
+                }
+                event.dataTransfer.setData(DESK_DATABLOCK_DRAG_MIME, dataBlock.id);
+                event.dataTransfer.effectAllowed = 'copy';
+              }}
               onDoubleClick={(event) => {
                 if (!(event.target as Element).closest('input, button, textarea')) {
                   onOpenDataBlock?.(dataBlock);
