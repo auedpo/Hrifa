@@ -22,7 +22,6 @@ import { HorizontalScrollbar } from '../../../components/PianoRoll/HorizontalScr
 import { clampScrollLeft, scrollRange } from '../../../components/PianoRoll/scrollSync';
 import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelineLayout';
 import { listen, normalizeWheelDelta } from '../../../lib/core';
-import { Button } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
 import { useCompositionSettings } from '../compositionSettings';
@@ -73,12 +72,11 @@ import {
   resizeSharedEdge,
   setGainDb,
   setMute,
-  setSolo,
   setTimeSpan,
   type SceneOpResult,
 } from '../scene/sceneOps';
 import { ROW_HEIGHT_MAX_REM, ROW_HEIGHT_MIN_REM, rowHeightRem } from '../scene/sceneSession';
-import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
+import { collectionDataOf, objectDataOf, trackDataOf } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
@@ -115,8 +113,12 @@ import {
   ArrangerBandRow,
   ArrangerLaneHeader,
   ArrangerObjectContextMenu,
+  ArrangerRelationLines,
+  ArrangerToolbar,
   type HeaderDropPos,
 } from './ArrangerTrackHeader';
+import { handleSceneSoloClick } from './busCommitHelpers';
+import { useOpenDataBlock, useOpenDeviceChain } from './OpenDataBlockContext';
 import { useSceneEditor } from './ScenePanels';
 import classes from './ArrangerPanel.module.css';
 
@@ -147,7 +149,9 @@ function ArrangerBody() {
   const { blocks, scene, rows, writable, session, updateSession } = editor;
   useSceneAudioSync(blocks, scene?.id ?? null);
   const engine = useAudioEngine();
-  const { settings } = useCompositionSettings();
+  const openDataBlock = useOpenDataBlock();
+  const openDeviceChain = useOpenDeviceChain();
+  const { settings, updateSettings } = useCompositionSettings();
   const meter = settings.transport.meter;
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moveExtra, setMoveExtra] = useState<MoveExtra | null>(null);
@@ -892,11 +896,22 @@ function ArrangerBody() {
     report(editor.commit((list) => setMute(list, id, mute)));
   }
 
-  function toggleSolo(id: string, solo: boolean, exclusive = false) {
+  function toggleSolo(id: string, modifiers: { additive: boolean; soloInFront: boolean }) {
     if (!scene) {
       return;
     }
-    report(editor.commit((list) => setSolo(list, scene.id, id, solo, { exclusive })));
+    const block = byId.get(id);
+    handleSceneSoloClick({
+      sceneId: scene.id,
+      busId: id,
+      currentSolo: Boolean(trackDataOf(block)?.solo ?? collectionDataOf(block)?.solo),
+      modifiers,
+      soloInFrontEnabled: settings.soloInFront,
+      setSoloInFront: (next) => updateSettings({ soloInFront: next }),
+      commit: (fn) => {
+        report(editor.commit(fn));
+      },
+    });
   }
 
   function changeGainDb(id: string, gainDb: number | null) {
@@ -1071,56 +1086,27 @@ function ArrangerBody() {
 
   return (
     <section className={classes.panel} aria-label="Arranger">
-      <div className={classes.bar}>
-        <Button
-          className={classes.play}
-          size="xs"
-          variant="default"
-          disabled={!playback.playing && playback.refusal !== null}
-          data-info={
-            playback.playing
-              ? 'Stop the scene'
-              : (playback.refusal ?? 'Play the scene from the playhead')
+      <ArrangerToolbar
+        playing={playback.playing}
+        refusal={playback.refusal}
+        loopEnabled={playback.loop.enabled}
+        message={message}
+        zoomPercent={zoomPercent}
+        onTogglePlay={playback.toggle}
+        onToggleLoop={playback.toggleLoop}
+        onResetZoom={() => {
+          if (wheelZoomCommitRef.current !== null) {
+            globalThis.clearTimeout(wheelZoomCommitRef.current);
+            wheelZoomCommitRef.current = null;
           }
-          onClick={playback.toggle}
-        >
-          {playback.playing ? '■ Stop' : '▶ Play'}
-        </Button>
-        <Button
-          className={classes.loopButton}
-          size="xs"
-          variant={playback.loop.enabled ? 'filled' : 'default'}
-          aria-pressed={playback.loop.enabled}
-          data-info="Toggle transport loop region"
-          onClick={playback.toggleLoop}
-        >
-          Loop
-        </Button>
-        <span className={classes.status} role="status" title={message}>
-          {message}
-        </span>
-        <button
-          type="button"
-          className={classes.zoomReadout}
-          data-testid="arranger-zoom"
-          aria-label="Reset timeline zoom"
-          data-info="Drag ruler vertically to zoom, horizontally to pan, or Ctrl+wheel. Click to reset to 100%."
-          onClick={() => {
-            if (wheelZoomCommitRef.current !== null) {
-              globalThis.clearTimeout(wheelZoomCommitRef.current);
-              wheelZoomCommitRef.current = null;
-            }
-            if (scrollerRef.current && !layout.windowed) {
-              scrollerRef.current.scrollLeft = 0;
-            }
-            setLiveZoom(null);
-            commitProgrammaticScroll(0);
-            updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
-          }}
-        >
-          {zoomPercent}%
-        </button>
-      </div>
+          if (scrollerRef.current && !layout.windowed) {
+            scrollerRef.current.scrollLeft = 0;
+          }
+          setLiveZoom(null);
+          commitProgrammaticScroll(0);
+          updateSession({ arrangerZoom: PIXELS_PER_QUARTER });
+        }}
+      />
       <div className={classes.viewport}>
         <div
           ref={scrollerRef}
@@ -1229,9 +1215,8 @@ function ArrangerBody() {
                         setHeaderDrop(null);
                       }}
                       onToggleFold={() => toggleFold(band.id)}
-                      onToggleSolo={(exclusive) =>
-                        toggleSolo(band.id, exclusive ? true : !band.solo, exclusive)
-                      }
+                      soloInFront={settings.soloInFront}
+                      onToggleSolo={(modifiers) => toggleSolo(band.id, modifiers)}
                       onToggleMute={(next) => toggleMute(band.id, next)}
                       gainDb={bandGainDb}
                       onPreviewGainDb={(next) =>
@@ -1292,6 +1277,10 @@ function ArrangerBody() {
                         setColorTrackId(null);
                       }}
                       onSelect={() => updateSession({ selectedId: lane.id })}
+                      onDoubleClick={() => {
+                        updateSession({ selectedId: lane.id });
+                        openDeviceChain?.();
+                      }}
                       onDragStart={() => {
                         headerDragRef.current = lane.id;
                       }}
@@ -1301,9 +1290,8 @@ function ArrangerBody() {
                         headerDragRef.current = null;
                         setHeaderDrop(null);
                       }}
-                      onToggleSolo={(exclusive) =>
-                        toggleSolo(lane.id, exclusive ? true : !lane.solo, exclusive)
-                      }
+                      soloInFront={settings.soloInFront}
+                      onToggleSolo={(modifiers) => toggleSolo(lane.id, modifiers)}
                       onToggleMute={(next) => toggleMute(lane.id, next)}
                       gainDb={laneGainDb}
                       onPreviewGainDb={(next) =>
@@ -1384,6 +1372,15 @@ function ArrangerBody() {
                             onPointerMove={move}
                             onPointerUp={end}
                             onPointerCancel={cancel}
+                            onDoubleClick={(event) => {
+                              event.stopPropagation();
+                              updateSession({ selectedId: object.id });
+                              const primaryId = objectDataOf(byId.get(object.id))?.primaryDataRef
+                                ?.id;
+                              if (primaryId) {
+                                openDataBlock?.(primaryId);
+                              }
+                            }}
                             onContextMenu={(event) => openMenu(event, object.id)}
                           >
                             <div className={classes.titleBar} data-testid="arranger-title-bar">
@@ -1583,18 +1580,11 @@ function ArrangerBody() {
                   style={{ height: vWindow.bottomSpacerPx }}
                 />
               )}
-              {connectors.length > 0 && (
-                <svg
-                  className={classes.relations}
-                  data-testid="arranger-relations"
-                  aria-hidden
-                  style={{ left: `${NAME_REM}rem`, width: layout.width }}
-                >
-                  {connectors.map((connector) => (
-                    <path key={connector.key} d={connector.d} data-connector={connector.key} />
-                  ))}
-                </svg>
-              )}
+              <ArrangerRelationLines
+                connectors={connectors}
+                nameRem={NAME_REM}
+                width={layout.width}
+              />
               <ArrangerPlayhead
                 sceneId={scene.id}
                 tempo={settings.transport.tempo}

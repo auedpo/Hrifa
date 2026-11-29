@@ -10,7 +10,7 @@ import classes from './letterToggle.module.css';
 
 export type LetterToggleProps = {
   pressed: boolean;
-  /** Called with the new state and the click event (for Ctrl/Cmd exclusive modifiers). */
+  /** Called with the new state and the click event (for Ctrl/Cmd additive and Alt solo-in-front modifiers). */
   onToggle: (next: boolean, event: MouseEvent<HTMLButtonElement>) => void;
   /** Accessible name, for example "Mute Piano". */
   label: string;
@@ -18,6 +18,8 @@ export type LetterToggleProps = {
   info?: string;
   /** On only because something around it is on. */
   inherited?: boolean;
+  /** Solo-in-front dimming mode active on this solo switch. */
+  soloInFront?: boolean;
   disabled?: boolean;
   /** Rows that are not tab stops themselves (the Outliner) pass -1. */
   tabIndex?: number;
@@ -25,21 +27,25 @@ export type LetterToggleProps = {
 
 function LetterToggle({
   letter,
+  kind,
   pressed,
   onToggle,
   label,
   info,
   inherited,
+  soloInFront,
   disabled,
   tabIndex,
-}: LetterToggleProps & { letter: string }) {
+}: LetterToggleProps & { letter: string; kind: 'mute' | 'solo' }) {
   return (
     <button
       type="button"
       className={classes.letter}
       aria-label={label}
       aria-pressed={pressed}
+      data-kind={kind}
       data-inherited={inherited && !pressed ? 'true' : undefined}
+      data-solo-in-front={kind === 'solo' && soloInFront ? 'true' : undefined}
       data-info={info}
       disabled={disabled}
       tabIndex={tabIndex}
@@ -54,9 +60,9 @@ function LetterToggle({
 }
 
 export function MuteButton(props: LetterToggleProps) {
-  return <LetterToggle letter="M" {...props} />;
+  return <LetterToggle letter="M" kind="mute" {...props} />;
 }
 
 export function SoloButton(props: LetterToggleProps) {
-  return <LetterToggle letter="S" {...props} />;
+  return <LetterToggle letter="S" kind="solo" {...props} />;
 }

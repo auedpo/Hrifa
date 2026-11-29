@@ -65,16 +65,16 @@ describe('DockStage MixerPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unfold All' }));
     expect(screen.getByText('kick')).toBeInTheDocument();
 
-    // Solo additive & Ctrl+click exclusive
+    // Solo exclusive on click & additive on Ctrl+click
     const soloKick = screen.getByRole('button', { name: 'Solo kick' });
     const soloHats = screen.getByRole('button', { name: 'Solo hats' });
     fireEvent.click(soloKick);
     fireEvent.click(soloHats);
-    expect(soloKick).toHaveAttribute('aria-pressed', 'true');
+    expect(soloKick).toHaveAttribute('aria-pressed', 'false');
     expect(soloHats).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(soloKick, { ctrlKey: true });
     expect(soloKick).toHaveAttribute('aria-pressed', 'true');
-    expect(soloHats).toHaveAttribute('aria-pressed', 'false');
+    expect(soloHats).toHaveAttribute('aria-pressed', 'true');
 
     // Mute Master
     const muteMaster = screen.getByRole('button', { name: 'Mute Master' });

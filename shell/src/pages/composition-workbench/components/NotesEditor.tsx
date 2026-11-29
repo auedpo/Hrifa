@@ -9,7 +9,6 @@ import {
 } from 'react';
 import type { EditorAction } from '../../../components/EditorPalette';
 import {
-  adaptiveSubdivision,
   formatGridLevel,
   gridLevel,
   PianoRoll,
@@ -197,12 +196,12 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     DATA_BLOCK_SLOT.view,
     () => openingView(packet)
   );
-  // Pencil on an empty data-block, Pointer otherwise.
+  // Default every new editor instance to the pointer (cursor) tool.
   const [tool, setToolState] = useDataBlockSlot<string>(
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.tool,
-    () => (packet.items.length > 0 ? 'pointer' : 'pencil')
+    () => 'pointer'
   );
   // The tool to go back to when the picker's Stage strip closes it (that is leaving the Chords tool).
   const toolBeforeChords = useMemo(
@@ -610,7 +609,24 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     [blockMeter, activeRatioGrid, preferences.ratioGridScope]
   );
   const gridUnit = ratioGrid ? ratioGrid.gridUnit : (gridOption.quarters ?? undefined);
-  const snapUnit = gridUnit ?? adaptiveSubdivision(view.pixelsPerQuarter);
+  const autoGridSpacing = gridLevel(
+    parseMeter(blockMeter),
+    undefined,
+    view.pixelsPerQuarter
+  ).spacing;
+  const snapUnit = gridUnit ?? autoGridSpacing;
+  const effectiveSnapQuarters = useMemo(() => {
+    if (ratioGrid) {
+      return ratioGrid.snapQuarters;
+    }
+    if (gridUnit !== undefined) {
+      return undefined;
+    }
+    return (q: number, mode: 'nearest' | 'floor' = 'nearest') =>
+      mode === 'floor'
+        ? Math.floor(q / autoGridSpacing + 1e-9) * autoGridSpacing
+        : Math.round(q / autoGridSpacing) * autoGridSpacing;
+  }, [ratioGrid, gridUnit, autoGridSpacing]);
   const snapUnitRef = useRef(snapUnit);
   snapUnitRef.current = snapUnit;
   const gridLines = useMemo(
@@ -1294,7 +1310,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         rows={activeRows}
         gridUnit={gridUnit}
         gridGuide={gridGuide}
-        snapQuarters={ratioGrid?.snapQuarters}
+        snapQuarters={effectiveSnapQuarters}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill
         detachedScroll

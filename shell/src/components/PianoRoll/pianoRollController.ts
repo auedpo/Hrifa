@@ -358,7 +358,6 @@ export function computeGesturePreview(
   const dy = point.y - current.y;
   const ids = new Set(current.ids);
   if (
-    snapQuarters &&
     !bypass &&
     (current.kind === 'move' || current.kind === 'resize' || current.kind === 'resizeStart')
   ) {
@@ -367,13 +366,15 @@ export function computeGesturePreview(
         ? notes.find((note) => selectionId(note) === current.anchorId)
         : undefined) ?? notes.find((note) => ids.has(selectionId(note)));
     if (anchor) {
+      const snapAbsolute = (q: number) =>
+        snapQuarters ? snapQuarters(q, 'nearest') : Math.round(q / snapUnit) * snapUnit;
       if (current.kind === 'move' || current.kind === 'resizeStart') {
         const targetStart = Math.max(0, anchor.start + rawDxQuarters);
-        dx = snapQuarters(targetStart, 'nearest') - anchor.start;
+        dx = snapAbsolute(targetStart) - anchor.start;
       } else {
         const anchorEnd = anchor.start + anchor.duration;
         const targetEnd = Math.max(0, anchorEnd + rawDxQuarters);
-        dx = snapQuarters(targetEnd, 'nearest') - anchorEnd;
+        dx = snapAbsolute(targetEnd) - anchorEnd;
       }
     }
   }

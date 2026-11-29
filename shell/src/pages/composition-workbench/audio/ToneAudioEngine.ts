@@ -177,6 +177,10 @@ export class ToneAudioEngine implements AudioEngine {
     this.graph.setMasterMute(muted, rampSeconds);
   }
 
+  setSoloInFront(enabled: boolean, dimDb?: number, rampSeconds?: number): void {
+    this.graph.setSoloInFront(enabled, dimDb, rampSeconds);
+  }
+
   setChannelInserts(busId: string, inserts: InsertFxSlot[]): void {
     this.graph.setChannelInserts(busId, inserts);
   }

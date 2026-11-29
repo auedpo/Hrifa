@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Popover, Text } from '@mantine/core';
 import { Button, MuteButton, Select, SoloButton } from '../../../ui';
+import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import type { OutlinerRow } from '../scene/outlinerRows';
@@ -13,9 +14,10 @@ import {
   deleteSummary,
   renameBlock,
   setMute,
-  setSolo,
+  toggleSceneSolo,
   type SceneOpResult,
 } from '../scene/sceneOps';
+import { objectDataOf } from '../scene/sceneTypes';
 import {
   addTrack,
   moveObjectToTrack,
@@ -23,6 +25,7 @@ import {
   reorderObjectInScene,
 } from '../scene/trackOps';
 import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback';
+import { useOpenDataBlock } from './OpenDataBlockContext';
 import { TRACK_COLOR, TabIcon, TrackIcon, tabColor } from './PropertiesTabs';
 import { NO_DESK, newSceneEnv, useSceneEditor } from './SceneEditorContext';
 import classes from './ScenePanels.module.css';
@@ -38,6 +41,8 @@ export function OutlinerPanel() {
 function OutlinerBody() {
   const editor = useSceneEditor();
   const { blocks, scenes, scene, rows, selectedRow, writable, session, updateSession } = editor;
+  const openDataBlock = useOpenDataBlock();
+  const { settings, updateSettings } = useCompositionSettings();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -272,7 +277,7 @@ function OutlinerBody() {
           <Popover.Dropdown>
             {summary && (
               <>
-                <Text fw={600}>{deleteLine(summary)}</Text>
+                <Text>{deleteLine(summary)}</Text>
                 <Button
                   mt="xs"
                   onClick={() => {
@@ -365,6 +370,20 @@ function OutlinerBody() {
                 })
               }
               onStartRename={() => writable && setRenamingId(row.id)}
+              onOpenObject={
+                row.kind === 'object'
+                  ? () => {
+                      select(row.id);
+                      const primaryId = objectDataOf(blocks.find((block) => block.id === row.id))
+                        ?.primaryDataRef?.id;
+                      if (primaryId && openDataBlock) {
+                        openDataBlock(primaryId);
+                      } else if (writable) {
+                        setRenamingId(row.id);
+                      }
+                    }
+                  : undefined
+              }
               onRename={(name) => {
                 setRenamingId(null);
                 if (name !== null && name.trim() !== row.name) {
@@ -373,14 +392,29 @@ function OutlinerBody() {
                 treeRef.current?.focus();
               }}
               onMute={() => report(editor.commit((list) => setMute(list, row.id, !row.mute)))}
-              onSolo={(exclusive) =>
-                scene &&
+              soloInFront={settings.soloInFront}
+              onSolo={(modifiers) => {
+                if (!scene) {
+                  return;
+                }
+                if (modifiers.soloInFront) {
+                  const nextSif = !settings.soloInFront;
+                  updateSettings({ soloInFront: nextSif });
+                  if (nextSif && !row.solo) {
+                    report(
+                      editor.commit((list) =>
+                        toggleSceneSolo(list, scene.id, row.id, { additive: false })
+                      )
+                    );
+                  }
+                  return;
+                }
                 report(
                   editor.commit((list) =>
-                    setSolo(list, scene.id, row.id, exclusive ? true : !row.solo, { exclusive })
+                    toggleSceneSolo(list, scene.id, row.id, { additive: modifiers.additive })
                   )
-                )
-              }
+                );
+              }}
             />
           ))
         )}
@@ -426,8 +460,10 @@ function OutlinerRowView({
   onSelect,
   onToggle,
   onStartRename,
+  onOpenObject,
   onRename,
   onMute,
+  soloInFront,
   onSolo,
 }: {
   row: OutlinerRow;
@@ -446,9 +482,11 @@ function OutlinerRowView({
   onSelect(): void;
   onToggle(): void;
   onStartRename(): void;
+  onOpenObject?: () => void;
   onRename(name: string | null): void;
   onMute(): void;
-  onSolo(exclusive: boolean): void;
+  soloInFront?: boolean;
+  onSolo(modifiers: { additive: boolean; soloInFront: boolean }): void;
 }) {
   // Enter, Escape and blur all end a rename; only the first counts (focusing the tree on Enter blurs
   // the input, which used to commit a second time and made Escape commit).
@@ -493,7 +531,7 @@ function OutlinerRowView({
       style={{ paddingLeft: `${0.25 + row.depth * 1}rem` }}
       tabIndex={-1}
       onClick={onSelect}
-      onDoubleClick={onStartRename}
+      onDoubleClick={onOpenObject ?? onStartRename}
       draggable={draggable}
       onDragStart={(event) => {
         event.dataTransfer?.setData('text/plain', row.id);
@@ -601,6 +639,7 @@ function OutlinerRowView({
           disabled={!writable}
           pressed={row.solo}
           inherited={row.inheritedSolo || row.passThroughSolo}
+          soloInFront={soloInFront}
           label={`Solo ${row.name}`}
           info={
             row.inheritedSolo
@@ -608,10 +647,15 @@ function OutlinerRowView({
               : row.passThroughSolo
                 ? 'Passing through a soloed child.'
                 : row.solo
-                  ? 'Unsolo (Ctrl/Cmd+click for exclusive)'
-                  : 'Solo (Ctrl/Cmd+click for exclusive)'
+                  ? 'Unsolo (Ctrl/Cmd+click additive, Alt+click solo in front)'
+                  : 'Exclusive solo (Ctrl/Cmd+click additive, Alt+click solo in front)'
           }
-          onToggle={(_next, event) => onSolo(event.ctrlKey || event.metaKey)}
+          onToggle={(_next, event) =>
+            onSolo({
+              additive: event.ctrlKey || event.metaKey,
+              soloInFront: event.altKey,
+            })
+          }
         />
       )}
       <MuteButton

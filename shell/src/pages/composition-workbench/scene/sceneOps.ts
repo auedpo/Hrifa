@@ -1140,6 +1140,52 @@ export function setSolo(
   );
 }
 
+/**
+ * Toggles solo on a Track or Collection using standard DAW click rules:
+ * - Single click (`additive: false`, default): exclusive solo (clears all other soloed buses;
+ *   clicking the sole soloed bus unsolos it).
+ * - `Ctrl/Cmd+click` (`additive: true`): toggles this bus in/out of the solo set without clearing others.
+ */
+export function toggleSceneSolo(
+  blocks: Blocks,
+  sceneId: string,
+  id: string,
+  options: { additive?: boolean } = {}
+): SceneOpResult {
+  const target = blocks.find((block) => block.id === id);
+  const currentSolo = Boolean(trackDataOf(target)?.solo ?? collectionDataOf(target)?.solo);
+  if (options.additive) {
+    return setSolo(blocks, sceneId, id, !currentSolo, { exclusive: false });
+  }
+  const rootId = sceneDataOf(blocks.find((block) => block.id === sceneId))?.rootCollectionRef?.id;
+  let otherSoloed = false;
+  if (rootId) {
+    const rootTree = collectionTree(blocks, rootId);
+    for (const colId of rootTree) {
+      if (
+        colId !== rootId &&
+        colId !== id &&
+        collectionDataOf(blocks.find((b) => b.id === colId))?.solo
+      ) {
+        otherSoloed = true;
+        break;
+      }
+      const col = collectionDataOf(blocks.find((b) => b.id === colId));
+      if (
+        col?.memberRefs.some(
+          (member) =>
+            member.id !== id && Boolean(trackDataOf(blocks.find((b) => b.id === member.id))?.solo)
+        )
+      ) {
+        otherSoloed = true;
+        break;
+      }
+    }
+  }
+  const nextSolo = !(currentSolo && !otherSoloed);
+  return setSolo(blocks, sceneId, id, nextSolo, { exclusive: true });
+}
+
 export function setGainDb(blocks: Blocks, id: string, gainDb: number | null): SceneOpResult {
   const error = validateGainDb(gainDb);
   if (error) {

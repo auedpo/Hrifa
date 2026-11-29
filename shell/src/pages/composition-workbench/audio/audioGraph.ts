@@ -203,6 +203,8 @@ export class PersistentAudioGraph {
   private masterMeter?: Meter;
   private masterGainDb: number | null = 0;
   private masterMuted = false;
+  private soloInFront = false;
+  private soloInFrontDimDb = -18;
   private reverbPreset: 'dry' | 'room' | 'hall' = 'dry';
   private appliedReverbPreset: 'dry' | 'room' | 'hall' | null = null;
   private reverbMix = DEFAULT_WET_MIX;
@@ -994,25 +996,38 @@ export class PersistentAudioGraph {
     setParamValue(record.nodes?.gain.gain, nextGain, rampSeconds);
   }
 
+  setSoloInFront(enabled: boolean, dimDb = -18, rampSeconds = DEFAULT_RAMP_SECONDS): void {
+    const clampedDim = Number.isFinite(dimDb) ? Math.max(-48, Math.min(0, dimDb)) : -18;
+    if (this.soloInFront === enabled && this.soloInFrontDimDb === clampedDim) {
+      return;
+    }
+    this.soloInFront = enabled;
+    this.soloInFrontDimDb = clampedDim;
+    this.recomputeAllEffectiveGains(rampSeconds);
+  }
+
   private recomputeAllEffectiveGains(rampSeconds: number): void {
     const anyTrackOrGroupSolo = this.hasTrackOrGroupSolo();
     const anyReturnSolo = this.hasReturnSolo();
     const pureReturnSolo = anyReturnSolo && !anyTrackOrGroupSolo;
+    const soloDimScale = this.soloInFront ? dbToLinearGain(this.soloInFrontDimDb) : 0;
 
     this.groups.forEach((group) => {
       let effective: number;
       if (group.config.isReturn) {
-        effective =
-          group.config.muted || (anyReturnSolo && !group.config.solo)
-            ? 0
-            : clampGain(group.config.gain);
+        if (group.config.muted) {
+          effective = 0;
+        } else if (anyReturnSolo && !group.config.solo) {
+          effective = clampGain(group.config.gain * soloDimScale);
+        } else {
+          effective = clampGain(group.config.gain);
+        }
+      } else if (group.config.muted) {
+        effective = 0;
+      } else if (pureReturnSolo || !this.isGroupSoloAudible(group, anyTrackOrGroupSolo)) {
+        effective = clampGain(group.config.gain * soloDimScale);
       } else {
-        effective =
-          group.config.muted ||
-          pureReturnSolo ||
-          !this.isGroupSoloAudible(group, anyTrackOrGroupSolo)
-            ? 0
-            : clampGain(group.config.gain);
+        effective = clampGain(group.config.gain);
       }
       this.setGainIfChanged(group, effective, rampSeconds);
       group.sends.forEach((state, sendId) => {
@@ -1023,12 +1038,17 @@ export class PersistentAudioGraph {
 
     this.channels.forEach((channel) => {
       const isPreview = channel.id === PREVIEW_BUS_ID;
-      const effective =
-        channel.config.muted ||
+      let effective: number;
+      if (channel.config.muted) {
+        effective = 0;
+      } else if (
         (!isPreview && pureReturnSolo) ||
         !this.isChannelSoloAudible(channel, anyTrackOrGroupSolo)
-          ? 0
-          : clampGain(channel.config.gain);
+      ) {
+        effective = clampGain(channel.config.gain * soloDimScale);
+      } else {
+        effective = clampGain(channel.config.gain);
+      }
       this.setGainIfChanged(channel, effective, rampSeconds);
       channel.sends.forEach((state, sendId) => {
         const sendEffective = this.computeSendEffectiveGain(channel, state, anyTrackOrGroupSolo);

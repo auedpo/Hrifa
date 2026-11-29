@@ -4,6 +4,7 @@ import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
 import { recordAudioTelemetryEvent } from '../audio/audioTelemetryStore';
 import type { AudioEngine } from '../audio/types';
+import { useOptionalCompositionSettings } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { effectiveReturnBuses } from './sceneOps';
 import { collectionDataOf, sceneDataOf, trackDataOf } from './sceneTypes';
@@ -172,6 +173,12 @@ export function useSceneAudioSync(
   sceneId: string | null
 ): void {
   const engine = useAudioEngine();
+  const settingsCtx = useOptionalCompositionSettings();
+  const soloInFront = settingsCtx?.settings.soloInFront ?? false;
+  const soloInFrontDimDb = settingsCtx?.settings.soloInFrontDimDb ?? -18;
+  useEffect(() => {
+    engine.setSoloInFront?.(soloInFront, soloInFrontDimDb);
+  }, [engine, soloInFront, soloInFrontDimDb]);
   useEffect(() => {
     const prev = lastSyncedByEngine.get(engine);
     if (prev && prev.blocks === blocks && prev.sceneId === sceneId) {

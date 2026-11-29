@@ -108,6 +108,7 @@ export interface AudioEngine {
   removeGroupBus(groupId: string): void;
   setMasterGainDb(gainDb: number | null, rampSeconds?: number): void;
   setMasterMute(muted: boolean, rampSeconds?: number): void;
+  setSoloInFront?(enabled: boolean, dimDb?: number, rampSeconds?: number): void;
   setChannelInserts(busId: string, inserts: InsertFxSlot[]): void;
   setGroupInserts(groupId: string, inserts: InsertFxSlot[]): void;
   setReverbPreset(preset: 'dry' | 'room' | 'hall', mix?: number): void;

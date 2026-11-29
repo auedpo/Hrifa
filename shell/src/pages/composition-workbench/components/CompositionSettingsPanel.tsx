@@ -206,6 +206,35 @@ export function CompositionSettingsSections() {
         </Row>
       </Section>
       <AudioOutputControl />
+      <Section heading="Mixer solo">
+        <Row name="Solo in front">
+          <Tip
+            as="control"
+            term="Solo in front (Alt+click S)"
+            text="Dims non-soloed tracks by the attenuation below instead of muting them completely (REAPER-style). Alt+click any Solo button to toggle."
+          >
+            <Toggle
+              pressed={settings.soloInFront}
+              onPressedChange={(next) => updateSettings({ soloInFront: next })}
+            >
+              Dim non-soloed
+            </Toggle>
+          </Tip>
+        </Row>
+        <Row name="Dim (dB)">
+          <NumberField
+            aria-label="Solo in front dim dB"
+            min={-48}
+            max={0}
+            value={settings.soloInFrontDimDb}
+            onChange={(value) =>
+              typeof value === 'number' &&
+              Number.isFinite(value) &&
+              updateSettings({ soloInFrontDimDb: Math.max(-48, Math.min(0, value)) })
+            }
+          />
+        </Row>
+      </Section>
       <Section
         heading={
           <Tip

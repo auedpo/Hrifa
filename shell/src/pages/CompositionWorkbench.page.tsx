@@ -30,7 +30,10 @@ import { DeskView } from './composition-workbench/components/DeskView';
 import { DeveloperMenu } from './composition-workbench/components/DeveloperMenu';
 import { InfoBarActiveContext } from './composition-workbench/components/hoverInfo';
 import { NodeInspectorSlotContext } from './composition-workbench/components/NodeHost';
-import { OpenDataBlockContext } from './composition-workbench/components/OpenDataBlockContext';
+import {
+  OpenDataBlockContext,
+  OpenDeviceChainContext,
+} from './composition-workbench/components/OpenDataBlockContext';
 import { ProjectMenu } from './composition-workbench/components/ProjectMenu';
 import { TransportBar } from './composition-workbench/components/TransportBar';
 import { WorkbenchStatusBar } from './composition-workbench/components/WorkbenchStatusBar';
@@ -65,6 +68,7 @@ import {
   acceptsWorkspaceStore,
   bringPanelForward,
   DATA_BLOCK_EDITOR_PANEL,
+  DEVICE_CHAIN_PANEL,
   defaultWorkbenchWorkspaces,
   INSPECTOR_PANEL,
   NODE_DETAIL_PANEL,
@@ -379,6 +383,9 @@ export function CompositionWorkbenchPage() {
     },
     [setEditorTarget]
   );
+  const openDeviceChain = useCallback(() => {
+    stageApiRef.current?.show(DEVICE_CHAIN_PANEL);
+  }, []);
   // The open data-block is gone: the panel goes blank (nothing open), not back to a node.
   const clearEditorTarget = useCallback(() => {
     setEditorTarget(null);
@@ -518,7 +525,7 @@ export function CompositionWorkbenchPage() {
         ))}
         {compositionInstances.length === 0 && (
           <Surface p="lg">
-            <Title order={2} size="h4">
+            <Title order={2} size="md">
               No nodes placed
             </Title>
             <Text c="dimmed" size="sm" mt="xs">
@@ -641,14 +648,16 @@ export function CompositionWorkbenchPage() {
                               >
                                 <WorkbenchPanelsContext.Provider value={panelNodes}>
                                   <OpenDataBlockContext.Provider value={openDataBlockEditor}>
-                                    <DockStage
-                                      registry={WORKBENCH_REGISTRY}
-                                      workspace={workspace}
-                                      update={updateWorkspace}
-                                      widthRem={stageBox.widthRem}
-                                      heightRem={stageBox.heightRem}
-                                      onApi={onStageApi}
-                                    />
+                                    <OpenDeviceChainContext.Provider value={openDeviceChain}>
+                                      <DockStage
+                                        registry={WORKBENCH_REGISTRY}
+                                        workspace={workspace}
+                                        update={updateWorkspace}
+                                        widthRem={stageBox.widthRem}
+                                        heightRem={stageBox.heightRem}
+                                        onApi={onStageApi}
+                                      />
+                                    </OpenDeviceChainContext.Provider>
                                   </OpenDataBlockContext.Provider>
                                 </WorkbenchPanelsContext.Provider>
                               </NodeInspectorSlotContext.Provider>

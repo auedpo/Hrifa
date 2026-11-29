@@ -11,6 +11,7 @@ import {
   linearGainToDb,
 } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
+import { useCompositionSettings } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
 import {
@@ -27,12 +28,12 @@ import {
   setMute,
   setPan,
   setSolo,
+  toggleSceneSolo,
   updateReturnBus,
 } from '../scene/sceneOps';
 import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
 import { useSceneAudioSync } from '../scene/useSceneAudioSync';
 import {
-  readBusSolo,
   updateBusInsertsInList,
   updateBusSendsInList,
   updateReturnInsertsInList,
@@ -87,6 +88,7 @@ function MixerBody() {
   const { blocks, scene, writable, session, updateSession, commit } = editor;
   useSceneAudioSync(blocks, scene?.id ?? null);
   const engine = useAudioEngine();
+  const { settings, updateSettings } = useCompositionSettings();
 
   const [fxOpen, setFxOpen] = useState(true);
   const [sendsOpen, setSendsOpen] = useState(true);
@@ -499,17 +501,23 @@ function MixerBody() {
                       disabled={!writable}
                       pressed={strip.solo}
                       inherited={strip.inheritedSolo || strip.passThroughSolo}
+                      soloInFront={settings.soloInFront}
                       label={`Solo ${strip.name}`}
                       onToggle={(_next, ev) => {
-                        const exclusive = ev.ctrlKey || ev.metaKey;
+                        if (ev.altKey) {
+                          const nextSif = !settings.soloInFront;
+                          updateSettings({ soloInFront: nextSif });
+                          if (nextSif && !strip.solo) {
+                            commit((list) =>
+                              toggleSceneSolo(list, scene.id, strip.id, { additive: false })
+                            );
+                          }
+                          return;
+                        }
                         commit((list) =>
-                          setSolo(
-                            list,
-                            scene.id,
-                            strip.id,
-                            exclusive ? true : !readBusSolo(list, strip.id),
-                            { exclusive }
-                          )
+                          toggleSceneSolo(list, scene.id, strip.id, {
+                            additive: ev.ctrlKey || ev.metaKey,
+                          })
                         );
                       }}
                     />
@@ -765,9 +773,20 @@ function MixerBody() {
                         tabIndex={-1}
                         disabled={!writable}
                         pressed={Boolean(rb.solo)}
+                        soloInFront={settings.soloInFront}
                         label={`Solo ${rb.name}`}
                         onToggle={(_next, ev) => {
-                          const exclusive = ev.ctrlKey || ev.metaKey;
+                          if (ev.altKey) {
+                            const nextSif = !settings.soloInFront;
+                            updateSettings({ soloInFront: nextSif });
+                            if (nextSif && !rb.solo) {
+                              commit((list) =>
+                                updateReturnBus(list, scene.id, rb.id, { solo: true })
+                              );
+                            }
+                            return;
+                          }
+                          const additive = ev.ctrlKey || ev.metaKey;
                           commit((list) => {
                             let cur = list;
                             const sceneBlock = list.find((b) => b.id === scene.id);
@@ -775,7 +794,8 @@ function MixerBody() {
                               ? effectiveReturnBuses(sceneDataOf(sceneBlock))
                               : snapshot.returnBuses;
                             const currentReturn = returns.find((r) => r.id === rb.id);
-                            if (exclusive) {
+                            const otherSoloed = returns.some((r) => r.id !== rb.id && r.solo);
+                            if (!additive) {
                               for (const other of returns) {
                                 if (other.id !== rb.id && other.solo) {
                                   const r = updateReturnBus(cur, scene.id, other.id, {
@@ -787,8 +807,11 @@ function MixerBody() {
                                 }
                               }
                             }
+                            const nextSolo = additive
+                              ? !currentReturn?.solo
+                              : !(currentReturn?.solo && !otherSoloed);
                             return updateReturnBus(cur, scene.id, rb.id, {
-                              solo: exclusive ? true : !currentReturn?.solo,
+                              solo: nextSolo,
                             });
                           });
                         }}

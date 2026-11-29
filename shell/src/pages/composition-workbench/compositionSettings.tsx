@@ -64,6 +64,10 @@ export interface CompositionSettings {
   notation: NotationId;
   // Reference letter representing 1/1 (0c) in display notation.
   notationRoot: NotationRoot;
+  // REAPER-style Solo in Front: Alt+click Solo dims non-soloed tracks instead of muting them.
+  soloInFront: boolean;
+  // Attenuation applied to non-soloed tracks when Solo in Front is active (dB, default -18).
+  soloInFrontDimDb: number;
 }
 
 /**
@@ -127,6 +131,8 @@ export const defaultCompositionSettings: CompositionSettings = {
   pitchSet: defaultProjectPitchSet(12),
   notation: 'default',
   notationRoot: 'C',
+  soloInFront: false,
+  soloInFrontDimDb: -18,
 };
 
 // Each field is read and validated independently, then merged over the defaults. A stored blob
@@ -151,6 +157,11 @@ function sanitizeCompositionSettings(raw: unknown): CompositionSettings {
     notationRoot: isNotationRoot(candidate.notationRoot)
       ? candidate.notationRoot
       : defaultCompositionSettings.notationRoot,
+    soloInFront: candidate.soloInFront === true,
+    soloInFrontDimDb:
+      typeof candidate.soloInFrontDimDb === 'number' && Number.isFinite(candidate.soloInFrontDimDb)
+        ? Math.max(-48, Math.min(0, candidate.soloInFrontDimDb))
+        : defaultCompositionSettings.soloInFrontDimDb,
   };
 }
 

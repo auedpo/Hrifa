@@ -1,38 +1,58 @@
-/* The M and S switches: a small square that lights in the accent when on, like a DAW. */
+/* The M and S switches: uniform fixed square with centered text everywhere (Arranger, Mixer, Outliner, Inspector). */
 .letter {
   align-items: center;
   background: var(--panel-slot);
   border: 1px solid var(--grid);
   border-radius: var(--radius-hairline);
+  box-sizing: border-box;
   color: var(--text-subtle);
   cursor: pointer;
-  display: flex;
-  flex: 0 0 1rem;
-  font: inherit;
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
-  height: 1rem;
+  display: inline-flex;
+  flex: 0 0 1.125rem;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  height: 1.125rem;
   justify-content: center;
+  letter-spacing: 0;
   line-height: 1;
+  min-height: 1.125rem;
+  min-width: 1.125rem;
   padding: 0;
-  width: 1rem;
+  text-align: center;
+  width: 1.125rem;
 }
 
 .letter:hover:not(:disabled) {
   color: var(--text);
 }
 
-/* off here, silenced by something around it: the accent outline without the fill */
-.letter[data-inherited='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
+/* Mute = solid orange with high-contrast dark text (no outline during solo). */
+.letter[data-kind='mute'][aria-pressed='true'],
+.letter[data-kind='mute'][aria-pressed='true']:hover:not(:disabled) {
+  background: var(--mark-orange);
+  border-color: var(--mark-orange);
+  color: var(--mantine-color-dark-9);
 }
 
-.letter[aria-pressed='true'],
-.letter[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--mantine-primary-color-contrast);
+/* Solo = solid yellow with high-contrast dark text. */
+.letter[data-kind='solo'][data-inherited='true'] {
+  border-color: var(--mark-yellow);
+  color: var(--mark-yellow);
+}
+
+.letter[data-kind='solo'][aria-pressed='true'],
+.letter[data-kind='solo'][aria-pressed='true']:hover:not(:disabled) {
+  background: var(--mark-yellow);
+  border-color: var(--mark-yellow);
+  color: var(--mantine-color-dark-9);
+}
+
+/* Solo in front (Alt+click) = yellow outline + subtle yellow tint fill. */
+.letter[data-kind='solo'][aria-pressed='true'][data-solo-in-front='true'],
+.letter[data-kind='solo'][aria-pressed='true'][data-solo-in-front='true']:hover:not(:disabled) {
+  background: var(--tint-yellow-bg);
+  border-color: var(--mark-yellow);
+  color: var(--mark-yellow);
 }
 
 .letter:disabled {

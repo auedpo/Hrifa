@@ -143,8 +143,9 @@ describe('the Notes editor', () => {
     const blank = desk.dataBlocks[0];
     expect(blank.payload.packet.items).toHaveLength(0);
 
-    // A blank data-block opens with the Pencil tool on.
-    expect(screen.getByRole('radio', { name: 'Pencil' })).toBeChecked();
+    // A new editor instance defaults to the Pointer (cursor) tool even on a blank data-block.
+    expect(screen.getByRole('radio', { name: 'Pointer' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Pencil' }));
     drag(roll, { x: 70, y: rowY(60) }, { x: 200, y: rowY(60) });
     drag(roll, { x: 200, y: rowY(64) }, { x: 200, y: rowY(64) });
 
@@ -335,6 +336,7 @@ describe('the Notes editor', () => {
     expect(screen.getByTestId('roll-end-bracket').style.left).toBe('256px');
     expect(screen.getByTestId('roll-end-line').style.left).toBe('256px');
     // A note drawn past the end stays, at its full length.
+    fireEvent.click(screen.getByRole('radio', { name: 'Pencil' }));
     drag(roll, { x: 300, y: rowY(60) }, { x: 400, y: rowY(60) });
     expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(1);
     const [first] = desk.dataBlocks[0].payload.packet.items;
@@ -560,6 +562,7 @@ describe('the Notes editor tools', () => {
 
   it('pencil: a click adds a note at the remembered length; a drag sets length and velocity together, both remembered per viewer', async () => {
     const roll = await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'Pencil' }));
     // The first note takes the grid unit (half a quarter at this zoom).
     drag(roll, { x: 70, y: rowY(60) }, { x: 70, y: rowY(60) });
     const first = desk.dataBlocks[0].payload.packet.items[0];

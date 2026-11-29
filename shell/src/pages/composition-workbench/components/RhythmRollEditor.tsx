@@ -2,7 +2,6 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu, Text, Title } from '@mantine/core';
 import type { EditorTool } from '../../../components/EditorPalette';
 import {
-  adaptiveSubdivision,
   PianoRoll,
   defaultPianoRollView,
   formatGridLevel,
@@ -65,7 +64,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     session,
     dataBlock.id,
     DATA_BLOCK_SLOT.tool,
-    () => (packet.items.length > 0 ? 'pointer' : 'pencil')
+    () => 'pointer'
   );
   const [selectedIds, setSelectedIds] = useDataBlockSlot<string[]>(
     session,
@@ -89,8 +88,13 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   selectedRef.current = selectedIds;
   const setSelectedRef = useRef(setSelectedIds);
   setSelectedRef.current = setSelectedIds;
+  const autoGridSpacing = gridLevel(
+    parseMeter(settings.transport.meter),
+    undefined,
+    view.pixelsPerQuarter
+  ).spacing;
   const gridUnitForChannel = ratioGridUnit(preferences.ratioGrid, gridOption.quarters ?? undefined);
-  const snapUnit = gridUnitForChannel ?? adaptiveSubdivision(view.pixelsPerQuarter);
+  const snapUnit = gridUnitForChannel ?? autoGridSpacing;
   const snapUnitRef = useRef(snapUnit);
   snapUnitRef.current = snapUnit;
 
@@ -130,6 +134,18 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     [settings.transport.meter, activeRatioGrid, preferences.ratioGridScope]
   );
   const gridUnit = ratioGrid ? ratioGrid.gridUnit : (gridOption.quarters ?? undefined);
+  const effectiveSnapQuarters = useMemo(() => {
+    if (ratioGrid) {
+      return ratioGrid.snapQuarters;
+    }
+    if (gridUnit !== undefined) {
+      return undefined;
+    }
+    return (q: number, mode: 'nearest' | 'floor' = 'nearest') =>
+      mode === 'floor'
+        ? Math.floor(q / autoGridSpacing + 1e-9) * autoGridSpacing
+        : Math.round(q / autoGridSpacing) * autoGridSpacing;
+  }, [ratioGrid, gridUnit, autoGridSpacing]);
   const gridLines = useMemo(
     () =>
       ratioGrid
@@ -281,7 +297,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
           rows={rolled.rows}
           gridUnit={gridUnit}
           gridGuide={gridGuide}
-          snapQuarters={ratioGrid?.snapQuarters}
+          snapQuarters={effectiveSnapQuarters}
           notes={rolled.notes}
           duration={rolled.durationQuarters}
           gridLines={gridLines}
@@ -333,7 +349,7 @@ const RhythmRollHeader = memo(function RhythmRollHeader({
   return (
     <div className={classes.header}>
       <div className={classes.title}>
-        <Title order={2} size="xs">
+        <Title order={2} size="md">
           {name}
         </Title>
         <span className={classes.count}>{entryCount} hits</span>

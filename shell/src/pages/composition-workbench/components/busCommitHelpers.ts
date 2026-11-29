@@ -5,6 +5,7 @@ import {
   setBusInserts,
   setBusSends,
   setTrackSynthPatch,
+  toggleSceneSolo,
   updateReturnBus,
   type SceneOpResult,
 } from '../scene/sceneOps';
@@ -96,4 +97,26 @@ export function updateTrackSynthPatchInList(
   updater: (current: SynthPatch) => SynthPatch
 ): SceneOpResult {
   return setTrackSynthPatch(list, busId, updater(readTrackSynthPatch(list, busId, fallback)));
+}
+
+export function handleSceneSoloClick(opts: {
+  sceneId: string;
+  busId: string;
+  currentSolo: boolean;
+  modifiers: { additive: boolean; soloInFront: boolean };
+  soloInFrontEnabled: boolean;
+  setSoloInFront: (next: boolean) => void;
+  commit: (fn: (list: readonly StoredDataBlock[]) => SceneOpResult) => void;
+}): void {
+  if (opts.modifiers.soloInFront) {
+    const nextSif = !opts.soloInFrontEnabled;
+    opts.setSoloInFront(nextSif);
+    if (nextSif && !opts.currentSolo) {
+      opts.commit((list) => toggleSceneSolo(list, opts.sceneId, opts.busId, { additive: false }));
+    }
+    return;
+  }
+  opts.commit((list) =>
+    toggleSceneSolo(list, opts.sceneId, opts.busId, { additive: opts.modifiers.additive })
+  );
 }

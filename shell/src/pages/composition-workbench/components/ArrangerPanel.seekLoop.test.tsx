@@ -106,7 +106,7 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     await waitFor(() => expect(mockEngineState.played).toHaveLength(1));
   });
 
-  it('toggles additive solo on click and exclusive solo on Ctrl+click', async () => {
+  it('toggles exclusive solo on click, additive solo on Ctrl+click, and solo-in-front on Alt+click', async () => {
     await seedDesk([
       claveBlock(),
       sceneBlock('scene-1', 'root'),
@@ -134,14 +134,19 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     );
     const solo1 = await screen.findByRole('button', { name: 'Solo Track 1' });
     const solo2 = screen.getByRole('button', { name: 'Solo Track 2' });
+    // Single click = exclusive solo
     fireEvent.click(solo1);
     expect(solo1).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(solo2);
-    expect(solo1).toHaveAttribute('aria-pressed', 'true');
+    expect(solo1).toHaveAttribute('aria-pressed', 'false');
     expect(solo2).toHaveAttribute('aria-pressed', 'true');
+    // Ctrl+click = additive solo
     fireEvent.click(solo1, { ctrlKey: true });
     expect(solo1).toHaveAttribute('aria-pressed', 'true');
-    expect(solo2).toHaveAttribute('aria-pressed', 'false');
+    expect(solo2).toHaveAttribute('aria-pressed', 'true');
+    // Alt+click = Solo in Front toggle
+    fireEvent.click(solo1, { altKey: true });
+    expect(solo1).toHaveAttribute('data-solo-in-front', 'true');
   });
 
   it('reorders tracks via drag-and-drop on Arranger track headers', async () => {

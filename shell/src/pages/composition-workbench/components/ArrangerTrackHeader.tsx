@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Menu, Popover } from '@mantine/core';
-import { MuteButton, SoloButton } from '../../../ui';
+import { Button, MuteButton, SoloButton } from '../../../ui';
 import type { ArrangerBand, ArrangerLane } from '../scene/arrangerLanes';
 import { TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
 import { VuGainPill } from './VuGainPill';
@@ -36,7 +36,8 @@ export interface ArrangerBandHeaderProps {
   onDropPos: (pos: HeaderDropPos) => void;
   onDragEnd: () => void;
   onToggleFold: () => void;
-  onToggleSolo: (exclusive: boolean) => void;
+  soloInFront?: boolean;
+  onToggleSolo: (modifiers: { additive: boolean; soloInFront: boolean }) => void;
   onToggleMute: (next: boolean) => void;
   gainDb?: number | null;
   onPreviewGainDb?: (gainDb: number | null) => void;
@@ -55,6 +56,7 @@ export function ArrangerBandHeader({
   onDropPos,
   onDragEnd,
   onToggleFold,
+  soloInFront,
   onToggleSolo,
   onToggleMute,
   gainDb,
@@ -103,19 +105,22 @@ export function ArrangerBandHeader({
         label={`${band.solo ? 'Unsolo' : 'Solo'} ${band.name}`}
         pressed={band.solo}
         inherited={band.inheritedSolo || band.passThroughSolo}
+        soloInFront={soloInFront}
         info={
           band.inheritedSolo
             ? 'Soloed via enclosing collection'
             : band.passThroughSolo
               ? 'Passing through a soloed track'
               : band.solo
-                ? 'Unsolo this collection (Ctrl/Cmd+click for exclusive)'
-                : 'Solo this collection (Ctrl/Cmd+click for exclusive)'
+                ? 'Unsolo this collection (Ctrl/Cmd+click additive, Alt+click solo in front)'
+                : 'Exclusive solo this collection (Ctrl/Cmd+click additive, Alt+click solo in front)'
         }
         disabled={!writable}
         onToggle={(_next, event) => {
-          const exclusive = event.ctrlKey || event.metaKey;
-          onToggleSolo(exclusive);
+          onToggleSolo({
+            additive: event.ctrlKey || event.metaKey,
+            soloInFront: event.altKey,
+          });
         }}
       />
       <MuteButton
@@ -156,11 +161,13 @@ export interface ArrangerLaneHeaderProps {
   onColorToggleClick: () => void;
   onSelectTrackColor: (color: TrackColor | null) => void;
   onSelect: () => void;
+  onDoubleClick?: () => void;
   onDragStart: () => void;
   onDragOverPos: (pos: HeaderDropPos) => void;
   onDropPos: (pos: HeaderDropPos) => void;
   onDragEnd: () => void;
-  onToggleSolo: (exclusive: boolean) => void;
+  soloInFront?: boolean;
+  onToggleSolo: (modifiers: { additive: boolean; soloInFront: boolean }) => void;
   onToggleMute: (next: boolean) => void;
   gainDb?: number | null;
   onPreviewGainDb?: (gainDb: number | null) => void;
@@ -177,10 +184,12 @@ export function ArrangerLaneHeader({
   onColorToggleClick,
   onSelectTrackColor,
   onSelect,
+  onDoubleClick,
   onDragStart,
   onDragOverPos,
   onDropPos,
   onDragEnd,
+  soloInFront,
   onToggleSolo,
   onToggleMute,
   gainDb,
@@ -195,6 +204,7 @@ export function ArrangerLaneHeader({
       draggable={writable}
       style={{ paddingLeft: `${0.55 + lane.depth * 0.9}rem` }}
       onClick={onSelect}
+      onDoubleClick={onDoubleClick}
       onDragStart={(event) => {
         event.dataTransfer?.setData('text/plain', lane.id);
         onDragStart();
@@ -278,17 +288,20 @@ export function ArrangerLaneHeader({
         label={`${lane.solo ? 'Unsolo' : 'Solo'} ${lane.name}`}
         pressed={lane.solo}
         inherited={lane.inheritedSolo}
+        soloInFront={soloInFront}
         info={
           lane.inheritedSolo
             ? 'Soloed via enclosing collection'
             : lane.solo
-              ? 'Unsolo this track (Ctrl/Cmd+click for exclusive)'
-              : 'Solo this track (Ctrl/Cmd+click for exclusive)'
+              ? 'Unsolo this track (Ctrl/Cmd+click additive, Alt+click solo in front)'
+              : 'Exclusive solo this track (Ctrl/Cmd+click additive, Alt+click solo in front)'
         }
         disabled={!writable}
         onToggle={(_next, event) => {
-          const exclusive = event.ctrlKey || event.metaKey;
-          onToggleSolo(exclusive);
+          onToggleSolo({
+            additive: event.ctrlKey || event.metaKey,
+            soloInFront: event.altKey,
+          });
         }}
       />
       <MuteButton
@@ -342,6 +355,90 @@ export function ArrangerBandRow({
       <ArrangerBandHeader {...headerProps} />
       <div className={classes.lane} style={{ width: laneWidth }} role="gridcell" />
     </div>
+  );
+}
+
+export function ArrangerToolbar({
+  playing,
+  refusal,
+  loopEnabled,
+  message,
+  zoomPercent,
+  onTogglePlay,
+  onToggleLoop,
+  onResetZoom,
+}: {
+  playing: boolean;
+  refusal: string | null;
+  loopEnabled: boolean;
+  message: string;
+  zoomPercent: number;
+  onTogglePlay: () => void;
+  onToggleLoop: () => void;
+  onResetZoom: () => void;
+}) {
+  return (
+    <div className={classes.bar}>
+      <Button
+        className={classes.play}
+        size="xs"
+        variant="default"
+        disabled={!playing && refusal !== null}
+        data-info={playing ? 'Stop the scene' : (refusal ?? 'Play the scene from the playhead')}
+        onClick={onTogglePlay}
+      >
+        {playing ? '■ Stop' : '▶ Play'}
+      </Button>
+      <Button
+        className={classes.loopButton}
+        size="xs"
+        variant={loopEnabled ? 'filled' : 'default'}
+        aria-pressed={loopEnabled}
+        data-info="Toggle transport loop region"
+        onClick={onToggleLoop}
+      >
+        Loop
+      </Button>
+      <span className={classes.status} role="status" title={message}>
+        {message}
+      </span>
+      <button
+        type="button"
+        className={classes.zoomReadout}
+        data-testid="arranger-zoom"
+        aria-label="Reset timeline zoom"
+        data-info="Drag ruler vertically to zoom, horizontally to pan, or Ctrl+wheel. Click to reset to 100%."
+        onClick={onResetZoom}
+      >
+        {zoomPercent}%
+      </button>
+    </div>
+  );
+}
+
+export function ArrangerRelationLines({
+  connectors,
+  nameRem,
+  width,
+}: {
+  connectors: readonly { key: string; d: string }[];
+  nameRem: number;
+  width: number;
+}) {
+  if (connectors.length === 0) {
+    return null;
+  }
+  return (
+    <svg
+      className={classes.relations}
+      data-testid="arranger-relations"
+      aria-hidden
+      style={{ left: `${nameRem}rem`, width }}
+    >
+      {connectors.map((connector) => (
+        <path key={connector.key} d={connector.d} data-connector={connector.key} />
+      ))}
+    </svg>
   );
 }
 

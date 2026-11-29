@@ -14,7 +14,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <span
         style={{
           flex: '0 0 4.5rem',
-          fontSize: 'var(--mantine-font-size-md)',
           color: 'var(--text-muted)',
         }}
       >
@@ -48,6 +47,7 @@ import {
 } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
 import type { AudioEngine } from '../audio/types';
+import { useOptionalCompositionSettings } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { newDataBlockId } from '../desk';
 import { DEFAULT_SEND_BUSES } from '../scene/mixerModel';
@@ -58,12 +58,11 @@ import {
   setMasterMute,
   setMute,
   setPan,
-  setSolo,
+  toggleSceneSolo,
   type SceneOpResult,
 } from '../scene/sceneOps';
 import type { CollectionData, SceneData, TrackData } from '../scene/sceneTypes';
 import {
-  readBusSolo,
   updateBusInsertsInList,
   updateBusSendsInList,
   updateTrackSynthPatchInList,
@@ -158,6 +157,8 @@ export function ChannelStripInspector({
   engine?: AudioEngine | null;
   apply: ChannelApplyOp;
 }) {
+  const settingsCtx = useOptionalCompositionSettings();
+  const soloInFront = settingsCtx?.settings.soloInFront ?? false;
   const bus = track ?? collection;
   if (!bus) {
     return null;
@@ -205,12 +206,20 @@ export function ChannelStripInspector({
             <SoloButton
               label="Solo"
               pressed={bus.solo ?? false}
+              soloInFront={soloInFront}
               disabled={disabled}
               onToggle={(_next, event) => {
-                const exclusive = event.ctrlKey || event.metaKey;
+                if (event.altKey) {
+                  const nextSif = !soloInFront;
+                  settingsCtx?.updateSettings({ soloInFront: nextSif });
+                  if (nextSif && !bus.solo) {
+                    apply((list) => toggleSceneSolo(list, sceneId, busId, { additive: false }));
+                  }
+                  return;
+                }
                 apply((list) =>
-                  setSolo(list, sceneId, busId, exclusive ? true : !readBusSolo(list, busId), {
-                    exclusive,
+                  toggleSceneSolo(list, sceneId, busId, {
+                    additive: event.ctrlKey || event.metaKey,
                   })
                 );
               }}
