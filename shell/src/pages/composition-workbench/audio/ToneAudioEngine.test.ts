@@ -891,5 +891,38 @@ describe('ToneAudioEngine', () => {
       expect(setCalls[0]).toMatchObject({ modulationIndex: 14 });
       engine.dispose();
     });
+
+    it('ensureReady awaits configured async channel voices before resolving', async () => {
+      const fake = createFakeTone();
+      let resolveSampled!: () => void;
+      const sampledReady = new Promise<void>((resolve) => {
+        resolveSampled = resolve;
+      });
+      const smplr = {
+        Soundfont: vi.fn(() => ({
+          ready: sampledReady,
+          start: vi.fn(),
+          stop: vi.fn(),
+        })),
+      };
+      const engine = new ToneAudioEngine(
+        async () => fake.tone as never,
+        async () => smplr as never
+      );
+      engine.configureChannel('t-piano', { instrumentId: 'gm.piano' });
+
+      let readyResolved = false;
+      const readyPromise = engine.ensureReady().then(() => {
+        readyResolved = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(smplr.Soundfont).toHaveBeenCalledOnce();
+      expect(readyResolved).toBe(false);
+
+      resolveSampled();
+      await readyPromise;
+      expect(readyResolved).toBe(true);
+      engine.dispose();
+    });
   });
 });

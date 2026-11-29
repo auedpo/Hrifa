@@ -92,7 +92,8 @@ export class ToneAudioEngine implements AudioEngine {
   }
 
   async ensureReady(): Promise<void> {
-    await this.ensureTone();
+    const tone = await this.ensureTone();
+    await this.warmConfiguredVoices(tone);
   }
 
   getAudioTime(): number | undefined {
@@ -548,6 +549,43 @@ export class ToneAudioEngine implements AudioEngine {
       throw error;
     });
     return this.readyPromise;
+  }
+
+  private async warmConfiguredVoices(tone: ToneModule): Promise<void> {
+    const tasks: Promise<unknown>[] = [];
+    for (const busId of this.graph.getChannelIds()) {
+      const config = this.graph.getChannelConfig(busId);
+      const patch = config.synthPatch;
+      if (
+        patch &&
+        (patch.kind === 'csound' ||
+          patch.kind === 'modal' ||
+          patch.kind === 'waveguide' ||
+          patch.kind === 'granular')
+      ) {
+        const voice = this.getOrCreatePatchVoice(tone, busId, patch);
+        if (voice.ready) {
+          tasks.push(voice.ready.catch(() => undefined));
+        }
+        continue;
+      }
+      const instrumentId = patch?.kind === 'preset' ? patch.instrumentId : config.instrumentId;
+      const definition = instrumentDefinition(instrumentId);
+      if (definition.kind === 'soundfont') {
+        tasks.push(
+          this.soundfontHost
+            .warmUpAsync(tone, busId, this.graph.getChannelInput(busId), instrumentId)
+            .catch(() => undefined)
+        );
+      } else if (definition.kind === 'sampled') {
+        tasks.push(
+          this.samplerHost.loadSampledVoice(tone, instrumentId, definition).catch(() => undefined)
+        );
+      }
+    }
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
+    }
   }
 
   private getOrCreatePatchVoice(tone: ToneModule, busId: string, patch: SynthPatch): Voice {

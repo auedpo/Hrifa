@@ -36,14 +36,22 @@ export class SoundfontWorkletHost {
   ) {}
 
   /** Proactively loads the SoundFont worklet & bank for `busId` so first note plays immediately. */
-  warmUp(tone: unknown, busId: string, channelInput: Gain, instrumentId: InstrumentId): void {
+  async warmUpAsync(
+    tone: unknown,
+    busId: string,
+    channelInput: Gain,
+    instrumentId: InstrumentId
+  ): Promise<void> {
     const resolved = soundfontVoice(instrumentId);
     if (!resolved) {
       return;
     }
-    void this.ensureBusVoice(tone, busId, channelInput).then((voice) => {
-      voice?.ensureBankLoaded(resolved.fileId);
-    });
+    const voice = await this.ensureBusVoice(tone, busId, channelInput);
+    voice?.ensureBankLoaded(resolved.fileId);
+  }
+
+  warmUp(tone: unknown, busId: string, channelInput: Gain, instrumentId: InstrumentId): void {
+    void this.warmUpAsync(tone, busId, channelInput, instrumentId);
   }
 
   /** Returns a `Voice` synchronously if ready; otherwise warms up in the background. */

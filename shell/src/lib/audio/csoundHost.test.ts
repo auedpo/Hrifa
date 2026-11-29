@@ -71,11 +71,15 @@ describe('csoundPresets & csoundHost', () => {
     );
     expect(compiledOrcs[0]).toContain('sr = 44100');
     expect(channels.get('k1')).toBe(0.5);
-    expect(scoreMsgs[0]).toContain('i 1 0.2500 0.5000 440.0000 0.8500');
+    expect(scoreMsgs[0]).toContain('i 1.101 0.2500 0.5000 440.0000 0.8500');
     expect(scoreMsgs[1]).toContain('i 1.01 0.0000 -1 330.0000 0.7500');
 
     voice.noteOff('k-1', 1.5);
     expect(scoreMsgs[2]).toContain('i -1.01 0.5000 0');
+
+    // Stopping playback immediately releases active triggered notes (not only held noteOn notes).
+    voice.releaseAll();
+    expect(scoreMsgs[3]).toContain('i -1.101 0.2550 0');
 
     voice.updateParams({
       presetId: 'ji-fm-bell',

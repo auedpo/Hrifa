@@ -305,6 +305,10 @@ export class PersistentAudioGraph {
     return this.channels.has(busId);
   }
 
+  getChannelIds(): string[] {
+    return Array.from(this.channels.keys());
+  }
+
   hasGroup(groupId: string): boolean {
     return this.groups.has(groupId);
   }

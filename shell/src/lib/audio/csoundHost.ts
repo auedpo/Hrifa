@@ -113,6 +113,8 @@ export function createCsoundVoice(options: CreateCsoundVoiceOptions): CsoundVoic
   const pendingScore: string[] = [];
   const heldSlots = new Map<string, number>();
   let nextSlot = 1;
+  const activeTriggered = new Map<number, { startAudioTime: number; endAudioTime: number }>();
+  let nextTriggerSlot = 101;
 
   const sendScore = (msg: string): void => {
     if (disposed) {
@@ -192,7 +194,18 @@ export function createCsoundVoice(options: CreateCsoundVoiceOptions): CsoundVoic
       const dur = Math.max(0.02, durationSec);
       const hz = Math.max(16, Math.min(20000, freqHz));
       const vel = Math.max(0.01, Math.min(1, velocity));
-      sendScore(`i 1 ${delay.toFixed(4)} ${dur.toFixed(4)} ${hz.toFixed(4)} ${vel.toFixed(4)}`);
+      for (const [oldSlot, info] of activeTriggered.entries()) {
+        if (info.endAudioTime < now - 0.1) {
+          activeTriggered.delete(oldSlot);
+        }
+      }
+      const slot = nextTriggerSlot;
+      nextTriggerSlot = nextTriggerSlot >= 999 ? 101 : nextTriggerSlot + 1;
+      const startAudioTime = time !== undefined ? Math.max(now, time) : now;
+      activeTriggered.set(slot, { startAudioTime, endAudioTime: startAudioTime + dur });
+      sendScore(
+        `i 1.${slot} ${delay.toFixed(4)} ${dur.toFixed(4)} ${hz.toFixed(4)} ${vel.toFixed(4)}`
+      );
     },
     noteOn(id, freqHz, velocity = 0.8, atTime) {
       const prevSlot = heldSlots.get(id);
@@ -235,17 +248,22 @@ export function createCsoundVoice(options: CreateCsoundVoiceOptions): CsoundVoic
       }
     },
     releaseAll() {
+      const now = rawCtx?.currentTime ?? 0;
       for (const slot of heldSlots.values()) {
         sendScore(`i -1.${String(slot).padStart(2, '0')} 0 0`);
       }
       heldSlots.clear();
+      for (const [slot, info] of activeTriggered.entries()) {
+        if (info.endAudioTime > now) {
+          const offDelay =
+            info.startAudioTime > now ? Math.max(0, info.startAudioTime - now) + 0.005 : 0;
+          sendScore(`i -1.${slot} ${offDelay.toFixed(4)} 0`);
+        }
+      }
+      activeTriggered.clear();
     },
     cancelFuture() {
       pendingScore.length = 0;
-      for (const slot of heldSlots.values()) {
-        sendScore(`i -1.${String(slot).padStart(2, '0')} 0 0`);
-      }
-      heldSlots.clear();
     },
     dispose() {
       if (disposed) {
@@ -254,6 +272,7 @@ export function createCsoundVoice(options: CreateCsoundVoiceOptions): CsoundVoic
       disposed = true;
       pendingScore.length = 0;
       heldSlots.clear();
+      activeTriggered.clear();
       try {
         audioNode?.disconnect();
       } catch {
