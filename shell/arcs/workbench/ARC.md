@@ -1,69 +1,71 @@
-# ARC: Audio & DSP Arc 2 (workbench)
+# ARC: Workbench Ergonomics Arc A (workbench)
 
 ## Goal
-Build real-time `AudioWorklet` SoundFont (`SpessaSynthProcessor`) playback, clean-room custom microtonal & Airwindows-inspired `AudioWorklet` insert FX & synths (Modal, Waveguide, Granular synth + FX), unified offline WAV bounce, and lazy single-threaded `@csound/browser` WASM synthesis on top of Arc 1's hardened seams (`W-102`–`W-113`), with zero `COOP`/`COEP` or `SharedArrayBuffer` requirements.
+Deliver four contract-safe daily-workflow fixes in the Composition Workbench without breaking stored schemas, `DATA-BLOCK-CONTRACT.md`, `W-60`/`W-94`, or `check:boundaries` file-size ratchets: global Spacebar transport law, pre-modifier Notes data-block length/loop inheritance + Arranger loop visual guide + Fit-to-data, one-step Object + Data-block creation, and Rhythm editor row-stability + resize wiring.
 
 ## Parameters
 - **Workstream & prefix:** `arcs/workbench/`, `DECISIONS.md` prefix `W-`.
 - **Owned paths:** `src/pages/composition-workbench/**`, `arcs/workbench/`.
-- **Shared paths it may touch (lock in `arcs/LOCKS.md` before edit; release only after path-scoped commit):**
-  - `src/lib/audio/` (worklet host, pure DSP kernels, worklet processors, soundfont buffer retention, schema/registry extensions, WAV encoder, Csound host).
-  - `package.json`, `yarn.lock` (M4 `@csound/browser` dependency).
-  - `vite.config.mjs`, `scripts/check-boundaries.mjs`, `shell/ARCHITECTURE.md`, `shell/BACKLOG.md`, `shell/docs/` (as needed).
-- **Cross-page consumer:** `src/pages/scale-explorer/` (`AudioEngine.play` / `SecondsPlaybackContext` / `src/lib/audio/` must stay green).
-- **Check command:** `corepack yarn check:workbench` and `corepack yarn check:foundation` (plus `corepack yarn vitest src/pages/scale-explorer` when touching `src/lib/audio/`).
-- **Concurrency:** Same checkout/branch; path-scoped `git add` / `git commit -- <paths>` only; lock rows released only after commit.
+- **Shared paths:** None planned in Arc A (`src/ui/` and `src/components/PianoRoll/` stay untouched; `0` locks needed).
+- **Check command:** `npm run typecheck && npm run check:boundaries` + targeted `vitest` per edit; `corepack yarn check:workbench` (or `npm run` equivalent) once per milestone before commit.
+- **File-size ratchets (hard rule):** Never grow `ArrangerPanel.tsx` (`63,271 / 63,488 B`) or `sceneOps.ts` (`48,022 / 49,152 B`). Extract new logic into `scene/notesWindow.ts`, `scene/arrangerLoopSeams.ts`, `scene/objectCreationOps.ts`, `scene/arrangerCreation.ts`, and `components/ArrangerLoopOverlay.tsx`.
+- **Concurrency:** Same checkout/branch; path-scoped `git add` / `git commit -- <paths>` only.
 
 ## Preconditions
-- Hardening arc archived to `old/ARC.daw-hardening.md` and `old/PROGRESS.daw-hardening.md`.
-- Baseline verified green at `ac04515` + `9ad897a`, `0` open `workbench` locks.
+- Audio & DSP Arc 2 checkpoints passed and archived to `old/ARC.audio-dsp-2.md`, `old/PROGRESS.audio-dsp-2.md`, `old/HANDOFF.dsp-arc-2.md`.
+- `W-114` typography sweep committed (`0f9e685`), `0` open locks in `arcs/LOCKS.md`, `typecheck` and `check:boundaries` (`1259` files, `0` violations) green.
 
 ## Milestones
 
-### C0: Context scan
-- Confirmed `shell/ARCHITECTURE.md`, `DECISIONS.md`, `arcs/LOCKS.md` (0 open locks), `ScaleExplorer` touchpoints, and `ToneAudioEngine.ts` (`16,738 B <= 24,576 B`).
-- Acceptance:
-  - [x] Recorded in `PROGRESS.md`.
-- Human checkpoint after: no
+### C0: Context scan — **done**
+- Verified `shell/ARCHITECTURE.md`, `DECISIONS.md` (`W-60`, `W-68`, `W-77`, `W-79`, `W-82`, `W-94`, `W-114`–`W-120`), `arcs/LOCKS.md` (`0` locks), `DATA-BLOCK-CONTRACT.md`, `router.ts`, `transportStore.ts`, and `check-boundaries.mjs` ceilings.
 
-### M1: Shared `AudioWorklet` Host + Live SoundFont (`SpessaSynthProcessor`) Playback — **done** (`W-115`)
-- Worklet host, retained SF2 `ArrayBuffer` + reactive preset picker, live `SpessaSynthProcessor` worklet with microtonal channel pool, `ToneAudioEngine` integration (`17,443 B <= 24,576 B`), `live-sf2-microtonal` demo preset.
-- Human checkpoint after: yes (awaiting human ear test)
+### M1: Global Spacebar Transport Law
+- **Scope:** `audio/transportStore.ts`, `scene/useScenePlayback.ts`, `inputScope.ts`, `components/TransportBar.tsx`, `components/ArrangerPanel.tsx`, tests.
+- **Work:**
+  - Add `toggle()` to `TransportController` (`transportStore.registerController` + `requestToggle()`), keeping a controller registered even if Arranger is closed.
+  - Update `workbench.transport.toggle` (`Space`) with `allowInInputs: true` and `when: !shouldYieldSpaceToControl(target)` (reusing `isTyping`/`hasOpenOverlay`, yielding ONLY to text inputs, open overlays, and `ScrubNumber`/`PositionScrub` per `UI-RULES.md` §3).
+  - Guard `Space` `keyup` when `keydown` was consumed so focused `<button>`s (Mute, Solo, FX, Loop) never toggle on release.
+  - Move node preview shortcut to `Shift+Space`, update tooltips, and remove Arranger's duplicate local `Space` handler (net-negative bytes in `ArrangerPanel.tsx`).
+- **Acceptance:**
+  - [ ] Clicking Mute/Solo/Switch/FX/Loop then pressing `Space` toggles Arranger playback without toggling the button; `ScrubNumber` Space-to-type and text inputs still work; `ArrangerPanel.seekLoop.test.tsx` + new regression tests pass.
+- **Human checkpoint after:** no
 
-### M2a: Clean-Room `AudioWorklet` Insert FX (`consoleSat`, `combResonator`, `stereoAir`)
-- Scope: `src/lib/audio/{dsp/,worklets/,insertFxRegistry.ts,insertFxFactory.ts}`, `audioGraph.ts`, tests.
-- Work: Implement 3 allocation-free clean-room worklet insert FX (`consoleSat`, `combResonator`, `stereoAir`) behind `INSERT_FX_REGISTRY` (`backend: 'worklet'`) and async click-guarded swap in `PersistentAudioGraph`.
-- Acceptance:
-  - [ ] `check:foundation` and `check:workbench` pass; pure Node DSP tests prove DC stability, tuned resonance, and bounded output.
-- Human checkpoint after: no
+### M2: Data-Block Length & Loop Inheritance + Arranger Loop Guide + Fit-to-Data
+- **Scope:** `scene/notesWindow.ts` (new), `scene/evaluateScene.ts`, `dataBlocks/types/notes.ts`, `scene/arrangerLoopSeams.ts` (new), `components/ArrangerLoopOverlay.tsx` (new), `components/ArrangerPanel.tsx`, `components/ArrangerPanel.module.css`, `scene/objectCreationOps.ts` (new), `components/DataBlockMenu.tsx`, `components/PropertiesPanel.tsx`, tests.
+- **Work:**
+  - Apply Notes window (`loopStart..loopEnd` when `loopOn`, else `start..length`) in `notesWindow.ts` **before** modifiers, to the source block ONLY, and ONLY when `packet.metadata?.notes != null` (un-propertied/legacy phrases stay unrounded; empty windows return a silent cycle of `winEnd - winStart` without throwing).
+  - Expose `cycleLengthQ` on `ObjectRealization`; render subtle left-to-right per-iteration gradient + subtle vertical dashed seam lines on looping Arranger objects via `arrangerLoopSeams.ts` + `ArrangerLoopOverlay.tsx`.
+  - Add `defaultDurationOfBlock`, `fitObjectToData`, and `setPrimaryDataWithFit` in `objectCreationOps.ts`; auto-resize Object on link (`Alt`-click skips) + **Fit to data** button beside `Duration` in Object Properties and Arranger object context menu.
+- **Acceptance:**
+  - [ ] All 7 scenario-table cases in `evaluateScene.test.ts` pass (including unaligned 5-qn phrase, pre-modifier ×2 stretch, and empty window); `check:boundaries` stays at `0` violations.
+- **Human checkpoint after:** yes (visual check of Arranger loop gradient/seams & Fit-to-data feel)
 
-### M2b: Custom `AudioWorklet` Synths (`modal`, `waveguide`)
-- Scope: `src/lib/audio/{audioSchema.ts,dsp/,worklets/}`, `synthPatchClamp.ts`, `channelVoiceFactory.ts`, `workletSynthVoice.ts`, `ToneAudioEngine.ts`, `SynthPatchControls.tsx`, tests.
-- Work: Add `modal` (JI Modal Resonator Bank) and `waveguide` (Continuous Waveguide / Karplus-Strong with live glide) `SynthPatch` variants, pure DSP kernels, allocation-free worklets, `Voice` adapter, and Inspector/DeviceChain controls.
-- Acceptance:
-  - [ ] `check:foundation` and `check:workbench` pass; Node DSP & engine tests verify microtonal accuracy, glide stability, and live `updatePatch`.
-- Human checkpoint after: no
+### M3: Streamlined Object + Data-Block Creation
+- **Scope:** `scene/objectCreationOps.ts`, `scene/arrangerCreation.ts` (new), `components/ArrangerPanel.tsx`, `components/DeskView.tsx`, `components/OutlinerPanel.tsx`, `components/PropertiesPanel.tsx`, tests.
+- **Work:**
+  - `addPopulatedObject` (`'notes' | 'rhythm'`) in `objectCreationOps.ts` (atomic single undo step).
+  - Double-click empty Arranger track lane → creates populated Notes object at snapped grid/bar and opens it.
+  - Outliner toolbar: add `Add Notes` (and `Add Rhythm`) alongside `Add Empty`.
+  - Properties Data `IdRow`: keep `+` as duplicate/make-single-user when linked; when Empty (`!primary`), show compact `New ▾` menu (`New Notes`, `New Rhythm`).
+  - Desk → Arranger drag-and-drop with dedicated MIME `application/x-hrifa-datablock-id` (auto-sized unless `Alt` held).
+- **Acceptance:**
+  - [ ] Unit + UI tests pass; `ArrangerPanel.tsx <= 63,488 B` and `sceneOps.ts <= 49,152 B`.
+- **Human checkpoint after:** no
 
-### M2c: Real-Time Granular Cloud Synth & Insert FX (`granular`, `granularCloud`)
-- Scope: `src/lib/audio/{audioSchema.ts,insertFxRegistry.ts,insertFxFactory.ts,granularBufferStore.ts,dsp/granularDsp.ts,worklets/{granular,granularCloud}.worklet.ts}`, `workletSynthVoice.ts`, `SynthPatchControls.tsx`, M2 demo preset, tests.
-- Work: Shared Hann-windowed grain pool powering both the `granular` synth (transferred user audio buffer + built-in fallback) and `granularCloud` insert FX (4 s stereo ring buffer granulating/freezing upstream audio), plus M2 DSP showcase demo preset + test steps.
-- Acceptance:
-  - [ ] `check:foundation` and `check:workbench` pass; tests cover synth & FX grain engines, freeze lock, and UI controls.
-- Human checkpoint after: yes (M2 DSP demo preset + ear test)
+### M4: Contract-Safe Rhythm Editor Fixes
+- **Scope:** `rhythmPacketEdits.ts`, `rhythmRollModel.ts`, `components/RhythmRollEditor.tsx`, tests.
+- **Work:**
+  - Fix row-jumping bug in both `rhythmPacketToRoll` and `buildRhythmRollRows` (NotesEditor Rhythm mode) by sorting after filling default empty slots.
+  - Fix pitch-by-insertion-index in `rhythmPacketEdits.ts` so a lane's pitch stays stable on first hit and in `Convert to Notes`.
+  - Wire `PianoRoll`'s existing `onResizeNotes` / `onResizeNotesStart` in `RhythmRollEditor.tsx` (no `PianoRoll` edits/lock) and clarify `Convert to Notes` → Notes Rhythm mode for multi-voice polyrhythms (preserving `DATA-BLOCK-CONTRACT.md`, `W-60`, `W-94`).
+- **Acceptance:**
+  - [ ] `rhythmRollModel.test.ts` + `rhythmPacketEdits.test.ts` + `check:workbench` + `check:boundaries` (`0`) pass.
+- **Human checkpoint after:** yes (test Rhythm editor feel + Arc A sign-off)
 
-### M3: Unified Offline WAV Bounce
-- Scope: `src/lib/audio/wavEncoder.ts`, `audio/offlineBounce.ts`, `components/ExportWavModal.tsx`, M3 demo preset, tests.
-- Work: Pure 16/24-bit stereo RIFF/WAVE encoder, `OfflineAudioContext` scene renderer (patches, inserts, returns, `Curve` automation, SoundFonts) with `AbortSignal` & `WorkbenchStatusBar` progress, Export WAV modal, and M3 bounce demo preset + test steps.
-- Acceptance:
-  - [ ] `check:foundation` and `check:workbench` pass; WAV header/PCM tests and fake-`OfflineAudioContext` bounce tests pass.
-- Human checkpoint after: yes (M3 bounce demo preset + WAV test)
-
-### M4: Lazy `@csound/browser` WASM & Arc Closeout
-- Scope: `package.json`, `yarn.lock`, `src/lib/audio/{csoundPresets.ts,csoundHost.ts,audioSchema.ts}`, `audio/{csoundVoice.ts,offlineBounce.ts}`, `SynthPatchControls.tsx`, M4 demo preset, `DECISIONS.md`, `ARCHITECTURE.md`, `BACKLOG.md`, `docs/`.
-- Work: Dynamically imported single-threaded `AudioWorklet` `@csound/browser` (no `COOP`/`COEP` / `SharedArrayBuffer`), 4 curated microtonal `.orc` presets + custom `.orc`, live `Voice` + offline bounce stems, M4 demo preset, docs & closeout.
-- Acceptance:
-  - [ ] `check:foundation`, `check:workbench`, `ScaleExplorer`, `check:boundaries` (`0`), and `vite build` pass; `0` open locks.
-- Human checkpoint after: yes (M4 Csound demo + final sign-off)
+## Follow-Up (Arc B — Parked)
+- **M5 (Held pending explicit `W-77` / `W-68` decision):** Parked Objects & Linked Object Instances (`sourceObjectRef`, Desk `Objects` tab, `migrateTracks` guard, `onRefDeleted` policy, full consumer table, `DECISIONS.md` row).
+- **M6 (After `src/ui/` lock):** Blender-philosophy Inspector & Properties audit rebased on `src/ui/Kit.tsx`'s existing `Row` and `Section` (static HTML mock first).
 
 ## Stop-and-ask conditions
-- Any change breaks `ScaleExplorer`, default `PianoRoll`, canonical `Pitch`, `Rational` time, or requires `COOP`/`COEP` headers on GitHub Pages.
+- Any edit would exceed `ArrangerPanel.tsx` (`63,488 B`) or `sceneOps.ts` (`49,152 B`), touch `src/ui/` or `src/components/`, or break `W-60`/`W-77`/`W-94`.
