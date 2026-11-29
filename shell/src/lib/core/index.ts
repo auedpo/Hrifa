@@ -25,6 +25,7 @@ export {
   type StoreListener,
 } from './store';
 export {
+  DEFAULT_MAX_FPS,
   createFrameLoop,
   frameLoop,
   subscribeFrame,
@@ -32,3 +33,4 @@ export {
   type FrameLoop,
   type FrameScheduler,
 } from './frameLoop';
+export { normalizeWheelDelta, wheelDeltaToSteps, type WheelDeltaLike } from './wheelScaling';

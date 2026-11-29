@@ -1,5 +1,6 @@
 import type { InsertFxSlot } from './audioSchema';
 import { getInsertFxDescriptor, type InsertFxTypeId } from './insertFxRegistry';
+import { clampAudioNumber, safeRampParam } from './safeParam';
 
 type ToneModule = typeof import('tone');
 
@@ -18,12 +19,9 @@ export interface CreateInsertFxDeps {
   loadWorklet?: (id: string) => Promise<unknown>;
 }
 
-interface ParamLike {
-  value?: number;
-  rampTo?: (value: number, time: number) => void;
-  setValueAtTime?: (value: number, time: number) => void;
-  linearRampToValueAtTime?: (value: number, time: number) => void;
-}
+const MAX_DELAY_SECONDS = 1.5;
+const NYQUIST_SAFE_HZ = 20000;
+const DISTORTION_EPSILON = 0.002;
 
 function connectNodes(tone: ToneModule, from: unknown, to: unknown): void {
   const toneConnect = (tone as unknown as { connect?: (a: unknown, b: unknown) => void }).connect;
@@ -35,36 +33,46 @@ function connectNodes(tone: ToneModule, from: unknown, to: unknown): void {
   src?.connect?.(to);
 }
 
+function specBounds(
+  type: InsertFxTypeId,
+  key: string
+): { min: number; max: number; fallback: number } {
+  if (key === 'mix') {
+    return { min: 0, max: 1, fallback: 0.5 };
+  }
+  const spec = getInsertFxDescriptor(type).params.find((p) => p.key === key);
+  if (!spec) {
+    return { min: -Infinity, max: Infinity, fallback: 0 };
+  }
+  return { min: spec.min, max: spec.max, fallback: spec.default };
+}
+
+function clampSpecValue(type: InsertFxTypeId, key: string, value: number): number {
+  const { min, max, fallback } = specBounds(type, key);
+  return clampAudioNumber(value, min, max, fallback);
+}
+
 function setNodeParam(
   param: unknown,
   value: number,
+  bounds: { min: number; max: number; fallback: number },
   rampSeconds = 0.008,
   atAudioTime?: number
 ): void {
-  if (typeof param === 'number') {
-    return;
-  }
-  const p = param as ParamLike | undefined;
-  if (!p) {
-    return;
-  }
-  if (atAudioTime !== undefined) {
-    if (typeof p.linearRampToValueAtTime === 'function') {
-      p.linearRampToValueAtTime(value, atAudioTime);
-      return;
-    }
-    if (typeof p.setValueAtTime === 'function') {
-      p.setValueAtTime(value, atAudioTime);
-      return;
-    }
-  }
-  if (typeof p.rampTo === 'function') {
-    p.rampTo(value, rampSeconds);
-    return;
-  }
-  if ('value' in p) {
-    p.value = value;
-  }
+  safeRampParam(param, value, {
+    rampSeconds,
+    atAudioTime,
+    min: bounds.min,
+    max: bounds.max,
+    fallback: bounds.fallback,
+  });
+}
+
+function safePhaserTop(baseHz: number, octaves: number): { baseHz: number; octaves: number } {
+  const safeBase = clampAudioNumber(baseHz, 80, 2000, 350);
+  const maxOctaves = Math.max(1, Math.log2(NYQUIST_SAFE_HZ / safeBase));
+  const safeOct = clampAudioNumber(octaves, 1, Math.min(6, maxOctaves), 3);
+  return { baseHz: safeBase, octaves: safeOct };
 }
 
 function buildToneFxNode(
@@ -81,85 +89,89 @@ function buildToneFxNode(
       case 'filter':
         return t.Filter
           ? new t.Filter({
-              frequency: p.cutoffHz ?? 2400,
-              Q: p.q ?? 1,
+              frequency: clampSpecValue('filter', 'cutoffHz', p.cutoffHz ?? 2400),
+              Q: clampSpecValue('filter', 'q', p.q ?? 1),
               type: (p.mode ?? 0) < 0.5 ? 'lowpass' : (p.mode ?? 0) < 1.5 ? 'bandpass' : 'highpass',
             })
           : undefined;
       case 'eq3':
         return t.EQ3
           ? new t.EQ3({
-              low: p.lowDb ?? 0,
-              mid: p.midDb ?? 0,
-              high: p.highDb ?? 0,
-              lowFrequency: p.lowFreqHz ?? 320,
-              highFrequency: p.highFreqHz ?? 3200,
+              low: clampSpecValue('eq3', 'lowDb', p.lowDb ?? 0),
+              mid: clampSpecValue('eq3', 'midDb', p.midDb ?? 0),
+              high: clampSpecValue('eq3', 'highDb', p.highDb ?? 0),
+              lowFrequency: clampSpecValue('eq3', 'lowFreqHz', p.lowFreqHz ?? 320),
+              highFrequency: clampSpecValue('eq3', 'highFreqHz', p.highFreqHz ?? 3200),
             })
           : undefined;
       case 'chorus':
         return t.Chorus
           ? new t.Chorus({
-              frequency: p.rateHz ?? 1.5,
-              depth: p.depth ?? 0.5,
-              delayTime: p.delayMs ?? 3.5,
-              wet: p.mix ?? slot.mix ?? 0.4,
+              frequency: clampSpecValue('chorus', 'rateHz', p.rateHz ?? 1.5),
+              depth: clampSpecValue('chorus', 'depth', p.depth ?? 0.5),
+              delayTime: clampSpecValue('chorus', 'delayMs', p.delayMs ?? 3.5),
+              wet: clampAudioNumber(p.mix ?? slot.mix ?? 0.4, 0, 1, 0.4),
             })
           : undefined;
-      case 'phaser':
-        return t.Phaser
-          ? new t.Phaser({
-              frequency: p.rateHz ?? 0.5,
-              octaves: p.octaves ?? 3,
-              baseFrequency: p.baseHz ?? 350,
-              wet: p.mix ?? slot.mix ?? 0.5,
-            })
-          : undefined;
+      case 'phaser': {
+        if (!t.Phaser) {
+          return undefined;
+        }
+        const safe = safePhaserTop(p.baseHz ?? 350, p.octaves ?? 3);
+        return new t.Phaser({
+          frequency: clampSpecValue('phaser', 'rateHz', p.rateHz ?? 0.5),
+          octaves: safe.octaves,
+          baseFrequency: safe.baseHz,
+          wet: clampAudioNumber(p.mix ?? slot.mix ?? 0.5, 0, 1, 0.5),
+        });
+      }
       case 'tremolo':
         return t.Tremolo
           ? new t.Tremolo({
-              frequency: p.rateHz ?? 4,
-              depth: p.depth ?? 0.6,
-              wet: p.mix ?? slot.mix ?? 1,
+              frequency: clampSpecValue('tremolo', 'rateHz', p.rateHz ?? 4),
+              depth: clampSpecValue('tremolo', 'depth', p.depth ?? 0.6),
+              wet: clampAudioNumber(p.mix ?? slot.mix ?? 1, 0, 1, 1),
             })
           : undefined;
       case 'vibrato':
         return t.Vibrato
           ? new t.Vibrato({
-              frequency: p.rateHz ?? 5,
-              depth: p.depth ?? 0.15,
-              wet: p.mix ?? slot.mix ?? 1,
+              frequency: clampSpecValue('vibrato', 'rateHz', p.rateHz ?? 5),
+              depth: clampSpecValue('vibrato', 'depth', p.depth ?? 0.15),
+              wet: clampAudioNumber(p.mix ?? slot.mix ?? 1, 0, 1, 1),
             })
           : undefined;
       case 'distortion':
         return t.Distortion
           ? new t.Distortion({
-              distortion: p.drive ?? 0.35,
-              wet: p.mix ?? slot.mix ?? 1,
+              distortion: clampSpecValue('distortion', 'drive', p.drive ?? 0.35),
+              wet: clampAudioNumber(p.mix ?? slot.mix ?? 1, 0, 1, 1),
             })
           : undefined;
       case 'delay':
         return t.FeedbackDelay
           ? new t.FeedbackDelay({
-              delayTime: p.delayTimeSec ?? 0.25,
-              feedback: p.feedback ?? 0.35,
-              wet: p.mix ?? slot.mix ?? 0.3,
+              delayTime: clampSpecValue('delay', 'delayTimeSec', p.delayTimeSec ?? 0.25),
+              maxDelay: MAX_DELAY_SECONDS,
+              feedback: clampSpecValue('delay', 'feedback', p.feedback ?? 0.35),
+              wet: clampAudioNumber(p.mix ?? slot.mix ?? 0.3, 0, 1, 0.3),
             })
           : undefined;
       case 'reverb':
         return t.Freeverb
           ? new t.Freeverb({
-              roomSize: p.roomSize ?? 0.75,
-              dampening: p.dampeningHz ?? 3500,
-              wet: p.mix ?? slot.mix ?? 0.35,
+              roomSize: clampSpecValue('reverb', 'roomSize', p.roomSize ?? 0.75),
+              dampening: clampSpecValue('reverb', 'dampeningHz', p.dampeningHz ?? 3500),
+              wet: clampAudioNumber(p.mix ?? slot.mix ?? 0.35, 0, 1, 0.35),
             })
           : undefined;
       case 'compressor':
         return t.Compressor
           ? new t.Compressor({
-              threshold: p.thresholdDb ?? -18,
-              ratio: p.ratio ?? 4,
-              attack: p.attackSec ?? 0.01,
-              release: p.releaseSec ?? 0.2,
+              threshold: clampSpecValue('compressor', 'thresholdDb', p.thresholdDb ?? -18),
+              ratio: clampSpecValue('compressor', 'ratio', p.ratio ?? 4),
+              attack: clampSpecValue('compressor', 'attackSec', p.attackSec ?? 0.01),
+              release: clampSpecValue('compressor', 'releaseSec', p.releaseSec ?? 0.2),
             })
           : undefined;
     }
@@ -179,88 +191,109 @@ function applyToneParam(
   if (!fxNode) {
     return;
   }
-  if (key === 'mix' && 'wet' in fxNode) {
-    setNodeParam(fxNode.wet, value, rampSeconds, atAudioTime);
-    return;
-  }
-  switch (type) {
-    case 'filter':
-      if (key === 'cutoffHz') {
-        setNodeParam(fxNode.frequency, value, rampSeconds, atAudioTime);
-      } else if (key === 'q') {
-        setNodeParam(fxNode.Q, value, rampSeconds, atAudioTime);
-      } else if (key === 'mode') {
-        fxNode.type = value < 0.5 ? 'lowpass' : value < 1.5 ? 'bandpass' : 'highpass';
-      }
+  const bounds = specBounds(type, key);
+  const clamped = clampAudioNumber(value, bounds.min, bounds.max, bounds.fallback);
+
+  try {
+    if (key === 'mix' && 'wet' in fxNode) {
+      setNodeParam(fxNode.wet, clamped, bounds, rampSeconds, atAudioTime);
       return;
-    case 'eq3':
-      if (key === 'lowDb') {
-        setNodeParam(fxNode.low, value, rampSeconds, atAudioTime);
-      } else if (key === 'midDb') {
-        setNodeParam(fxNode.mid, value, rampSeconds, atAudioTime);
-      } else if (key === 'highDb') {
-        setNodeParam(fxNode.high, value, rampSeconds, atAudioTime);
-      } else if (key === 'lowFreqHz') {
-        setNodeParam(fxNode.lowFrequency, value, rampSeconds, atAudioTime);
-      } else if (key === 'highFreqHz') {
-        setNodeParam(fxNode.highFrequency, value, rampSeconds, atAudioTime);
-      }
-      return;
-    case 'chorus':
-      if (key === 'rateHz') {
-        setNodeParam(fxNode.frequency, value, rampSeconds, atAudioTime);
-      } else if (key === 'depth') {
-        fxNode.depth = value;
-      } else if (key === 'delayMs') {
-        fxNode.delayTime = value;
-      }
-      return;
-    case 'phaser':
-      if (key === 'rateHz') {
-        setNodeParam(fxNode.frequency, value, rampSeconds, atAudioTime);
-      } else if (key === 'octaves') {
-        fxNode.octaves = value;
-      } else if (key === 'baseHz') {
-        fxNode.baseFrequency = value;
-      }
-      return;
-    case 'tremolo':
-    case 'vibrato':
-      if (key === 'rateHz') {
-        setNodeParam(fxNode.frequency, value, rampSeconds, atAudioTime);
-      } else if (key === 'depth') {
-        setNodeParam(fxNode.depth, value, rampSeconds, atAudioTime);
-      }
-      return;
-    case 'distortion':
-      if (key === 'drive') {
-        fxNode.distortion = value;
-      }
-      return;
-    case 'delay':
-      if (key === 'delayTimeSec') {
-        setNodeParam(fxNode.delayTime, value, rampSeconds, atAudioTime);
-      } else if (key === 'feedback') {
-        setNodeParam(fxNode.feedback, value, rampSeconds, atAudioTime);
-      }
-      return;
-    case 'reverb':
-      if (key === 'roomSize') {
-        setNodeParam(fxNode.roomSize, value, rampSeconds, atAudioTime);
-      } else if (key === 'dampeningHz') {
-        setNodeParam(fxNode.dampening, value, rampSeconds, atAudioTime);
-      }
-      return;
-    case 'compressor':
-      if (key === 'thresholdDb') {
-        setNodeParam(fxNode.threshold, value, rampSeconds, atAudioTime);
-      } else if (key === 'ratio') {
-        setNodeParam(fxNode.ratio, value, rampSeconds, atAudioTime);
-      } else if (key === 'attackSec') {
-        setNodeParam(fxNode.attack, value, rampSeconds, atAudioTime);
-      } else if (key === 'releaseSec') {
-        setNodeParam(fxNode.release, value, rampSeconds, atAudioTime);
-      }
+    }
+    switch (type) {
+      case 'filter':
+        if (key === 'cutoffHz') {
+          setNodeParam(fxNode.frequency, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'q') {
+          setNodeParam(fxNode.Q, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'mode') {
+          fxNode.type = clamped < 0.5 ? 'lowpass' : clamped < 1.5 ? 'bandpass' : 'highpass';
+        }
+        return;
+      case 'eq3':
+        if (key === 'lowDb') {
+          setNodeParam(fxNode.low, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'midDb') {
+          setNodeParam(fxNode.mid, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'highDb') {
+          setNodeParam(fxNode.high, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'lowFreqHz') {
+          setNodeParam(fxNode.lowFrequency, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'highFreqHz') {
+          setNodeParam(fxNode.highFrequency, clamped, bounds, rampSeconds, atAudioTime);
+        }
+        return;
+      case 'chorus':
+        if (key === 'rateHz') {
+          setNodeParam(fxNode.frequency, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'depth') {
+          fxNode.depth = clamped;
+        } else if (key === 'delayMs') {
+          fxNode.delayTime = clamped;
+        }
+        return;
+      case 'phaser':
+        if (key === 'rateHz') {
+          setNodeParam(fxNode.frequency, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'octaves') {
+          const base = typeof fxNode.baseFrequency === 'number' ? fxNode.baseFrequency : 350;
+          const safe = safePhaserTop(base, clamped);
+          fxNode.octaves = safe.octaves;
+        } else if (key === 'baseHz') {
+          const oct = typeof fxNode.octaves === 'number' ? fxNode.octaves : 3;
+          const safe = safePhaserTop(clamped, oct);
+          if (safe.octaves < oct) {
+            fxNode.octaves = safe.octaves;
+          }
+          fxNode.baseFrequency = safe.baseHz;
+        }
+        return;
+      case 'tremolo':
+      case 'vibrato':
+        if (key === 'rateHz') {
+          setNodeParam(fxNode.frequency, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'depth') {
+          setNodeParam(fxNode.depth, clamped, bounds, rampSeconds, atAudioTime);
+        }
+        return;
+      case 'distortion':
+        if (key === 'drive') {
+          const prev = typeof fxNode.distortion === 'number' ? fxNode.distortion : NaN;
+          if (!Number.isFinite(prev) || Math.abs(clamped - prev) >= DISTORTION_EPSILON) {
+            fxNode.distortion = clamped;
+          }
+        }
+        return;
+      case 'delay':
+        if (key === 'delayTimeSec') {
+          setNodeParam(fxNode.delayTime, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'feedback') {
+          setNodeParam(fxNode.feedback, clamped, bounds, rampSeconds, atAudioTime);
+        }
+        return;
+      case 'reverb':
+        if (key === 'roomSize') {
+          setNodeParam(fxNode.roomSize, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'dampeningHz') {
+          if (typeof fxNode.dampening === 'number') {
+            fxNode.dampening = clamped;
+          } else {
+            setNodeParam(fxNode.dampening, clamped, bounds, rampSeconds, atAudioTime);
+          }
+        }
+        return;
+      case 'compressor':
+        if (key === 'thresholdDb') {
+          setNodeParam(fxNode.threshold, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'ratio') {
+          setNodeParam(fxNode.ratio, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'attackSec') {
+          setNodeParam(fxNode.attack, clamped, bounds, rampSeconds, atAudioTime);
+        } else if (key === 'releaseSec') {
+          setNodeParam(fxNode.release, clamped, bounds, rampSeconds, atAudioTime);
+        }
+    }
+  } catch {
+    // Isolate WebAudio/Tone param exceptions so UI parameter drags never crash the page.
   }
 }
 
@@ -280,8 +313,12 @@ export function createInsertFxSync(tone: ToneModule, slot: InsertFxSlot): Insert
   if (fxNode) {
     connectNodes(tone, input, fxNode);
     connectNodes(tone, fxNode, wetGain);
-    if (typeof (fxNode as { start?: () => void }).start === 'function') {
-      (fxNode as { start: () => void }).start();
+    try {
+      if (typeof (fxNode as { start?: () => void }).start === 'function') {
+        (fxNode as { start: () => void }).start();
+      }
+    } catch {
+      // Ignore LFO start failures on minimal fakes.
     }
   } else {
     connectNodes(tone, input, wetGain);
@@ -304,8 +341,8 @@ export function createInsertFxSync(tone: ToneModule, slot: InsertFxSlot): Insert
       applyToneParam(slot.type, fxNode, key, value, rampSeconds, atAudioTime);
     },
     setEnabled(enabled, rampSeconds = 0.008) {
-      setNodeParam(wetGain.gain, enabled ? 1 : 0, rampSeconds);
-      setNodeParam(dryGain.gain, enabled ? 0 : 1, rampSeconds);
+      setNodeParam(wetGain.gain, enabled ? 1 : 0, { min: 0, max: 1, fallback: 1 }, rampSeconds);
+      setNodeParam(dryGain.gain, enabled ? 0 : 1, { min: 0, max: 1, fallback: 0 }, rampSeconds);
     },
     dispose() {
       input.dispose();

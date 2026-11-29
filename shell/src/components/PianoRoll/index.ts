@@ -1,4 +1,5 @@
 export * from './PianoRoll';
+export type { PlayheadSource } from './ImperativePlayhead';
 export * from './model';
 export * from './rollRows';
 export * from './VelocityLane';

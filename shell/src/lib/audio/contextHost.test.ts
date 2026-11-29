@@ -1,29 +1,47 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createAudioContextHost } from './contextHost';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  bindToneToSharedContext,
+  createAudioContextHost,
+  sharedAudioContextHost,
+} from './contextHost';
 
 function fakeAudioContext(initialState: AudioContextState = 'running') {
   let state: AudioContextState = initialState;
+  const listeners = new Set<() => void>();
   const resume = vi.fn(async () => {
     state = 'running';
+    listeners.forEach((fn) => fn());
   });
   const close = vi.fn(async () => {
     state = 'closed';
+    listeners.forEach((fn) => fn());
   });
   return {
     ctx: {
       get state() {
         return state;
       },
+      addEventListener(event: string, listener: () => void) {
+        if (event === 'statechange') {
+          listeners.add(listener);
+        }
+      },
       resume,
       close,
     } as unknown as AudioContext,
     setState(next: AudioContextState) {
       state = next;
+      listeners.forEach((fn) => fn());
     },
     resume,
     close,
   };
 }
+
+afterEach(async () => {
+  await sharedAudioContextHost.close();
+  vi.unstubAllGlobals();
+});
 
 describe('createAudioContextHost', () => {
   it('lazily creates one context and resumes when suspended', async () => {
@@ -70,5 +88,91 @@ describe('createAudioContextHost', () => {
     second.setState('closed');
     expect(host.peekContext()).toBeNull();
     expect(host.getContext()).toBe(third.ctx);
+  });
+
+  it('notifies listeners once on AudioContext state transitions', () => {
+    const first = fakeAudioContext('running');
+    const host = createAudioContextHost(() => first.ctx);
+    const observed: AudioContextState[] = [];
+    const unsubscribe = host.onStateChange((next) => observed.push(next));
+
+    host.getContext();
+    first.setState('suspended');
+    first.setState('running');
+    unsubscribe();
+    first.setState('closed');
+
+    expect(observed).toEqual(['suspended', 'running']);
+  });
+
+  it('binds Tone onto the single shared AudioContext with balanced latencyHint', () => {
+    const fake = fakeAudioContext('running');
+    const ctorCalls: unknown[] = [];
+    class MockAudioContext {
+      constructor(opts?: unknown) {
+        ctorCalls.push(opts);
+        return fake.ctx as never;
+      }
+    }
+    vi.stubGlobal('AudioContext', MockAudioContext);
+
+    const wrappedContexts: unknown[] = [];
+    class FakeToneContext {
+      constructor(public rawContext: AudioContext) {}
+    }
+    const fakeTone = {
+      Context: FakeToneContext,
+      setContext: vi.fn((ctx: unknown) => {
+        wrappedContexts.push(ctx);
+      }),
+    };
+
+    expect(bindToneToSharedContext(fakeTone)).toBe(true);
+    expect(ctorCalls).toEqual([{ latencyHint: 'balanced' }]);
+    expect(wrappedContexts).toHaveLength(1);
+    expect((wrappedContexts[0] as FakeToneContext).rawContext).toBe(fake.ctx);
+  });
+
+  it('switches hardware output sink via setSinkId and falls back cleanly when unsupported', async () => {
+    let sinkId = '';
+    const setSinkIdMock = vi.fn(async (next: string) => {
+      sinkId = next;
+    });
+    const capable = fakeAudioContext('running');
+    Object.defineProperty(capable.ctx, 'sinkId', { get: () => sinkId });
+    Object.assign(capable.ctx, { setSinkId: setSinkIdMock });
+
+    const capableHost = createAudioContextHost(() => capable.ctx);
+    capableHost.getContext();
+    expect(capableHost.supportsSinkId()).toBe(true);
+    expect(capableHost.getSinkId()).toBe('');
+
+    expect(await capableHost.setSinkId('usb-dac-1')).toBe(true);
+    expect(setSinkIdMock).toHaveBeenCalledWith('usb-dac-1');
+    expect(capableHost.getSinkId()).toBe('usb-dac-1');
+
+    const unsupported = fakeAudioContext('running');
+    const unsupportedHost = createAudioContextHost(() => unsupported.ctx);
+    unsupportedHost.getContext();
+    expect(unsupportedHost.supportsSinkId()).toBe(false);
+    expect(await unsupportedHost.setSinkId('usb-dac-1')).toBe(false);
+  });
+
+  it('applies preferredSinkId chosen before AudioContext creation when getContext runs', () => {
+    const setSinkIdMock = vi.fn(async () => undefined);
+    const mockCtx = fakeAudioContext('running');
+    Object.assign(mockCtx.ctx, { sinkId: '', setSinkId: setSinkIdMock });
+    class MockAudioContext {
+      setSinkId() {
+        return Promise.resolve();
+      }
+    }
+    vi.stubGlobal('AudioContext', MockAudioContext);
+
+    const host = createAudioContextHost(() => mockCtx.ctx);
+    expect(host.supportsSinkId()).toBe(true);
+    void host.setSinkId('studio-monitors');
+    host.getContext();
+    expect(setSinkIdMock).toHaveBeenCalledWith('studio-monitors');
   });
 });

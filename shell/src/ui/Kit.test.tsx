@@ -261,4 +261,185 @@ describe('ScrubNumber', () => {
     // Dragging does not open text input
     expect(screen.queryByRole('textbox', { name: 'Gain' })).toBeNull();
   });
+
+  it('keeps incremental Shift precision without jumping back and reverts on Escape', () => {
+    const onChange = vi.fn();
+    let current = 10;
+    const handleChange = (next: number) => {
+      current = next;
+      onChange(next);
+    };
+    const { rerender } = render(
+      <KitScope>
+        <ScrubNumber aria-label="Level" value={current} clamp={[0, 100]} onChange={handleChange} />
+      </KitScope>
+    );
+    const spin = screen.getByRole('spinbutton', { name: 'Level' });
+
+    // Move +60px normally -> +10 steps -> value becomes 20
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(spin, { clientX: 50, clientY: 40, pointerId: 1 });
+    expect(current).toBe(20);
+    rerender(
+      <KitScope>
+        <ScrubNumber aria-label="Level" value={current} clamp={[0, 100]} onChange={handleChange} />
+      </KitScope>
+    );
+
+    // Press Shift mid-drag and move 6px more: must advance slightly, never jump back near 11!
+    fireEvent.pointerMove(spin, { clientX: 50, clientY: 34, shiftKey: true, pointerId: 1 });
+    expect(current).toBeGreaterThanOrEqual(20);
+
+    // Press Escape during drag -> reverts to start value (10)
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(current).toBe(10);
+    expect(onChange).toHaveBeenLastCalledWith(10);
+  });
+
+  it('supports perceptual scale="log" fills/drags and custom formatters while editing raw numbers', () => {
+    const onChange = vi.fn();
+    const fmt = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} Hz`);
+    const { container } = render(
+      <KitScope>
+        <ScrubNumber
+          aria-label="Cutoff"
+          value={600}
+          range={[20, 18000]}
+          step={1}
+          scale="log"
+          format={fmt}
+          onChange={onChange}
+        />
+      </KitScope>
+    );
+    const spin = screen.getByRole('spinbutton', { name: 'Cutoff' });
+    expect(spin).toHaveTextContent('600 Hz');
+    expect(spin).toHaveAttribute('aria-valuetext', '600 Hz');
+
+    // Geo-mean of 20 and 18000 is 600 -> fill must sit cleanly at 50% (vs ~3% linear!)
+    const fill = container.querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(parseFloat(fill.style.width)).toBeCloseTo(50, 0);
+
+    // Single click still edits raw numeric value
+    fireEvent.pointerDown(spin, { button: 0, clientX: 10, clientY: 10, pointerId: 2 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 10, clientY: 10, pointerId: 2 });
+    const input = screen.getByRole('textbox', { name: 'Cutoff' }) as HTMLInputElement;
+    expect(input.value).toBe('600');
+  });
+
+  it('streams onPreview during drag and commits onChange once on pointerup (or reverts on Escape)', () => {
+    const onPreview = vi.fn();
+    const onChange = vi.fn();
+    render(
+      <KitScope>
+        <ScrubNumber
+          aria-label="Threshold"
+          value={-24}
+          range={[-60, 0]}
+          step={1}
+          suffix=" dB"
+          onPreview={onPreview}
+          onChange={onChange}
+        />
+      </KitScope>
+    );
+    const spin = screen.getByRole('spinbutton', { name: 'Threshold' });
+
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 3 });
+    fireEvent.pointerMove(spin, { clientX: 50, clientY: 32, pointerId: 3 }); // +3 -> -21
+    fireEvent.pointerMove(spin, { clientX: 50, clientY: 20, pointerId: 3 }); // +2 -> -19
+    expect(onPreview).toHaveBeenCalledTimes(2);
+    expect(onPreview).toHaveBeenLastCalledWith(-19);
+    expect(onChange).toHaveBeenCalledTimes(0);
+    expect(spin).toHaveTextContent('-19 dB');
+    expect(spin).toHaveAttribute('aria-valuenow', '-19');
+
+    // Escape mid-drag reverts audio preview without calling onChange
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onPreview).toHaveBeenLastCalledWith(-24);
+    expect(onChange).toHaveBeenCalledTimes(0);
+    expect(spin).toHaveTextContent('-24 dB');
+
+    // Full drag -> single commit on pointerup
+    onPreview.mockClear();
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 4 });
+    fireEvent.pointerMove(spin, { clientX: 50, clientY: 32, pointerId: 4 }); // -21
+    fireEvent.pointerMove(spin, { clientX: 50, clientY: 26, pointerId: 4 }); // -20
+    expect(onChange).toHaveBeenCalledTimes(0);
+    fireEvent.pointerUp(spin, { button: 0, clientX: 50, clientY: 26, pointerId: 4 });
+    expect(onPreview).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(-20);
+  });
+
+  it('applies magnetic detent during normal drag, bypasses with Shift, cleans up on lostpointercapture, engages edge pointerLock, and steps focused wheel', () => {
+    const onPreview = vi.fn();
+    const onChange = vi.fn();
+    render(
+      <KitScope>
+        <ScrubNumber
+          aria-label="Pan"
+          value={0.2}
+          range={[-1, 1]}
+          step={0.05}
+          detent={{ value: 0, threshold: 0.08 }}
+          onPreview={onPreview}
+          onChange={onChange}
+        />
+      </KitScope>
+    );
+    const spin = screen.getByRole('spinbutton', { name: 'Pan' });
+
+    // Normal drag near 0 snaps to magnetic detent 0
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 10 });
+    fireEvent.pointerMove(spin, { clientX: 26, clientY: 50, pointerId: 10 }); // -4 steps (-0.2) -> 0
+    expect(onPreview).toHaveBeenLastCalledWith(0);
+    // Unexpected capture loss clears dragging and commits last previewed value once
+    fireEvent.lostPointerCapture(spin, { pointerId: 10 });
+    expect(spin).not.toHaveAttribute('data-dragging');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(0);
+
+    // Shift+drag near 0 bypasses detent (allows 0.05 without sticking to 0)
+    onPreview.mockClear();
+    onChange.mockClear();
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 11 });
+    fireEvent.pointerMove(spin, { clientX: 26, clientY: 50, pointerId: 11 }); // 0
+    fireEvent.pointerMove(spin, { clientX: 62, clientY: 50, shiftKey: true, pointerId: 11 }); // fine off-zero (0.05 inside 0.08 threshold)
+    expect(onPreview).toHaveBeenLastCalledWith(0.05);
+    fireEvent.pointerUp(spin, { button: 0, clientX: 62, clientY: 50, pointerId: 11 });
+
+    // Edge pointerLock engages near viewport border and releases on pointerup
+    let lockedEl: Element | null = null;
+    const reqLock = vi.fn(() => {
+      lockedEl = spin;
+    });
+    const exitLock = vi.fn(() => {
+      lockedEl = null;
+    });
+    Object.defineProperty(spin, 'requestPointerLock', { value: reqLock, configurable: true });
+    Object.defineProperty(document, 'pointerLockElement', {
+      get: () => lockedEl,
+      configurable: true,
+    });
+    Object.defineProperty(document, 'exitPointerLock', { value: exitLock, configurable: true });
+    try {
+      fireEvent.pointerDown(spin, { button: 0, clientX: 20, clientY: 50, pointerId: 12 });
+      fireEvent.pointerMove(spin, { clientX: 4, clientY: 50, pointerId: 12 });
+      expect(reqLock).toHaveBeenCalledTimes(1);
+      fireEvent.pointerUp(spin, { button: 0, clientX: 4, clientY: 50, pointerId: 12 });
+      expect(exitLock).toHaveBeenCalled();
+    } finally {
+      delete (document as unknown as Record<string, unknown>).pointerLockElement;
+      delete (document as unknown as Record<string, unknown>).exitPointerLock;
+    }
+
+    // Wheel adjusts value only when focused (with adaptive coarse normalization)
+    onChange.mockClear();
+    fireEvent.wheel(spin, { deltaY: -48, deltaMode: 0 });
+    expect(onChange).not.toHaveBeenCalled();
+    spin.focus();
+    fireEvent.wheel(spin, { deltaY: -48, deltaMode: 0 });
+    expect(onChange).toHaveBeenCalledWith(0.24);
+  });
 });

@@ -1,25 +1,68 @@
+interface SinkCapableAudioContext extends AudioContext {
+  sinkId?: string | { type: 'none' };
+  setSinkId?: (sinkId: string) => Promise<void>;
+}
+
 export interface AudioContextHost {
   getContext(): AudioContext;
   peekContext(): AudioContext | null;
   resume(): Promise<void>;
   close(): Promise<void>;
+  onStateChange(listener: (state: AudioContextState) => void): () => void;
+  supportsSinkId(): boolean;
+  getSinkId(): string;
+  setSinkId(sinkId: string): Promise<boolean>;
 }
 
 function defaultContextFactory(): AudioContext {
   if (typeof globalThis.AudioContext !== 'function') {
     throw new Error('Web Audio AudioContext is not available in this environment.');
   }
-  return new globalThis.AudioContext();
+  try {
+    return new globalThis.AudioContext({ latencyHint: 'balanced' });
+  } catch {
+    return new globalThis.AudioContext();
+  }
 }
 
 export function createAudioContextHost(
   factory: () => AudioContext = defaultContextFactory
 ): AudioContextHost {
   let ctx: AudioContext | null = null;
+  let preferredSinkId = '';
+  const observed = new WeakSet<AudioContext>();
+  const stateListeners = new Set<(state: AudioContextState) => void>();
+
+  const attachStateListener = (instance: AudioContext) => {
+    if (observed.has(instance) || typeof instance.addEventListener !== 'function') {
+      return;
+    }
+    observed.add(instance);
+    instance.addEventListener('statechange', () => {
+      const nextState = instance.state;
+      stateListeners.forEach((listener) => listener(nextState));
+    });
+  };
+
+  const supportsSinkId = (): boolean => {
+    if (ctx && ctx.state !== 'closed') {
+      return typeof (ctx as SinkCapableAudioContext).setSinkId === 'function';
+    }
+    return (
+      typeof globalThis.AudioContext === 'function' &&
+      typeof (globalThis.AudioContext.prototype as SinkCapableAudioContext | undefined)
+        ?.setSinkId === 'function'
+    );
+  };
 
   const getContext = (): AudioContext => {
     if (!ctx || ctx.state === 'closed') {
       ctx = factory();
+      attachStateListener(ctx);
+      const setSink = (ctx as SinkCapableAudioContext).setSinkId;
+      if (preferredSinkId !== '' && typeof setSink === 'function') {
+        void setSink.call(ctx, preferredSinkId).catch(() => undefined);
+      }
     }
     if (ctx.state === 'suspended') {
       void ctx.resume();
@@ -45,6 +88,34 @@ export function createAudioContextHost(
         await current.close();
       }
     },
+    onStateChange(listener: (state: AudioContextState) => void): () => void {
+      stateListeners.add(listener);
+      return () => {
+        stateListeners.delete(listener);
+      };
+    },
+    supportsSinkId,
+    getSinkId(): string {
+      if (ctx && ctx.state !== 'closed') {
+        const raw = (ctx as SinkCapableAudioContext).sinkId;
+        if (typeof raw === 'string') {
+          return raw;
+        }
+      }
+      return preferredSinkId;
+    },
+    async setSinkId(sinkId: string): Promise<boolean> {
+      preferredSinkId = sinkId;
+      if (ctx && ctx.state !== 'closed') {
+        const fn = (ctx as SinkCapableAudioContext).setSinkId;
+        if (typeof fn !== 'function') {
+          return false;
+        }
+        await fn.call(ctx, sinkId);
+        return true;
+      }
+      return supportsSinkId();
+    },
   };
 }
 
@@ -52,4 +123,46 @@ export const sharedAudioContextHost = createAudioContextHost();
 
 export function getSharedAudioContext(): AudioContext {
   return sharedAudioContextHost.getContext();
+}
+
+export function onAudioContextStateChange(
+  listener: (state: AudioContextState) => void
+): () => void {
+  return sharedAudioContextHost.onStateChange(listener);
+}
+
+export function supportsAudioSinkId(): boolean {
+  return sharedAudioContextHost.supportsSinkId();
+}
+
+export function getAudioSinkId(): string {
+  return sharedAudioContextHost.getSinkId();
+}
+
+export function setAudioSinkId(sinkId: string): Promise<boolean> {
+  return sharedAudioContextHost.setSinkId(sinkId);
+}
+
+/**
+ * Binds Tone.js to `sharedAudioContextHost`'s single app-wide `AudioContext` so every page and
+ * preview shares one audio clock and hardware output node without multiplying active contexts.
+ */
+export function bindToneToSharedContext(tone: unknown): boolean {
+  if (typeof globalThis.AudioContext !== 'function' || typeof tone !== 'object' || tone === null) {
+    return false;
+  }
+  const toneCtx = tone as {
+    Context?: new (ctx: AudioContext) => unknown;
+    setContext?: (ctx: unknown) => void;
+  };
+  if (typeof toneCtx.Context !== 'function' || typeof toneCtx.setContext !== 'function') {
+    return false;
+  }
+  try {
+    const raw = sharedAudioContextHost.getContext();
+    toneCtx.setContext(new toneCtx.Context(raw));
+    return true;
+  } catch {
+    return false;
+  }
 }

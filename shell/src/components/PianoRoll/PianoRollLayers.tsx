@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { ImperativePlayheadCap, type PlayheadSource } from './ImperativePlayhead';
 import type { PianoRollGridLine, PianoRollNote } from './model';
 import type { RollRows } from './rollRows';
 import { noteRect, selectionId } from './selection';
@@ -34,6 +35,38 @@ export function renderPitchLabel(text: string): ReactNode {
   );
 }
 
+export interface VisibleRowRange {
+  start: number;
+  end: number;
+}
+
+export const PIANO_ROLL_ROW_OVERSCAN = 6;
+export const PIANO_ROLL_VIRTUALIZE_THRESHOLD = 128;
+
+/** Computes inclusive visible row indices `[start, end]` with overscan for large tuning rolls. */
+export function computeVisibleRowRange(
+  rowCount: number,
+  pixelsPerSemitone: number,
+  scrollTop: number,
+  viewportHeight: number,
+  overscan = PIANO_ROLL_ROW_OVERSCAN
+): VisibleRowRange {
+  if (rowCount <= 0) {
+    return { start: 0, end: -1 };
+  }
+  if (pixelsPerSemitone <= 0 || viewportHeight <= 0) {
+    return { start: 0, end: rowCount - 1 };
+  }
+  const maxScrollTop = Math.max(0, rowCount * pixelsPerSemitone - viewportHeight);
+  const top = Math.min(maxScrollTop, Math.max(0, scrollTop));
+  const first = Math.floor(top / pixelsPerSemitone);
+  const last = Math.ceil((top + viewportHeight) / pixelsPerSemitone);
+  return {
+    start: Math.max(0, first - overscan),
+    end: Math.min(rowCount - 1, last + overscan),
+  };
+}
+
 export interface RollLayerHandlers {
   beginPan(event: ReactPointerEvent<HTMLElement>): void;
   beginGutterZoom(event: ReactPointerEvent<HTMLElement>): void;
@@ -50,6 +83,7 @@ export interface RollLayerHandlers {
 export const KeyboardLayer = memo(function KeyboardLayer({
   axis,
   pixelsPerSemitone,
+  visibleRowRange,
   pickPitchActive,
   pickHover,
   fluidNotDetached,
@@ -57,16 +91,24 @@ export const KeyboardLayer = memo(function KeyboardLayer({
 }: {
   axis: RollRows;
   pixelsPerSemitone: number;
+  visibleRowRange?: VisibleRowRange | null;
   pickPitchActive: boolean;
   pickHover: number | null;
   fluidNotDetached: boolean;
   handlersRef: RefObject<RollLayerHandlers>;
 }) {
   const isDefault = axis.kind === 'piano-12edo';
-  const rows = useMemo(
-    () => Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)),
-    [axis]
-  );
+  const start = visibleRowRange ? Math.max(0, visibleRowRange.start) : 0;
+  const end = visibleRowRange
+    ? Math.min(axis.rowCount - 1, visibleRowRange.end)
+    : axis.rowCount - 1;
+  const rows = useMemo(() => {
+    const out = [];
+    for (let index = start; index <= end; index += 1) {
+      out.push(axis.rowAt(index));
+    }
+    return out;
+  }, [axis, start, end]);
   return (
     <div
       className={classes.keyboard}
@@ -151,22 +193,35 @@ export const PitchGridLayer = memo(function PitchGridLayer({
   axis,
   customRows,
   pixelsPerSemitone,
+  visibleRowRange,
 }: {
   axis: RollRows;
   customRows: boolean;
   pixelsPerSemitone: number;
+  visibleRowRange?: VisibleRowRange | null;
 }) {
-  const bandRows = useMemo(
-    () =>
-      Array.from({ length: axis.rowCount }, (_, index) => axis.rowAt(index)).filter((row) =>
-        customRows ? row.tone === 'root' || row.tone === 'field' : row.tone === 'black'
-      ),
-    [axis, customRows]
-  );
-  const lineIndices = useMemo(
-    () => Array.from({ length: axis.rowCount + 1 }, (_, index) => index),
-    [axis]
-  );
+  const start = visibleRowRange ? Math.max(0, visibleRowRange.start) : 0;
+  const end = visibleRowRange
+    ? Math.min(axis.rowCount - 1, visibleRowRange.end)
+    : axis.rowCount - 1;
+  const lineEnd = visibleRowRange ? Math.min(axis.rowCount, end + 1) : axis.rowCount;
+  const bandRows = useMemo(() => {
+    const out = [];
+    for (let index = start; index <= end; index += 1) {
+      const row = axis.rowAt(index);
+      if (customRows ? row.tone === 'root' || row.tone === 'field' : row.tone === 'black') {
+        out.push(row);
+      }
+    }
+    return out;
+  }, [axis, customRows, start, end]);
+  const lineIndices = useMemo(() => {
+    const out: number[] = [];
+    for (let index = start; index <= lineEnd; index += 1) {
+      out.push(index);
+    }
+    return out;
+  }, [start, lineEnd]);
   return (
     <>
       {bandRows.map((row) => (
@@ -229,6 +284,7 @@ export const NotesLayer = memo(function NotesLayer({
   pixelsPerSemitone,
   axis,
   layout,
+  visibleRowRange,
   shown,
   erasing,
   fillByVelocity,
@@ -246,6 +302,7 @@ export const NotesLayer = memo(function NotesLayer({
   pixelsPerSemitone: number;
   axis: RollRows;
   layout: TimelineLayout;
+  visibleRowRange?: VisibleRowRange | null;
   shown: ReadonlySet<string>;
   erasing: ReadonlySet<string> | undefined;
   fillByVelocity: boolean;
@@ -262,10 +319,19 @@ export const NotesLayer = memo(function NotesLayer({
     () => ({ pixelsPerQuarter, pixelsPerSemitone }),
     [pixelsPerQuarter, pixelsPerSemitone]
   );
+  const safeRowHeight = Math.max(1, pixelsPerSemitone);
   return (
     <>
       {notes.map((note) => {
         const rect = noteRect(note, viewSize, axis);
+        const id = selectionId(note);
+        if (visibleRowRange && !shown.has(id)) {
+          const topRow = Math.floor(rect.top / safeRowHeight);
+          const bottomRow = Math.floor((rect.top + Math.max(0, rect.height - 0.5)) / safeRowHeight);
+          if (bottomRow < visibleRowRange.start || topRow > visibleRowRange.end) {
+            return null;
+          }
+        }
         const noteSpan = layerSpan(layout, rect.left, rect.width);
         if (!noteSpan) {
           return null;
@@ -279,7 +345,6 @@ export const NotesLayer = memo(function NotesLayer({
           playhead !== undefined &&
           playhead >= note.start &&
           playhead < note.start + note.duration;
-        const id = selectionId(note);
         return (
           <span
             key={note.id}
@@ -353,6 +418,9 @@ export const RulerLayer = memo(function RulerLayer({
   loopSpan,
   endSpan,
   playheadSpan,
+  playheadSource,
+  layout,
+  isPlaying,
   fluid,
   canSeek,
   canDragLoop,
@@ -365,6 +433,9 @@ export const RulerLayer = memo(function RulerLayer({
   loopSpan: { left: number; width: number } | null;
   endSpan: { left: number; width: number } | null;
   playheadSpan: { left: number; width: number } | null;
+  playheadSource?: PlayheadSource;
+  layout?: TimelineLayout;
+  isPlaying?: boolean;
   fluid: boolean;
   canSeek: boolean;
   canDragLoop: boolean;
@@ -463,8 +534,18 @@ export const RulerLayer = memo(function RulerLayer({
           style={{ left: endSpan.left }}
         />
       )}
-      {playheadSpan && (
+      {playheadSpan ? (
         <i className={classes.playheadCap} aria-hidden="true" style={{ left: playheadSpan.left }} />
+      ) : (
+        playheadSource &&
+        layout && (
+          <ImperativePlayheadCap
+            source={playheadSource}
+            pixelsPerQuarter={pixelsPerQuarter}
+            layout={layout}
+            isPlaying={isPlaying ?? false}
+          />
+        )
       )}
     </div>
   );

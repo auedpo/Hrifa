@@ -895,4 +895,43 @@ describe('VelocityLane tool cursors (opt-in)', () => {
     expect(track()).not.toHaveAttribute('data-copying');
     fireEvent.pointerUp(track(), { clientX: 264, clientY: 30, pointerId: 1 });
   });
+
+  it('prevents native selection/drag when Paint drags vertically first before sweeping horizontally', () => {
+    const onRamp = vi.fn();
+    lane({
+      tool: 'paint',
+      toolCursors: true,
+      notes: [
+        { id: 'n1', label: 'C4', start: 1.5, duration: 1, pitchMidicents: 6000, velocity: 0.5 },
+        { id: 'n2', label: 'E4', start: 3, duration: 1, pitchMidicents: 6400, velocity: 0.5 },
+      ],
+      onRamp,
+    });
+    const el = track();
+    const downEvt = new MouseEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      clientX: 100,
+      clientY: 60,
+    });
+    Object.defineProperty(downEvt, 'pointerId', { value: 1 });
+    el.dispatchEvent(downEvt);
+    expect(downEvt.defaultPrevented).toBe(true);
+
+    // Native HTML5 dragstart inside the lane must be prevented so browser (/) no-drop cursor never appears
+    const dragEvt = new Event('dragstart', { bubbles: true, cancelable: true });
+    el.dispatchEvent(dragEvt);
+    expect(dragEvt.defaultPrevented).toBe(true);
+
+    // Vertical movement first (0px horizontal change), then horizontal sweep across n1..n2
+    fireEvent.pointerMove(el, { clientX: 100, clientY: 16, pointerId: 1 });
+    fireEvent.pointerMove(el, { clientX: 260, clientY: 20, pointerId: 1 });
+    expect(screen.getByTestId('velocity-ramp')).toBeInTheDocument();
+
+    fireEvent.pointerUp(el, { clientX: 260, clientY: 20, pointerId: 1 });
+    expect(onRamp).toHaveBeenCalledTimes(1);
+    const [, committed] = onRamp.mock.calls[0] as [unknown, Record<string, number>];
+    expect(Object.keys(committed).sort()).toEqual(['n1', 'n2']);
+  });
 });

@@ -920,7 +920,6 @@
 .keyboard[data-row-kind] .key[data-tone='root'] {
   background: color-mix(in srgb, var(--mark-blue) 16%, var(--panel));
   border-bottom-color: var(--grid);
-  font-weight: 600;
 }
 
 .keyboard[data-row-kind] .key[data-tone='subset'] {

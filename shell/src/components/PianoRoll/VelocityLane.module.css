@@ -106,6 +106,8 @@
   min-width: 0;
   overflow: hidden;
   position: relative;
+  touch-action: none;
+  user-select: none;
 }
 
 .content {

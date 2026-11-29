@@ -23,6 +23,7 @@ import { useInfoBarActive } from '../InfoBar';
 import { gridWindow, rollGridLines } from './grid';
 import { adaptiveSubdivision } from './gridDensity';
 import { HorizontalScrollbar } from './HorizontalScrollbar';
+import { ImperativePlayheadLine, type PlayheadSource } from './ImperativePlayhead';
 import {
   DEFAULT_ENTRY_VELOCITY,
   PIANO_ROLL_KEYBOARD_WIDTH,
@@ -50,8 +51,11 @@ import {
 } from './pianoRollController';
 import { PianoRollGutter } from './PianoRollGutter';
 import {
+  computeVisibleRowRange,
   KeyboardLayer,
   NotesLayer,
+  PIANO_ROLL_ROW_OVERSCAN,
+  PIANO_ROLL_VIRTUALIZE_THRESHOLD,
   PitchGridLayer,
   RulerLayer,
   TimeGridLayer,
@@ -105,6 +109,7 @@ export interface PianoRollProps {
   view: PianoRollViewState;
   onViewChange(view: PianoRollViewState): void;
   playhead?: number;
+  playheadSource?: PlayheadSource;
   isPlaying?: boolean;
   height?: number;
   ariaLabel?: string;
@@ -412,6 +417,7 @@ export function PianoRoll({
   view,
   onViewChange,
   playhead,
+  playheadSource,
   isPlaying = false,
   height = 440,
   ariaLabel = 'Piano roll',
@@ -1447,10 +1453,40 @@ export function PianoRoll({
     (activeTool === 'paint' && Boolean(onPaintNotes)) ||
     (activeTool === 'eraser' && Boolean(onDeleteNotes)) ||
     (activeTool === 'chords' && Boolean(onAnchorClick));
+  const shouldCullRows = axis.rowCount > PIANO_ROLL_VIRTUALIZE_THRESHOLD;
+  const cullViewportHeight = viewport.height > 0 ? viewport.height : height;
+  const cullStepPx = Math.max(1, Math.floor(cullViewportHeight * 0.25));
+  const snappedScrollTop = Math.floor(Math.max(0, view.scrollTop) / cullStepPx) * cullStepPx;
+  const rowOverscan = Math.max(
+    PIANO_ROLL_ROW_OVERSCAN,
+    Math.ceil((cullViewportHeight * 0.35) / Math.max(1, view.pixelsPerSemitone))
+  );
+  const visibleRowRange = useMemo(
+    () =>
+      shouldCullRows
+        ? computeVisibleRowRange(
+            axis.rowCount,
+            view.pixelsPerSemitone,
+            snappedScrollTop,
+            cullViewportHeight,
+            rowOverscan
+          )
+        : null,
+    [
+      shouldCullRows,
+      axis.rowCount,
+      view.pixelsPerSemitone,
+      snappedScrollTop,
+      cullViewportHeight,
+      rowOverscan,
+    ]
+  );
+
   const keyboard = (
     <KeyboardLayer
       axis={axis}
       pixelsPerSemitone={view.pixelsPerSemitone}
+      visibleRowRange={visibleRowRange}
       pickPitchActive={pickPitchActive}
       pickHover={pickPitchActive ? pickHover : null}
       fluidNotDetached={fluid && !detachedScroll}
@@ -1480,7 +1516,7 @@ export function PianoRoll({
       <PianoRollToolbar
         pickPitchHint={pickPitch?.hint}
         showToolbar={showToolbar}
-        playheadDefined={playhead !== undefined}
+        playheadDefined={playhead !== undefined || playheadSource !== undefined}
         followPlayback={view.followPlayback}
         onFitNotes={fitNotes}
         onZoomTime={zoomTime}
@@ -1588,6 +1624,9 @@ export function PianoRoll({
                   loopSpan={loopSpan}
                   endSpan={endSpan}
                   playheadSpan={playheadSpan}
+                  playheadSource={playhead === undefined ? playheadSource : undefined}
+                  layout={layout}
+                  isPlaying={isPlaying}
                   fluid={fluid}
                   canSeek={onSeek !== undefined}
                   canDragLoop={onLoopChange !== undefined}
@@ -1705,6 +1744,7 @@ export function PianoRoll({
                     axis={axis}
                     customRows={customRows}
                     pixelsPerSemitone={view.pixelsPerSemitone}
+                    visibleRowRange={visibleRowRange}
                   />
                   <TimeGridLayer
                     grid={grid}
@@ -1748,6 +1788,7 @@ export function PianoRoll({
                     pixelsPerSemitone={view.pixelsPerSemitone}
                     axis={axis}
                     layout={layout}
+                    visibleRowRange={visibleRowRange}
                     shown={shown}
                     erasing={preview?.erasing}
                     fillByVelocity={fillByVelocity}
@@ -1872,8 +1913,17 @@ export function PianoRoll({
                       }}
                     />
                   )}
-                  {playheadSpan && (
+                  {playheadSpan ? (
                     <span className={classes.playhead} style={{ left: playheadSpan.left }} />
+                  ) : (
+                    playheadSource && (
+                      <ImperativePlayheadLine
+                        source={playheadSource}
+                        pixelsPerQuarter={view.pixelsPerQuarter}
+                        layout={layout}
+                        isPlaying={isPlaying}
+                      />
+                    )
                   )}
                 </div>
               </div>

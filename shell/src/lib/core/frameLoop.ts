@@ -25,10 +25,19 @@ function defaultScheduler(): FrameScheduler | undefined {
   return undefined;
 }
 
-export function createFrameLoop(scheduler?: FrameScheduler): FrameLoop {
+export const DEFAULT_MAX_FPS = 60;
+
+export function createFrameLoop(
+  scheduler?: FrameScheduler,
+  options?: { maxFps?: number }
+): FrameLoop {
   const subscribers = new Set<FrameCallback>();
+  const maxFps = options?.maxFps ?? DEFAULT_MAX_FPS;
+  // Subtract 0.5ms tolerance so native 60Hz vsync timestamps (~16.3-16.7ms) never skip frames.
+  const minIntervalMs = maxFps > 0 ? 1000 / maxFps - 0.5 : 0;
   let rafId: number | null = null;
   let scheduled = false;
+  let lastDispatchMs: number | null = null;
 
   const activeScheduler = (): FrameScheduler | undefined => scheduler ?? defaultScheduler();
 
@@ -47,6 +56,11 @@ export function createFrameLoop(scheduler?: FrameScheduler): FrameLoop {
   const tick = (nowMs: number): void => {
     scheduled = false;
     rafId = null;
+    if (lastDispatchMs !== null && minIntervalMs > 0 && nowMs - lastDispatchMs < minIntervalMs) {
+      scheduleNext();
+      return;
+    }
+    lastDispatchMs = nowMs;
     for (const cb of [...subscribers]) {
       if (subscribers.has(cb)) {
         cb(nowMs);
@@ -61,6 +75,7 @@ export function createFrameLoop(scheduler?: FrameScheduler): FrameLoop {
       rafId = null;
     }
     scheduled = false;
+    lastDispatchMs = null;
   };
 
   return {

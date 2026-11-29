@@ -51,6 +51,29 @@ export interface RenderSoundfontOptions {
   createProcessor?: (sampleRate: number) => Promise<SynthProcessorLike> | SynthProcessorLike;
   /** Samples rendered between pauses that let the page breathe. Defaults to one second of audio. */
   yieldEvery?: number;
+  /** Cancels in-progress SoundFont rendering cleanly between blocks. */
+  signal?: AbortSignal;
+  /** Optional progress updates emitted at yield points and completion. */
+  onProgress?: (progress: {
+    completedSamples: number;
+    estimatedTotalSamples: number;
+    ratio: number;
+  }) => void;
+}
+
+function createAbortError(message = 'SoundFont render aborted.'): Error {
+  if (typeof globalThis.DOMException === 'function') {
+    return new globalThis.DOMException(message, 'AbortError');
+  }
+  const error = new Error(message);
+  error.name = 'AbortError';
+  return error;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
 }
 
 /** The synthesizer renders in blocks this long. */
@@ -120,10 +143,13 @@ function assignChannels(notes: SoundfontNote[], processor: SynthProcessorLike) {
 
 /** Render notes through a SoundFont to stereo audio. */
 export async function renderSoundfont(options: RenderSoundfontOptions): Promise<SoundfontRender> {
-  const { bank, notes, sampleRate } = options;
+  const { bank, notes, sampleRate, signal, onProgress } = options;
+  throwIfAborted(signal);
   const processor = await (options.createProcessor ?? defaultProcessor)(sampleRate);
   try {
+    throwIfAborted(signal);
     await processor.ready;
+    throwIfAborted(signal);
     processor.soundBankManager.addSoundBank(bank, 'main');
 
     const { slots, channelOf } = assignChannels(notes, processor);
@@ -162,6 +188,7 @@ export async function renderSoundfont(options: RenderSoundfontOptions): Promise<
     const left = new Float32Array(capacity);
     const right = new Float32Array(capacity);
     const quietBlocksNeeded = Math.ceil((SILENT_SECONDS * sampleRate) / BLOCK);
+    const estimatedTotalSamples = Math.max(BLOCK, lastEvent + quietBlocksNeeded * BLOCK);
     const yieldEvery = options.yieldEvery ?? sampleRate;
 
     let cursor = 0;
@@ -169,6 +196,7 @@ export async function renderSoundfont(options: RenderSoundfontOptions): Promise<
     let end = 0;
     let sinceYield = 0;
     for (let start = 0; start + BLOCK <= capacity; start += BLOCK) {
+      throwIfAborted(signal);
       while (cursor < events.length && events[cursor].sample < start + BLOCK) {
         const e = events[cursor++];
         if (e.on) {
@@ -190,9 +218,20 @@ export async function renderSoundfont(options: RenderSoundfontOptions): Promise<
       sinceYield += BLOCK;
       if (sinceYield >= yieldEvery) {
         sinceYield = 0;
+        onProgress?.({
+          completedSamples: end,
+          estimatedTotalSamples,
+          ratio: Math.min(0.99, end / estimatedTotalSamples),
+        });
         await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 0));
+        throwIfAborted(signal);
       }
     }
+    onProgress?.({
+      completedSamples: end,
+      estimatedTotalSamples: Math.max(end, 1),
+      ratio: 1,
+    });
     return { left: left.slice(0, end), right: right.slice(0, end), sampleRate };
   } finally {
     // Not destroy(): destroying a processor also destroys the sound bank it was given, and the bank is shared

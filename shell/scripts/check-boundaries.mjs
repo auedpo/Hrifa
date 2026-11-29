@@ -12,6 +12,7 @@ const SRC_ROOT = path.join(SHELL_ROOT, 'src');
 const PAGES_ROOT = path.join(SRC_ROOT, 'pages');
 
 const AUDIO_HOST_FILE = 'src/lib/audio/contextHost.ts';
+const SAFE_PARAM_FILE = 'src/lib/audio/safeParam.ts';
 const FRAME_LOOP_FILE = 'src/lib/core/frameLoop.ts';
 const STORAGE_HOST_FILE = 'src/lib/core/storage.ts';
 const DEFAULT_MAX_FILE_BYTES = 40 * 1024;
@@ -19,10 +20,21 @@ const DEFAULT_MAX_FILE_BYTES = 40 * 1024;
 const IMPORT_RE =
   /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
 const RAW_AUDIO_CTX_RE = /\bnew\s+(?:globalThis\.|window\.)?(?:webkit)?AudioContext\s*\(/;
+const RAW_TONE_CTX_RE = /\bnew\s+(?:[A-Za-z_$][\w$]*\.)?Context\s*\(|\.\s*setContext\s*\(/;
+const TRANSPORT_FULL_SUB_RE = /\buseSyncExternalStore\s*\(\s*transportStore\.subscribe\b/;
+const RAW_RAMP_TO_RE = /\.rampTo\s*\(/;
+const RAW_FREQ_RAMP_TO_RE = /\.frequency\.rampTo\s*\(/;
 const RAW_RAF_RE = /\brequestAnimationFrame\s*\(/;
 const RAW_LOCAL_STORAGE_RE = /\blocalStorage\b/;
 const DECISION_ID_RE = /\b[A-Z]+-\d+\b/;
 const TEST_FILE_RE = /\.test\.(ts|tsx)$/;
+
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+}
+
+/** Hard zero legacy Tone context sites: all Tone contexts bind via `bindToneToSharedContext` (`W-103`). */
+const LEGACY_TONE_CTX_ALLOWLIST = {};
 
 /** Frozen allowlist of legacy non-hot-path rAF call sites. New loops must use `subscribeFrame`. */
 const LEGACY_RAF_ALLOWLIST = {
@@ -187,8 +199,8 @@ const LEGACY_FILE_SIZE_CEILINGS = {
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/audio/ToneAudioEngine.ts': {
-    maxBytes: 48128,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
+    maxBytes: 24576,
+    reason: 'W-113: post-decomposition ceiling for ToneAudioEngine',
   },
   'src/components/PianoRoll/VelocityLane.tsx': {
     maxBytes: 48128,
@@ -269,6 +281,7 @@ function checkAllowlistMetadata(tableName, table) {
 
 checkAllowlistMetadata('LEGACY_RAF_ALLOWLIST', LEGACY_RAF_ALLOWLIST);
 checkAllowlistMetadata('LEGACY_LOCALSTORAGE_ALLOWLIST', LEGACY_LOCALSTORAGE_ALLOWLIST);
+checkAllowlistMetadata('LEGACY_TONE_CTX_ALLOWLIST', LEGACY_TONE_CTX_ALLOWLIST);
 checkAllowlistMetadata('LEGACY_FILE_SIZE_CEILINGS', LEGACY_FILE_SIZE_CEILINGS);
 
 const files = walkSourceFiles(SRC_ROOT);
@@ -300,6 +313,40 @@ for (const { full, rel, size } of files) {
   if (rel !== AUDIO_HOST_FILE && RAW_AUDIO_CTX_RE.test(text)) {
     violations.push(
       `[raw-audio-context] ${rel} -> use sharedAudioContextHost from src/lib/audio/contextHost.ts (FOUNDATION-4)`
+    );
+  }
+
+  const codeOnly = stripComments(text);
+
+  if (
+    rel !== AUDIO_HOST_FILE &&
+    !Object.hasOwn(LEGACY_TONE_CTX_ALLOWLIST, rel) &&
+    RAW_TONE_CTX_RE.test(codeOnly)
+  ) {
+    violations.push(
+      `[raw-tone-context] ${rel} -> unify Tone context creation through src/lib/audio/contextHost.ts (W-102)`
+    );
+  }
+
+  if (TRANSPORT_FULL_SUB_RE.test(codeOnly)) {
+    violations.push(
+      `[transport-full-snapshot] ${rel} -> use transportStore.subscribeCoarse or subscribePlayhead instead of full-snapshot React subscription (W-102)`
+    );
+  }
+
+  if (
+    rel.startsWith('src/lib/audio/') &&
+    rel !== SAFE_PARAM_FILE &&
+    RAW_RAMP_TO_RE.test(codeOnly)
+  ) {
+    violations.push(
+      `[raw-ramp-to] ${rel} -> route parameter transitions through safeRampParam in src/lib/audio/safeParam.ts (W-102)`
+    );
+  }
+
+  if (rel !== SAFE_PARAM_FILE && RAW_FREQ_RAMP_TO_RE.test(codeOnly)) {
+    violations.push(
+      `[raw-frequency-ramp-to] ${rel} -> use safeRampParam for frequency transitions (W-103)`
     );
   }
 

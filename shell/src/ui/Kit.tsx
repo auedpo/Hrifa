@@ -29,6 +29,7 @@ import {
   type ButtonProps,
 } from '@mantine/core';
 import { Data } from '../components/Data/Data';
+import { normalizeWheelDelta, wheelDeltaToSteps } from '../lib/core';
 import { useTipDelay } from './settings';
 import { DEFAULT_DENSITY, TIP_WIDTH, tokenStyle, type Density } from './tokens';
 import classes from './kit.module.css';
@@ -283,15 +284,32 @@ export function NumberField({
  * - Pass `range={[min, max]}` for a genuinely bounded range (draws the `--accent` fill bar, unipolar or bipolar from 0).
  * - Pass `clamp={[min, max]}` for a safety clamp without a fill bar.
  */
+const EDGE_LOCK_MARGIN_PX = 16;
+
+function releaseScrubPointerLock(el: HTMLDivElement | null): void {
+  if (el && typeof document !== 'undefined' && document.pointerLockElement === el) {
+    try {
+      document.exitPointerLock?.();
+    } catch {
+      // Ignore pointer lock exit errors in headless/sandboxed hosts.
+    }
+  }
+}
+
 export function ScrubNumber({
   value,
   onChange,
+  onPreview,
   range,
   clamp: clampBounds,
   step = 1,
   defaultValue,
+  detent,
+  pointerLock = true,
   prefix = '',
   suffix = '',
+  scale = 'linear',
+  format,
   disabled = false,
   placeholder,
   onEmpty,
@@ -303,14 +321,24 @@ export function ScrubNumber({
 }: {
   value: number | null;
   onChange: (next: number) => void;
+  /** Optional live-drag callback: fires during pointermove while deferring `onChange` until pointerup. */
+  onPreview?: (next: number) => void;
   /** Genuinely bounded `[min, max]` range: clamps values and draws the `--accent` progress fill bar. */
   range?: [number, number];
   /** Safety `[min, max]` clamp: clamps values without drawing a progress fill bar. */
   clamp?: [number, number];
   step?: number;
   defaultValue?: number;
+  /** Magnetic snap target during non-Shift drags (e.g. `0` for pan/gain unity). */
+  detent?: { value: number; threshold?: number };
+  /** Engage pointer lock when scrubbing near viewport edges so continuous drags never hit screen bounds. */
+  pointerLock?: boolean;
   prefix?: string;
   suffix?: string;
+  /** Perceptual drag & fill mapping (`'log'` uses positive `range` bounds). */
+  scale?: 'linear' | 'log';
+  /** Display formatter for non-editing readout & `aria-valuetext`. */
+  format?: (value: number) => string;
   disabled?: boolean;
   placeholder?: string;
   onEmpty?: () => void;
@@ -323,12 +351,20 @@ export function ScrubNumber({
   const numValue = value ?? defaultValue ?? 0;
   const [editing, setEditing] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [previewValue, setPreviewValue] = useState<number | null>(null);
   const [draft, setDraft] = useState(value === null ? '' : String(value));
   const inputRef = useRef<HTMLInputElement>(null);
+  const scrubRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     startX: number;
     startY: number;
+    lastX: number;
+    lastY: number;
     startValue: number;
+    lastValue: number;
+    accumSteps: number;
+    accumNorm: number;
+    pointerId: number;
     moved: boolean;
   } | null>(null);
   const ctxLabelProps = useFieldLabel(ariaLabel);
@@ -338,11 +374,22 @@ export function ScrubNumber({
   const bounds = range ?? clampBounds;
   const min = bounds?.[0];
   const max = bounds?.[1];
+  const isLog = scale === 'log' && range !== undefined && range[0] > 0 && range[1] > range[0];
 
   const roundToStep = (n: number, fine: boolean) => {
     const unit = step * (fine ? 0.1 : 1);
     const decimals = Math.max(0, (String(unit).split('.')[1] ?? '').length);
     return Number(n.toFixed(Math.min(6, decimals)));
+  };
+
+  const roundLogValue = (n: number) => {
+    if (n >= 1000) {
+      return Math.round(n);
+    }
+    if (n >= 100) {
+      return Math.round(n * 10) / 10;
+    }
+    return Math.round(n * 1000) / 1000;
   };
 
   const clampValue = (n: number) => {
@@ -356,12 +403,75 @@ export function ScrubNumber({
     return out;
   };
 
+  const applyDetent = (candidate: number, fine: boolean) => {
+    if (detent && !fine) {
+      const tol = detent.threshold ?? step * 1.5;
+      if (Math.abs(candidate - detent.value) <= tol) {
+        return clampValue(detent.value);
+      }
+    }
+    return candidate;
+  };
+
+  const valueToNorm = (n: number): number => {
+    if (!range || range[1] <= range[0]) {
+      return 0;
+    }
+    const clamped = Math.max(range[0], Math.min(range[1], n));
+    if (isLog) {
+      return Math.log(clamped / range[0]) / Math.log(range[1] / range[0]);
+    }
+    return (clamped - range[0]) / (range[1] - range[0]);
+  };
+
+  const normToValue = (t: number): number => {
+    if (!range || range[1] <= range[0]) {
+      return numValue;
+    }
+    const u = Math.max(0, Math.min(1, t));
+    if (isLog) {
+      return range[0] * (range[1] / range[0]) ** u;
+    }
+    return range[0] + u * (range[1] - range[0]);
+  };
+
+  useEffect(() => () => releaseScrubPointerLock(scrubRef.current), []);
+
   useEffect(() => {
     if (editing && inputRef.current) {
       inputRef.current.focus();
       inputRef.current.select();
     }
   }, [editing]);
+
+  useEffect(() => {
+    if (!dragging) {
+      return undefined;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !dragRef.current) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const d = dragRef.current;
+      dragRef.current = null;
+      setDragging(false);
+      setPreviewValue(null);
+      releaseScrubPointerLock(scrubRef.current);
+      if (scrubRef.current?.hasPointerCapture?.(d.pointerId)) {
+        scrubRef.current.releasePointerCapture(d.pointerId);
+      }
+      const revertVal = clampValue(d.startValue);
+      if (onPreview) {
+        onPreview(revertVal);
+      } else {
+        onChange(revertVal);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [dragging, onChange, onPreview]);
 
   const commitDraft = () => {
     const trimmed = draft.trim();
@@ -414,12 +524,13 @@ export function ScrubNumber({
     );
   }
 
+  const displayValue = previewValue ?? value;
   let fillStyle: { left: string; width: string } | null = null;
-  if (value !== null && range !== undefined && range[1] > range[0]) {
+  if (displayValue !== null && range !== undefined && range[1] > range[0]) {
     const [rMin, rMax] = range;
     const span = rMax - rMin;
-    const clamped = Math.max(rMin, Math.min(rMax, value));
-    if (rMin < 0 && rMax > 0) {
+    const clamped = Math.max(rMin, Math.min(rMax, displayValue));
+    if (!isLog && rMin < 0 && rMax > 0) {
       // Bipolar: grow left or right from zero so 0 reads empty.
       const zeroPct = ((0 - rMin) / span) * 100;
       const valPct = ((clamped - rMin) / span) * 100;
@@ -430,18 +541,22 @@ export function ScrubNumber({
     } else {
       fillStyle = {
         left: '0%',
-        width: `${((clamped - rMin) / span) * 100}%`,
+        width: `${valueToNorm(clamped) * 100}%`,
       };
     }
   }
 
+  const formattedText = displayValue !== null && format ? format(displayValue) : undefined;
+
   const scrubEl = (
     <div
+      ref={scrubRef}
       role="spinbutton"
       tabIndex={disabled ? -1 : 0}
-      aria-valuenow={value ?? undefined}
+      aria-valuenow={displayValue ?? undefined}
       aria-valuemin={min}
       aria-valuemax={max}
+      aria-valuetext={formattedText}
       aria-disabled={disabled || undefined}
       data-kit="scrub-number"
       data-dragging={dragging ? 'true' : undefined}
@@ -456,7 +571,13 @@ export function ScrubNumber({
         dragRef.current = {
           startX: e.clientX,
           startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
           startValue: numValue,
+          lastValue: numValue,
+          accumSteps: 0,
+          accumNorm: isLog ? valueToNorm(numValue) : 0,
+          pointerId: e.pointerId,
           moved: false,
         };
       }}
@@ -465,31 +586,135 @@ export function ScrubNumber({
         if (disabled || !d) {
           return;
         }
-        const dx = e.clientX - d.startX;
-        const dy = d.startY - e.clientY;
-        if (!d.moved && Math.hypot(dx, dy) < 3) {
+        const locked =
+          typeof document !== 'undefined' && document.pointerLockElement === scrubRef.current;
+        if (!d.moved && !locked && Math.hypot(e.clientX - d.startX, d.startY - e.clientY) < 3) {
           return;
         }
         d.moved = true;
         setDragging(true);
+        const inc = locked
+          ? e.movementX - e.movementY
+          : e.clientX - d.lastX + (d.lastY - e.clientY);
+        d.lastX = e.clientX;
+        d.lastY = e.clientY;
+        if (
+          !locked &&
+          pointerLock &&
+          typeof window !== 'undefined' &&
+          (e.clientX <= EDGE_LOCK_MARGIN_PX ||
+            e.clientX >= window.innerWidth - EDGE_LOCK_MARGIN_PX ||
+            e.clientY <= EDGE_LOCK_MARGIN_PX ||
+            e.clientY >= window.innerHeight - EDGE_LOCK_MARGIN_PX)
+        ) {
+          try {
+            Promise.resolve(e.currentTarget.requestPointerLock?.()).catch(() => undefined);
+          } catch {
+            // Ignore pointer lock rejection when unpermitted.
+          }
+        }
         const factor = e.shiftKey ? 0.1 : 1;
-        // ~6px per step for crisp integer/fine control (right or up increases)
-        const delta = Math.round(((dx + dy) / 6) * factor) * step;
-        const next = clampValue(roundToStep(d.startValue + delta, e.shiftKey));
-        if (next !== value) {
-          onChange(next);
+        let next: number;
+        if (isLog) {
+          d.accumNorm = Math.max(0, Math.min(1, d.accumNorm + (inc * factor) / 180));
+          next = applyDetent(clampValue(roundLogValue(normToValue(d.accumNorm))), e.shiftKey);
+        } else {
+          // ~6px per step for crisp incremental control (right or up increases)
+          d.accumSteps += (inc / 6) * factor;
+          next = applyDetent(
+            clampValue(roundToStep(d.startValue + Math.round(d.accumSteps) * step, e.shiftKey)),
+            e.shiftKey
+          );
+        }
+        if (next !== d.lastValue) {
+          d.lastValue = next;
+          if (onPreview) {
+            setPreviewValue(next);
+            onPreview(next);
+          } else {
+            onChange(next);
+          }
         }
       }}
       onPointerUp={(e) => {
         const d = dragRef.current;
         dragRef.current = null;
         setDragging(false);
+        setPreviewValue(null);
+        releaseScrubPointerLock(scrubRef.current);
         if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
         }
-        if (!disabled && d && !d.moved && e.detail < 2) {
-          setDraft(value === null ? '' : String(value));
-          setEditing(true);
+        if (!disabled && d) {
+          if (d.moved) {
+            if (onPreview && d.lastValue !== d.startValue) {
+              onChange(d.lastValue);
+            }
+          } else if (e.detail < 2) {
+            setDraft(value === null ? '' : String(value));
+            setEditing(true);
+          }
+        }
+      }}
+      onPointerCancel={(e) => {
+        const d = dragRef.current;
+        dragRef.current = null;
+        setDragging(false);
+        setPreviewValue(null);
+        releaseScrubPointerLock(scrubRef.current);
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        if (!disabled && d?.moved) {
+          const revertVal = clampValue(d.startValue);
+          if (onPreview) {
+            onPreview(revertVal);
+          } else {
+            onChange(revertVal);
+          }
+        }
+      }}
+      onLostPointerCapture={(e) => {
+        const d = dragRef.current;
+        if (!d || d.pointerId !== e.pointerId) {
+          return;
+        }
+        dragRef.current = null;
+        setDragging(false);
+        setPreviewValue(null);
+        releaseScrubPointerLock(scrubRef.current);
+        if (!disabled && d.moved && onPreview && d.lastValue !== d.startValue) {
+          onChange(d.lastValue);
+        }
+      }}
+      onWheel={(e) => {
+        if (
+          disabled ||
+          editing ||
+          typeof document === 'undefined' ||
+          document.activeElement !== scrubRef.current
+        ) {
+          return;
+        }
+        const { dy } = normalizeWheelDelta(e.nativeEvent);
+        const steps = wheelDeltaToSteps(dy, e.shiftKey);
+        if (steps === 0) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        let next: number;
+        if (isLog) {
+          const nextNorm = Math.max(0, Math.min(1, valueToNorm(numValue) + steps / 30));
+          next = applyDetent(clampValue(roundLogValue(normToValue(nextNorm))), e.shiftKey);
+        } else {
+          next = applyDetent(
+            clampValue(roundToStep(numValue + steps * step, e.shiftKey)),
+            e.shiftKey
+          );
+        }
+        if (next !== value) {
+          onChange(next);
         }
       }}
       onDoubleClick={() => {
@@ -520,12 +745,14 @@ export function ScrubNumber({
         <span className={classes.scrubFill} style={fillStyle} aria-hidden="true" />
       )}
       <span className={classes.scrubValue}>
-        {value === null ? (
+        {displayValue === null ? (
           <span className={classes.scrubPlaceholder}>{placeholder ?? ''}</span>
+        ) : formattedText !== undefined ? (
+          formattedText
         ) : (
           <>
             {prefix}
-            {value}
+            {displayValue}
             {suffix}
           </>
         )}

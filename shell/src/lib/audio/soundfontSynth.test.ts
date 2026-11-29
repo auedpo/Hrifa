@@ -205,4 +205,75 @@ describe('renderSoundfont', () => {
     expect(failing.processor.stopped).toBe(true);
     expect(failing.processor.destroyed).toBe(false);
   });
+
+  it('aborts cleanly before processor creation when AbortSignal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const createProcessor = vi.fn(() => fakeProcessor().processor);
+
+    await expect(
+      renderSoundfont({
+        bank,
+        notes: [note()],
+        sampleRate: SR,
+        createProcessor,
+        signal: controller.signal,
+      })
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(createProcessor).not.toHaveBeenCalled();
+  });
+
+  it('aborts mid-render at yield points, calls stopAll(true), and preserves shared bank', async () => {
+    const controller = new AbortController();
+    const { processor } = fakeProcessor({ tailSamples: 4000 });
+    let blocksProcessed = 0;
+    const origProcess = processor.process.bind(processor);
+    processor.process = (left, right, start, count) => {
+      blocksProcessed += 1;
+      origProcess(left, right, start, count);
+    };
+    const stopSpy = vi.spyOn(processor, 'stopAll');
+    const progressRatios: number[] = [];
+
+    await expect(
+      renderSoundfont({
+        bank,
+        notes: [note({ at: 0, durationSeconds: 2 })],
+        sampleRate: SR,
+        createProcessor: () => processor,
+        yieldEvery: 128,
+        signal: controller.signal,
+        onProgress: ({ ratio }) => {
+          progressRatios.push(ratio);
+          if (progressRatios.length >= 2) {
+            controller.abort();
+          }
+        },
+      })
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(blocksProcessed).toBeLessThanOrEqual(4);
+    expect(stopSpy).toHaveBeenCalledWith(true);
+    expect(processor.destroyed).toBe(false);
+  });
+
+  it('emits monotonic progress ending at ratio = 1 on completion', async () => {
+    const { processor } = fakeProcessor({ tailSamples: 0 });
+    const ratios: number[] = [];
+
+    await renderSoundfont({
+      bank,
+      notes: [note({ at: 0, durationSeconds: 0.5 })],
+      sampleRate: SR,
+      createProcessor: () => processor,
+      yieldEvery: 128,
+      onProgress: ({ ratio }) => ratios.push(ratio),
+    });
+
+    expect(ratios.length).toBeGreaterThanOrEqual(2);
+    expect(ratios[ratios.length - 1]).toBe(1);
+    for (let i = 1; i < ratios.length; i += 1) {
+      expect(ratios[i]).toBeGreaterThanOrEqual(ratios[i - 1]);
+    }
+  });
 });

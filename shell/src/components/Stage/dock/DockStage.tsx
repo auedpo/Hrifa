@@ -62,6 +62,7 @@ import {
   type Workspace,
 } from '../../../lib/stage';
 import { DEFAULT_DENSITY, tokenStyle } from '../../../ui';
+import { ErrorBoundary } from '../../ErrorBoundary';
 import { browserStorage, type StageStorage } from '../persistence';
 import type { StageRegistry } from '../registry';
 import { INITIAL_SIZE, withMeasure, type SlotSizes } from '../sizeState';
@@ -1155,7 +1156,12 @@ export function DockStage({
             return null;
           }
           const size = nearestSupportedSize(sizes[id] ?? INITIAL_SIZE, module.sizes);
-          return createPortal(module.render(size), hostFor(id), id);
+          const panelTitle = registry.meta.get(id)?.title ?? id;
+          return createPortal(
+            <ErrorBoundary label={panelTitle}>{module.render(size)}</ErrorBoundary>,
+            hostFor(id),
+            id
+          );
         })}
         <DragLayer viewRef={dragView} />
         {goTo && (

@@ -681,6 +681,7 @@ export const VelocityLane = memo(function VelocityLane({
     } else {
       return;
     }
+    event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
@@ -979,6 +980,7 @@ export const VelocityLane = memo(function VelocityLane({
     if (event.button !== 0 || !onVelocityChange || !PIN_TOOLS.has(activeTool)) {
       return;
     }
+    event.preventDefault();
     event.stopPropagation();
     const id = selectionId(note);
     const current: Drag = {
@@ -1239,6 +1241,7 @@ export const VelocityLane = memo(function VelocityLane({
             onPointerUp={finishTrack}
             onPointerCancel={endTrackGesture}
             onLostPointerCapture={endTrackGesture}
+            onDragStart={(event) => event.preventDefault()}
           >
             <div
               ref={contentRef}

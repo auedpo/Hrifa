@@ -1,0 +1,122 @@
+export interface TickerHandle {
+  stop(): void;
+  readonly mode: 'worker' | 'interval';
+}
+
+const WORKER_SCRIPT = `let intervalId;
+self.onmessage = (event) => {
+  const msg = event.data;
+  if (msg && msg.cmd === 'start') {
+    if (intervalId !== undefined) clearInterval(intervalId);
+    intervalId = setInterval(() => self.postMessage(0), msg.ms);
+  } else if (msg && msg.cmd === 'stop') {
+    if (intervalId !== undefined) {
+      clearInterval(intervalId);
+      intervalId = undefined;
+    }
+  }
+};`;
+
+/**
+ * Schedules a fixed-cadence callback using a lightweight dedicated Web Worker so background-tab or
+ * main-thread timer throttling does not starve audio lookahead ticks. Falls back transparently to
+ * `globalThis.setInterval` in Node/Vitest or environments where Blob Workers are restricted.
+ */
+export function createWorkerTicker(intervalMs: number, onTick: () => void): TickerHandle {
+  const ms = Math.max(4, Math.round(intervalMs));
+  let stopped = false;
+  let fallbackId: ReturnType<typeof globalThis.setInterval> | undefined;
+
+  const canUseWorker =
+    typeof Worker === 'function' &&
+    typeof Blob === 'function' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function';
+
+  if (canUseWorker) {
+    let blobUrl: string | undefined;
+    try {
+      const blob = new Blob([WORKER_SCRIPT], { type: 'text/javascript' });
+      blobUrl = URL.createObjectURL(blob);
+      const worker = new Worker(blobUrl);
+      URL.revokeObjectURL(blobUrl);
+      blobUrl = undefined;
+
+      let activeMode: 'worker' | 'interval' = 'worker';
+
+      worker.onmessage = () => {
+        if (!stopped) {
+          onTick();
+        }
+      };
+      worker.onerror = () => {
+        try {
+          worker.terminate();
+        } catch {
+          // Ignore worker cleanup failures.
+        }
+        if (!stopped && fallbackId === undefined) {
+          activeMode = 'interval';
+          fallbackId = globalThis.setInterval(() => {
+            if (!stopped) {
+              onTick();
+            }
+          }, ms);
+        }
+      };
+
+      worker.postMessage({ cmd: 'start', ms });
+
+      return {
+        get mode() {
+          return activeMode;
+        },
+        stop() {
+          if (stopped) {
+            return;
+          }
+          stopped = true;
+          try {
+            worker.postMessage({ cmd: 'stop' });
+          } catch {
+            // Ignore postMessage failure if worker already exited.
+          }
+          try {
+            worker.terminate();
+          } catch {
+            // Ignore terminate errors.
+          }
+          if (fallbackId !== undefined) {
+            globalThis.clearInterval(fallbackId);
+            fallbackId = undefined;
+          }
+        },
+      };
+    } catch {
+      if (blobUrl !== undefined) {
+        URL.revokeObjectURL(blobUrl);
+      }
+      // Fall through to setInterval fallback.
+    }
+  }
+
+  fallbackId = globalThis.setInterval(() => {
+    if (!stopped) {
+      onTick();
+    }
+  }, ms);
+
+  return {
+    mode: 'interval',
+    stop() {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      if (fallbackId !== undefined) {
+        globalThis.clearInterval(fallbackId);
+        fallbackId = undefined;
+      }
+    },
+  };
+}

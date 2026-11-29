@@ -1,7 +1,12 @@
 export {
+  bindToneToSharedContext,
   createAudioContextHost,
+  getAudioSinkId,
   getSharedAudioContext,
+  onAudioContextStateChange,
+  setAudioSinkId,
   sharedAudioContextHost,
+  supportsAudioSinkId,
   type AudioContextHost,
 } from './contextHost';
 export {
@@ -61,6 +66,8 @@ export {
   type CreateInsertFxDeps,
   type InsertFxInstance,
 } from './insertFxFactory';
+export { clampAudioNumber, safeRampParam, type SafeRampOptions } from './safeParam';
+export { createWorkerTicker, type TickerHandle } from './workerTicker';
 export {
   instrumentDefinition,
   instrumentRegistry,
