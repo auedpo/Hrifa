@@ -16,7 +16,7 @@ export interface VoiceHandle {
     time: number,
     velocity: number
   ): void;
-  releaseAll(): void;
+  releaseAll(time?: number): void;
   releaseNote?(frequency: number, time?: number): void;
   cancelFuture?(now: number): void;
   dispose(): void;

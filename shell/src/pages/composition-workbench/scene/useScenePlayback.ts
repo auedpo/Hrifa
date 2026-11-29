@@ -112,9 +112,10 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
   );
   if (
     sceneId !== null &&
+    evaluation?.plan &&
     (transport.activeSceneId === null || transport.activeSceneId === sceneId)
   ) {
-    runtime.livePlan = evaluation?.plan ?? null;
+    runtime.livePlan = evaluation.plan;
   }
 
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);

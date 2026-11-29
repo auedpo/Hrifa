@@ -39,17 +39,25 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
       const blob = new Blob([WORKER_SCRIPT], { type: 'text/javascript' });
       blobUrl = URL.createObjectURL(blob);
       const worker = new Worker(blobUrl);
-      URL.revokeObjectURL(blobUrl);
-      blobUrl = undefined;
+      const revokeBlob = () => {
+        if (blobUrl !== undefined) {
+          URL.revokeObjectURL(blobUrl);
+          blobUrl = undefined;
+        }
+      };
 
       let activeMode: 'worker' | 'interval' = 'worker';
 
       worker.onmessage = () => {
+        // Revoke blob URL only after the worker has booted and posted its first tick,
+        // preventing a cold-load fetch race on fresh page reload.
+        revokeBlob();
         if (!stopped) {
           onTick();
         }
       };
       worker.onerror = () => {
+        revokeBlob();
         try {
           worker.terminate();
         } catch {
@@ -76,6 +84,7 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
             return;
           }
           stopped = true;
+          revokeBlob();
           try {
             worker.postMessage({ cmd: 'stop' });
           } catch {

@@ -217,7 +217,7 @@ export function wrapPolyVoice(poly: PolySynth, onUpdatePatch?: (next: SynthPatch
   return {
     triggerAttackRelease: (frequency, durationSeconds, time, velocity) =>
       poly.triggerAttackRelease(frequency, durationSeconds, time, velocity),
-    releaseAll: () => poly.releaseAll(),
+    releaseAll: (time) => poly.releaseAll(time),
     ...(typeof polyLike.triggerRelease === 'function'
       ? { releaseNote: (hz, time) => polyLike.triggerRelease?.(hz, time) }
       : {}),
@@ -596,9 +596,9 @@ export function createPatchSynthVoice(
             subPoly.triggerAttackRelease(freq * 0.5, dur, time, vel);
           }
         },
-        releaseAll: () => {
-          poly.releaseAll();
-          subPoly?.releaseAll();
+        releaseAll: (time) => {
+          poly.releaseAll(time);
+          subPoly?.releaseAll(time);
         },
         ...(typeof polyLike.triggerRelease === 'function'
           ? {

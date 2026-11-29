@@ -448,6 +448,14 @@ export class ToneAudioEngine implements AudioEngine {
 
   releaseChannel(busId: string): void {
     const now = this.getAudioTime() ?? 0;
+    // Cancel scheduled future attacks/releases FIRST, then immediately trigger note-off at `now`
+    // so ringing notes stop via their release envelope while downstream FX/reverb tails ring out.
+    this.channelVoices.forEach((entry) => {
+      if (entry.busId === busId) {
+        entry.voice.cancelFuture?.(now);
+        entry.voice.releaseAll(now);
+      }
+    });
     this.scheduledQueue.cancelBus(busId, now);
     for (const [key, held] of this.heldNotes.entries()) {
       if (held.busId === busId) {
@@ -455,26 +463,22 @@ export class ToneAudioEngine implements AudioEngine {
         held.release(now);
       }
     }
-    this.channelVoices.forEach((entry) => {
-      if (entry.busId === busId) {
-        entry.voice.cancelFuture?.(now);
-        entry.voice.releaseAll();
-      }
-    });
     this.soundfontHost.releaseBus(busId, now);
   }
 
   releaseAllChannels(): void {
     const now = this.getAudioTime() ?? 0;
+    // Cancel future envelope automation BEFORE triggering immediate note-off at `now`, so
+    // `cancelFuture` never wipes out the stop release ramp while insert/return FX tails ring out.
+    this.channelVoices.forEach((entry) => {
+      entry.voice.cancelFuture?.(now);
+      entry.voice.releaseAll(now);
+    });
     this.scheduledQueue.cancelAll(now);
     for (const [key, held] of this.heldNotes.entries()) {
       this.heldNotes.delete(key);
       held.release(now);
     }
-    this.channelVoices.forEach((entry) => {
-      entry.voice.cancelFuture?.(now);
-      entry.voice.releaseAll();
-    });
     this.soundfontHost.releaseAll(now);
   }
 
