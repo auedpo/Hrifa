@@ -267,24 +267,13 @@ export class RollingScheduler {
     const lookahead = this.deps.lookaheadSeconds ?? DEFAULT_LOOKAHEAD_SECONDS;
     const horizon = audioNow + lookahead;
 
-    // Recover from an extreme main-thread stall (e.g., wake from sleep > 1 s) by fast-forwarding
-    // the scheduling cursor to `audioNow` rather than firing stale catches.
+    // Recover from a main-thread stall or cold-start AudioContext clock jump (> 1 s) by
+    // resyncing the audio clock to `audioNow` WITHOUT teleporting `nextWindowStartQ` past the
+    // end of the plan (which previously jumped the playhead to the end and stopped on first play).
     if (audioNow - this.nextWindowAudioTime > STALL_FAST_FORWARD_SECONDS) {
-      const missedSec = audioNow - this.nextWindowAudioTime;
-      const advancedQ = secondsToQuarters(
-        quartersToSeconds(this.nextWindowStartQ, tempoMap) + missedSec,
-        tempoMap
-      );
-      if (snapshot.loop.enabled && snapshot.loop.endQuarters > snapshot.loop.startQuarters) {
-        const loopSpan = snapshot.loop.endQuarters - snapshot.loop.startQuarters;
-        const offset =
-          (((advancedQ - snapshot.loop.startQuarters) % loopSpan) + loopSpan) % loopSpan;
-        this.nextWindowStartQ = snapshot.loop.startQuarters + offset;
-      } else {
-        this.nextWindowStartQ = advancedQ;
-      }
-      this.nextWindowAudioTime = audioNow;
+      this.nextWindowAudioTime = audioNow + SEEK_LEAD_SECONDS;
       this.chunks = [];
+      this.finishAtAudioTime = undefined;
       this._underrunCount += 1;
       this.deps.onUnderrun?.(this._underrunCount);
     }

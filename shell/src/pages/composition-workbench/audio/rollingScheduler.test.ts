@@ -179,4 +179,34 @@ describe('RollingScheduler & TransportStore', () => {
     expect(triggered[2].busId).toBe('track-2');
     scheduler.dispose();
   });
+
+  it('resyncs clock on cold-start jump / stall without teleporting playhead to end', () => {
+    vi.useFakeTimers();
+    const store = createTransportStore();
+    let audioNow = 0;
+    const onComplete = vi.fn();
+    const onUnderrun = vi.fn();
+    const plan = makePlan([makeEvent('e0', 0), makeEvent('e2', 2), makeEvent('e3', 3)], 4, 120);
+
+    const scheduler = new RollingScheduler({
+      store,
+      getPlan: () => plan,
+      getAudioTime: () => audioNow,
+      triggerAt: () => undefined,
+      releaseAllChannels: vi.fn(),
+      onComplete,
+      onUnderrun,
+    });
+
+    scheduler.start();
+    // Simulate a 5-second AudioContext clock jump on cold page reload (longer than the 2s plan)
+    audioNow = 5.0;
+    vi.advanceTimersByTime(25);
+
+    expect(store.getSnapshot().playing).toBe(true);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onUnderrun).toHaveBeenCalled();
+    expect(store.getSnapshot().playheadQuarters).toBeLessThan(2);
+    scheduler.dispose();
+  });
 });
