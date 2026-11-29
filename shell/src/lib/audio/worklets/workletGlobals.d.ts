@@ -10,6 +10,10 @@ declare module '*?url' {
   export default src;
 }
 
+declare module '@csound/browser/dist/csound.js' {
+  export * from '@csound/browser';
+}
+
 interface AudioWorkletProcessorParameterDescriptor {
   name: string;
   defaultValue?: number;

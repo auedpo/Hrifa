@@ -146,6 +146,20 @@ export {
   type FileHandleLike,
   type SavedSoundfont,
 } from './soundfontStore';
+export {
+  CSOUND_PRESETS,
+  DEFAULT_CSOUND_PRESET_ID,
+  getCsoundPreset,
+  type CsoundPreset,
+} from './csoundPresets';
+export {
+  createCsoundVoice,
+  type CreateCsoundVoiceOptions,
+  type CsoundInstanceLike,
+  type CsoundModuleLike,
+  type CsoundVoiceHandle,
+  type CsoundVoiceParams,
+} from './csoundHost';
 export { encodeWavPcm, type EncodeWavOptions, type WavBitDepth } from './wavEncoder';
 export {
   renderSoundfont,

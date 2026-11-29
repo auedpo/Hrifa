@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Textarea } from '@mantine/core';
 import {
+  CSOUND_PRESETS,
+  getCsoundPreset,
   getSharedAudioContext,
   listGranularBuffers,
   loadGranularAudioFile,
@@ -37,7 +40,7 @@ export function WorkletSynthPatchControls({
   onCommitPatch,
 }: {
   busId: string;
-  patch: Extract<SynthPatch, { kind: 'modal' | 'waveguide' | 'granular' }>;
+  patch: Extract<SynthPatch, { kind: 'modal' | 'waveguide' | 'granular' | 'csound' }>;
   disabled: boolean;
   engine?: AudioEngine | null;
   prefix: string;
@@ -47,6 +50,8 @@ export function WorkletSynthPatchControls({
 }) {
   const granularFileRef = useRef<HTMLInputElement | null>(null);
   const [granLoading, setGranLoading] = useState(false);
+  const [editingOrc, setEditingOrc] = useState(false);
+  const [orcDraft, setOrcDraft] = useState('');
 
   const granVersion = useSyncExternalStore(
     subscribeGranularBuffers,
@@ -321,6 +326,123 @@ export function WorkletSynthPatchControls({
             disabled={disabled}
             onPreview={engine ? (v) => previewWg('stiffness', v) : undefined}
             onChange={(v) => commitWg('stiffness', v, 'wg-stiff')}
+          />
+        )}
+      </>
+    );
+  }
+
+  if (patch.kind === 'csound') {
+    const preset = getCsoundPreset(patch.presetId);
+    const commitCs = <K extends keyof Extract<SynthPatch, { kind: 'csound' }>>(
+      key: K,
+      value: Extract<SynthPatch, { kind: 'csound' }>[K],
+      suffix: string
+    ) =>
+      onCommitPatch(
+        (cur) => (cur.kind === 'csound' ? { ...cur, [key]: value } : { ...patch, [key]: value }),
+        `${coalescePrefix}:${suffix}`
+      );
+    const previewCs = <K extends keyof Extract<SynthPatch, { kind: 'csound' }>>(
+      key: K,
+      value: Extract<SynthPatch, { kind: 'csound' }>[K]
+    ) => engine?.configureChannel?.(busId, { synthPatch: { ...patch, [key]: value } });
+
+    const kKeys = ['k1', 'k2', 'k3', 'k4'] as const;
+
+    return (
+      <>
+        {renderRow(
+          'Preset',
+          <Select
+            aria-label={`${prefix}Csound preset`}
+            size="xs"
+            data={CSOUND_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
+            value={preset.id}
+            disabled={disabled}
+            onChange={(val) => {
+              if (!val) {
+                return;
+              }
+              const nextPreset = getCsoundPreset(val);
+              const nextPatch: Extract<SynthPatch, { kind: 'csound' }> = {
+                kind: 'csound',
+                presetId: nextPreset.id,
+                orc: undefined,
+                k1: nextPreset.defaultK[0],
+                k2: nextPreset.defaultK[1],
+                k3: nextPreset.defaultK[2],
+                k4: nextPreset.defaultK[3],
+              };
+              setEditingOrc(false);
+              engine?.configureChannel?.(busId, { synthPatch: nextPatch });
+              onCommitPatch(() => nextPatch, `${coalescePrefix}:cs-preset`);
+            }}
+          />
+        )}
+        {kKeys.map((kKey, idx) =>
+          renderRow(
+            preset.kLabels[idx],
+            <ScrubNumber
+              key={kKey}
+              aria-label={`${prefix}Csound ${preset.kLabels[idx]}`}
+              value={patch[kKey]}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={preset.defaultK[idx]}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={engine ? (v) => previewCs(kKey, v) : undefined}
+              onChange={(v) => commitCs(kKey, v, `cs-${kKey}`)}
+            />
+          )
+        )}
+        {renderRow(
+          '.orc',
+          <div style={{ display: 'flex', gap: 4, width: '100%' }}>
+            <Button
+              size="xs"
+              variant="default"
+              disabled={disabled}
+              onClick={() => {
+                if (!editingOrc) {
+                  setOrcDraft(patch.orc ?? preset.orc);
+                  setEditingOrc(true);
+                } else {
+                  setEditingOrc(false);
+                }
+              }}
+            >
+              {editingOrc ? 'Hide .orc' : 'Edit .orc'}
+            </Button>
+            {editingOrc && (
+              <Button
+                size="xs"
+                variant="light"
+                disabled={disabled}
+                onClick={() => {
+                  const trimmed = orcDraft.trim();
+                  const nextOrc = trimmed.length > 0 ? trimmed : undefined;
+                  previewCs('orc', nextOrc);
+                  commitCs('orc', nextOrc, 'cs-orc');
+                }}
+              >
+                Compile
+              </Button>
+            )}
+          </div>
+        )}
+        {editingOrc && (
+          <Textarea
+            aria-label={`${prefix}Csound orchestra code`}
+            size="xs"
+            autosize
+            minRows={6}
+            maxRows={14}
+            styles={{ input: { fontFamily: 'var(--font-mono)' } }}
+            value={orcDraft}
+            disabled={disabled}
+            onChange={(e) => setOrcDraft(e.currentTarget.value)}
           />
         )}
       </>

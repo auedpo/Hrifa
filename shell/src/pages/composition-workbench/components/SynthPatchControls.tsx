@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  DEFAULT_CSOUND_PRESET_ID,
+  getCsoundPreset,
   listLoadedSoundfonts,
   loadSoundfontData,
   loadSoundfontFile,
@@ -57,6 +59,7 @@ export const SYNTH_KIND_OPTIONS = [
   { value: 'modal', label: 'Modal Bank (JI Worklet)' },
   { value: 'waveguide', label: 'Waveguide (String Worklet)' },
   { value: 'granular', label: 'Granular Cloud (Worklet)' },
+  { value: 'csound', label: 'Csound (.orc WASM)' },
   { value: 'additive', label: 'Additive (Partials)' },
   { value: 'sampler', label: 'Sampler' },
 ];
@@ -70,6 +73,7 @@ export const COMPACT_SYNTH_KIND_OPTIONS = [
   { value: 'modal', label: 'Modal (JI)' },
   { value: 'waveguide', label: 'Waveguide' },
   { value: 'granular', label: 'Granular' },
+  { value: 'csound', label: 'Csound' },
   { value: 'additive', label: 'Additive' },
   { value: 'sampler', label: 'Sampler' },
 ];
@@ -169,6 +173,17 @@ export function defaultPatchForKind(kind: SynthPatch['kind']): SynthPatch {
         spray: 0.6,
         reverse: 0.15,
       };
+    case 'csound': {
+      const preset = getCsoundPreset(DEFAULT_CSOUND_PRESET_ID);
+      return {
+        kind: 'csound',
+        presetId: preset.id,
+        k1: preset.defaultK[0],
+        k2: preset.defaultK[1],
+        k3: preset.defaultK[2],
+        k4: preset.defaultK[3],
+      };
+    }
   }
 }
 
@@ -533,7 +548,10 @@ export function SynthPatchControls({
           />
         )}
 
-      {(patch.kind === 'modal' || patch.kind === 'waveguide' || patch.kind === 'granular') && (
+      {(patch.kind === 'modal' ||
+        patch.kind === 'waveguide' ||
+        patch.kind === 'granular' ||
+        patch.kind === 'csound') && (
         <WorkletSynthPatchControls
           busId={busId}
           patch={patch}

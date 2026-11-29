@@ -1,3 +1,4 @@
+import { DEFAULT_CSOUND_PRESET_ID } from '../../../lib/audio/csoundPresets';
 import { clampAudioNumber, safeRampParam } from '../../../lib/audio/safeParam';
 import type { AdsrEnvelope, SynthPatch } from './audioSchema';
 
@@ -87,6 +88,15 @@ export function clampSynthPatch(patch: SynthPatch): SynthPatch {
         scatter: clampAudioNumber(patch.scatter, 0, 1, 0.18),
         spray: clampAudioNumber(patch.spray, 0, 1, 0.6),
         reverse: clampAudioNumber(patch.reverse, 0, 1, 0.15),
+      };
+    case 'csound':
+      return {
+        ...patch,
+        presetId: patch.presetId || DEFAULT_CSOUND_PRESET_ID,
+        k1: clampAudioNumber(patch.k1, 0, 1, 0.5),
+        k2: clampAudioNumber(patch.k2, 0, 1, 0.5),
+        k3: clampAudioNumber(patch.k3, 0, 1, 0.35),
+        k4: clampAudioNumber(patch.k4, 0, 1, 0.45),
       };
   }
 }

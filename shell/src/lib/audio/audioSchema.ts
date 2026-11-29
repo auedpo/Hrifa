@@ -93,6 +93,15 @@ export type SynthPatch =
       scatter: number;
       spray: number;
       reverse: number;
+    }
+  | {
+      kind: 'csound';
+      presetId: string;
+      orc?: string;
+      k1: number;
+      k2: number;
+      k3: number;
+      k4: number;
     };
 
 /**
@@ -322,6 +331,20 @@ export function validateSynthPatch(value: unknown): string | null {
         Number.isFinite(value.reverse)
         ? null
         : 'Invalid granular synth patch.';
+    case 'csound':
+      return typeof value.presetId === 'string' &&
+        value.presetId.length > 0 &&
+        (value.orc === undefined || typeof value.orc === 'string') &&
+        typeof value.k1 === 'number' &&
+        Number.isFinite(value.k1) &&
+        typeof value.k2 === 'number' &&
+        Number.isFinite(value.k2) &&
+        typeof value.k3 === 'number' &&
+        Number.isFinite(value.k3) &&
+        typeof value.k4 === 'number' &&
+        Number.isFinite(value.k4)
+        ? null
+        : 'Invalid csound synth patch.';
     default:
       return 'Unknown synth patch kind.';
   }

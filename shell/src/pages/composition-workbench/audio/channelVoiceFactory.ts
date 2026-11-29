@@ -1,5 +1,10 @@
 import type { Gain, PolySynth } from 'tone';
-import { createWorkletSynthVoice, getGranularBuffer, safeRampParam } from '../../../lib/audio';
+import {
+  createCsoundVoice,
+  createWorkletSynthVoice,
+  getGranularBuffer,
+  safeRampParam,
+} from '../../../lib/audio';
 import type { AdsrEnvelope, SynthPatch } from './audioSchema';
 import { recordAudioTelemetryEvent } from './audioTelemetryStore';
 import { instrumentDefinition, type SynthInstrumentDefinition } from './instrumentRegistry';
@@ -14,6 +19,7 @@ export type ToneModuleLike = typeof import('tone');
 
 /** What the engine needs from any voice, whether synthesized or sampled. */
 export interface Voice extends VoiceHandle {
+  readonly ready?: Promise<void>;
   updatePatch?(patch: SynthPatch): void;
   noteOn?(id: string, hz: number, velocity: number, time?: number): void;
   noteOff?(id: string, time?: number): void;
@@ -185,6 +191,17 @@ export function sameSynthPatch(a: SynthPatch | undefined, b: SynthPatch | undefi
         a.reverse === other.reverse
       );
     }
+    case 'csound': {
+      const other = b as Extract<SynthPatch, { kind: 'csound' }>;
+      return (
+        a.presetId === other.presetId &&
+        a.orc === other.orc &&
+        a.k1 === other.k1 &&
+        a.k2 === other.k2 &&
+        a.k3 === other.k3 &&
+        a.k4 === other.k4
+      );
+    }
   }
 }
 
@@ -268,6 +285,51 @@ export function createPatchSynthVoice(
         return createPolySynthVoice(tone, def, destination);
       }
     }
+    if (patch.kind === 'csound') {
+      const toneCtx =
+        typeof (tone as unknown as { getContext?: () => unknown }).getContext === 'function'
+          ? (tone as unknown as { getContext: () => unknown }).getContext()
+          : undefined;
+      const handle = createCsoundVoice({
+        context: toneCtx,
+        destination,
+        initialParams: {
+          presetId: patch.presetId,
+          orc: patch.orc,
+          k1: patch.k1,
+          k2: patch.k2,
+          k3: patch.k3,
+          k4: patch.k4,
+        },
+        onError: (detail) => {
+          recordAudioTelemetryEvent('playback-error', 'Csound synth failed', detail);
+        },
+      });
+      return {
+        ready: handle.ready,
+        tailSeconds: handle.tailSeconds,
+        triggerAttackRelease: (freq, dur, time, vel) =>
+          handle.triggerAttackRelease(freq, dur, time, vel),
+        noteOn: (id, hz, vel, time) => handle.noteOn(id, hz, vel, time),
+        noteOff: (id, time) => handle.noteOff(id, time),
+        releaseAll: () => handle.releaseAll(),
+        cancelFuture: () => handle.cancelFuture(),
+        dispose: () => handle.dispose(),
+        updatePatch: (nextRaw) => {
+          const next = clampSynthPatch(nextRaw);
+          if (next.kind === 'csound') {
+            handle.updateParams({
+              presetId: next.presetId,
+              orc: next.orc,
+              k1: next.k1,
+              k2: next.k2,
+              k3: next.k3,
+              k4: next.k4,
+            });
+          }
+        },
+      };
+    }
     if (patch.kind === 'modal' || patch.kind === 'waveguide' || patch.kind === 'granular') {
       const toneCtx =
         typeof (tone as unknown as { getContext?: () => unknown }).getContext === 'function'
@@ -327,6 +389,7 @@ export function createPatchSynthVoice(
         syncGranularSample(patch.sampleId);
       }
       return {
+        ready: handle.ready,
         tailSeconds: handle.tailSeconds,
         triggerAttackRelease: (freq, dur, time, vel) =>
           handle.triggerAttackRelease(freq, dur, time, vel),

@@ -1107,7 +1107,198 @@ function buildOfflineBounceM3Demo(now = new Date()): ProjectRecord {
   };
 }
 
+/**
+ * Arc 2 M4 Human Checkpoint Demo: 3-track 31-EDO showcase exercising lazy `@csound/browser` WASM
+ * presets (`wgbow-string`, `ji-fm-bell`, `ladder-pad`) routed through Airwindows worklet FX.
+ */
+function buildCsoundM4Demo(now = new Date()): ProjectRecord {
+  const createdAt = now.toISOString();
+  const n31 = (step: number) => edoPitch(31, step);
+
+  const bowNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 3.75, pitches: [n31(0)], velocity: 0.78 },
+    { onset: 4, duration: 3.75, pitches: [n31(10)], velocity: 0.76 },
+    { onset: 8, duration: 3.75, pitches: [n31(18)], velocity: 0.8 },
+    { onset: 12, duration: 3.75, pitches: [n31(25)], velocity: 0.75 },
+  ];
+  const bellNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 2, pitches: [n31(31)], velocity: 0.72 },
+    { onset: 3, duration: 2, pitches: [n31(25)], velocity: 0.68 },
+    { onset: 6, duration: 2, pitches: [n31(18)], velocity: 0.74 },
+    { onset: 9, duration: 2.5, pitches: [n31(10)], velocity: 0.7 },
+    { onset: 12, duration: 3.5, pitches: [n31(31), n31(18)], velocity: 0.76 },
+  ];
+  const padNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 7.75, pitches: [n31(-31), n31(-13)], velocity: 0.65 },
+    { onset: 8, duration: 7.75, pitches: [n31(-26), n31(-8)], velocity: 0.68 },
+  ];
+
+  const makeRecord = (id: string, typeId: string, name: string, data: unknown): RecordBlock => ({
+    schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+    id,
+    typeId,
+    name,
+    createdAt,
+    payload: { kind: 'record', data },
+  });
+
+  const makeObj = (id: string, name: string, trackId: string, dataId: string, dur: number) =>
+    makeRecord(id, OBJECT_TYPE_ID, name, {
+      ...blankObjectData(),
+      trackRef: { id: trackId },
+      timeSpan: { start: rational(0), duration: rational(dur) },
+      primaryDataRef: { id: dataId },
+      mapping: 'loop',
+    } satisfies ObjectData);
+
+  const sceneData: SceneData = {
+    rootCollectionRef: { id: 'demo-m4-root' },
+    markers: [],
+    masterGainDb: -2,
+    returnBuses: [
+      {
+        id: 'reverb',
+        name: 'Galactic Send',
+        color: 'cyan',
+        gainDb: -4,
+        pan: 0,
+        mute: false,
+        solo: false,
+        reverbPreset: 'hall',
+        inserts: [
+          {
+            id: 'demo-m4-ret-gal',
+            type: 'galactic',
+            enabled: true,
+            params: { replace: 0.48, brightness: 0.58, detune: 0.3, bigness: 0.78, mix: 0.85 },
+          },
+        ],
+      },
+    ],
+  };
+
+  const rootColData: CollectionData = {
+    memberRefs: [{ id: 'demo-m4-trk-bow' }, { id: 'demo-m4-trk-bell' }, { id: 'demo-m4-trk-pad' }],
+    mute: false,
+  };
+
+  const bowTrack: TrackData = {
+    mute: false,
+    color: 'orange',
+    gainDb: -3,
+    pan: -0.15,
+    synthPatch: {
+      kind: 'csound',
+      presetId: 'wgbow-string',
+      k1: 0.55,
+      k2: 0.28,
+      k3: 0.2,
+      k4: 0.5,
+    },
+    inserts: [
+      {
+        id: 'demo-m4-fx-cream',
+        type: 'creamCoat',
+        enabled: true,
+        params: { select: 0.5, regen: 0.52, derez: 1, predelay: 0.05, mix: 0.3 },
+      },
+    ],
+  };
+
+  const bellTrack: TrackData = {
+    mute: false,
+    color: 'violet',
+    gainDb: -4,
+    pan: 0.2,
+    synthPatch: {
+      kind: 'csound',
+      presetId: 'ji-fm-bell',
+      k1: 0.5,
+      k2: 0.55,
+      k3: 0.6,
+      k4: 0.35,
+    },
+    sends: [{ id: 'demo-m4-send-bell', targetBusId: 'reverb', gainDb: -8 }],
+  };
+
+  const padTrack: TrackData = {
+    mute: false,
+    color: 'teal',
+    gainDb: -4,
+    pan: 0,
+    synthPatch: {
+      kind: 'csound',
+      presetId: 'ladder-pad',
+      k1: 0.42,
+      k2: 0.35,
+      k3: 0.32,
+      k4: 0.38,
+    },
+    inserts: [
+      {
+        id: 'demo-m4-fx-iron',
+        type: 'ironOxide5',
+        enabled: true,
+        params: {
+          inputTrim: 0.54,
+          tapeHigh: 0.562341325190349,
+          tapeLow: 0.562341325190349,
+          flutter: 0.25,
+          noise: 0.12,
+          outputTrim: 0.5,
+          mix: 0.85,
+        },
+      },
+    ],
+  };
+
+  const desk: StoredDataBlock[] = [
+    makeNotesBlock('demo-m4-notes-bow', '31-EDO Csound Bow', createdAt, 16, bowNotes),
+    makeNotesBlock('demo-m4-notes-bell', '31-EDO Csound Bell', createdAt, 16, bellNotes),
+    makeNotesBlock('demo-m4-notes-pad', '31-EDO Csound Pad', createdAt, 16, padNotes),
+    makeRecord('demo-m4-scene', SCENE_TYPE_ID, 'Csound Microtonal Lab', sceneData),
+    makeRecord('demo-m4-root', COLLECTION_TYPE_ID, 'Scene Collection', rootColData),
+    makeRecord('demo-m4-trk-bow', TRACK_TYPE_ID, 'Csound Bowed (wgbow)', bowTrack),
+    makeRecord('demo-m4-trk-bell', TRACK_TYPE_ID, 'Csound JI Bell (foscili)', bellTrack),
+    makeRecord('demo-m4-trk-pad', TRACK_TYPE_ID, 'Csound Ladder Pad', padTrack),
+    makeObj('demo-m4-obj-bow', 'Csound Bow', 'demo-m4-trk-bow', 'demo-m4-notes-bow', 16),
+    makeObj('demo-m4-obj-bell', 'Csound Bell', 'demo-m4-trk-bell', 'demo-m4-notes-bell', 16),
+    makeObj('demo-m4-obj-pad', 'Csound Pad', 'demo-m4-trk-pad', 'demo-m4-notes-pad', 16),
+  ];
+
+  const settings = {
+    ...defaultCompositionSettings,
+    edo: 31,
+    transport: {
+      ...defaultCompositionSettings.transport,
+      tempo: 92,
+    },
+    pitchSet: defaultProjectPitchSet(31),
+  };
+
+  return {
+    id: 'demo:csound-microtonal-m4',
+    name: 'Demo: Csound Microtonal Lab (M4)',
+    savedAt: createdAt,
+    entries: {
+      [settingsStorageKey]: JSON.stringify(settings),
+    },
+    desk,
+  };
+}
+
 export const DEMO_PROJECTS: readonly DemoProjectMeta[] = [
+  {
+    id: 'csound-microtonal-m4',
+    name: 'Csound Microtonal Lab (Arc 2 M4)',
+    description:
+      '3-track 31-EDO showcase powered by lazy @csound/browser WASM (wgbow, foscili, moogladder) routed through Airwindows FX.',
+    defaultSceneSession: {
+      activeSceneId: 'demo-m4-scene',
+      selectedId: 'demo-m4-trk-bow',
+    },
+    build: buildCsoundM4Demo,
+  },
   {
     id: 'offline-bounce-m3',
     name: 'Offline WAV Bounce (Arc 2 M3)',

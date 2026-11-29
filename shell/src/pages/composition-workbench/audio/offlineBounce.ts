@@ -302,7 +302,10 @@ export async function bounceSceneToWav(
           }
           voicesToDispose.push(voice);
 
-          // Flush microtasks if this channel created an AudioWorklet synth
+          // Wait for async worklet / Csound WASM initialization before scheduling offline events
+          if (voice.ready) {
+            await voice.ready;
+          }
           await Promise.resolve();
           await Promise.resolve();
 
