@@ -1,0 +1,128 @@
+{
+  "count": 20,
+  "baseline_total_nodes": 658727217,
+  "baseline_dim8_nodes": 18812675,
+  "baseline_dim9_nodes": 639914542,
+  "items": [
+    {
+      "bench_idx": 0,
+      "orig_idx": 47752,
+      "baseline_nodes": 1053048,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 1,
+      "orig_idx": 88959,
+      "baseline_nodes": 1261881,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 2,
+      "orig_idx": 50701,
+      "baseline_nodes": 1610522,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 3,
+      "orig_idx": 107793,
+      "baseline_nodes": 1888896,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 4,
+      "orig_idx": 103249,
+      "baseline_nodes": 2284011,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 5,
+      "orig_idx": 49785,
+      "baseline_nodes": 2364592,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 6,
+      "orig_idx": 143765,
+      "baseline_nodes": 2359439,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 7,
+      "orig_idx": 110112,
+      "baseline_nodes": 2516322,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 8,
+      "orig_idx": 129679,
+      "baseline_nodes": 3473964,
+      "tag": "dim8_pilot"
+    },
+    {
+      "bench_idx": 9,
+      "orig_idx": 3752,
+      "baseline_nodes": 43885600,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 10,
+      "orig_idx": 1890,
+      "baseline_nodes": 148733058,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 11,
+      "orig_idx": 3503,
+      "baseline_nodes": 3902050,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 12,
+      "orig_idx": 2047,
+      "baseline_nodes": 18509900,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 13,
+      "orig_idx": 1522,
+      "baseline_nodes": 30281469,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 14,
+      "orig_idx": 3301,
+      "baseline_nodes": 39613928,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 15,
+      "orig_idx": 1002,
+      "baseline_nodes": 48485742,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 16,
+      "orig_idx": 2284,
+      "baseline_nodes": 58030820,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 17,
+      "orig_idx": 3385,
+      "baseline_nodes": 70042820,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 18,
+      "orig_idx": 2215,
+      "baseline_nodes": 79875471,
+      "tag": "dim9_orig"
+    },
+    {
+      "bench_idx": 19,
+      "orig_idx": 2491,
+      "baseline_nodes": 98553684,
+      "tag": "dim9_orig"
+    }
+  ]
+}

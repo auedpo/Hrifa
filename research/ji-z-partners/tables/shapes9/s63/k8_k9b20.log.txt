@@ -1,0 +1,91 @@
+=== k=8 F2-RAT (5 min cap) START Sun Nov 29 05:01:16 UTC 2026 ===
+frontier: 3044 flats after 975 nodes, 0 s
+  504/3044 frontier flats done, 126636000 nodes this session (1107952 in done flats: 393940 bad, 370461 f2-cut, 0 f4-cut, 5455 dups), 1541729 classes, 0 type flats, free Some(183.0) GB, 60 s
+  +3 type flats from frontier flat 540
+  +3 type flats from frontier flat 539
+  +6 type flats from frontier flat 112
+  +4 type flats from frontier flat 389
+  +6 type flats from frontier flat 268
+  +1 type flats from frontier flat 447
+  +8 type flats from frontier flat 60
+  +1 type flats from frontier flat 436
+  +2 type flats from frontier flat 47
+  +1 type flats from frontier flat 531
+  +2 type flats from frontier flat 384
+  +4 type flats from frontier flat 215
+  +2 type flats from frontier flat 442
+  +9 type flats from frontier flat 374
+  +8 type flats from frontier flat 224
+  +1 type flats from frontier flat 385
+  +5 type flats from frontier flat 237
+  +1 type flats from frontier flat 7
+  +1 type flats from frontier flat 9
+  +4 type flats from frontier flat 62
+  +5 type flats from frontier flat 25
+  +1 type flats from frontier flat 78
+  +4 type flats from frontier flat 10
+  +2 type flats from frontier flat 0
+  942/3044 frontier flats done, 258912000 nodes this session (206643725 in done flats: 56909728 bad, 52007351 f2-cut, 0 f4-cut, 713755 dups), 2714376 classes, 84 type flats, free Some(179.7) GB, 120 s
+  +31 type flats from frontier flat 707
+  990/3044 frontier flats done, 387607000 nodes this session (213994193 in done flats: 58165692 bad, 52936354 f2-cut, 0 f4-cut, 744599 dups), 3830896 classes, 115 type flats, free Some(179.7) GB, 180 s
+  +95 type flats from frontier flat 665
+  +35 type flats from frontier flat 777
+  +18 type flats from frontier flat 968
+  +15 type flats from frontier flat 964
+  +31 type flats from frontier flat 759
+  +101 type flats from frontier flat 678
+  +32 type flats from frontier flat 963
+  +36 type flats from frontier flat 915
+  +42 type flats from frontier flat 778
+  +8 type flats from frontier flat 909
+  +7 type flats from frontier flat 910
+  +19 type flats from frontier flat 677
+  +1 type flats from frontier flat 754
+  +10 type flats from frontier flat 858
+  +18 type flats from frontier flat 671
+  +17 type flats from frontier flat 805
+  +7 type flats from frontier flat 863
+  +45 type flats from frontier flat 753
+  +67 type flats from frontier flat 886
+  +2 type flats from frontier flat 1038
+  +24 type flats from frontier flat 666
+  1159/3044 frontier flats done, 507047000 nodes this session (330880239 in done flats: 78511292 bad, 69156062 f2-cut, 0 f4-cut, 1091441 dups), 5025734 classes, 745 type flats, free Some(179.7) GB, 240 s
+  +26 type flats from frontier flat 798
+  +38 type flats from frontier flat 790
+  +14 type flats from frontier flat 896
+  +3 type flats from frontier flat 1019
+  +51 type flats from frontier flat 894
+  +3 type flats from frontier flat 797
+  +15 type flats from frontier flat 718
+  +25 type flats from frontier flat 842
+  +14 type flats from frontier flat 844
+  +5 type flats from frontier flat 789
+  +13 type flats from frontier flat 728
+  +2 type flats from frontier flat 723
+  +19 type flats from frontier flat 779
+  +1 type flats from frontier flat 843
+  +14 type flats from frontier flat 780
+  +5 type flats from frontier flat 834
+  +21 type flats from frontier flat 841
+  +3 type flats from frontier flat 986
+  +16 type flats from frontier flat 730
+  +21 type flats from frontier flat 833
+  +1 type flats from frontier flat 729
+  +3 type flats from frontier flat 1154
+  +2 type flats from frontier flat 1169
+k8 exit=124 at Sun Nov 29 05:06:16 UTC 2026
+
+=== k9_bench20 F2-RAT (5 min cap) START Sun Nov 29 05:06:16 UTC 2026 ===
+frontier loaded: 20 flats
+frontier: 20 flats after 0 nodes, 0 s
+  +23 type flats from frontier flat 0
+  +327 type flats from frontier flat 1
+  +27 type flats from frontier flat 2
+  +2 type flats from frontier flat 3
+  +9 type flats from frontier flat 6
+  +12 type flats from frontier flat 4
+  +29 type flats from frontier flat 5
+  +16 type flats from frontier flat 7
+  8/20 frontier flats done, 58687000 nodes this session (19047214 in done flats: 7972788 bad, 7641788 f2-cut, 0 f4-cut, 166384 dups), 741326 classes, 445 type flats, free Some(185.6) GB, 60 s
+  +8 type flats from frontier flat 8
+  9/20 frontier flats done, 98208000 nodes this session (23497616 in done flats: 9566903 bad, 9167429 f2-cut, 0 f4-cut, 176113 dups), 1157335 classes, 453 type flats, free Some(185.0) GB, 120 s

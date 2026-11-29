@@ -1,0 +1,29 @@
+{
+  "total_t_lines": 507,
+  "flats_count": 9,
+  "by_dim": {
+    "2": 502,
+    "3": 5
+  },
+  "by_flat": {
+    "6": 12,
+    "9": 9,
+    "17": 8,
+    "18": 29,
+    "29": 2,
+    "31": 16,
+    "33": 381,
+    "40": 27,
+    "44": 23
+  },
+  "sig_groups": 16,
+  "matched_shapes": {
+    "3 x 3 product": 490,
+    "#23": 17
+  },
+  "unmatched_count": 0,
+  "unmatched_classes": [],
+  "min_arc_diffs": 60,
+  "max_coord": 8,
+  "elapsed_s": 4.848
+}

@@ -155,6 +155,10 @@ struct F2Fact {
     null: usize,
     null_rows: Vec<Vec<i128>>,
     piv_rows: Vec<Vec<i128>>,
+    /// exact rational diagonal value dc = u^T G u (where t[c] = piv_rows[k] / den_k)
+    piv_d: Vec<Rat>,
+    /// exact rational Gram diagonal piv_rows[k]^T G piv_rows[k] = dc * den^2
+    piv_q: Vec<Rat>,
     /// integer weights w_c > 0 * 1 / (den_c^2 D_c): sign(sum w_c (row_c . l)^2) = sign(s)
     w: Vec<i128>,
 }
@@ -213,20 +217,25 @@ impl F2Fact {
         };
         let null_rows = nulls.iter().map(|&i| int_row(&t[i]).map(|x| x.0)).collect::<Option<Vec<_>>>()?;
         let mut piv_rows = vec![];
+        let mut piv_d = vec![];
+        let mut piv_q = vec![];
         let mut wr: Vec<Rat> = vec![];
         let (mut pos, mut neg) = (0, 0);
         for &(c, dc) in &pivs {
             if dc.0 > 0 { pos += 1 } else { neg += 1 }
             let (row, den) = int_row(&t[c])?;
+            let q = rmul(dc, (den.checked_mul(den)?, 1))?;
             piv_rows.push(row);
-            wr.push(rdiv((1, 1), rmul(dc, (den.checked_mul(den)?, 1))?)?);
+            piv_d.push(dc);
+            piv_q.push(q);
+            wr.push(rdiv((1, 1), q)?);
         }
         let mut l = 1i128;
         for &(_, d) in &wr {
             l = (l / gcd(l, d)).checked_mul(d)?;
         }
         let w = wr.iter().map(|&(n, d)| n.checked_mul(l / d)).collect::<Option<Vec<_>>>()?;
-        Some(F2Fact { pos, neg, null: nulls.len(), null_rows, piv_rows, w })
+        Some(F2Fact { pos, neg, null: nulls.len(), null_rows, piv_rows, piv_d, piv_q, w })
     }
 
     fn iso(&self) -> usize {
@@ -321,6 +330,504 @@ fn rref(mut rows: Vec<Vec<i128>>, n: usize) -> Basis {
         .collect()
 }
 
+fn try_rref(mut rows: Vec<Vec<i128>>, n: usize) -> Option<Basis> {
+    let mut r = 0;
+    for c in 0..n {
+        if r == rows.len() {
+            break;
+        }
+        let Some(p) = (r..rows.len()).find(|&i| rows[i][c] != 0) else { continue };
+        rows.swap(r, p);
+        for i in 0..rows.len() {
+            if i != r && rows[i][c] != 0 {
+                let a = rows[r][c];
+                let b = rows[i][c];
+                for j in 0..n {
+                    rows[i][j] = rows[i][j].checked_mul(a)?.checked_sub(rows[r][j].checked_mul(b)?)?;
+                }
+                primitive(&mut rows[i]);
+            }
+        }
+        r += 1;
+    }
+    rows.truncate(r);
+    rows.iter_mut()
+        .map(|row| {
+            primitive(row);
+            if let Some(&f) = row.iter().find(|&&x| x != 0) {
+                if f < 0 {
+                    for x in row.iter_mut() {
+                        *x = -*x;
+                    }
+                }
+            }
+            row.iter().map(|&x| i64::try_from(x).ok()).collect::<Option<Vec<i64>>>()
+        })
+        .collect()
+}
+
+fn check_dim2_leaf(k: usize, p: &[Pt], q: &[Pt], u: &[i128], v: &[i128]) -> Option<bool> {
+    let dot2 = |pt: &[i64]| -> Option<(i128, i128)> {
+        let mut x = 0i128;
+        let mut y = 0i128;
+        for (idx, &val) in pt.iter().enumerate() {
+            let vi = val as i128;
+            x = x.checked_add(vi.checked_mul(u[idx])?)?;
+            y = y.checked_add(vi.checked_mul(v[idx])?)?;
+        }
+        Some((x, y))
+    };
+    let mut p2 = Vec::with_capacity(k);
+    let mut q2 = Vec::with_capacity(k);
+    for i in 0..k {
+        p2.push(dot2(&p[i])?);
+        q2.push(dot2(&q[i])?);
+    }
+    let mut ps = p2.clone();
+    ps.sort_unstable();
+    if ps.windows(2).any(|w| w[0] == w[1]) {
+        return Some(false);
+    }
+    let mut qs = q2.clone();
+    qs.sort_unstable();
+    if qs.windows(2).any(|w| w[0] == w[1]) {
+        return Some(false);
+    }
+
+    let collect_diffs = |pts: &[(i128, i128)]| -> Option<Vec<(i128, i128)>> {
+        let mut ds = Vec::with_capacity(k * (k - 1) / 2);
+        for i in 0..k {
+            for j in (i + 1)..k {
+                let mut dx = pts[j].0.checked_sub(pts[i].0)?;
+                let mut dy = pts[j].1.checked_sub(pts[i].1)?;
+                if dx < 0 || (dx == 0 && dy < 0) {
+                    dx = dx.checked_neg()?;
+                    dy = dy.checked_neg()?;
+                }
+                ds.push((dx, dy));
+            }
+        }
+        ds.sort_unstable();
+        Some(ds)
+    };
+    let dp = collect_diffs(&ps)?;
+    let dq = collect_diffs(&qs)?;
+    if dp != dq {
+        return Some(false);
+    }
+
+    // Check Q == +P + t
+    let mut same = true;
+    for i in 1..k {
+        let px = ps[i].0.checked_sub(ps[0].0)?;
+        let py = ps[i].1.checked_sub(ps[0].1)?;
+        let qx = qs[i].0.checked_sub(qs[0].0)?;
+        let qy = qs[i].1.checked_sub(qs[0].1)?;
+        if (px, py) != (qx, qy) {
+            same = false;
+            break;
+        }
+    }
+    if same {
+        return Some(false);
+    }
+
+    // Check Q == -P + t (lex sorted -P is reversed ps)
+    let mut mir = true;
+    for i in 1..k {
+        let px = ps[k - 1].0.checked_sub(ps[k - 1 - i].0)?;
+        let py = ps[k - 1].1.checked_sub(ps[k - 1 - i].1)?;
+        let qx = qs[i].0.checked_sub(qs[0].0)?;
+        let qy = qs[i].1.checked_sub(qs[0].1)?;
+        if (px, py) != (qx, qy) {
+            mir = false;
+            break;
+        }
+    }
+    if mir {
+        return Some(false);
+    }
+
+    Some(true)
+}
+
+fn subspace_basis(basis: &Basis, vecs: &[Vec<i128>], n: usize) -> Option<Basis> {
+    let mut rows = Vec::with_capacity(vecs.len());
+    for v in vecs {
+        let mut row = vec![0i128; n];
+        for (coeff, brow) in v.iter().zip(basis.iter()) {
+            if *coeff == 0 {
+                continue;
+            }
+            for c in 0..n {
+                row[c] = row[c].checked_add(coeff.checked_mul(brow[c] as i128)?)?;
+            }
+        }
+        rows.push(row);
+    }
+    try_rref(rows, n)
+}
+
+fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
+
+fn isqrt_u128(n: u128) -> u128 {
+    if n < 2 {
+        return n;
+    }
+    let mut x = 1u128 << ((128 - n.leading_zeros() + 1) / 2);
+    loop {
+        let nx = (x + n / x) >> 1;
+        if nx >= x {
+            return x;
+        }
+        x = nx;
+    }
+}
+
+fn is_square_u128(n: u128) -> bool {
+    let r = isqrt_u128(n);
+    r * r == n
+}
+
+fn rat_prod_is_square(factors: &mut [u128]) -> bool {
+    loop {
+        let mut changed = false;
+        for i in 0..factors.len() {
+            if factors[i] <= 1 {
+                continue;
+            }
+            for j in (i + 1)..factors.len() {
+                if factors[j] <= 1 {
+                    continue;
+                }
+                let g = gcd_u128(factors[i], factors[j]);
+                if g > 1 {
+                    factors[i] /= g;
+                    factors[j] /= g;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    factors.iter().all(|&f| is_square_u128(f))
+}
+
+/// Returns reduced (a, b) > 0 with (a / b)^2 == |q_neg| / q_pos, or None if not a rational square or overflow.
+fn rat_sqrt_ratio(q_neg_abs: Rat, q_pos: Rat) -> Option<(i128, i128)> {
+    // ratio = (q_neg_abs.0 * q_pos.1) / (q_neg_abs.1 * q_pos.0)
+    let a1 = u128::try_from(q_neg_abs.0).ok()?;
+    let a2 = u128::try_from(q_pos.1).ok()?;
+    let b1 = u128::try_from(q_neg_abs.1).ok()?;
+    let b2 = u128::try_from(q_pos.0).ok()?;
+    let mut nums = [a1, a2];
+    let mut dens = [b1, b2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let g = gcd_u128(nums[i], dens[j]);
+            if g > 1 {
+                nums[i] /= g;
+                dens[j] /= g;
+            }
+        }
+    }
+    let (a1, a2) = (nums[0], nums[1]);
+    let (b1, b2) = (dens[0], dens[1]);
+    let ga = gcd_u128(a1, a2);
+    let r_a1 = a1 / ga;
+    let r_a2 = a2 / ga;
+    let gb = gcd_u128(b1, b2);
+    let r_b1 = b1 / gb;
+    let r_b2 = b2 / gb;
+    if !is_square_u128(r_a1) || !is_square_u128(r_a2) || !is_square_u128(r_b1) || !is_square_u128(r_b2) {
+        return None;
+    }
+    let num = isqrt_u128(r_a1).checked_mul(isqrt_u128(r_a2))?.checked_mul(ga)?;
+    let den = isqrt_u128(r_b1).checked_mul(isqrt_u128(r_b2))?.checked_mul(gb)?;
+    let g = gcd_u128(num, den);
+    let a = i128::try_from(num / g).ok()?;
+    let b = i128::try_from(den / g).ok()?;
+    Some((a, b))
+}
+
+fn mod_pow_u64(mut base: u64, mut exp: u64, m: u64) -> u64 {
+    let mut res = 1u128;
+    let mut b = (base % m) as u128;
+    let mu = m as u128;
+    let _ = &mut base;
+    while exp > 0 {
+        if exp & 1 == 1 {
+            res = (res * b) % mu;
+        }
+        b = (b * b) % mu;
+        exp >>= 1;
+    }
+    res as u64
+}
+
+fn is_prime_u64(n: u64) -> bool {
+    if n < 2 {
+        return false;
+    }
+    for p in [2u64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37] {
+        if n == p {
+            return true;
+        }
+        if n % p == 0 {
+            return false;
+        }
+    }
+    let mut d = n - 1;
+    let mut s = 0u32;
+    while d & 1 == 0 {
+        d >>= 1;
+        s += 1;
+    }
+    for &a in &[2u64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37] {
+        if a >= n {
+            continue;
+        }
+        let mut x = mod_pow_u64(a, d, n);
+        if x == 1 || x == n - 1 {
+            continue;
+        }
+        let mut comp = true;
+        for _ in 1..s {
+            x = ((x as u128 * x as u128) % n as u128) as u64;
+            if x == n - 1 {
+                comp = false;
+                break;
+            }
+        }
+        if comp {
+            return false;
+        }
+    }
+    true
+}
+
+fn legendre_sym(a: i128, p: u64) -> i32 {
+    let pu = p as i128;
+    let r = a.rem_euclid(pu) as u64;
+    if r == 0 {
+        return 0;
+    }
+    let v = mod_pow_u64(r, (p - 1) / 2, p);
+    if v == 1 { 1 } else { -1 }
+}
+
+const SMALL_ODD_PRIMES: &[i128] = &[
+    3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97,
+    101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193,
+    197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307,
+    311, 313, 317, 331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419, 421,
+    431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503, 509, 521, 523, 541, 547,
+    557, 563, 569, 571, 577, 587, 593, 599, 601, 607, 613, 617, 619, 631, 641, 643, 647, 653, 659,
+    661, 673, 677, 683, 691, 701, 709, 719, 727, 733, 739, 743, 751, 757, 761, 769, 773, 787, 797,
+    809, 811, 821, 823, 827, 829, 839, 853, 857, 859, 863, 877, 881, 883, 887, 907, 911, 919, 929,
+    937, 941, 947, 953, 967, 971, 977, 983, 991, 997,
+];
+
+/// Exact necessary local-solubility check for d1*u1^2 + d2*u2^2 + d3*u3^2 = 0 (mixed signs).
+/// Returns true on overflow or inconclusive large factors (100% sound).
+fn ternary_locally_isotropic(d1: Rat, d2: Rat, d3: Rat) -> bool {
+    let to_int = |d: Rat| -> Option<i128> {
+        let sign = if d.0 < 0 { -1i128 } else { 1i128 };
+        let mut a = d.0.abs();
+        let mut b = d.1;
+        // strip squares from a and b individually before multiplying
+        let strip_sq = |x: &mut i128| {
+            while *x % 4 == 0 {
+                *x /= 4;
+            }
+            for &p in SMALL_ODD_PRIMES {
+                let p2 = p * p;
+                if p2 > *x {
+                    break;
+                }
+                while *x % p2 == 0 {
+                    *x /= p2;
+                }
+            }
+        };
+        strip_sq(&mut a);
+        strip_sq(&mut b);
+        let mut prod = a.checked_mul(b)?;
+        strip_sq(&mut prod);
+        Some(sign * prod)
+    };
+    let (Some(mut x1), Some(mut x2), Some(mut x3)) = (to_int(d1), to_int(d2), to_int(d3)) else {
+        return true;
+    };
+    let g_all = gcd(x1, gcd(x2, x3));
+    if g_all > 1 {
+        x1 /= g_all;
+        x2 /= g_all;
+        x3 /= g_all;
+    }
+
+    // Check p = 2
+    loop {
+        for v in [&mut x1, &mut x2, &mut x3] {
+            while *v % 4 == 0 {
+                *v /= 4;
+            }
+        }
+        let e1 = x1 % 2 == 0;
+        let e2 = x2 % 2 == 0;
+        let e3 = x3 % 2 == 0;
+        let cnt = e1 as u8 + e2 as u8 + e3 as u8;
+        if cnt == 3 {
+            x1 /= 2;
+            x2 /= 2;
+            x3 /= 2;
+        } else if cnt == 2 {
+            // Two even, one odd -> normalize (2a', 2b', c) ~ (a', b', 2c)
+            let Some(nx) = (if !e1 { x1.checked_mul(2) } else if !e2 { x2.checked_mul(2) } else { x3.checked_mul(2) }) else {
+                return true;
+            };
+            if !e1 {
+                x1 = nx;
+                x2 /= 2;
+                x3 /= 2;
+            } else if !e2 {
+                x2 = nx;
+                x1 /= 2;
+                x3 /= 2;
+            } else {
+                x3 = nx;
+                x1 /= 2;
+                x2 /= 2;
+            }
+        } else {
+            break;
+        }
+    }
+    // Check 2-adic obstruction when at most 1 of (x1,x2,x3) is even
+    let mut xs = [x1, x2, x3];
+    xs.sort_by_key(|&v| if v % 2 == 0 { 1 } else { 0 }); // even (if any) at index 2
+    if xs[2] % 2 != 0 {
+        // All 3 odd
+        if (xs[0] & 3) == (xs[1] & 3) && (xs[1] & 3) == (xs[2] & 3) {
+            return false;
+        }
+    } else {
+        // xs[0], xs[1] odd, xs[2] = 2 * odd
+        if ((xs[0] + xs[1]) & 7) != 0 && ((xs[0] + xs[1] + xs[2]) & 7) != 0 {
+            return false;
+        }
+    }
+
+    // Check odd primes
+    let check_odd_prime = |p: i128, arr: &mut [i128; 3]| -> Option<bool> {
+        loop {
+            for v in arr.iter_mut() {
+                let p2 = p.checked_mul(p)?;
+                while *v % p2 == 0 {
+                    *v /= p2;
+                }
+            }
+            let d0 = arr[0] % p == 0;
+            let d1f = arr[1] % p == 0;
+            let d2f = arr[2] % p == 0;
+            let cnt = d0 as u8 + d1f as u8 + d2f as u8;
+            if cnt == 3 {
+                arr[0] /= p;
+                arr[1] /= p;
+                arr[2] /= p;
+            } else if cnt == 2 {
+                if !d0 {
+                    arr[0] = arr[0].checked_mul(p)?;
+                    arr[1] /= p;
+                    arr[2] /= p;
+                } else if !d1f {
+                    arr[1] = arr[1].checked_mul(p)?;
+                    arr[0] /= p;
+                    arr[2] /= p;
+                } else {
+                    arr[2] = arr[2].checked_mul(p)?;
+                    arr[0] /= p;
+                    arr[1] /= p;
+                }
+            } else if cnt == 1 {
+                let (a, b) = if d0 { (arr[1], arr[2]) } else if d1f { (arr[0], arr[2]) } else { (arr[0], arr[1]) };
+                if let Ok(pu) = u64::try_from(p) {
+                    if let Some(neg_ab) = a.checked_neg().and_then(|na| na.checked_mul(b)) {
+                        if legendre_sym(neg_ab, pu) == -1 {
+                            return Some(false);
+                        }
+                    }
+                }
+                return Some(true);
+            } else {
+                return Some(true);
+            }
+        }
+    };
+
+    let mut arr = [x1, x2, x3];
+    for &p in SMALL_ODD_PRIMES {
+        if check_odd_prime(p, &mut arr) == Some(false) {
+            return false;
+        }
+    }
+    // Check any remaining large prime factors (> 997) in u64 range
+    let mut rem_cands = Vec::new();
+    for i in 0..3 {
+        let mut r = arr[i].abs();
+        while r % 2 == 0 {
+            r /= 2;
+        }
+        for &p in SMALL_ODD_PRIMES {
+            while r % p == 0 {
+                r /= p;
+            }
+        }
+        if r > 1 {
+            if let Ok(ru) = u64::try_from(r) {
+                if is_prime_u64(ru) {
+                    rem_cands.push(r);
+                }
+            }
+        }
+    }
+    for p in rem_cands {
+        if check_odd_prime(p, &mut arr) == Some(false) {
+            return false;
+        }
+    }
+    true
+}
+
+fn run_f2_rat_unit_tests() {
+    assert_eq!(isqrt_u128(0), 0);
+    assert_eq!(isqrt_u128(1), 1);
+    assert_eq!(isqrt_u128(2), 1);
+    assert_eq!(isqrt_u128(3), 1);
+    assert_eq!(isqrt_u128(4), 2);
+    assert_eq!(isqrt_u128(u128::MAX), (1u128 << 64) - 1);
+    assert!(rat_prod_is_square(&mut [6, 10, 15]));
+    assert!(!rat_prod_is_square(&mut [12, 12, 6]));
+    assert!(rat_prod_is_square(&mut [1_000_000_007 * 3, 1_000_000_007 * 12]));
+    assert_eq!(rat_sqrt_ratio((9, 4), (16, 25)), Some((15, 8)));
+    assert_eq!(rat_sqrt_ratio((2, 1), (1, 1)), None);
+    assert!(ternary_locally_isotropic((1, 1), (1, 1), (-2, 1)));
+    assert!(ternary_locally_isotropic((1, 1), (1, 1), (-1, 1)));
+    assert!(!ternary_locally_isotropic((1, 1), (1, 1), (-3, 1)));
+    assert!(!ternary_locally_isotropic((1, 1), (1, 1), (-6, 1)));
+    assert!(!ternary_locally_isotropic((1, 1), (-2, 1), (-3, 1)));
+    assert!(ternary_locally_isotropic((2, 1), (3, 1), (-5, 1)));
+}
+
 fn h128<T: Hash + ?Sized>(x: &T) -> u128 {
     let mut a = DefaultHasher::new();
     0x5au8.hash(&mut a);
@@ -351,6 +858,12 @@ struct Search {
     min_dim: usize,
     /// --f4 M: apply the fourth-power test (f4_isotropic) to flats of dimension <= M (0 = off)
     f4_max_m: usize,
+    /// --f2-rat: exact rational F2 isotropic reduction (semi-definite jump, (1,1,null) split/cut, (D,D,0) det, ternary Legendre)
+    f2_rat: bool,
+    /// --check-f2-rat: runtime orthogonality/isotropy assertions + startup self-tests
+    check_f2_rat: bool,
+    /// --inertia-stats: record and print visited flat counts by (dim, pos, neg, null) and R1-R4 counts
+    inertia_stats: bool,
     /// --precut: decide BAD / F2 for each child from the parent before building it (same result, fewer nodes)
     precut: bool,
     /// --fast (with --precut): collisions by one lookup, F2 by the parent's factorization (F2Fact), repeated
@@ -410,6 +923,39 @@ struct Stats {
     bad: u64,
     f2cut: u64,
     dup: u64,
+    r1_jumps: u64,
+    r2_splits: u64,
+    r2_cuts: u64,
+    r2_null_jumps: u64,
+    r3_cuts: u64,
+    r3b_cuts: u64,
+    r4_cuts: u64,
+    leaf2_pass: u64,
+    leaf2_reject: u64,
+    f2rat_ovf: u64,
+    inertia_counts: std::collections::HashMap<(usize, usize, usize, usize), u64>,
+}
+
+impl Stats {
+    fn merge(&mut self, o: &Stats) {
+        self.nodes += o.nodes;
+        self.bad += o.bad;
+        self.f2cut += o.f2cut;
+        self.dup += o.dup;
+        self.r1_jumps += o.r1_jumps;
+        self.r2_splits += o.r2_splits;
+        self.r2_cuts += o.r2_cuts;
+        self.r2_null_jumps += o.r2_null_jumps;
+        self.r3_cuts += o.r3_cuts;
+        self.r3b_cuts += o.r3b_cuts;
+        self.r4_cuts += o.r4_cuts;
+        self.leaf2_pass += o.leaf2_pass;
+        self.leaf2_reject += o.leaf2_reject;
+        self.f2rat_ovf += o.f2rat_ovf;
+        for (&k, &v) in &o.inertia_counts {
+            *self.inertia_counts.entry(k).or_insert(0) += v;
+        }
+    }
 }
 
 impl Search {
@@ -421,7 +967,25 @@ impl Search {
             }
         }
         let np = pairs.len();
-        Search { k, n: 2 * (k - 1), pairs, np, use_canon, f2, min_dim: min_dim.max(1), f4_max_m: 0, precut: false, fast: false, check_fast: false, canon2: false, dedup_min_dim: 0, sample_every: 0 }
+        Search {
+            k,
+            n: 2 * (k - 1),
+            pairs,
+            np,
+            use_canon,
+            f2,
+            min_dim: min_dim.max(1),
+            f4_max_m: 0,
+            f2_rat: false,
+            check_f2_rat: false,
+            inertia_stats: false,
+            precut: false,
+            fast: false,
+            check_fast: false,
+            canon2: false,
+            dedup_min_dim: 0,
+            sample_every: 0,
+        }
     }
 
     fn point(&self, b: &Basis, side: usize, i: usize) -> Pt {
@@ -823,13 +1387,286 @@ impl Search {
                 st.bad += 1;
                 continue;
             };
-            let piso = if self.f2 { self.isotropic_dim(&an.p, &an.q) } else { None };
+            let m = basis.len();
+            let need_fact = self.f2 && ((self.f2_rat && m > self.min_dim) || self.inertia_stats);
+            let mut gram_cache: Option<Vec<Vec<i128>>> = None;
+            let mut fact_cache: Option<F2Fact> = None;
+            let piso = if self.f2 {
+                if need_fact {
+                    gram_cache = self.f2_gram(&an.p, &an.q);
+                    fact_cache = gram_cache.as_ref().and_then(|g| F2Fact::new(g));
+                    if self.f2_rat && fact_cache.is_none() {
+                        st.f2rat_ovf += 1;
+                    }
+                    fact_cache.as_ref().map(|f| f.iso()).or_else(|| self.isotropic_dim(&an.p, &an.q))
+                } else {
+                    self.isotropic_dim(&an.p, &an.q)
+                }
+            } else {
+                None
+            };
             if piso.map_or(false, |d| d < self.min_dim) {
                 st.bad += 1;
                 st.f2cut += 1;
                 continue;
             }
-            let m = basis.len();
+            if self.use_canon && m >= self.dedup_min_dim {
+                let key = self.canon(&an.p, &an.q);
+                if !shared.claim(key) {
+                    st.dup += 1;
+                    continue;
+                }
+            }
+            if self.inertia_stats {
+                if let Some(fact) = &fact_cache {
+                    *st.inertia_counts.entry((m, fact.pos, fact.neg, fact.null)).or_insert(0) += 1;
+                } else {
+                    *st.inertia_counts.entry((m, usize::MAX, 0, 0)).or_insert(0) += 1;
+                }
+            }
+            if self.f2_rat && m > self.min_dim {
+                if let Some(fact) = &fact_cache {
+                    if self.check_f2_rat {
+                        if let Some(g) = &gram_cache {
+                            for nr in &fact.null_rows {
+                                for row in g {
+                                    let dot: i128 = row.iter().zip(nr.iter()).map(|(a, b)| a * b).sum();
+                                    assert_eq!(dot, 0, "null_row not in ker(G)");
+                                }
+                            }
+                        }
+                    }
+                    if fact.pos > 0 || fact.neg > 0 {
+                        // Rule R1: Semi-definite jump -> ker(G)
+                        if fact.pos == 0 || fact.neg == 0 {
+                            if fact.null >= self.min_dim {
+                                if self.min_dim == 2 && fact.null == 2 {
+                                    match check_dim2_leaf(self.k, &an.p, &an.q, &fact.null_rows[0], &fact.null_rows[1]) {
+                                        Some(false) => {
+                                            st.r1_jumps += 1;
+                                            st.leaf2_reject += 1;
+                                            st.bad += 1;
+                                            continue;
+                                        }
+                                        Some(true) => {
+                                            if let Some(child) = subspace_basis(&basis, &fact.null_rows, self.n) {
+                                                if child.len() == 2 {
+                                                    st.r1_jumps += 1;
+                                                    st.leaf2_pass += 1;
+                                                    if log_types {
+                                                        eprintln!("  TYPE FLAT (R1 leaf): dim 2");
+                                                    }
+                                                    types.push(child);
+                                                    continue;
+                                                }
+                                            }
+                                            st.f2rat_ovf += 1;
+                                        }
+                                        None => {
+                                            st.f2rat_ovf += 1;
+                                        }
+                                    }
+                                }
+                                if let Some(child) = subspace_basis(&basis, &fact.null_rows, self.n) {
+                                    if child.len() >= self.min_dim {
+                                        st.r1_jumps += 1;
+                                        if seen.insert(h128(&child)) {
+                                            stack.push_back(child);
+                                        }
+                                        continue;
+                                    }
+                                } else {
+                                    st.f2rat_ovf += 1;
+                                }
+                            }
+                        }
+                        // Rule R2: Indefinite rank-2 (1, 1, null) split or cut/jump
+                        if fact.pos == 1 && fact.neg == 1 {
+                            let p_idx = fact.piv_q.iter().position(|q| q.0 > 0).unwrap();
+                            let n_idx = fact.piv_q.iter().position(|q| q.0 < 0).unwrap();
+                            let q_pos = fact.piv_q[p_idx];
+                            let q_neg_abs = (fact.piv_q[n_idx].0.abs(), fact.piv_q[n_idx].1);
+                            match rat_sqrt_ratio(q_neg_abs, q_pos) {
+                                None => {
+                                    if fact.null < self.min_dim {
+                                        st.r2_cuts += 1;
+                                        st.bad += 1;
+                                        st.f2cut += 1;
+                                        continue;
+                                    }
+                                    if self.min_dim == 2 && fact.null == 2 {
+                                        match check_dim2_leaf(self.k, &an.p, &an.q, &fact.null_rows[0], &fact.null_rows[1]) {
+                                            Some(false) => {
+                                                st.r2_null_jumps += 1;
+                                                st.leaf2_reject += 1;
+                                                st.bad += 1;
+                                                continue;
+                                            }
+                                            Some(true) => {
+                                                if let Some(child) = subspace_basis(&basis, &fact.null_rows, self.n) {
+                                                    if child.len() == 2 {
+                                                        st.r2_null_jumps += 1;
+                                                        st.leaf2_pass += 1;
+                                                        if log_types {
+                                                            eprintln!("  TYPE FLAT (R2-null leaf): dim 2");
+                                                        }
+                                                        types.push(child);
+                                                        continue;
+                                                    }
+                                                }
+                                                st.f2rat_ovf += 1;
+                                            }
+                                            None => {
+                                                st.f2rat_ovf += 1;
+                                            }
+                                        }
+                                    }
+                                    if let Some(child) = subspace_basis(&basis, &fact.null_rows, self.n) {
+                                        if child.len() >= self.min_dim {
+                                            st.r2_null_jumps += 1;
+                                            if seen.insert(h128(&child)) {
+                                                stack.push_back(child);
+                                            }
+                                            continue;
+                                        }
+                                    } else {
+                                        st.f2rat_ovf += 1;
+                                    }
+                                }
+                                Some((a, b)) => {
+                                    let vp = &fact.piv_rows[p_idx];
+                                    let vn = &fact.piv_rows[n_idx];
+                                    let build_w = |sgn: i128| -> Option<Vec<i128>> {
+                                        let mut w: Vec<i128> = vp
+                                            .iter()
+                                            .zip(vn.iter())
+                                            .map(|(&xp, &xn)| a.checked_mul(xp)?.checked_add(sgn.checked_mul(b)?.checked_mul(xn)?))
+                                            .collect::<Option<Vec<_>>>()?;
+                                        primitive(&mut w);
+                                        Some(w)
+                                    };
+                                    if let (Some(wp), Some(wm)) = (build_w(1), build_w(-1)) {
+                                        if self.check_f2_rat {
+                                            if let Some(g) = &gram_cache {
+                                                for wv in [&wp, &wm] {
+                                                    let mut qval = 0i128;
+                                                    for r in 0..m {
+                                                        for c in 0..m {
+                                                            qval += wv[r] * g[r][c] * wv[c];
+                                                        }
+                                                    }
+                                                    assert_eq!(qval, 0, "R2 vector not isotropic");
+                                                }
+                                            }
+                                        }
+                                        if self.min_dim == 2 && fact.null == 1 {
+                                            let nr0 = &fact.null_rows[0];
+                                            let mut fallback = false;
+                                            for wvec in [wp, wm] {
+                                                match check_dim2_leaf(self.k, &an.p, &an.q, nr0, &wvec) {
+                                                    Some(false) => {
+                                                        st.leaf2_reject += 1;
+                                                    }
+                                                    Some(true) => {
+                                                        let vecs = [nr0.clone(), wvec];
+                                                        if let Some(ch) = subspace_basis(&basis, &vecs, self.n) {
+                                                            if ch.len() == 2 {
+                                                                st.leaf2_pass += 1;
+                                                                if log_types {
+                                                                    eprintln!("  TYPE FLAT (R2 leaf): dim 2");
+                                                                }
+                                                                types.push(ch);
+                                                                continue;
+                                                            }
+                                                        }
+                                                        fallback = true;
+                                                        st.f2rat_ovf += 1;
+                                                    }
+                                                    None => {
+                                                        fallback = true;
+                                                        st.f2rat_ovf += 1;
+                                                    }
+                                                }
+                                            }
+                                            if !fallback {
+                                                st.r2_splits += 1;
+                                                continue;
+                                            }
+                                        } else {
+                                            let mut vp_list = fact.null_rows.clone();
+                                            vp_list.push(wp);
+                                            let mut vm_list = fact.null_rows.clone();
+                                            vm_list.push(wm);
+                                            if let (Some(c1), Some(c2)) = (
+                                                subspace_basis(&basis, &vp_list, self.n),
+                                                subspace_basis(&basis, &vm_list, self.n),
+                                            ) {
+                                                st.r2_splits += 1;
+                                                for ch in [c1, c2] {
+                                                    if ch.len() >= self.min_dim && seen.insert(h128(&ch)) {
+                                                        stack.push_back(ch);
+                                                    }
+                                                }
+                                                continue;
+                                            } else {
+                                                st.f2rat_ovf += 1;
+                                            }
+                                        }
+                                    } else {
+                                        st.f2rat_ovf += 1;
+                                    }
+                                }
+                            }
+                        }
+                        // Rule R3: (D, D, 0) rational square-determinant test + R3b ternary Pfister cut for D=2
+                        if fact.pos == self.min_dim && fact.neg == self.min_dim && fact.null == 0 {
+                            let mut facs_opt: Option<Vec<u128>> = Some(Vec::with_capacity(2 * fact.piv_d.len()));
+                            for &(num, den) in &fact.piv_d {
+                                if let (Ok(an_u), Ok(dn_u)) = (u128::try_from(num.abs()), u128::try_from(den)) {
+                                    facs_opt.as_mut().unwrap().push(an_u);
+                                    facs_opt.as_mut().unwrap().push(dn_u);
+                                } else {
+                                    facs_opt = None;
+                                    break;
+                                }
+                            }
+                            if let Some(mut facs) = facs_opt {
+                                if !rat_prod_is_square(&mut facs) {
+                                    st.r3_cuts += 1;
+                                    st.bad += 1;
+                                    st.f2cut += 1;
+                                    continue;
+                                }
+                            }
+                            if self.min_dim == 2 && fact.piv_d.len() == 4 {
+                                let pd = &fact.piv_d;
+                                let local_ok = ternary_locally_isotropic(pd[0], pd[1], pd[2])
+                                    && ternary_locally_isotropic(pd[0], pd[1], pd[3])
+                                    && ternary_locally_isotropic(pd[0], pd[2], pd[3])
+                                    && ternary_locally_isotropic(pd[1], pd[2], pd[3]);
+                                if !local_ok {
+                                    st.r3b_cuts += 1;
+                                    st.bad += 1;
+                                    st.f2cut += 1;
+                                    continue;
+                                }
+                            }
+                        }
+                        // Rule R4: (2, 1, D-1) / (1, 2, D-1) ternary Legendre local-solubility cut
+                        if ((fact.pos == 2 && fact.neg == 1) || (fact.pos == 1 && fact.neg == 2))
+                            && fact.null + 1 == self.min_dim
+                            && fact.piv_d.len() == 3
+                        {
+                            if !ternary_locally_isotropic(fact.piv_d[0], fact.piv_d[1], fact.piv_d[2]) {
+                                st.r4_cuts += 1;
+                                st.bad += 1;
+                                st.f2cut += 1;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
             if m <= self.f4_max_m
                 && self.f4_isotropic(&an.p, &an.q).map_or(false, |d| d < self.min_dim * (self.min_dim + 1) / 2)
             {
@@ -837,14 +1674,7 @@ impl Search {
                 F4CUT.fetch_add(1, Ordering::Relaxed);
                 continue;
             }
-            if self.use_canon && basis.len() >= self.dedup_min_dim {
-                let key = self.canon(&an.p, &an.q);
-                if !shared.claim(key) {
-                    st.dup += 1;
-                    continue;
-                }
-            }
-            DIM_GOOD[basis.len().min(19)].fetch_add(1, Ordering::Relaxed);
+            DIM_GOOD[m.min(19)].fetch_add(1, Ordering::Relaxed);
             if self.sample_every > 0 && SAMPLE_CTR.fetch_add(1, Ordering::Relaxed) % self.sample_every == 0 {
                 if let Some(f) = SAMPLE.lock().unwrap().as_mut() {
                     let _ = writeln!(f, "{{\"dim\": {}, \"P\": {:?}, \"Q\": {:?}}}", basis.len(), an.p, an.q);
@@ -906,7 +1736,7 @@ impl Search {
                     }
                 }
                 let fact = if self.f2 && piso.map_or(true, |d| d <= self.min_dim) {
-                    self.f2_gram(&an.p, &an.q).and_then(|g| F2Fact::new(&g))
+                    fact_cache.take().or_else(|| self.f2_gram(&an.p, &an.q).and_then(|g| F2Fact::new(&g)))
                 } else {
                     None
                 };
@@ -1398,6 +2228,12 @@ fn main() {
     let min_dim: usize = opt("--min-dim").map(|x| x.parse().unwrap()).unwrap_or(1);
     let mut s = Search::new(k, !flag("--no-canon"), !flag("--no-f2"), min_dim);
     s.f4_max_m = opt("--f4").map(|x| x.parse().unwrap()).unwrap_or(0);
+    s.f2_rat = flag("--f2-rat");
+    s.check_f2_rat = flag("--check-f2-rat");
+    s.inertia_stats = flag("--inertia-stats");
+    if s.check_f2_rat {
+        run_f2_rat_unit_tests();
+    }
     s.precut = flag("--precut") || flag("--fast") || flag("--check-fast");
     s.fast = flag("--fast") || flag("--check-fast");
     s.check_fast = flag("--check-fast");
@@ -1532,10 +2368,7 @@ fn main() {
                         }
                         found.lock().unwrap().extend(ty);
                         let mut a = agg.lock().unwrap();
-                        a.nodes += st.nodes;
-                        a.bad += st.bad;
-                        a.f2cut += st.f2cut;
-                        a.dup += st.dup;
+                        a.merge(&st);
                         drop(a);
                         finished.fetch_add(1, Ordering::Relaxed);
                     }
@@ -1571,10 +2404,7 @@ fn main() {
         });
         types.extend(found.into_inner().unwrap());
         let a = agg.into_inner().unwrap();
-        total.nodes += a.nodes;
-        total.bad += a.bad;
-        total.f2cut += a.f2cut;
-        total.dup += a.dup;
+        total.merge(&a);
     }
 
     // maximal flats (a type flat inside another is a specialization), then one per symmetry class
@@ -1602,6 +2432,24 @@ fn main() {
         if n > 0 { Some(format!("{d}: {n}")) } else { None }
     }).collect();
     println!("good flats by dimension (past dedup): {}", hist.join(", "));
+    if s.f2_rat || s.inertia_stats {
+        println!(
+            "f2-rat actions: r1_jumps={}, r2_splits={}, r2_cuts={}, r2_null_jumps={}, r3_cuts={}, r3b_cuts={}, r4_cuts={}, leaf2_pass={}, leaf2_reject={}, ovf={}",
+            total.r1_jumps, total.r2_splits, total.r2_cuts, total.r2_null_jumps, total.r3_cuts, total.r3b_cuts, total.r4_cuts, total.leaf2_pass, total.leaf2_reject, total.f2rat_ovf
+        );
+    }
+    if s.inertia_stats {
+        let mut items: Vec<((usize, usize, usize, usize), u64)> = total.inertia_counts.iter().map(|(&k, &v)| (k, v)).collect();
+        items.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        println!("inertia stats (dim, pos, neg, null) -> count:");
+        for ((d, p, n, z), cnt) in items {
+            if p == usize::MAX {
+                println!("  ({d}, OVF): {cnt}");
+            } else {
+                println!("  ({d}, {p}, {n}, {z}): {cnt}");
+            }
+        }
+    }
     if let Some(f) = SAMPLE.lock().unwrap().as_mut() {
         let _ = f.flush();
     }

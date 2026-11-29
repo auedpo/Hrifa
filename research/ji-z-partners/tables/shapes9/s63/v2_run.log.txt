@@ -1,0 +1,221 @@
+=== BUILD v2 ===
+   Compiling typeflats-rs v0.1.0 (/home/apoorbaugh_gmail_com/zruns/s63_opt/typeflats-rs)
+    Finished `release` profile [optimized] target(s) in 6.97s
+
+=== k=6 v2 ===
+  TYPE FLAT (R2 leaf): dim 2
+  TYPE FLAT (R2 leaf): dim 2
+k 6: 10091 nodes, 945 bad (838 by f2, 0 by f4), 4399 dups, 5606 classes stored, 45879 cut at the parent (12777 bad, 33102 f2, 5281 repeats; 0 fast checks verified), good nodes 9146, 2 type flats, 1 maximal classes, COMPLETE, 0.4 s
+good flats by dimension (past dedup): 2: 52, 3: 6, 4: 1830, 5: 153, 6: 47, 7: 12, 8: 4, 9: 1
+f2-rat actions: r1_jumps=21, r2_splits=2642, r2_cuts=214, r2_null_jumps=0, r3_cuts=621, r3b_cuts=1, r4_cuts=2, leaf2_pass=2, leaf2_reject=5099, ovf=0
+inertia stats (dim, pos, neg, null) -> count:
+  (3, 1, 1, 1): 2754
+  (4, 2, 2, 0): 2228
+  (4, 2, 1, 1): 156
+  (4, 1, 1, 2): 92
+  (4, 1, 2, 1): 70
+  (5, 3, 2, 0): 67
+  (5, 2, 2, 1): 66
+  (2, 0, 0, 2): 52
+  (6, 3, 3, 0): 27
+  (5, 2, 3, 0): 14
+  (3, 1, 0, 2): 12
+  (6, 2, 2, 2): 10
+  (3, 0, 1, 2): 9
+  (5, 1, 1, 3): 9
+  (3, 0, 0, 3): 6
+  (7, 3, 3, 1): 6
+  (6, 3, 2, 1): 5
+  (6, 4, 2, 0): 5
+  (7, 4, 3, 0): 5
+  (5, 2, 1, 2): 3
+  (5, 3, 1, 1): 3
+  (8, 4, 4, 0): 3
+  (6, 1, 1, 4): 1
+  (7, 2, 2, 3): 1
+  (8, 3, 3, 2): 1
+  (9, 4, 4, 1): 1
+  dim 2: P [[0, 0], [2, 0], [0, 1], [5, -2], [4, -2], [1, -1]]
+          Q [[0, 0], [2, 0], [-1, 2], [3, -1], [-2, 2], [-2, 1]]
+JSON /home/apoorbaugh_gmail_com/zruns/s63_opt/k6_v2.json: complete=True nodes=10,091 classes=1 matched=['type 1'] unmatched=0
+
+=== k=7 v2 ===
+frontier: 3019 flats after 957 nodes, 0 s
+  +6 type flats from frontier flat 281
+  +23 type flats from frontier flat 319
+  +7 type flats from frontier flat 262
+  +2 type flats from frontier flat 332
+  +7 type flats from frontier flat 315
+  +4 type flats from frontier flat 412
+  +1 type flats from frontier flat 261
+  +1 type flats from frontier flat 353
+  +2 type flats from frontier flat 342
+  +1 type flats from frontier flat 392
+  +1 type flats from frontier flat 381
+  +10 type flats from frontier flat 418
+  +3 type flats from frontier flat 420
+  +1 type flats from frontier flat 296
+  +3 type flats from frontier flat 374
+  +2 type flats from frontier flat 334
+  +4 type flats from frontier flat 380
+  +4 type flats from frontier flat 333
+  +3 type flats from frontier flat 382
+  +1 type flats from frontier flat 297
+  +10 type flats from frontier flat 288
+  +11 type flats from frontier flat 488
+  +3 type flats from frontier flat 734
+  +1 type flats from frontier flat 686
+  +1 type flats from frontier flat 651
+  3019/3019 frontier flats done, 1819000 nodes this session (1909459 in done flats: 322206 bad, 303852 f2-cut, 0 f4-cut, 16797 dups), 23952 classes, 112 type flats, free Some(186.3) GB, 2 s
+k 7: 1910416 nodes, 322206 bad (303852 by f2, 0 by f4), 17649 dups, 23952 classes stored, 12881630 cut at the parent (3547117 bad, 9334513 f2, 1998777 repeats; 0 fast checks verified), good nodes 1588210, 112 type flats, 1 maximal classes, COMPLETE, 2.2 s
+good flats by dimension (past dedup): 2: 310121, 3: 13288, 4: 365770, 5: 22681, 6: 870, 7: 197, 8: 50, 9: 12, 10: 4, 11: 1
+f2-rat actions: r1_jumps=3742, r2_splits=857546, r2_cuts=56843, r2_null_jumps=35, r3_cuts=246563, r3b_cuts=36, r4_cuts=410, leaf2_pass=94, leaf2_reject=1699592, ovf=0
+inertia stats (dim, pos, neg, null) -> count:
+  (3, 1, 1, 1): 904808
+  (4, 2, 2, 0): 567025
+  (2, 0, 0, 2): 310121
+  (4, 1, 2, 1): 23623
+  (4, 2, 1, 1): 22001
+  (3, 0, 0, 3): 13288
+  (5, 3, 2, 0): 9661
+  (4, 1, 1, 2): 9480
+  (5, 2, 3, 0): 6912
+  (5, 2, 2, 1): 5566
+  (3, 0, 1, 2): 2524
+  (3, 1, 0, 2): 1161
+  (6, 3, 3, 0): 463
+  (5, 3, 1, 1): 246
+  (6, 3, 2, 1): 142
+  (5, 2, 1, 2): 137
+  (4, 0, 0, 4): 130
+  (5, 1, 1, 3): 124
+  (6, 2, 2, 2): 117
+  (6, 4, 2, 0): 111
+  (5, 1, 2, 2): 110
+  (7, 4, 3, 0): 80
+  (7, 3, 3, 1): 72
+  (5, 1, 3, 1): 49
+  (4, 2, 0, 2): 29
+  (8, 4, 4, 0): 27
+  (6, 2, 3, 1): 23
+  (4, 0, 1, 3): 15
+  (7, 3, 4, 0): 14
+  (7, 2, 2, 3): 12
+  (6, 1, 1, 4): 11
+  (8, 3, 3, 2): 10
+  (7, 3, 2, 2): 9
+  (4, 0, 2, 2): 7
+  (7, 4, 2, 1): 6
+  (8, 4, 3, 1): 6
+  (8, 5, 3, 0): 6
+  (9, 4, 4, 1): 6
+  (4, 1, 0, 3): 5
+  (6, 2, 4, 0): 5
+  (6, 3, 1, 2): 5
+  (9, 5, 4, 0): 5
+  (7, 5, 2, 0): 4
+  (6, 2, 1, 3): 3
+  (10, 5, 5, 0): 3
+  (5, 2, 0, 3): 1
+  (6, 4, 1, 1): 1
+  (7, 1, 1, 5): 1
+  (8, 2, 2, 4): 1
+  (9, 3, 3, 3): 1
+  (10, 4, 4, 2): 1
+  (11, 5, 5, 1): 1
+  dim 2: P [[0, 0], [1, 0], [0, 5], [1, 3], [1, 6], [1, 1], [0, 1]]
+          Q [[0, 0], [1, 0], [0, 5], [1, 3], [1, 6], [0, 4], [1, 5]]
+JSON /home/apoorbaugh_gmail_com/zruns/s63_opt/k7_v2.json: complete=True nodes=1,910,416 classes=1 matched=['type 19'] unmatched=0
+
+=== k=8 v2 (300s cap) START Sun Nov 29 05:10:17 UTC 2026 ===
+frontier: 3044 flats after 975 nodes, 0 s
+  504/3044 frontier flats done, 85711000 nodes this session (771446 in done flats: 349881 bad, 347951 f2-cut, 0 f4-cut, 6097 dups), 1439945 classes, 0 type flats, free Some(184.2) GB, 60 s
+  +5 type flats from frontier flat 540
+  +1 type flats from frontier flat 537
+  +2 type flats from frontier flat 539
+  +6 type flats from frontier flat 112
+  +7 type flats from frontier flat 268
+  +13 type flats from frontier flat 60
+  +1 type flats from frontier flat 329
+  +2 type flats from frontier flat 50
+  +5 type flats from frontier flat 382
+  +1 type flats from frontier flat 531
+  +2 type flats from frontier flat 436
+  +4 type flats from frontier flat 381
+  +16 type flats from frontier flat 215
+  +6 type flats from frontier flat 442
+  +8 type flats from frontier flat 218
+  +14 type flats from frontier flat 374
+  +1 type flats from frontier flat 9
+  +6 type flats from frontier flat 64
+  +7 type flats from frontier flat 233
+  +2 type flats from frontier flat 7
+  +7 type flats from frontier flat 12
+  936/3044 frontier flats done, 175310000 nodes this session (136481597 in done flats: 49501211 bad, 49062822 f2-cut, 0 f4-cut, 678544 dups), 2605774 classes, 116 type flats, free Some(181.6) GB, 120 s
+  +2 type flats from frontier flat 77
+  +3 type flats from frontier flat 0
+  +64 type flats from frontier flat 707
+  990/3044 frontier flats done, 261656000 nodes this session (153589351 in done flats: 53711707 bad, 53180356 f2-cut, 0 f4-cut, 749876 dups), 3657904 classes, 185 type flats, free Some(179.7) GB, 180 s
+  +215 type flats from frontier flat 665
+  +48 type flats from frontier flat 777
+  +40 type flats from frontier flat 968
+  +59 type flats from frontier flat 964
+  +159 type flats from frontier flat 678
+  +48 type flats from frontier flat 759
+  +54 type flats from frontier flat 963
+  +17 type flats from frontier flat 863
+  +1 type flats from frontier flat 754
+  +26 type flats from frontier flat 677
+  +27 type flats from frontier flat 909
+  +55 type flats from frontier flat 915
+  +40 type flats from frontier flat 778
+  +33 type flats from frontier flat 671
+  +29 type flats from frontier flat 910
+  +18 type flats from frontier flat 858
+  +7 type flats from frontier flat 805
+  +77 type flats from frontier flat 753
+  1150/3044 frontier flats done, 345142000 nodes this session (224706067 in done flats: 68322612 bad, 67396259 f2-cut, 0 f4-cut, 1017509 dups), 4812576 classes, 1138 type flats, free Some(179.7) GB, 240 s
+  +85 type flats from frontier flat 886
+  +2 type flats from frontier flat 1038
+  +78 type flats from frontier flat 790
+  +32 type flats from frontier flat 666
+  +30 type flats from frontier flat 896
+  +5 type flats from frontier flat 1019
+  +40 type flats from frontier flat 798
+  +101 type flats from frontier flat 894
+  +7 type flats from frontier flat 797
+  +26 type flats from frontier flat 718
+  +44 type flats from frontier flat 842
+  +23 type flats from frontier flat 844
+  +7 type flats from frontier flat 789
+  +25 type flats from frontier flat 780
+  +20 type flats from frontier flat 728
+  +28 type flats from frontier flat 779
+  +3 type flats from frontier flat 723
+  +2 type flats from frontier flat 729
+  +28 type flats from frontier flat 730
+  +1 type flats from frontier flat 843
+  +6 type flats from frontier flat 834
+  +5 type flats from frontier flat 986
+  +23 type flats from frontier flat 833
+  +30 type flats from frontier flat 841
+  +4 type flats from frontier flat 1154
+  +3 type flats from frontier flat 1169
+k8_v2 exit=124 at Sun Nov 29 05:15:17 UTC 2026
+
+=== k9_bench20 v2 (180s cap) START Sun Nov 29 05:15:17 UTC 2026 ===
+frontier loaded: 20 flats
+frontier: 20 flats after 0 nodes, 0 s
+  +70 type flats from frontier flat 0
+  +1141 type flats from frontier flat 1
+  +108 type flats from frontier flat 2
+  +9 type flats from frontier flat 3
+  +76 type flats from frontier flat 4
+  +45 type flats from frontier flat 6
+  +111 type flats from frontier flat 5
+  7/20 frontier flats done, 45116000 nodes this session (12377772 in done flats: 6370824 bad, 6354434 f2-cut, 0 f4-cut, 142732 dups), 740492 classes, 1560 type flats, free Some(185.5) GB, 60 s
+  +92 type flats from frontier flat 7
+  +71 type flats from frontier flat 8
+  9/20 frontier flats done, 75566000 nodes this session (18207763 in done flats: 9181928 bad, 9160644 f2-cut, 0 f4-cut, 175777 dups), 1166342 classes, 1723 type flats, free Some(185.0) GB, 120 s
+k9_bench20_v2 exit=124 at Sun Nov 29 05:18:17 UTC 2026
+ALL_DONE_V2

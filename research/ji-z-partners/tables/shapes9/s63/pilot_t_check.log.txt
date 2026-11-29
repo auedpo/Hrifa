@@ -1,0 +1,6 @@
+Loaded 507 T lines from 9 flats; dims={2: 502, 3: 5}
+Distinct (dim, invariant_signature) groups: 16
+Matched shapes (507/507): {'3 x 3 product': 490, '#23': 17}
+Unmatched T-flat classes: 0 (lines: 0)
+Diagnostics: min distinct arc diffs=60, max |coord|=8, elapsed=4.85s
+Wrote /home/apoorbaugh_gmail_com/zruns/s63_opt/pilot_t_check.json
