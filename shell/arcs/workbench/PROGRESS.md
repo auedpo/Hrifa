@@ -4,8 +4,8 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 
 ## Status
 - Arc: DAW Hardening & OpenDAW Audit Alignment (`arcs/workbench`)
-- Current milestone: M4 (awaiting human sign-off)
-- State: M4 verified (`b4071ed`, `a554648`), 0 open locks in `arcs/LOCKS.md`; awaiting human sign-off
+- Current milestone: M4 complete (arc closed)
+- State: M1a–M4 + status bar diagnostics verified & committed (`b4071ed`, `a554648`, `ac04515`, `3f9feab`, `9ad897a`); 0 active locks in `arcs/LOCKS.md`.
 
 ## C0 context scan (2026-11-28)
 - **Active arcs:** `foundation` closed (`M0`–`M8`); `workbench` M1a–M4 complete; `stage` & `structure` done; `affine-focus`/`interval-placement`/`ratio-rhythm` awaiting human; `pitch-output` paused.
@@ -24,13 +24,13 @@ Orchestrator updates after every milestone step. After a compaction, resume from
 | M3a (2026-11-28) | Vertical culling in `PianoRollLayers`/`PianoRoll` (`>128` rows) & `ArrangerPanel` (`arrangerVirtualization.ts` + `ArrangerBandRow`/`ArrangerObjectContextMenu`), plus `VelocityLane` Paint vertical-drag fix (`W-111`). | 20 `PianoRoll` suites (`VelocityLane` 56/56, `PianoRoll.virtualization` 2/2, `rows` 4/4, `panel` 36/36, `huge` 43/43), `m3a.arrangerVirtualization` 2/2, `ArrangerPanel` 25/25, `playbackPerf` 3/3 green; `check:boundaries` 1,204 files / 0 violations. | Extracted `ArrangerBandRow` + `ArrangerObjectContextMenu` into `ArrangerTrackHeader.tsx` to keep `ArrangerPanel.tsx` < `63,488 B`. |
 | M3b (2026-11-28) | `AbortSignal` + `onProgress` in `soundfontSynth.ts`, `AudioContextHost.setSinkId` + `AudioOutputControl`, `ToneAudioEngine` latest-wins `AbortController` guards, `audioTelemetryStore` + `RollingScheduler.onUnderrun` + `WorkbenchStatusBar` badges (`W-112`). | 19 audio/foundation/ScaleExplorer files (149 tests) green (`contextHost` 6/6, `soundfontSynth` 13/13, `m3b` 5/5); `check:boundaries` 1,207 files / 0 violations; `tsc`/`oxlint`/`stylelint` 0 errors. | Kept `ToneAudioEngine.ts` at `43,697 B` (< `48,128 B` ceiling ahead of M3c split); kept `smplr` cache entries intact on caller abort. |
 | M3c (2026-11-28) | Decomposed `ToneAudioEngine.ts` (`16,738 B`) into `samplerHost.ts` + `sessionPlayer.ts` & ratcheted `check-boundaries.mjs` ceiling to `24,576 B`; moved `useScenePlayback` singletons into `PlaybackRuntime` (`AudioEngineProvider`); replaced `JSON.stringify` keys in `sameSynthPatch` & `evaluateScene` (`W-113`). | 49 files / 491 tests green (`m3c` 3/3 multi-mount & zero-`JSON.stringify`, `ToneAudioEngine` 32/32, `ScaleExplorer`, `playbackPerf` 3/3, `boundaries`); `check:boundaries` 1,211 files / 0 violations. | `PlaybackRuntimeContext` falls back to `WeakMap<object, PlaybackRuntime>` when tests mock `AudioEngineProvider`. |
-| M4 (2026-11-28) | Full 12-row `_Ideas/OpenDAW-Audit-Alignment.md` verification, `ARCHITECTURE.md`/`BACKLOG.md` closeout, fixed `useNotesEditorKeyboard` control-arrow regression, landed commits `b4071ed` + `a554648`, released `LOCKS.md`. | `66` foundation/Stage/PianoRoll/Kit/ScaleExplorer files (`774` tests) + `183` workbench files (`2,335` tests) green; `oxfmt` (566), `tsc -b`/`tsc --noEmit`, `check:boundaries` (1,211 / 0), `oxlint` (0 err), `stylelint` (0 err), `vite build` (`3.94s`). | Only Arc 2 `AudioWorklet` SF2/custom DSP & `@csound/browser` bounce remain deferred (`ARC.md`). |
+| M4 (2026-11-28) | Full 12-row `_Ideas/OpenDAW-Audit-Alignment.md` verification, `ARCHITECTURE.md`/`BACKLOG.md` closeout, `useNotesEditorKeyboard` fix, commits `b4071ed`, `a554648`, `ac04515`, plus always-on audio pill & `AudioTelemetryModal` (`3f9feab`, `9ad897a`); released `LOCKS.md`. | `66` foundation/Stage/PianoRoll/Kit/ScaleExplorer (`774`) + `183` workbench (`2,335`) + `AudioTelemetryModal` (3/3) green; `oxfmt`, `tsc`, `check:boundaries` (`1,213` / 0), `oxlint`/`stylelint` 0 errors, `vite build` (`3.94s`). | Only Arc 2 `AudioWorklet` SF2/custom DSP & `@csound/browser` bounce remain deferred (`HANDOFF.dsp-arc-2.md`). |
 
 ## Shared touches (locks taken)
 - None (0 open `workbench` locks; all 5 released post-commit).
 
 ## Open questions for human
-- Final M4 sign-off on `arcs/workbench` closeout (`b4071ed`, `a554648`).
+- None.
 
 ## Next action
-Human sign-off to close the `arcs/workbench` DAW Hardening arc (`_Ideas/OpenDAW-Audit-Alignment.md` 12/12 addressed).
+Archive `ARC.md`/`PROGRESS.md` into `old/` (`ARC.daw-hardening.md`, `PROGRESS.daw-hardening.md`) and plan **Audio & DSP Arc 2** from `arcs/workbench/HANDOFF.dsp-arc-2.md`.

@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Arc:** DAW Hardening & OpenDAW Audit Alignment (`arcs/workbench`)
-- **Milestone:** M4 verified & committed (`b4071ed`, `a554648`) — `W-102`..`W-113` complete; awaiting final human sign-off.
+- **Milestone:** M4 complete (arc closed: `b4071ed`, `a554648`, `ac04515`, `3f9feab`, `9ad897a`) — ready for Audio & DSP Arc 2 (`HANDOFF.dsp-arc-2.md`).
 - **Active locks (`arcs/LOCKS.md`):** None (`0` open `workbench` locks).
 
 ## Active Contracts (Baseline + M1a/M1b)
@@ -13,11 +13,8 @@
 - **Zero-reflow stereo meters, clip LEDs, detents & ergonomics (`W-104`, `W-105`, `W-108`, `W-110`):** `{ channelCount: 2 }` stereo `Meter`s, `readStereoMeterDb` + `METER_CLIP_THRESHOLD_DB = 0` sticky `clipped` in `meterBallistics.ts`, click-to-reset `[data-role="vu-clip"]` LEDs in `VuGainPill.tsx` & `MixerVuMeter.tsx`; `createFrameLoop` defaults `DEFAULT_MAX_FPS = 60`; `normalizeWheelDelta`/`wheelDeltaToSteps` (`wheelScaling.ts`) drives `ArrangerPanel` & focused `ScrubNumber`; `ScrubNumber`, `VuGainPill`, & `mixerDrag.ts` enforce `0`/unity magnetic detents (`Shift` bypass), `lostpointercapture` cleanup, and edge `requestPointerLock`.
 - **Inspector/DeviceChain parity & command routing (`W-109`, `W-110`):** `ChannelStripInspector` & `DeviceChainPanel` share `SynthPatchControls.tsx` (`subLevel`) + dynamic `effectiveReturnBuses(scene)` Sends; `busCommitHelpers.ts` reads latest `list` in `commit((list) => ...)`; `NotesEditor.tsx` & `useNotesEditorKeyboard.ts` run all modal/panel shortcuts on `commandRouter`.
 - **Vertical virtualization & Paint drag fix (`W-111`):** `computeVisibleRowRange` (`PIANO_ROLL_VIRTUALIZE_THRESHOLD = 128`) culls offscreen pitch rows in `PianoRollLayers.tsx` / `PianoRoll.tsx` (preserving selected notes); `computeArrangerVerticalWindow` (`arrangerVirtualization.ts`) + spacers culls offscreen tracks past `12` rows in `ArrangerPanel.tsx`; `VelocityLane.tsx` prevents browser selection/native drag on vertical Paint gestures (`touch-action: none; user-select: none;`).
-- **Async cancellation, `setSinkId` & overload telemetry (`W-112`):** `renderSoundfont` honors `AbortSignal` + `onProgress` (`finally` runs `stopAll(true)`, never `destroy()`); `AudioContextHost` exposes `supportsSinkId`/`getSinkId`/`setSinkId` wired to `AudioOutputControl`; `ToneAudioEngine` / `SessionPlayer` aborts superseded/stopped `play()` loads via `AbortController`; `audioTelemetryStore` aggregates loading % + `RollingScheduler.onUnderrun` into `WorkbenchStatusBar`.
+- **Async cancellation, `setSinkId` & overload telemetry (`W-112`):** `renderSoundfont` honors `AbortSignal` + `onProgress` (`finally` runs `stopAll(true)`, never `destroy()`); `AudioContextHost` exposes `supportsSinkId`/`getSinkId`/`setSinkId` wired to `AudioOutputControl`; `ToneAudioEngine` / `SessionPlayer` aborts superseded/stopped `play()` loads via `AbortController`; `audioTelemetryStore` aggregates loading %, `RollingScheduler.onUnderrun`, and 50-event session errors into `WorkbenchStatusBar` (including always-on clickable `data-role="audio-status"` pill) and `AudioTelemetryModal`.
 - **Engine decomposition, provider runtime & structural keys (`W-113`):** `ToneAudioEngine.ts` (`16,738 B`, ratcheted <= `24,576 B`) delegates to `samplerHost.ts` and `sessionPlayer.ts`; `AudioEngineProvider` owns `PlaybackRuntime` (`playbackRuntime.ts`) removing `useScenePlayback.ts` module globals; `sameSynthPatch` and `evaluateScene` (`modifierStackCacheKey`, `placedEventsCacheKey`) use structural comparison/serialization with zero hot-path `JSON.stringify`.
 
-## Upcoming Milestones (This Arc)
-- **M1 (Audio correctness):** Cancelable lookahead handles + raw audio clock + `noteOn` pooling (`M1a`), Return Solo isolation + `preFader` sends + idempotent ramps + patch hygiene (`M1b`), true stereo L/R meters + clip reset (`M1c`).
-- **M2 (UI parity & ergonomics):** Dynamic Return Sends in `ChannelStripInspector` + shared `SynthPatchControls` + stale-closure fixes (`M2a`), magnetic detents/`requestPointerLock`/`WheelScaling`/`CommandRouter` in `NotesEditor`/60 fps `frameLoop` cap (`M2b`).
-- **M3 (Scaling, lifecycle & modularity):** Vertical culling in `PianoRollLayers`/`ArrangerPanel` (`M3a`), `AbortSignal` SF2/sampler loads + `setSinkId` + underrun telemetry (`M3b`), `ToneAudioEngine` split + provider-scoped playback + non-JSON cache keys (`M3c`).
-- **M4:** Full `_Ideas/OpenDAW-Audit-Alignment.md` 12-row verification & closeout.
+## Next Arc Pointer
+- Archive finished `ARC.md` / `PROGRESS.md` into `old/` (`ARC.daw-hardening.md`, `PROGRESS.daw-hardening.md`) and plan **Audio & DSP Arc 2** from `arcs/workbench/HANDOFF.dsp-arc-2.md` and `_Ideas/Audio-Playback-And-Synthesis-Handoff.md`.
