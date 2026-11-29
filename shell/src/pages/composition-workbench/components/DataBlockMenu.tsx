@@ -25,7 +25,7 @@ export interface DataBlockMenuProps {
   /** The row marked as current. */
   selectedId?: string | null;
   /** A row was picked (the menu has closed). A reinterpret row carries its conversion. */
-  onPick(row: MenuRow): void;
+  onPick(row: MenuRow, options?: { altKey?: boolean }): void;
   /**
    * Adds the "New data-block" row (only types with an editor start blank, the desk's existing flow).
    * Absent: the select-only variant.
@@ -85,9 +85,9 @@ export function DataBlockMenu({
         className={classes.row}
         disabled={row.refusal !== null}
         data-info={row.refusal ?? row.conversion?.describe ?? `Choose ${row.block.name}.`}
-        onClick={() => {
+        onClick={(event) => {
           close();
-          onPick(row);
+          onPick(row, { altKey: event.altKey });
         }}
       >
         <span className={classes.glyph} style={{ color: `var(--mark-${mark.hue})` }} aria-hidden>

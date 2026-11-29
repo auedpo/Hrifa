@@ -442,13 +442,32 @@ export function ArrangerRelationLines({
   );
 }
 
+export function ShareLinkIcon() {
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path d="M6.5 9.5 9.5 6.5M7 4.5 8 3.5a3 3 0 0 1 4.2 4.2L11 8.8M9 11.5 8 12.5a3 3 0 0 1-4.2-4.2L5 7.2" />
+    </svg>
+  );
+}
+
 export function ArrangerObjectContextMenu({
   opened,
   anchor,
   writable,
   muted,
+  hasData = false,
   onClose,
   onDuplicate,
+  onFitToData,
   onToggleMute,
   onDelete,
 }: {
@@ -456,8 +475,10 @@ export function ArrangerObjectContextMenu({
   anchor: { x: number; y: number } | null;
   writable: boolean;
   muted: boolean;
+  hasData?: boolean;
   onClose: () => void;
   onDuplicate: (linked: boolean) => void;
+  onFitToData?: () => void;
   onToggleMute: () => void;
   onDelete: () => void;
 }) {
@@ -483,6 +504,11 @@ export function ArrangerObjectContextMenu({
         <Menu.Item disabled={!writable} onClick={() => onDuplicate(true)}>
           Duplicate Linked
         </Menu.Item>
+        {onFitToData && (
+          <Menu.Item disabled={!writable || !hasData} onClick={onFitToData}>
+            Fit to data
+          </Menu.Item>
+        )}
         <Menu.Item disabled={!writable} onClick={onToggleMute}>
           {muted ? 'Unmute' : 'Mute'}
         </Menu.Item>

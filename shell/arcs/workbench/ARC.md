@@ -23,15 +23,9 @@ Deliver four contract-safe daily-workflow fixes in the Composition Workbench wit
 ### M1: Global Spacebar Transport Law — **done**
 - Unified global `Space` in `TransportBar` + `transportStore.registerToggle` + `shouldYieldSpaceToControl` (`allowInInputs: true`, `ScrubNumber` yield, `keyup` guard, `Shift+Space` node preview); removed duplicate handler from `ArrangerPanel.tsx`.
 
-### M2: Data-Block Length & Loop Inheritance + Arranger Loop Guide + Fit-to-Data
-- **Scope:** `scene/notesWindow.ts` (new), `scene/evaluateScene.ts`, `dataBlocks/types/notes.ts`, `scene/arrangerLoopSeams.ts` (new), `components/ArrangerLoopOverlay.tsx` (new), `components/ArrangerPanel.tsx`, `components/ArrangerPanel.module.css`, `scene/objectCreationOps.ts` (new), `components/DataBlockMenu.tsx`, `components/PropertiesPanel.tsx`, tests.
-- **Work:**
-  - Apply Notes window (`loopStart..loopEnd` when `loopOn`, else `start..length`) in `notesWindow.ts` **before** modifiers, to the source block ONLY, and ONLY when `packet.metadata?.notes != null` (un-propertied/legacy phrases stay unrounded; empty windows return a silent cycle of `winEnd - winStart` without throwing).
-  - Expose `cycleLengthQ` on `ObjectRealization`; render subtle left-to-right per-iteration gradient + subtle vertical dashed seam lines on looping Arranger objects via `arrangerLoopSeams.ts` + `ArrangerLoopOverlay.tsx`.
-  - Add `defaultDurationOfBlock`, `fitObjectToData`, and `setPrimaryDataWithFit` in `objectCreationOps.ts`; auto-resize Object on link (`Alt`-click skips) + **Fit to data** button beside `Duration` in Object Properties and Arranger object context menu.
-- **Acceptance:**
-  - [ ] All 7 scenario-table cases in `evaluateScene.test.ts` pass (including unaligned 5-qn phrase, pre-modifier ×2 stretch, and empty window); `check:boundaries` stays at `0` violations.
-- **Human checkpoint after:** yes (visual check of Arranger loop gradient/seams & Fit-to-data feel)
+### M2: Data-Block Length & Loop Inheritance + Arranger Loop Guide + Fit-to-Data — **done**
+- Added `scene/notesWindow.ts` (pre-modifier source-only windowing when `metadata.notes` is stored, silent empty windows, unaligned phrases preserved), `cycleLengthQ` on `ObjectRealization`, `arrangerLoopSeams.ts` + `ArrangerLoopOverlay.tsx` (gradient + dashed seams), `objectCreationOps.ts` (`defaultDurationOfBlock`, `fitObjectToData`, `setPrimaryDataWithFit`), `Alt`-skip in `DataBlockMenu`, and **Fit to data** in Properties & Arranger context menu.
+- **Human checkpoint:** awaiting visual check of Arranger loop gradient/seams & Fit-to-data feel.
 
 ### M3: Streamlined Object + Data-Block Creation
 - **Scope:** `scene/objectCreationOps.ts`, `scene/arrangerCreation.ts` (new), `components/ArrangerPanel.tsx`, `components/DeskView.tsx`, `components/OutlinerPanel.tsx`, `components/PropertiesPanel.tsx`, tests.

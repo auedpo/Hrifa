@@ -707,3 +707,41 @@
   top: 1.75rem;
   z-index: 2;
 }
+
+/* Loop-iteration visual guide on looping Arranger blocks (M2): subtle L->R gradient + dashed seam. */
+.loopOverlay {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+}
+
+.loopBand {
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--text) 0%, transparent),
+    color-mix(in srgb, var(--text) 7%, transparent)
+  );
+  bottom: 0;
+  position: absolute;
+  top: 0;
+}
+
+.loopSeam {
+  border-left: 1px dashed color-mix(in srgb, var(--text-muted) 45%, transparent);
+  bottom: 0;
+  position: absolute;
+  top: 0;
+  width: 0;
+}
+
+.loopSeam::before {
+  background: color-mix(in srgb, var(--text-muted) 65%, transparent);
+  content: '';
+  height: 0.25rem;
+  left: -1px;
+  position: absolute;
+  top: 0;
+  width: 2px;
+}

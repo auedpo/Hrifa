@@ -26,6 +26,7 @@ import { formatMidicents } from '../pitch';
 import { transportRhythmContext } from '../rhythmRealization';
 import { modifierProblems } from '../scene/evaluateScene';
 import { HARMONIZE_ID, MELODICIZE_ID, getModifierDef, modifierDefs } from '../scene/modifiers';
+import { fitObjectToData, setPrimaryDataWithFit } from '../scene/objectCreationOps';
 import type { OutlinerRow } from '../scene/outlinerRows';
 import {
   addModifier,
@@ -368,10 +369,16 @@ function PropertiesBody() {
             spec={{ accepts: PACKET_TYPE_IDS() }}
             label={<TabIcon tab="data" />}
             ariaLabel="Data"
-            info="Browse data to be linked. None is an Empty: silent."
+            info="Browse data to be linked. Fits duration to data (Alt-click to keep current duration). None is an Empty: silent."
             selectedId={primary?.id ?? null}
             disabledReason={lock('data')}
-            onPick={(row) => apply((list) => setPrimaryData(list, id, row.block.id))}
+            onPick={(row, pickOpts) =>
+              apply((list) =>
+                setPrimaryDataWithFit(list, id, row.block.id, {
+                  fitDuration: !pickOpts?.altKey,
+                })
+              )
+            }
           />
         }
       >
@@ -503,6 +510,20 @@ function PropertiesBody() {
                 apply((list) => setTimeSpan(list, id, { duration }), `${id}:duration`)
               }
             />
+            <Button
+              variant="default"
+              aria-label="Fit to data"
+              disabled={lock('duration') !== null || !primary}
+              data-info={
+                lock('duration') ??
+                (!primary
+                  ? 'Link a data-block first to fit duration.'
+                  : 'Resize this object to match its linked data-block length.')
+              }
+              onClick={() => apply((list) => fitObjectToData(list, id))}
+            >
+              Fit
+            </Button>
           </Field>
           <Field label="Mapping">
             <SegmentedControl

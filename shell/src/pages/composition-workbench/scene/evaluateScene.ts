@@ -17,12 +17,14 @@ import {
   defaultMusicalTimeline,
   multiplyRational,
   rational,
+  rationalToNumber,
   subtractRational,
   type MusicalTimeline,
   type Rational,
 } from '../musicalTime';
 import { computeSceneMixRouting } from './mixRouting';
 import { runModifierStack, type StackProblem } from './modifiers';
+import { applyNotesSourceWindow, type WindowedSourceResult } from './notesWindow';
 import {
   chainPlacement,
   collectionDataOf,
@@ -109,6 +111,8 @@ export interface RegisterCounts {
 export interface ObjectRealization extends RegisterCounts {
   /** Lowest and highest sounding pitch after modifiers, before the register step; null when silent. */
   range: { lowMc: number; highMc: number } | null;
+  /** Effective one-cycle length in quarter notes (after source window and modifiers), or null. */
+  cycleLengthQ?: number | null;
 }
 
 /** Percussion and click sounds carry a placeholder pitch; the register step leaves them alone. */
@@ -386,6 +390,8 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
   const context = options.context ?? defaultAuditionContext;
   const timeline = options.timeline ?? defaultMusicalTimeline;
   const buildCycle = options.buildCycle ?? auditionBlock;
+  // Stage 0: source Notes window (before modifiers, only when stored metadata.notes exists).
+  const windowedSources = new WeakMap<StoredDataBlock, WindowedSourceResult>();
   // Stage 1: a block's base cycle. Edits make new block objects, so the object itself is the key.
   const cycles = new WeakMap<StoredDataBlock, AuditionResult>();
   // Stage 1 with modifiers: per primary block, per modifier list (order, mute, params, reference ids),
@@ -397,6 +403,15 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
   >();
   // Stage 2: mapping and placement, per cycle result.
   const placements = new WeakMap<AuditionResult, Map<string, MusicalPerformanceEvent[]>>();
+
+  const windowedSourceOf = (block: StoredDataBlock): WindowedSourceResult => {
+    let hit = windowedSources.get(block);
+    if (!hit) {
+      hit = applyNotesSourceWindow(block);
+      windowedSources.set(block, hit);
+    }
+    return hit;
+  };
 
   const cycleOf = (block: StoredDataBlock): AuditionResult => {
     let result = cycles.get(block);
@@ -594,8 +609,19 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
       if ((!includeMuted && (routedMuted || data.mute)) || data.primaryDataRef === null) {
         continue;
       }
-      const primary = byId.get(data.primaryDataRef.id);
-      if (!primary) {
+      const rawPrimary = byId.get(data.primaryDataRef.id);
+      if (!rawPrimary) {
+        continue;
+      }
+      const { block: primary, windowedEmpty } = windowedSourceOf(rawPrimary);
+      if (windowedEmpty !== null) {
+        objects[block.id] = {
+          moved: 0,
+          dropped: 0,
+          merged: 0,
+          range: null,
+          cycleLengthQ: rationalToNumber(windowedEmpty),
+        };
         continue;
       }
       const outcome: CycleOutcome = data.modifiers.some((modifier) => !modifier.mute)
@@ -633,7 +659,11 @@ export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneE
         data.registerSpan,
         data.registerMapping
       );
-      objects[block.id] = { ...registered.counts, range: pitchRange(built.plan.events) };
+      objects[block.id] = {
+        ...registered.counts,
+        range: pitchRange(built.plan.events),
+        cycleLengthQ: rationalToNumber(built.cycleLength.quarterNotes),
+      };
       if (trackId) {
         events.push(...registered.events.map((event) => ({ ...event, busId: trackId })));
       } else {

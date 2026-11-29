@@ -62,6 +62,7 @@ import {
   computeArrangerVerticalWindow,
   computeShownEntryHeightsPx,
 } from '../scene/arrangerVirtualization';
+import { fitObjectToData } from '../scene/objectCreationOps';
 import {
   createStructuralProjector,
   useOptionalSceneEvaluationContext,
@@ -107,6 +108,7 @@ import {
   type PlacedRowObject,
   type SharedDrag,
 } from './arrangerController';
+import { ArrangerLoopOverlay } from './ArrangerLoopOverlay';
 import { ArrangerPlayhead } from './ArrangerPlayhead';
 import { ArrangerRuler } from './ArrangerRuler';
 import {
@@ -115,6 +117,7 @@ import {
   ArrangerObjectContextMenu,
   ArrangerRelationLines,
   ArrangerToolbar,
+  ShareLinkIcon,
   type HeaderDropPos,
 } from './ArrangerTrackHeader';
 import { handleSceneSoloClick } from './busCommitHelpers';
@@ -1400,22 +1403,21 @@ function ArrangerBody() {
                                   data-info={shareText}
                                   title={shareText}
                                 >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 16 16"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.6"
-                                    strokeLinecap="round"
-                                    aria-hidden
-                                  >
-                                    <path d="M6.5 9.5 9.5 6.5M7 4.5 8 3.5a3 3 0 0 1 4.2 4.2L11 8.8M9 11.5 8 12.5a3 3 0 0 1-4.2-4.2L5 7.2" />
-                                  </svg>
+                                  <ShareLinkIcon />
                                   <span>{share.count}</span>
                                 </span>
                               )}
                             </div>
+                            {looping && (
+                              <ArrangerLoopOverlay
+                                durationQ={geometry.width / pxPerQuarter}
+                                cycleLengthQ={previewEvaluation?.objects[object.id]?.cycleLengthQ}
+                                offset={objectDataOf(byId.get(object.id))?.contentOffset}
+                                pixelsPerQuarter={pxPerQuarter}
+                                clipOffsetPx={clipOffset}
+                                clipWidthPx={blockSpan.width}
+                              />
+                            )}
                             {path !== undefined && (
                               <svg
                                 className={`${classes.preview} ${object.muted ? classes.previewMuted : ''}`}
@@ -1602,8 +1604,10 @@ function ArrangerBody() {
         anchor={menu}
         writable={writable}
         muted={menuObject?.mute ?? false}
+        hasData={objectDataOf(byId.get(menu?.id ?? ''))?.primaryDataRef != null}
         onClose={() => setMenu(null)}
         onDuplicate={(linked) => menu && duplicate(menu.id, linked)}
+        onFitToData={() => menu && report(editor.commit((list) => fitObjectToData(list, menu.id)))}
         onToggleMute={() => {
           if (menu) {
             const { id } = menu;
