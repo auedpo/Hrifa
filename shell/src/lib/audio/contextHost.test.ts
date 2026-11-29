@@ -3,6 +3,7 @@ import {
   bindToneToSharedContext,
   createAudioContextHost,
   sharedAudioContextHost,
+  withOfflineToneContext,
 } from './contextHost';
 
 function fakeAudioContext(initialState: AudioContextState = 'running') {
@@ -174,5 +175,85 @@ describe('createAudioContextHost', () => {
     void host.setSinkId('studio-monitors');
     host.getContext();
     expect(setSinkIdMock).toHaveBeenCalledWith('studio-monitors');
+  });
+
+  it('passes native OfflineAudioContext to Tone.OfflineContext when available and restores live context', async () => {
+    const nativeCalls: Array<[number, number, number]> = [];
+    class MockNativeOfflineAudioContext {
+      constructor(
+        public readonly channels: number,
+        public readonly length: number,
+        public readonly sampleRate: number
+      ) {
+        nativeCalls.push([channels, length, sampleRate]);
+      }
+    }
+    vi.stubGlobal('OfflineAudioContext', MockNativeOfflineAudioContext);
+
+    const toneCtorArgs: unknown[][] = [];
+    const liveCtx = { kind: 'live' };
+    let activeCtx: unknown = liveCtx;
+    class MockToneOfflineContext {
+      readonly rawContext: unknown;
+      constructor(...args: unknown[]) {
+        toneCtorArgs.push(args);
+        this.rawContext = args[0];
+      }
+      render() {
+        return Promise.resolve({
+          numberOfChannels: 2,
+          getChannelData: () => new Float32Array(4),
+        });
+      }
+    }
+    const fakeTone = {
+      OfflineContext: MockToneOfflineContext,
+      getContext: () => activeCtx,
+      setContext: (next: unknown) => {
+        activeCtx = next;
+      },
+    };
+
+    const result = await withOfflineToneContext(fakeTone, 2, 1.5, 48000, async (ctx) => {
+      expect(activeCtx).toBe(ctx);
+      expect(ctx.rawContext).toBeInstanceOf(MockNativeOfflineAudioContext);
+      return 'ok';
+    });
+
+    expect(result).toBe('ok');
+    expect(nativeCalls).toEqual([[2, 72000, 48000]]);
+    expect(toneCtorArgs).toHaveLength(1);
+    expect(toneCtorArgs[0]).toHaveLength(1);
+    expect(toneCtorArgs[0][0]).toBeInstanceOf(MockNativeOfflineAudioContext);
+    expect(activeCtx).toBe(liveCtx);
+  });
+
+  it('falls back to numeric Tone.OfflineContext arguments when native OfflineAudioContext is absent', async () => {
+    vi.stubGlobal('OfflineAudioContext', undefined);
+    const toneCtorArgs: unknown[][] = [];
+    const liveCtx = { kind: 'live' };
+    let activeCtx: unknown = liveCtx;
+    class MockToneOfflineContext {
+      constructor(...args: unknown[]) {
+        toneCtorArgs.push(args);
+      }
+      render() {
+        return Promise.resolve({
+          numberOfChannels: 2,
+          getChannelData: () => new Float32Array(4),
+        });
+      }
+    }
+    const fakeTone = {
+      OfflineContext: MockToneOfflineContext,
+      getContext: () => activeCtx,
+      setContext: (next: unknown) => {
+        activeCtx = next;
+      },
+    };
+
+    await withOfflineToneContext(fakeTone, 2, 2.0, 44100, async () => 'ok');
+    expect(toneCtorArgs).toEqual([[2, 2.0, 44100]]);
+    expect(activeCtx).toBe(liveCtx);
   });
 });

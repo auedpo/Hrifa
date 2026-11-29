@@ -184,16 +184,22 @@ export async function withOfflineToneContext<T>(
   fn: (offlineCtx: OfflineToneContextLike) => Promise<T>
 ): Promise<T> {
   const toneApi = tone as {
-    OfflineContext: new (
-      channels: number,
-      duration: number,
-      sampleRate: number
-    ) => OfflineToneContextLike;
+    OfflineContext: new (...args: unknown[]) => OfflineToneContextLike;
     getContext: () => unknown;
     setContext: (ctx: unknown) => void;
   };
   const prevContext = toneApi.getContext();
-  const offlineCtx = new toneApi.OfflineContext(channels, durationSeconds, sampleRate);
+  // Prefer a native browser OfflineAudioContext when available so AudioWorklet.addModule()
+  // uses native ES module resolution instead of standardized-audio-context's Blob wrapper,
+  // which rejects worklet `import { ... }` statements in Vite dev mode.
+  let offlineCtx: OfflineToneContextLike;
+  if (typeof globalThis.OfflineAudioContext === 'function') {
+    const frameCount = Math.max(1, Math.ceil(durationSeconds * sampleRate));
+    const nativeOffline = new globalThis.OfflineAudioContext(channels, frameCount, sampleRate);
+    offlineCtx = new toneApi.OfflineContext(nativeOffline);
+  } else {
+    offlineCtx = new toneApi.OfflineContext(channels, durationSeconds, sampleRate);
+  }
   toneApi.setContext(offlineCtx);
   try {
     return await fn(offlineCtx);
