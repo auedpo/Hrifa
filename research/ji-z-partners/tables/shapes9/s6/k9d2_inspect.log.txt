@@ -1,0 +1,8 @@
+Frontier total: 200,026 flats, dims={8: 155805, 9: 44221}
+Done total: 3,978/200,026 (1.99%), total_T=568,601, nodes_sum=53,411,356,278
+Done nodes quantiles: median=1, mean=13426685.84, p90=54838755, p99=179269902, max=455702855
+Done by dim: d=9: n=3978 med=1 mean=13426685.84 max=455702855
+Pilot created: {'dir': '/home/apoorbaugh_gmail_com/zruns/k9d2_pilot100', 'n': 100, 'overlap_with_done': 3, 'dim_hist': {8: 77, 9: 23}}
+Sample created: {'dir': '/home/apoorbaugh_gmail_com/zruns/k9d2_sample1pct', 'n': 2000, 'overlap_with_done': 34, 'dim_hist': {8: 1613, 9: 387}}
+Inspect elapsed: 0.53s
+Wrote /home/apoorbaugh_gmail_com/zruns/s6_2026-11-28/k9d2_inspect.json

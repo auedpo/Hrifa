@@ -1,0 +1,6 @@
+Loaded 802 hits for k=9
+After dim-2 known check: matched={'F56': 24, '#69': 36, '#70': 36}, remaining=706
+After dim>=3 known check: matched={'F56': 24, '#69': 36, '#70': 36, '#23': 48, '3 x 3 product': 658}, remaining=0
+New distinct classes: 0
+NEW maximal 2-D shapes: 0
+Wrote /home/apoorbaugh_gmail_com/zruns/s6_2026-11-28/cls_fp_w5.json

@@ -1,0 +1,25 @@
+[Theorem A] Trinomial pairs checked (deg <= 18): 11,781, failures=0, 0.06s
+[Theorem D1] Non-pal trinomials checked (deg <= 30): 420, failures=0, 0.17s
+[Theorem C] Non-pal 4-note sets checked (a3 <= 24): 1,892, G(1)=4 cases=248, failures=0, 1.33s
+[Theorem B] Coupled k=9 pairs scanned across 4 files: 264, splits={(3, 6): 264}, gcd(A,A*)={'1': 193, 'x**2 + x + 1': 71}, M_terms={4: 193, 8: 48, 10: 23}, failures=0, 0.35s
+
+=== PART 2: Split (4, 5) M_m(x^d) and Phi_n(x^d) walks ===
+  M3(a=1,b=2,d=3): sols=2, non_triv=2, tout=False, matched={'F56': 2}, 0.00s
+  M3(a=1,b=2,d=4): sols=4, non_triv=2, tout=False, matched={'F57': 2}, 0.00s
+  Direct Phi_n (n in [12, 15, 18, 20, 21, 24, 30], d=1..15) lifts on base shapes: 6 hits -> [('base_lift_Phi12(a=1,b=2,d=2,B)', 'F57'), ('base_lift_Phi12(a=1,b=2,d=2,B)', 'F57'), ('base_lift_Phi18(a=1,b=2,d=1,B)', 'F56'), ('base_lift_Phi18(a=1,b=2,d=1,B)', 'F56'), ('base_lift_Phi24(a=1,b=2,d=1,B)', 'F57'), ('base_lift_Phi24(a=1,b=2,d=1,B)', 'F57')]
+  walk_Phi12(a=1,b=2,d=2): sols=4, non_triv=2, tout=False, matched={'F57': 2}, 0.00s
+
+=== PART 3: Split (4, 5) non-cyclotomic palindromic S_B (weight 5) ===
+  Testing 20 primitive plain weight-5 S_B (deg <= 16) x 3 (a,b) pairs...
+  Testing 49 signed palindromic weight-5 S_B at (a,b)=(1,2)...
+  signedSB5({0: 1, 10: 1, 5: -1, 1: 1, 9: 1, 2: 1, 8: 1}): sols=2, non_triv=2, tout=False, matched={'F56': 2}, 0.00s
+
+=== PART 4: Split (3, 6) remaining palindromic slices ===
+  4a (S_A=1, signed S_B(1)=2, D<=12, exhaustive all spans): 152 S_B checked, non_triv hits=0, matched={}
+  4b (S_A=Phi_3, plain S_B(1)=6, D<=12, coprime to Phi_3): testing 16 polynomials...
+
+=== PART 5 SUMMARY ===
+Total non-trivial pairs collected (Parts 2-4): 14
+Unmatched: 0, NEW classes: 0, NEW maximal: 0
+Total elapsed: 4.28s
+Wrote /home/apoorbaugh_gmail_com/zruns/s6_2026-11-28/s64_trackA.json

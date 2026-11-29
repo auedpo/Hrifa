@@ -1,0 +1,15 @@
+frontier loaded: 100 flats
+frontier: 100 flats after 0 nodes, 0 s
+  0/100 frontier flats done, 42701000 nodes this session (0 in done flats: 0 bad, 0 f2-cut, 0 f4-cut, 0 dups), 665098 classes, 0 type flats, free Some(185.5) GB, 60 s
+  +23 type flats from frontier flat 44
+  +381 type flats from frontier flat 33
+  +27 type flats from frontier flat 40
+  3/100 frontier flats done, 86025000 nodes this session (3925451 in done flats: 21981 bad, 0 f2-cut, 0 f4-cut, 53545 dups), 1356540 classes, 431 type flats, free Some(184.4) GB, 120 s
+  +2 type flats from frontier flat 29
+  +12 type flats from frontier flat 6
+  +29 type flats from frontier flat 18
+  +9 type flats from frontier flat 9
+  +16 type flats from frontier flat 31
+  8/100 frontier flats done, 130011000 nodes this session (15338711 in done flats: 55602 bad, 0 f2-cut, 0 f4-cut, 166412 dups), 2020686 classes, 499 type flats, free Some(183.0) GB, 180 s
+  +8 type flats from frontier flat 17
+  9/100 frontier flats done, 173670000 nodes this session (18812675 in done flats: 58774 bad, 0 f2-cut, 0 f4-cut, 175817 dups), 2707643 classes, 507 type flats, free Some(182.4) GB, 240 s
