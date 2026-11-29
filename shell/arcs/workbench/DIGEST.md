@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Arc:** Audio & DSP Arc 2 (`arcs/workbench`) — predecessor `daw-hardening` closed at `ac04515` + `9ad897a`.
-- **Milestone:** M2a complete (`W-116`, 6 MIT Airwindows worklet FX + `combResonator`) -> next: M2b (`modal` & `waveguide` worklet synths).
-- **Active locks (`arcs/LOCKS.md`):** `src/lib/audio/` (`workbench`).
+- **Milestone:** M2 complete (`W-116`–`W-118`, at Human Checkpoint) -> next: M3 (Unified Offline WAV Bounce).
+- **Active locks (`arcs/LOCKS.md`):** None (`0` open `workbench` locks).
 
 ## Active Contracts (from Arc 1 `W-102`–`W-113`)
 - **Shared AudioContext & safe params:** `sharedAudioContextHost` (`src/lib/audio/contextHost.ts`, `{ latencyHint: 'balanced' }`, `setSinkId`), `safeRampParam` (`src/lib/audio/safeParam.ts`).

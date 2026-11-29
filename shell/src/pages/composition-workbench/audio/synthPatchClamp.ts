@@ -53,6 +53,37 @@ export function clampSynthPatch(patch: SynthPatch): SynthPatch {
         partials: patch.partials.map((p) => clampAudioNumber(p, 0, 1, 0)),
         envelope: clampEnvelope(patch.envelope),
       };
+    case 'modal':
+      return {
+        ...patch,
+        ratios:
+          patch.ratios.length > 0
+            ? patch.ratios.slice(0, 16).map((r) => clampAudioNumber(r, 0.05, 32, 1))
+            : [1, 1.5, 2, 2.5, 3],
+        decaySec: clampAudioNumber(patch.decaySec, 0.05, 12, 1.8),
+        damping: clampAudioNumber(patch.damping, 0, 1, 0.45),
+        strikeHardness: clampAudioNumber(patch.strikeHardness, 0, 1, 0.6),
+        inharmonicity: clampAudioNumber(patch.inharmonicity, -0.25, 0.5, 0),
+      };
+    case 'waveguide':
+      return {
+        ...patch,
+        pluckPosition: clampAudioNumber(patch.pluckPosition, 0.02, 0.5, 0.22),
+        damping: clampAudioNumber(patch.damping, 0, 1, 0.35),
+        brightness: clampAudioNumber(patch.brightness, 0, 1, 0.65),
+        exciter: patch.exciter === 'bow' ? 'bow' : 'pluck',
+        stiffness: clampAudioNumber(patch.stiffness, 0, 1, 0.15),
+      };
+    case 'granular':
+      return {
+        ...patch,
+        position: clampAudioNumber(patch.position, 0, 1, 0.35),
+        grainSizeMs: clampAudioNumber(patch.grainSizeMs, 15, 450, 95),
+        density: clampAudioNumber(patch.density, 2, 40, 16),
+        scatter: clampAudioNumber(patch.scatter, 0, 1, 0.18),
+        spray: clampAudioNumber(patch.spray, 0, 1, 0.6),
+        reverse: clampAudioNumber(patch.reverse, 0, 1, 0.15),
+      };
   }
 }
 

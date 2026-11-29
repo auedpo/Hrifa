@@ -1,6 +1,7 @@
 import type { Gain, PolySynth } from 'tone';
-import { safeRampParam } from '../../../lib/audio';
+import { createWorkletSynthVoice, getGranularBuffer, safeRampParam } from '../../../lib/audio';
 import type { AdsrEnvelope, SynthPatch } from './audioSchema';
+import { recordAudioTelemetryEvent } from './audioTelemetryStore';
 import { instrumentDefinition, type SynthInstrumentDefinition } from './instrumentRegistry';
 import {
   cancelPolySynthActiveEnvelopes,
@@ -14,6 +15,9 @@ export type ToneModuleLike = typeof import('tone');
 /** What the engine needs from any voice, whether synthesized or sampled. */
 export interface Voice extends VoiceHandle {
   updatePatch?(patch: SynthPatch): void;
+  noteOn?(id: string, hz: number, velocity: number, time?: number): void;
+  noteOff?(id: string, time?: number): void;
+  glideVoice?(id: string, hz: number, glideSeconds: number): void;
   /**
    * Sampled voices keep ringing after their last note ends. When a session finishes on its own, its buses
    * stay up this long so a note's release plays out instead of being cut at the plan's end.
@@ -145,6 +149,38 @@ export function sameSynthPatch(a: SynthPatch | undefined, b: SynthPatch | undefi
         sameStringRecord(a.sampleUrls, other.sampleUrls)
       );
     }
+    case 'modal': {
+      const other = b as Extract<SynthPatch, { kind: 'modal' }>;
+      return (
+        sameNumberArray(a.ratios, other.ratios) &&
+        a.decaySec === other.decaySec &&
+        a.damping === other.damping &&
+        a.strikeHardness === other.strikeHardness &&
+        a.inharmonicity === other.inharmonicity
+      );
+    }
+    case 'waveguide': {
+      const other = b as Extract<SynthPatch, { kind: 'waveguide' }>;
+      return (
+        a.pluckPosition === other.pluckPosition &&
+        a.damping === other.damping &&
+        a.brightness === other.brightness &&
+        a.exciter === other.exciter &&
+        a.stiffness === other.stiffness
+      );
+    }
+    case 'granular': {
+      const other = b as Extract<SynthPatch, { kind: 'granular' }>;
+      return (
+        a.sampleId === other.sampleId &&
+        a.position === other.position &&
+        a.grainSizeMs === other.grainSizeMs &&
+        a.density === other.density &&
+        a.scatter === other.scatter &&
+        a.spray === other.spray &&
+        a.reverse === other.reverse
+      );
+    }
   }
 }
 
@@ -227,6 +263,102 @@ export function createPatchSynthVoice(
       if (def.kind === 'synth' || def.kind === 'membrane') {
         return createPolySynthVoice(tone, def, destination);
       }
+    }
+    if (patch.kind === 'modal' || patch.kind === 'waveguide' || patch.kind === 'granular') {
+      const toneCtx =
+        typeof (tone as unknown as { getContext?: () => unknown }).getContext === 'function'
+          ? (tone as unknown as { getContext: () => unknown }).getContext()
+          : undefined;
+      const initialParams =
+        patch.kind === 'modal'
+          ? {
+              ratios: patch.ratios,
+              decaySec: patch.decaySec,
+              damping: patch.damping,
+              strikeHardness: patch.strikeHardness,
+              inharmonicity: patch.inharmonicity,
+            }
+          : patch.kind === 'waveguide'
+            ? {
+                pluckPosition: patch.pluckPosition,
+                damping: patch.damping,
+                brightness: patch.brightness,
+                exciter: patch.exciter,
+                stiffness: patch.stiffness,
+              }
+            : {
+                position: patch.position,
+                grainSizeMs: patch.grainSizeMs,
+                density: patch.density,
+                scatter: patch.scatter,
+                spray: patch.spray,
+                reverse: patch.reverse,
+              };
+      const handle = createWorkletSynthVoice({
+        kind: patch.kind,
+        context: toneCtx,
+        destination,
+        initialParams,
+        tailSeconds: patch.kind === 'modal' ? Math.min(4, patch.decaySec) : 1.8,
+        onError: (kind, detail) => {
+          recordAudioTelemetryEvent('playback-error', `Worklet synth "${kind}" failed`, detail);
+        },
+      });
+      let loadedSampleId: string | undefined;
+      const syncGranularSample = (sampleId: string | undefined) => {
+        if (!sampleId || sampleId === loadedSampleId) {
+          return;
+        }
+        const buf = getGranularBuffer(sampleId);
+        if (buf) {
+          handle.postBuffer(buf.left, buf.right, buf.sampleRate);
+          loadedSampleId = sampleId;
+        }
+      };
+      if (patch.kind === 'granular') {
+        syncGranularSample(patch.sampleId);
+      }
+      return {
+        tailSeconds: handle.tailSeconds,
+        triggerAttackRelease: (freq, dur, time, vel) =>
+          handle.triggerAttackRelease(freq, dur, time, vel),
+        noteOn: (id, hz, vel, time) => handle.noteOn(id, hz, vel, time),
+        noteOff: (id, time) => handle.noteOff(id, time),
+        glideVoice: (id, hz, glideSec) => handle.glide(id, hz, glideSec),
+        releaseAll: () => handle.releaseAll(),
+        cancelFuture: (now) => handle.cancelFuture(now),
+        dispose: () => handle.dispose(),
+        updatePatch: (nextRaw) => {
+          const next = clampSynthPatch(nextRaw);
+          if (next.kind === 'modal' && patch.kind === 'modal') {
+            handle.updateParams({
+              ratios: next.ratios,
+              decaySec: next.decaySec,
+              damping: next.damping,
+              strikeHardness: next.strikeHardness,
+              inharmonicity: next.inharmonicity,
+            });
+          } else if (next.kind === 'waveguide' && patch.kind === 'waveguide') {
+            handle.updateParams({
+              pluckPosition: next.pluckPosition,
+              damping: next.damping,
+              brightness: next.brightness,
+              exciter: next.exciter,
+              stiffness: next.stiffness,
+            });
+          } else if (next.kind === 'granular' && patch.kind === 'granular') {
+            syncGranularSample(next.sampleId);
+            handle.updateParams({
+              position: next.position,
+              grainSizeMs: next.grainSizeMs,
+              density: next.density,
+              scatter: next.scatter,
+              spray: next.spray,
+              reverse: next.reverse,
+            });
+          }
+        },
+      };
     }
     if (patch.kind === 'fm' && t.FMSynth) {
       const poly = new tone.PolySynth(

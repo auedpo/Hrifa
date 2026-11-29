@@ -239,6 +239,23 @@ export class ToneAudioEngine implements AudioEngine {
     const vel = clampGain(velocity);
     const time = options?.time ?? this.getAudioTime() ?? tone.now();
     const channelInput = this.graph.getChannelInput(busId);
+    const config = this.graph.getChannelConfig(busId);
+
+    if (!options?.instrumentId && config.synthPatch && config.synthPatch.kind !== 'preset') {
+      const voice = this.getOrCreatePatchVoice(tone, busId, config.synthPatch);
+      if (voice?.noteOn && voice.noteOff) {
+        voice.noteOn(voiceKey, hz, vel, time);
+        this.heldNotes.set(heldKey, {
+          busId,
+          release: (releaseTime) => voice.noteOff?.(voiceKey, releaseTime),
+          glide: voice.glideVoice
+            ? (targetHz, glideSec) => voice.glideVoice?.(voiceKey, targetHz, glideSec)
+            : undefined,
+          disposeNow: () => voice.noteOff?.(voiceKey),
+        });
+        return;
+      }
+    }
 
     if (definition.kind === 'soundfont') {
       const held = await this.soundfontHost.noteOn(

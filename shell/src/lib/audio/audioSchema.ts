@@ -63,6 +63,32 @@ export type SynthPatch =
       sampleUrls: Record<string, string>;
       baseUrl?: string;
       envelope?: Partial<AdsrEnvelope>;
+    }
+  | {
+      kind: 'modal';
+      ratios: number[];
+      decaySec: number;
+      damping: number;
+      strikeHardness: number;
+      inharmonicity: number;
+    }
+  | {
+      kind: 'waveguide';
+      pluckPosition: number;
+      damping: number;
+      brightness: number;
+      exciter: 'pluck' | 'bow';
+      stiffness: number;
+    }
+  | {
+      kind: 'granular';
+      sampleId?: string;
+      position: number;
+      grainSizeMs: number;
+      density: number;
+      scatter: number;
+      spray: number;
+      reverse: number;
     };
 
 /**
@@ -238,6 +264,50 @@ export function validateSynthPatch(value: unknown): string | null {
         Object.values(value.sampleUrls).every((url) => typeof url === 'string')
         ? null
         : 'Invalid sampler patch.';
+    case 'modal':
+      return Array.isArray(value.ratios) &&
+        value.ratios.length > 0 &&
+        value.ratios.length <= 16 &&
+        value.ratios.every((r) => typeof r === 'number' && Number.isFinite(r) && r > 0) &&
+        typeof value.decaySec === 'number' &&
+        Number.isFinite(value.decaySec) &&
+        value.decaySec > 0 &&
+        typeof value.damping === 'number' &&
+        Number.isFinite(value.damping) &&
+        typeof value.strikeHardness === 'number' &&
+        Number.isFinite(value.strikeHardness) &&
+        typeof value.inharmonicity === 'number' &&
+        Number.isFinite(value.inharmonicity)
+        ? null
+        : 'Invalid modal synth patch.';
+    case 'waveguide':
+      return typeof value.pluckPosition === 'number' &&
+        Number.isFinite(value.pluckPosition) &&
+        typeof value.damping === 'number' &&
+        Number.isFinite(value.damping) &&
+        typeof value.brightness === 'number' &&
+        Number.isFinite(value.brightness) &&
+        (value.exciter === 'pluck' || value.exciter === 'bow') &&
+        typeof value.stiffness === 'number' &&
+        Number.isFinite(value.stiffness)
+        ? null
+        : 'Invalid waveguide synth patch.';
+    case 'granular':
+      return (value.sampleId === undefined || typeof value.sampleId === 'string') &&
+        typeof value.position === 'number' &&
+        Number.isFinite(value.position) &&
+        typeof value.grainSizeMs === 'number' &&
+        Number.isFinite(value.grainSizeMs) &&
+        typeof value.density === 'number' &&
+        Number.isFinite(value.density) &&
+        typeof value.scatter === 'number' &&
+        Number.isFinite(value.scatter) &&
+        typeof value.spray === 'number' &&
+        Number.isFinite(value.spray) &&
+        typeof value.reverse === 'number' &&
+        Number.isFinite(value.reverse)
+        ? null
+        : 'Invalid granular synth patch.';
     default:
       return 'Unknown synth patch kind.';
   }

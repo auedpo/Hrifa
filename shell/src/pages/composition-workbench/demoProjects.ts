@@ -619,7 +619,282 @@ function buildLiveSf2Demo(now = new Date()): ProjectRecord {
   };
 }
 
+/**
+ * Arc 2 M2 Human Checkpoint Demo: 4-track 31-EDO showcase exercising every M2a–M2c AudioWorklet:
+ * - Track 1: JI Modal Bank -> AW CreamCoat + AW Air2
+ * - Track 2: Bowed Waveguide -> AW IronOxide5 + AW Galactic
+ * - Track 3: Granular Cloud Synth -> AW Density + Tuned Resonator
+ * - Track 4: Plucked Waveguide -> AW Distortion + Granular Cloud (live insert FX)
+ */
+function buildDspShowcaseM2Demo(now = new Date()): ProjectRecord {
+  const createdAt = now.toISOString();
+  const n31 = (step: number) => edoPitch(31, step);
+
+  const bellNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 3, pitches: [n31(0)], velocity: 0.78 },
+    { onset: 2, duration: 3, pitches: [n31(10)], velocity: 0.72 },
+    { onset: 4, duration: 3, pitches: [n31(18)], velocity: 0.76 },
+    { onset: 6, duration: 3, pitches: [n31(25)], velocity: 0.74 },
+    { onset: 8, duration: 4, pitches: [n31(31)], velocity: 0.8 },
+    { onset: 12, duration: 4, pitches: [n31(18)], velocity: 0.74 },
+  ];
+  const bowNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 7.75, pitches: [n31(-13)], velocity: 0.72 },
+    { onset: 8, duration: 7.75, pitches: [n31(-6)], velocity: 0.75 },
+  ];
+  const granNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 7.75, pitches: [n31(0), n31(18)], velocity: 0.65 },
+    { onset: 8, duration: 7.75, pitches: [n31(5), n31(25)], velocity: 0.65 },
+  ];
+  const pluckNotes: DemoNoteSpec[] = [
+    { onset: 0, duration: 1, pitches: [n31(10)], velocity: 0.82 },
+    { onset: 1.5, duration: 1, pitches: [n31(18)], velocity: 0.78 },
+    { onset: 3, duration: 1, pitches: [n31(25)], velocity: 0.8 },
+    { onset: 4.5, duration: 1.5, pitches: [n31(31)], velocity: 0.84 },
+    { onset: 8, duration: 1, pitches: [n31(15)], velocity: 0.82 },
+    { onset: 9.5, duration: 1, pitches: [n31(23)], velocity: 0.78 },
+    { onset: 11, duration: 1, pitches: [n31(31)], velocity: 0.8 },
+    { onset: 12.5, duration: 2, pitches: [n31(36)], velocity: 0.84 },
+  ];
+
+  const makeRecord = (id: string, typeId: string, name: string, data: unknown): RecordBlock => ({
+    schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+    id,
+    typeId,
+    name,
+    createdAt,
+    payload: { kind: 'record', data },
+  });
+
+  const makeObj = (id: string, name: string, trackId: string, dataId: string, dur: number) =>
+    makeRecord(id, OBJECT_TYPE_ID, name, {
+      ...blankObjectData(),
+      trackRef: { id: trackId },
+      timeSpan: { start: rational(0), duration: rational(dur) },
+      primaryDataRef: { id: dataId },
+      mapping: 'loop',
+    } satisfies ObjectData);
+
+  const sceneData: SceneData = {
+    rootCollectionRef: { id: 'demo-m2-root' },
+    markers: [],
+    masterGainDb: -2,
+    returnBuses: [
+      {
+        id: 'reverb',
+        name: 'Galactic Send',
+        color: 'cyan',
+        gainDb: -4,
+        pan: 0,
+        mute: false,
+        solo: false,
+        reverbPreset: 'hall',
+        inserts: [
+          {
+            id: 'demo-m2-ret-gal',
+            type: 'galactic',
+            enabled: true,
+            params: { replace: 0.42, brightness: 0.6, detune: 0.35, bigness: 0.82, mix: 0.85 },
+          },
+        ],
+      },
+    ],
+  };
+
+  const rootColData: CollectionData = {
+    memberRefs: [
+      { id: 'demo-m2-trk-modal' },
+      { id: 'demo-m2-trk-bow' },
+      { id: 'demo-m2-trk-gran' },
+      { id: 'demo-m2-trk-pluck' },
+    ],
+    mute: false,
+  };
+
+  const modalTrack: TrackData = {
+    mute: false,
+    color: 'violet',
+    gainDb: -3,
+    pan: -0.2,
+    synthPatch: {
+      kind: 'modal',
+      ratios: [1, 1.5, 2, 2.5, 3, 3.5, 4.5, 5.25],
+      decaySec: 2.2,
+      damping: 0.4,
+      strikeHardness: 0.62,
+      inharmonicity: 0.02,
+    },
+    inserts: [
+      {
+        id: 'demo-m2-fx-cream',
+        type: 'creamCoat',
+        enabled: true,
+        params: { select: 0.56, regen: 0.55, derez: 1, predelay: 0.08, mix: 0.32 },
+      },
+      {
+        id: 'demo-m2-fx-air2',
+        type: 'stereoAir',
+        enabled: true,
+        params: { hiss: 0.62, glitter: 0.58, air: 0.6, silk: 0.25, mix: 0.7 },
+      },
+    ],
+  };
+
+  const bowTrack: TrackData = {
+    mute: false,
+    color: 'orange',
+    gainDb: -4,
+    pan: 0.15,
+    synthPatch: {
+      kind: 'waveguide',
+      pluckPosition: 0.22,
+      damping: 0.28,
+      brightness: 0.68,
+      exciter: 'bow',
+      stiffness: 0.12,
+    },
+    inserts: [
+      {
+        id: 'demo-m2-fx-iron',
+        type: 'ironOxide5',
+        enabled: true,
+        params: {
+          inputTrim: 0.56,
+          tapeHigh: 0.562341325190349,
+          tapeLow: 0.562341325190349,
+          flutter: 0.35,
+          noise: 0.15,
+          outputTrim: 0.5,
+          mix: 0.9,
+        },
+      },
+      {
+        id: 'demo-m2-fx-gal',
+        type: 'galactic',
+        enabled: true,
+        params: { replace: 0.45, brightness: 0.55, detune: 0.4, bigness: 0.75, mix: 0.38 },
+      },
+    ],
+  };
+
+  const granTrack: TrackData = {
+    mute: false,
+    color: 'teal',
+    gainDb: -4,
+    pan: 0,
+    synthPatch: {
+      kind: 'granular',
+      position: 0.35,
+      grainSizeMs: 115,
+      density: 18,
+      scatter: 0.22,
+      spray: 0.65,
+      reverse: 0.2,
+    },
+    inserts: [
+      {
+        id: 'demo-m2-fx-dens',
+        type: 'consoleSat',
+        enabled: true,
+        params: { drive: 0.48, highpass: 0.12, output: 0.95, mix: 0.85 },
+      },
+      {
+        id: 'demo-m2-fx-comb',
+        type: 'combResonator',
+        enabled: true,
+        params: { freqHz: 261.63, feedback: 0.62, dampingHz: 4200, allpass: 0.2, mix: 0.28 },
+      },
+    ],
+  };
+
+  const pluckTrack: TrackData = {
+    mute: false,
+    color: 'blue',
+    gainDb: -3,
+    pan: 0.25,
+    synthPatch: {
+      kind: 'waveguide',
+      pluckPosition: 0.18,
+      damping: 0.32,
+      brightness: 0.75,
+      exciter: 'pluck',
+      stiffness: 0.18,
+    },
+    inserts: [
+      {
+        id: 'demo-m2-fx-dist',
+        type: 'awDistortion',
+        enabled: true,
+        params: { input: 0.58, mode: 0.45, output: 0.46, mix: 0.75 },
+      },
+      {
+        id: 'demo-m2-fx-gcloud',
+        type: 'granularCloud',
+        enabled: true,
+        params: {
+          freeze: 0,
+          position: 0.18,
+          grainSizeMs: 105,
+          density: 20,
+          pitchSemitones: 12,
+          spray: 0.6,
+          reverse: 0.25,
+          mix: 0.42,
+        },
+      },
+    ],
+  };
+
+  const desk: StoredDataBlock[] = [
+    makeNotesBlock('demo-m2-notes-modal', '31-EDO Modal Bells', createdAt, 16, bellNotes),
+    makeNotesBlock('demo-m2-notes-bow', '31-EDO Bowed Drone', createdAt, 16, bowNotes),
+    makeNotesBlock('demo-m2-notes-gran', '31-EDO Granular Pad', createdAt, 16, granNotes),
+    makeNotesBlock('demo-m2-notes-pluck', '31-EDO Plucked Arp', createdAt, 16, pluckNotes),
+    makeRecord('demo-m2-scene', SCENE_TYPE_ID, 'DSP & Airwindows Showcase', sceneData),
+    makeRecord('demo-m2-root', COLLECTION_TYPE_ID, 'Scene Collection', rootColData),
+    makeRecord('demo-m2-trk-modal', TRACK_TYPE_ID, 'JI Modal Bells', modalTrack),
+    makeRecord('demo-m2-trk-bow', TRACK_TYPE_ID, 'Bowed Waveguide', bowTrack),
+    makeRecord('demo-m2-trk-gran', TRACK_TYPE_ID, 'Granular Cloud Pad', granTrack),
+    makeRecord('demo-m2-trk-pluck', TRACK_TYPE_ID, 'Pluck -> Granular FX', pluckTrack),
+    makeObj('demo-m2-obj-modal', 'Modal Bells', 'demo-m2-trk-modal', 'demo-m2-notes-modal', 16),
+    makeObj('demo-m2-obj-bow', 'Bowed Drone', 'demo-m2-trk-bow', 'demo-m2-notes-bow', 16),
+    makeObj('demo-m2-obj-gran', 'Granular Pad', 'demo-m2-trk-gran', 'demo-m2-notes-gran', 16),
+    makeObj('demo-m2-obj-pluck', 'Plucked Arp', 'demo-m2-trk-pluck', 'demo-m2-notes-pluck', 16),
+  ];
+
+  const settings = {
+    ...defaultCompositionSettings,
+    edo: 31,
+    transport: {
+      ...defaultCompositionSettings.transport,
+      tempo: 96,
+    },
+    pitchSet: defaultProjectPitchSet(31),
+  };
+
+  return {
+    id: 'demo:dsp-showcase-m2',
+    name: 'Demo: DSP & Airwindows Showcase (M2)',
+    savedAt: createdAt,
+    entries: {
+      [settingsStorageKey]: JSON.stringify(settings),
+    },
+    desk,
+  };
+}
+
 export const DEMO_PROJECTS: readonly DemoProjectMeta[] = [
+  {
+    id: 'dsp-showcase-m2',
+    name: 'DSP & Airwindows Showcase (Arc 2 M2)',
+    description:
+      '31-EDO 4-track Scene showcasing Modal Bank, Bowed/Plucked Waveguide, Granular Cloud synth & insert FX, plus all 6 MIT Airwindows FX & Tuned Resonator.',
+    defaultSceneSession: {
+      activeSceneId: 'demo-m2-scene',
+      selectedId: 'demo-m2-trk-modal',
+    },
+    build: buildDspShowcaseM2Demo,
+  },
   {
     id: 'live-sf2-microtonal',
     name: 'Live SF2 Microtonal (Arc 2 M1)',

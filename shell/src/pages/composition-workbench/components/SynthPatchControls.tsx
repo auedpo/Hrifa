@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  getSharedAudioContext,
+  listGranularBuffers,
   listLoadedSoundfonts,
+  loadGranularAudioFile,
   loadSoundfontData,
   loadSoundfontFile,
   soundfontVoiceId,
+  subscribeGranularBuffers,
   subscribeSoundfontLibrary,
   unloadSoundfont,
 } from '../../../lib/audio';
@@ -53,6 +57,9 @@ export const SYNTH_KIND_OPTIONS = [
   { value: 'fm', label: 'FM Synth (JI ratios)' },
   { value: 'am', label: 'AM Synth' },
   { value: 'pluck', label: 'Pluck (Karplus)' },
+  { value: 'modal', label: 'Modal Bank (JI Worklet)' },
+  { value: 'waveguide', label: 'Waveguide (String Worklet)' },
+  { value: 'granular', label: 'Granular Cloud (Worklet)' },
   { value: 'additive', label: 'Additive (Partials)' },
   { value: 'sampler', label: 'Sampler' },
 ];
@@ -63,9 +70,19 @@ export const COMPACT_SYNTH_KIND_OPTIONS = [
   { value: 'fm', label: 'FM (JI)' },
   { value: 'am', label: 'AM Synth' },
   { value: 'pluck', label: 'Pluck' },
+  { value: 'modal', label: 'Modal (JI)' },
+  { value: 'waveguide', label: 'Waveguide' },
+  { value: 'granular', label: 'Granular' },
   { value: 'additive', label: 'Additive' },
   { value: 'sampler', label: 'Sampler' },
 ];
+
+const MODAL_RATIO_PRESETS: Record<string, { label: string; ratios: number[] }> = {
+  jiBell: { label: 'JI 7-Limit Bell', ratios: [1, 1.5, 2, 2.5, 3, 3.5, 4.5, 5.25] },
+  harmonic: { label: 'Harmonic Series', ratios: [1, 2, 3, 4, 5, 6, 7, 8] },
+  gamelan: { label: 'Gamelan Bronze', ratios: [1, 1.414, 2.02, 2.83, 3.65, 4.48, 5.32] },
+  marimba: { label: 'Marimba Bar', ratios: [1, 4, 9.2, 15.8] },
+};
 
 export const PRESET_INSTRUMENT_OPTIONS: { value: StaticInstrumentId; label: string }[] = [
   { value: 'sound.tone', label: 'Tone' },
@@ -130,6 +147,34 @@ export function defaultPatchForKind(kind: SynthPatch['kind']): SynthPatch {
         sampleUrls: {},
         envelope,
       };
+    case 'modal':
+      return {
+        kind: 'modal',
+        ratios: [...MODAL_RATIO_PRESETS.jiBell.ratios],
+        decaySec: 1.8,
+        damping: 0.45,
+        strikeHardness: 0.6,
+        inharmonicity: 0,
+      };
+    case 'waveguide':
+      return {
+        kind: 'waveguide',
+        pluckPosition: 0.22,
+        damping: 0.35,
+        brightness: 0.65,
+        exciter: 'pluck',
+        stiffness: 0.15,
+      };
+    case 'granular':
+      return {
+        kind: 'granular',
+        position: 0.35,
+        grainSizeMs: 95,
+        density: 16,
+        scatter: 0.18,
+        spray: 0.6,
+        reverse: 0.15,
+      };
   }
 }
 
@@ -159,8 +204,23 @@ export function SynthPatchControls({
   const prefix = compact ? 'Chain ' : '';
   const fmtHz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} Hz`);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const granularFileRef = useRef<HTMLInputElement | null>(null);
   const [sfLoading, setSfLoading] = useState(false);
   const [sfError, setSfError] = useState<string | null>(null);
+  const [granLoading, setGranLoading] = useState(false);
+
+  const granVersion = useSyncExternalStore(
+    subscribeGranularBuffers,
+    () =>
+      listGranularBuffers()
+        .map((b) => b.id)
+        .join('|'),
+    () => ''
+  );
+  const loadedGranularBuffers = useMemo(() => {
+    void granVersion;
+    return listGranularBuffers();
+  }, [granVersion]);
 
   useEffect(() => {
     if (patch.kind === 'preset') {
@@ -493,6 +553,563 @@ export function SynthPatchControls({
             }
           />
         )}
+
+      {patch.kind === 'modal' && (
+        <>
+          {renderRow(
+            'Spectrum',
+            <Select
+              aria-label={`${prefix}Modal spectrum`}
+              size="xs"
+              data={Object.entries(MODAL_RATIO_PRESETS).map(([value, entry]) => ({
+                value,
+                label: entry.label,
+              }))}
+              value={
+                Object.entries(MODAL_RATIO_PRESETS).find(
+                  ([, entry]) =>
+                    entry.ratios.length === patch.ratios.length &&
+                    entry.ratios.every((r, idx) => Math.abs(r - patch.ratios[idx]) < 1e-4)
+                )?.[0] ?? 'jiBell'
+              }
+              disabled={disabled}
+              onChange={(val) => {
+                const chosen = val ? MODAL_RATIO_PRESETS[val] : undefined;
+                if (!chosen) {
+                  return;
+                }
+                const nextRatios = [...chosen.ratios];
+                engine?.configureChannel?.(busId, {
+                  synthPatch: { ...patch, ratios: nextRatios },
+                });
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'modal'
+                      ? { ...cur, ratios: nextRatios }
+                      : { ...patch, ratios: nextRatios },
+                  `${coalescePrefix}:modal-spectrum`
+                );
+              }}
+            />
+          )}
+          {renderRow(
+            'Decay',
+            <ScrubNumber
+              aria-label={`${prefix}Modal decay`}
+              value={patch.decaySec}
+              range={[0.1, 8]}
+              step={0.1}
+              defaultValue={1.8}
+              format={(v) => `${v.toFixed(1)} s`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, decaySec: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'modal'
+                      ? { ...cur, decaySec: value }
+                      : { ...patch, decaySec: value },
+                  `${coalescePrefix}:modal-decay`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Damping',
+            <ScrubNumber
+              aria-label={`${prefix}Modal damping`}
+              value={patch.damping}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.45}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, damping: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'modal'
+                      ? { ...cur, damping: value }
+                      : { ...patch, damping: value },
+                  `${coalescePrefix}:modal-damp`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Hardness',
+            <ScrubNumber
+              aria-label={`${prefix}Strike hardness`}
+              value={patch.strikeHardness}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.6}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, strikeHardness: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'modal'
+                      ? { ...cur, strikeHardness: value }
+                      : { ...patch, strikeHardness: value },
+                  `${coalescePrefix}:modal-hard`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Stretch',
+            <ScrubNumber
+              aria-label={`${prefix}Modal inharmonicity`}
+              value={patch.inharmonicity}
+              range={[-0.2, 0.4]}
+              step={0.01}
+              defaultValue={0}
+              format={(v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, inharmonicity: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'modal'
+                      ? { ...cur, inharmonicity: value }
+                      : { ...patch, inharmonicity: value },
+                  `${coalescePrefix}:modal-stretch`
+                )
+              }
+            />
+          )}
+        </>
+      )}
+
+      {patch.kind === 'waveguide' && (
+        <>
+          {renderRow(
+            'Exciter',
+            <Select
+              aria-label={`${prefix}Waveguide exciter`}
+              size="xs"
+              data={[
+                { value: 'pluck', label: 'Pluck' },
+                { value: 'bow', label: 'Bow' },
+              ]}
+              value={patch.exciter}
+              disabled={disabled}
+              onChange={(val) => {
+                const exciter: 'pluck' | 'bow' = val === 'bow' ? 'bow' : 'pluck';
+                engine?.configureChannel?.(busId, {
+                  synthPatch: { ...patch, exciter },
+                });
+                onCommitPatch(
+                  (cur) => (cur.kind === 'waveguide' ? { ...cur, exciter } : { ...patch, exciter }),
+                  `${coalescePrefix}:wg-exciter`
+                );
+              }}
+            />
+          )}
+          {renderRow(
+            'Position',
+            <ScrubNumber
+              aria-label={`${prefix}Pluck position`}
+              value={patch.pluckPosition}
+              range={[0.04, 0.5]}
+              step={0.01}
+              defaultValue={0.22}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, pluckPosition: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'waveguide'
+                      ? { ...cur, pluckPosition: value }
+                      : { ...patch, pluckPosition: value },
+                  `${coalescePrefix}:wg-pos`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Damping',
+            <ScrubNumber
+              aria-label={`${prefix}Waveguide damping`}
+              value={patch.damping}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.35}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, damping: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'waveguide'
+                      ? { ...cur, damping: value }
+                      : { ...patch, damping: value },
+                  `${coalescePrefix}:wg-damp`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Bright',
+            <ScrubNumber
+              aria-label={`${prefix}Waveguide brightness`}
+              value={patch.brightness}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.65}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, brightness: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'waveguide'
+                      ? { ...cur, brightness: value }
+                      : { ...patch, brightness: value },
+                  `${coalescePrefix}:wg-bright`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Stiffness',
+            <ScrubNumber
+              aria-label={`${prefix}Waveguide stiffness`}
+              value={patch.stiffness}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.15}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, stiffness: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'waveguide'
+                      ? { ...cur, stiffness: value }
+                      : { ...patch, stiffness: value },
+                  `${coalescePrefix}:wg-stiff`
+                )
+              }
+            />
+          )}
+        </>
+      )}
+
+      {patch.kind === 'granular' && (
+        <>
+          {renderRow(
+            'Source',
+            <div style={{ display: 'flex', gap: 4, alignItems: 'center', width: '100%' }}>
+              <input
+                ref={granularFileRef}
+                type="file"
+                accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a"
+                style={{ display: 'none' }}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) {
+                    return;
+                  }
+                  setGranLoading(true);
+                  const finishLoad = beginAudioLoad(`gran:${file.name}`, `Decoding ${file.name}`);
+                  void loadGranularAudioFile(file, getSharedAudioContext())
+                    .then((entry) => {
+                      engine?.configureChannel?.(busId, {
+                        synthPatch: { ...patch, sampleId: entry.id },
+                      });
+                      onCommitPatch(
+                        (cur) =>
+                          cur.kind === 'granular'
+                            ? { ...cur, sampleId: entry.id }
+                            : { ...patch, sampleId: entry.id },
+                        `${coalescePrefix}:gran-sample`
+                      );
+                    })
+                    .catch((err) => {
+                      recordAudioTelemetryEvent(
+                        'load-error',
+                        `Failed to decode granular sample "${file.name}"`,
+                        err instanceof Error ? err.message : String(err)
+                      );
+                    })
+                    .finally(() => {
+                      finishLoad();
+                      setGranLoading(false);
+                    });
+                }}
+              />
+              <Select
+                aria-label={`${prefix}Granular source`}
+                size="xs"
+                style={{ flex: 1, minWidth: 0 }}
+                data={[
+                  { value: '__builtin__', label: 'Built-in Harmonic Pad' },
+                  ...loadedGranularBuffers.map((b) => ({
+                    value: b.id,
+                    label: `${b.name} (${b.durationSec.toFixed(1)}s)`,
+                  })),
+                ]}
+                value={patch.sampleId ?? '__builtin__'}
+                disabled={disabled || granLoading}
+                onChange={(val) => {
+                  const nextId = !val || val === '__builtin__' ? undefined : val;
+                  engine?.configureChannel?.(busId, {
+                    synthPatch: { ...patch, sampleId: nextId },
+                  });
+                  onCommitPatch(
+                    (cur) =>
+                      cur.kind === 'granular'
+                        ? { ...cur, sampleId: nextId }
+                        : { ...patch, sampleId: nextId },
+                    `${coalescePrefix}:gran-sample`
+                  );
+                }}
+              />
+              <Button
+                size="xs"
+                variant="default"
+                disabled={disabled || granLoading}
+                onClick={() => granularFileRef.current?.click()}
+              >
+                {granLoading ? '…' : 'Load…'}
+              </Button>
+            </div>
+          )}
+          {renderRow(
+            'Position',
+            <ScrubNumber
+              aria-label={`${prefix}Granular position`}
+              value={patch.position}
+              range={[0, 1]}
+              step={0.01}
+              defaultValue={0.35}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, position: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'granular'
+                      ? { ...cur, position: value }
+                      : { ...patch, position: value },
+                  `${coalescePrefix}:gran-pos`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Grain',
+            <ScrubNumber
+              aria-label={`${prefix}Grain size`}
+              value={patch.grainSizeMs}
+              range={[15, 450]}
+              step={5}
+              defaultValue={95}
+              format={(v) => `${Math.round(v)} ms`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, grainSizeMs: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'granular'
+                      ? { ...cur, grainSizeMs: value }
+                      : { ...patch, grainSizeMs: value },
+                  `${coalescePrefix}:gran-size`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Density',
+            <ScrubNumber
+              aria-label={`${prefix}Grain density`}
+              value={patch.density}
+              range={[2, 40]}
+              step={1}
+              defaultValue={16}
+              format={(v) => `${Math.round(v)}/s`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, density: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'granular'
+                      ? { ...cur, density: value }
+                      : { ...patch, density: value },
+                  `${coalescePrefix}:gran-dens`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Scatter',
+            <ScrubNumber
+              aria-label={`${prefix}Grain scatter`}
+              value={patch.scatter}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.18}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, scatter: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'granular'
+                      ? { ...cur, scatter: value }
+                      : { ...patch, scatter: value },
+                  `${coalescePrefix}:gran-scat`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Spray',
+            <ScrubNumber
+              aria-label={`${prefix}Grain spray`}
+              value={patch.spray}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.6}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, spray: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'granular' ? { ...cur, spray: value } : { ...patch, spray: value },
+                  `${coalescePrefix}:gran-spray`
+                )
+              }
+            />
+          )}
+          {renderRow(
+            'Reverse',
+            <ScrubNumber
+              aria-label={`${prefix}Grain reverse`}
+              value={patch.reverse}
+              range={[0, 1]}
+              step={0.02}
+              defaultValue={0.15}
+              format={(v) => `${Math.round(v * 100)}%`}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.configureChannel?.(busId, {
+                        synthPatch: { ...patch, reverse: value },
+                      })
+                  : undefined
+              }
+              onChange={(value) =>
+                onCommitPatch(
+                  (cur) =>
+                    cur.kind === 'granular'
+                      ? { ...cur, reverse: value }
+                      : { ...patch, reverse: value },
+                  `${coalescePrefix}:gran-rev`
+                )
+              }
+            />
+          )}
+        </>
+      )}
     </>
   );
 }

@@ -106,6 +106,23 @@ export {
   type SoundfontWorkletVoiceOptions,
 } from './soundfontWorkletVoice';
 export {
+  getGranularBuffer,
+  listGranularBuffers,
+  loadGranularAudioFile,
+  registerGranularBuffer,
+  subscribeGranularBuffers,
+  unregisterGranularBuffer,
+  type GranularBufferEntry,
+} from './granularBufferStore';
+export {
+  createWorkletSynthVoice,
+  getWorkletSynthSpec,
+  type CreateWorkletSynthVoiceOptions,
+  type WorkletSynthKind,
+  type WorkletSynthSpec,
+  type WorkletSynthVoiceHandle,
+} from './workletSynthVoice';
+export {
   connectWorkletToDestination,
   createWorkletNode,
   ensureWorkletModule,

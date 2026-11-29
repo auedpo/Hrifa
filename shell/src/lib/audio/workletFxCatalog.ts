@@ -8,6 +8,7 @@ import combResonatorUrl from './worklets/combResonator.worklet.ts?worker&url';
 import consoleSatUrl from './worklets/consoleSat.worklet.ts?worker&url';
 import creamCoatUrl from './worklets/creamCoat.worklet.ts?worker&url';
 import galacticUrl from './worklets/galactic.worklet.ts?worker&url';
+import granularCloudUrl from './worklets/granularCloud.worklet.ts?worker&url';
 import ironOxide5Url from './worklets/ironOxide5.worklet.ts?worker&url';
 import stereoAirUrl from './worklets/stereoAir.worklet.ts?worker&url';
 
@@ -52,6 +53,11 @@ const CATALOG: Partial<Record<InsertFxTypeId, WorkletFxSpec>> = {
     moduleKey: 'hrifa-fx-comb-resonator',
     processorName: 'hrifa-comb-resonator-processor',
     url: combResonatorUrl,
+  },
+  granularCloud: {
+    moduleKey: 'hrifa-fx-granular-cloud',
+    processorName: 'hrifa-granular-cloud-fx-processor',
+    url: granularCloudUrl,
   },
 };
 

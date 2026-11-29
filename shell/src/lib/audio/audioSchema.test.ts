@@ -35,11 +35,11 @@ describe('audioSchema & insertFxRegistry', () => {
   });
 
   it('provides pure backend-agnostic descriptors and default slots for all Tone and worklet inserts', () => {
-    expect(INSERT_FX_TYPES).toHaveLength(17);
+    expect(INSERT_FX_TYPES).toHaveLength(18);
     const workletTypes = INSERT_FX_TYPES.filter(
       (type) => getInsertFxDescriptor(type).backend === 'worklet'
     );
-    expect(workletTypes).toHaveLength(7);
+    expect(workletTypes).toHaveLength(8);
     for (const type of INSERT_FX_TYPES) {
       const desc = getInsertFxDescriptor(type);
       expect(['tone', 'worklet']).toContain(desc.backend);

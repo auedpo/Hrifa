@@ -15,7 +15,8 @@ export type InsertFxTypeId =
   | 'galactic'
   | 'ironOxide5'
   | 'creamCoat'
-  | 'combResonator';
+  | 'combResonator'
+  | 'granularCloud';
 
 export type InsertFxCategory = 'filter' | 'dynamics' | 'modulation' | 'time' | 'distortion';
 
@@ -614,6 +615,72 @@ export const INSERT_FX_REGISTRY: Record<InsertFxTypeId, InsertFxDescriptor> = {
         format: fmtHz,
       },
       { key: 'allpass', label: 'Allpass', min: 0, max: 1, default: 0, step: 0.01, format: fmtPct },
+      { key: 'mix', label: 'Mix', min: 0, max: 1, default: 0.45, step: 0.01, format: fmtPct },
+    ],
+  },
+  granularCloud: {
+    id: 'granularCloud',
+    label: 'Granular Cloud',
+    category: 'time',
+    backend: 'worklet',
+    params: [
+      {
+        key: 'freeze',
+        label: 'Freeze',
+        min: 0,
+        max: 1,
+        default: 0,
+        step: 1,
+        format: (v) => (v >= 0.5 ? 'Frozen' : 'Live'),
+      },
+      {
+        key: 'position',
+        label: 'Position',
+        min: 0,
+        max: 1,
+        default: 0.2,
+        step: 0.01,
+        format: fmtPct,
+      },
+      {
+        key: 'grainSizeMs',
+        label: 'Grain',
+        min: 20,
+        max: 450,
+        default: 110,
+        step: 5,
+        unit: 'ms',
+        format: (v) => `${Math.round(v)} ms`,
+      },
+      {
+        key: 'density',
+        label: 'Density',
+        min: 4,
+        max: 48,
+        default: 18,
+        step: 1,
+        format: (v) => `${Math.round(v)}/s`,
+      },
+      {
+        key: 'pitchSemitones',
+        label: 'Pitch',
+        min: -24,
+        max: 24,
+        default: 0,
+        step: 0.5,
+        unit: 'st',
+        format: (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} st`,
+      },
+      { key: 'spray', label: 'Spray', min: 0, max: 1, default: 0.55, step: 0.01, format: fmtPct },
+      {
+        key: 'reverse',
+        label: 'Reverse',
+        min: 0,
+        max: 1,
+        default: 0.2,
+        step: 0.01,
+        format: fmtPct,
+      },
       { key: 'mix', label: 'Mix', min: 0, max: 1, default: 0.45, step: 0.01, format: fmtPct },
     ],
   },
