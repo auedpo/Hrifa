@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { pitchToMidicents } from '../../lib/pitch-output/pitch';
+import { rhythmOperators } from './dataBlockTransformPacks';
+import type { NoteEventValue } from './melodicization';
 import { packet } from './model';
 import { musicalDuration, rationalToNumber } from './musicalTime';
 import {
+  BARE_RHYTHM_PITCH_MC,
+  DEFAULT_RHYTHM_VELOCITY,
   attacksToRhythmPacket,
+  compositedOnsetVelocities,
+  readRhythmLanesMetadata,
   rhythmBlockToNotesBlock,
   rhythmPacketToRoll,
 } from './rhythmPacketEdits';
@@ -104,7 +111,10 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
           ],
           [],
           {},
-          { role: 'interOnset', frame: { topology: 'cyclic', unit: 'pulse', extent: 4, origin: 0 } }
+          {
+            role: 'interOnset',
+            frame: { topology: 'cyclic', unit: 'pulse', extent: 4, origin: 0 },
+          }
         ),
       },
     };
@@ -124,7 +134,7 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
         ).onset.quarterNotes
       )
     ).toBe(2);
-    expect(defaultEditorModeForPacket(notesBlock.payload.packet)).toBe('rhythm');
+    expect(defaultEditorModeForPacket(notesBlock.payload.packet)).toBe('pitch');
   });
 
   it('keeps row order and default pitches stable when adding a hit to lane 3 (no row jumping)', () => {
@@ -275,5 +285,175 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
     );
     const second = attacksToRhythmPacket(first, entries, 1);
     expect(second.items.map((i) => i.value)).toEqual([1, -1, 1]);
+  });
+
+  it('S1: preserves independent multi-lane durations without cross-lane truncation', () => {
+    const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const edited = attacksToRhythmPacket(
+      base,
+      [
+        {
+          id: 'h1',
+          rowId: 'voice:1',
+          startQuarters: 0,
+          durationQuarters: 2,
+          velocity: 0.9,
+          explicitDuration: true,
+          provenance: [],
+        },
+        {
+          id: 'h2',
+          rowId: 'voice:2',
+          startQuarters: 1,
+          durationQuarters: 1,
+          velocity: 0.5,
+          explicitDuration: true,
+          provenance: [],
+        },
+      ],
+      1
+    );
+    expect(edited.items.map((i) => i.value)).toEqual([1, 1]);
+    const meta = readRhythmLanesMetadata(edited);
+    expect(meta?.hits).toHaveLength(2);
+    expect(meta?.hits.find((h) => h.id === 'h1')).toMatchObject({
+      laneId: 'voice:1',
+      startPulses: 0,
+      durationPulses: 2,
+      velocity: 0.9,
+    });
+    expect(meta?.hits.find((h) => h.id === 'h2')).toMatchObject({
+      laneId: 'voice:2',
+      startPulses: 1,
+      durationPulses: 1,
+      velocity: 0.5,
+    });
+    const roll = rhythmPacketToRoll(edited, musicalDuration(1));
+    expect(
+      roll.entries.map((e) => [e.rowId, e.startQuarters, e.durationQuarters, e.velocity])
+    ).toEqual([
+      ['voice:1', 0, 2, 0.9],
+      ['voice:2', 1, 1, 0.5],
+    ]);
+  });
+
+  it('S2: keeps simultaneous hits across lanes and resolves composited onset velocity by max', () => {
+    const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const edited = attacksToRhythmPacket(
+      base,
+      [
+        {
+          id: 'h1',
+          rowId: 'voice:1',
+          startQuarters: 0,
+          durationQuarters: 2,
+          velocity: 0.9,
+          explicitDuration: true,
+          provenance: [],
+        },
+        {
+          id: 'h2',
+          rowId: 'voice:2',
+          startQuarters: 0,
+          durationQuarters: 0.5,
+          velocity: 0.4,
+          explicitDuration: true,
+          provenance: [],
+        },
+      ],
+      1
+    );
+    const roll = rhythmPacketToRoll(edited, musicalDuration(1));
+    expect(roll.entries).toHaveLength(2);
+    expect(compositedOnsetVelocities(edited)?.get(0)).toBe(0.9);
+  });
+
+  it('S5: Convert to Notes emits single reference pitch C4 (6000 mc) and inherited velocity', () => {
+    const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const multi = attacksToRhythmPacket(
+      base,
+      [
+        {
+          id: 'h1',
+          rowId: 'voice:1',
+          startQuarters: 0,
+          durationQuarters: 2,
+          velocity: 0.9,
+          explicitDuration: true,
+          provenance: [],
+        },
+        {
+          id: 'h2',
+          rowId: 'voice:2',
+          startQuarters: 1,
+          durationQuarters: 1,
+          explicitDuration: true,
+          provenance: [],
+        },
+      ],
+      1
+    );
+    const notesBlock = rhythmBlockToNotesBlock(
+      {
+        schemaVersion: 2,
+        id: 'rb-s5',
+        typeId: 'rhythm',
+        name: 'Multi',
+        createdAt: '2026-11-30T00:00:00Z',
+        payload: { kind: 'packet', packet: multi },
+      },
+      musicalDuration(1),
+      '4/4',
+      { id: 'notes-s5', name: 'Multi (Notes)', createdAt: '2026-11-30T00:00:00Z' }
+    );
+    const items = notesBlock.payload.packet.items.map((item) => item.value as NoteEventValue);
+    expect(items).toHaveLength(2);
+    expect(
+      items.every(
+        (v) => v.pitches.length === 1 && pitchToMidicents(v.pitches[0]) === BARE_RHYTHM_PITCH_MC
+      )
+    ).toBe(true);
+    expect(items.map((v) => v.velocity)).toEqual([0.9, DEFAULT_RHYTHM_VELOCITY]);
+    expect(items.map((v) => rationalToNumber(v.duration.quarterNotes))).toEqual([2, 1]);
+  });
+
+  it('S6: invalidates stale metadata.rhythmLanes when an external 1D rhythm operator mutates items', () => {
+    const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const multi = attacksToRhythmPacket(
+      base,
+      [
+        {
+          id: 'h1',
+          rowId: 'voice:1',
+          startQuarters: 0,
+          durationQuarters: 1,
+          velocity: 0.9,
+          provenance: [],
+        },
+        {
+          id: 'h2',
+          rowId: 'voice:2',
+          startQuarters: 1,
+          durationQuarters: 1,
+          velocity: 0.5,
+          provenance: [],
+        },
+      ],
+      1
+    );
+    const scaleOp = rhythmOperators.find((op) => op.id === 'scale')!;
+    const scaled = scaleOp.run(
+      multi,
+      { selection: { ids: [], range: null }, newId: () => 'op-id' },
+      { factor: 2 }
+    );
+    expect(scaled.ok).toBe(true);
+    if (!scaled.ok) {
+      return;
+    }
+    expect(scaled.packet.items.map((i) => i.value)).toEqual([2, 2]);
+    expect(readRhythmLanesMetadata(scaled.packet)).toBeNull();
+    const view = rhythmPacketToRoll(scaled.packet, musicalDuration(1));
+    expect(view.entries.map((e) => e.startQuarters)).toEqual([0, 2]);
   });
 });

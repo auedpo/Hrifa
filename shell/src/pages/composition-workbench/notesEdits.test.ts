@@ -831,7 +831,8 @@ describe('rhythm roll packetRollNotes, moveNotesOnRhythmRows, and copyNotesOnRhy
       },
       'r1'
     );
-    const rhythm = buildRhythmRollRows(startPacket);
+    // Rows fold to populated voices (Arc C); two `+ Voice` slots give voices 2 and 3 to move into.
+    const rhythm = buildRhythmRollRows(startPacket, { extraVoices: 2 });
     expect(
       packetRollNotes(startPacket, undefined, (entry) => rhythm.rowIdByItemId.get(entry.id))[0]
         .rowId

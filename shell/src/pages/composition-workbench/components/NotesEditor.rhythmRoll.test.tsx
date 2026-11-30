@@ -101,8 +101,8 @@ describe('NotesEditor Bitwig-style Rhythm Roll (M4)', () => {
     expect(pitchBtn).toHaveAttribute('aria-pressed', 'false');
     expect(document.querySelector('[data-row-id="gen:0+1"]')).toBeTruthy();
     expect(document.querySelector('[data-row-id="gen:0"]')).toBeTruthy();
-    // Never folds away empty slots
-    expect(document.querySelectorAll('[data-row-id]').length).toBeGreaterThanOrEqual(4);
+    // Folds to populated voice slots only (Bitwig-style)
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(2);
 
     // Velocity lane header aligns to 112px rhythm gutter
     const laneHeader = screen.getByRole('group', { name: 'Velocity lane' })
@@ -116,22 +116,22 @@ describe('NotesEditor Bitwig-style Rhythm Roll (M4)', () => {
     expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(2);
   });
 
-  it('shows all default numbered voice rows, adds rows with + Voice, and draws distinct pitches + rhythm-voice provenance in one undo step', async () => {
+  it('folds blank blocks to 1 voice row, adds rows with + Voice, and draws distinct pitches + rhythm-voice provenance in one undo step', async () => {
     const roll = await open();
     const user = userEvent.setup();
 
     expect(screen.getByRole('button', { name: 'Pitch' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Rhythm' }));
-    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(4);
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: '+ Voice' }));
-    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(5);
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(2);
 
-    // The editor opens on Pointer; drawing needs Pencil.
+    // The editor opens on Pointer (e4c36e2); drawing needs Pencil.
     expect(screen.getByRole('radio', { name: 'Pointer' })).toBeChecked();
-    await user.click(screen.getByRole('radio', { name: 'Pencil' }));
-
-    // Draw on row 0 (voice 1 -> 3600 mc) and row 1 (voice 2 -> 3800 mc)
+    // Draw on row 0 (voice 1 -> 3600 mc) and row 1 (voice 2 -> 3800 mc) with Pencil (3)
+    roll.focus();
+    fireEvent.keyDown(roll, { key: '3' });
     fireEvent.pointerDown(roll, { clientX: 64, clientY: 11, pointerId: 1 });
     fireEvent.pointerUp(roll, { clientX: 64, clientY: 11, pointerId: 1 });
 

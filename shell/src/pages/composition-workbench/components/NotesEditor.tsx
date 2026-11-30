@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditorAction } from '../../../components/EditorPalette';
 import {
   formatGridLevel,
@@ -16,16 +8,13 @@ import {
   VelocityLaneToggle,
   type PianoRollNewNote,
   type PianoRollRange,
-  type PlayheadSource,
   type VelocityRamp,
 } from '../../../components/PianoRoll';
 import { commandRouter, type KeyEventLike } from '../../../lib/commands';
 import { listen } from '../../../lib/core';
 import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { pitchFromMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
-import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useLiveAudition } from '../audio/liveAudition';
-import { transportStore } from '../audio/transportStore';
 import { PREVIEW_BUS_ID } from '../audio/types';
 import type {
   ChordCell,
@@ -111,6 +100,7 @@ import {
 } from '../rhythmRollModel';
 import { selectionKeyOf } from '../rotationSession';
 import { scaleDegreeColor } from '../scaleDegreeColor';
+import { useEditorPlayhead } from '../scene/useEditorPlayhead';
 import { parseMeter } from '../transport';
 import {
   LAB_TABS_STORAGE_KEY,
@@ -432,31 +422,12 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     }));
   }
 
-  const [modeOverride, setModeOverride] = useState<'pitch' | 'rhythm' | null>(null);
   const [extraRhythmVoices, setExtraRhythmVoices] = useState(0);
   const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
-  const engine = useAudioEngine();
   const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
-  const transportSnapshot = useSyncExternalStore(
-    transportStore.subscribeCoarse,
-    transportStore.getCoarseSnapshot
-  );
-  const playheadSource = useMemo<PlayheadSource>(
-    () => ({
-      getQuarters: () => {
-        const snap = transportStore.getSnapshot();
-        const q = snap.playing
-          ? transportStore.getInterpolatedPlayheadQuarters(engine.getAudioTime?.())
-          : snap.playheadQuarters;
-        return snap.playing || q > 0 ? q : undefined;
-      },
-      subscribe: transportStore.subscribePlayhead,
-    }),
-    [engine]
-  );
   const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
-  const editorMode = modeOverride ?? smartDefaultMode;
+  const editorMode = preferences.editorModeByBlockId[dataBlock.id] ?? smartDefaultMode;
   const isRhythmMode = editorMode === 'rhythm';
   const editorTools = isRhythmMode ? baseTools : pitchTools;
 
@@ -597,6 +568,10 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const barLength = (numerator * 4) / denominator;
   // The roll shows the data-block and any note past its end, plus a bar of room to draw into.
   const duration = useMemo(() => notesRollDuration(packet) + barLength, [packet, barLength]);
+  const { playheadSource, isPlaying, onSeek } = useEditorPlayhead(
+    dataBlock.id,
+    extent > 0 ? extent : duration
+  );
   const activeRatioGrid = useMemo(
     () => parseRatioGrid(preferences.ratioGrid),
     [preferences.ratioGrid]
@@ -1376,8 +1351,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         endMarker={extent > 0 ? extent : undefined}
         loopBand={loopBand}
         playheadSource={playheadSource}
-        isPlaying={transportSnapshot.playing}
-        onSeek={(quarters) => transportStore.requestSeek(quarters)}
+        isPlaying={isPlaying}
+        onSeek={onSeek}
         notes={notes}
         duration={duration}
         gridLines={gridLines}
@@ -1524,7 +1499,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         gridOption={gridOption}
         customRatioText={customRatioText}
         tool={tool}
-        onModeChange={setModeOverride}
+        onModeChange={(nextMode) =>
+          updatePreferences({
+            editorModeByBlockId: {
+              ...preferences.editorModeByBlockId,
+              [dataBlock.id]: nextMode,
+            },
+          })
+        }
         onAddRhythmVoice={() => setExtraRhythmVoices((count) => count + 1)}
         onRefreshLabField={() => setLabField(readLabActiveField())}
         onCustomRatioTextChange={setCustomRatioText}

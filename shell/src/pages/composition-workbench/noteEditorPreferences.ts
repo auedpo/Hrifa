@@ -85,7 +85,11 @@ export interface NoteEditorPreferences {
   notationOverride: NotationId | null;
   /** Local viewer override for 1/1 reference letter (`null` follows the project setting). */
   notationRootOverride: NotationRoot | null;
+  /** Remembered `Pitch | Rhythm` editor mode override per data-block id (bounded). */
+  editorModeByBlockId: Record<string, 'pitch' | 'rhythm'>;
 }
+
+const MAX_REMEMBERED_EDITOR_MODES = 200;
 
 const defaults: NoteEditorPreferences = {
   entryLength: null,
@@ -105,7 +109,22 @@ const defaults: NoteEditorPreferences = {
   radialAnchorAsUnison: false,
   notationOverride: null,
   notationRootOverride: null,
+  editorModeByBlockId: {},
 };
+
+function sanitizeEditorModeMap(value: unknown): Record<string, 'pitch' | 'rhythm'> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const entries = Object.entries(value as Record<string, unknown>).filter(
+    ([id, mode]) => id.length > 0 && (mode === 'pitch' || mode === 'rhythm')
+  ) as Array<[string, 'pitch' | 'rhythm']>;
+  const bounded =
+    entries.length > MAX_REMEMBERED_EDITOR_MODES
+      ? entries.slice(entries.length - MAX_REMEMBERED_EDITOR_MODES)
+      : entries;
+  return Object.fromEntries(bounded);
+}
 
 /** The known section ids of a stored value, in display order; anything else reads as all open. */
 function knownSections(value: unknown): ActionSectionId[] {
@@ -178,6 +197,7 @@ function parseNoteEditorPreferences(raw: unknown): NoteEditorPreferences {
     notationRootOverride: isNotationRoot(parsed.notationRootOverride)
       ? parsed.notationRootOverride
       : null,
+    editorModeByBlockId: sanitizeEditorModeMap(parsed.editorModeByBlockId),
   };
 }
 
@@ -195,6 +215,7 @@ function sanitizePatchWrite(next: NoteEditorPreferences): NoteEditorPreferences 
     notationRootOverride: isNotationRoot(next.notationRootOverride)
       ? next.notationRootOverride
       : null,
+    editorModeByBlockId: sanitizeEditorModeMap(next.editorModeByBlockId),
   };
 }
 

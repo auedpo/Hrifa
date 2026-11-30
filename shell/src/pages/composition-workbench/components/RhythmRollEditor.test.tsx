@@ -118,4 +118,84 @@ describe('RhythmRollEditor for list | duration rhythm blocks', () => {
     await user.click(screen.getByRole('button', { name: 'Scale by 2' }));
     expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(4);
   });
+
+  it('starts blank blocks with 1 lane, supports + Lane / - Lane, keeps cross-lane durations intact, and mounts VelocityLane', async () => {
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <Harness />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    await waitFor(() => expect(desk.loading).toBe(false));
+    act(() => {
+      desk.addDataBlock({
+        schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+        id: 'blank-rhythm',
+        typeId: 'rhythm',
+        name: 'Blank Rhythm',
+        createdAt: '2026-11-30T00:00:00Z',
+        payload: {
+          kind: 'packet',
+          packet: packet('list', 'duration', [], [], {}, { role: 'interOnset' }),
+        },
+      });
+    });
+
+    const roll = await screen.findByRole('group', { name: /Rhythm block roll/ });
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(1);
+    expect(document.querySelector('[data-row-id="voice:1"]')).toBeTruthy();
+
+    const user = userEvent.setup();
+    const removeButton = screen.getByRole('button', { name: '- Lane' });
+    expect(removeButton).toBeDisabled();
+
+    // + Lane adds voice:2, and - Lane becomes enabled to remove an empty lane
+    await user.click(screen.getByRole('button', { name: '+ Lane' }));
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(2);
+    expect(document.querySelector('[data-row-id="voice:2"]')).toBeTruthy();
+    expect(removeButton).toBeEnabled();
+
+    await user.click(removeButton);
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: '+ Lane' }));
+
+    // Draw a 2-quarter hit on lane 1 (0..2q) and an overlapping hit on lane 2 (1..2q): no cross-lane truncation
+    roll.focus();
+    fireEvent.keyDown(roll, { key: '3' });
+    fireEvent.pointerDown(roll, { clientX: 112, clientY: 11, pointerId: 1 });
+    fireEvent.pointerMove(roll, { clientX: 240, clientY: 11, pointerId: 1 });
+    fireEvent.pointerUp(roll, { clientX: 240, clientY: 11, pointerId: 1 });
+    fireEvent.pointerDown(roll, { clientX: 176, clientY: 36, pointerId: 2 });
+    fireEvent.pointerUp(roll, { clientX: 176, clientY: 36, pointerId: 2 });
+
+    expect(screen.getAllByTestId('velocity-stem')).toHaveLength(2);
+    expect(screen.getAllByTestId('velocity-pin')).toHaveLength(2);
+    expect(removeButton).toBeDisabled();
+
+    // Tool menu includes Time, Paint, Knife and excludes pitch-only Chords & Ratio
+    await user.click(screen.getByRole('button', { name: /^Tool:/ }));
+    expect(screen.getByRole('menuitem', { name: /Time/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Paint/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Knife/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Chords/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Ratio/ })).toBeNull();
+
+    // Paint tool (4) paints repeated hits along lane 1
+    await user.click(screen.getByRole('menuitem', { name: /Paint/ }));
+    const countBeforePaint = roll.querySelectorAll('[data-info]').length;
+    fireEvent.pointerDown(roll, { clientX: 300, clientY: 11, pointerId: 3 });
+    fireEvent.pointerMove(roll, { clientX: 428, clientY: 11, pointerId: 3 });
+    fireEvent.pointerUp(roll, { clientX: 428, clientY: 11, pointerId: 3 });
+    expect(roll.querySelectorAll('[data-info]').length).toBeGreaterThan(countBeforePaint);
+
+    // Knife tool (5) splits the 2-quarter lane 1 hit at quarter 1 (clientX = 112 + 64)
+    const firstNote = roll.querySelector('[data-info]') as HTMLElement;
+    const countBeforeSplit = roll.querySelectorAll('[data-info]').length;
+    roll.focus();
+    fireEvent.keyDown(roll, { key: '5' });
+    fireEvent.pointerDown(firstNote, { clientX: 176, clientY: 11, pointerId: 4 });
+    fireEvent.pointerUp(firstNote, { clientX: 176, clientY: 11, pointerId: 4 });
+    expect(roll.querySelectorAll('[data-info]').length).toBe(countBeforeSplit + 1);
+  });
 });

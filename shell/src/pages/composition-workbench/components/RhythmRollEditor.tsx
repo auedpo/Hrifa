@@ -1,13 +1,17 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu, Text, Title } from '@mantine/core';
 import type { EditorTool } from '../../../components/EditorPalette';
 import {
   PianoRoll,
+  VelocityLane,
+  VelocityLaneToggle,
   defaultPianoRollView,
   formatGridLevel,
   gridLevel,
   type PianoRollNewNote,
+  type PianoRollRange,
   type PianoRollViewState,
+  type VelocityRamp,
 } from '../../../components/PianoRoll';
 import { Button } from '../../../ui';
 import { useCompositionSettings } from '../compositionSettings';
@@ -25,18 +29,23 @@ import { publishEditorChannel, withdrawEditorChannel } from '../noteEditorChanne
 import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import { newNoteItemId } from '../notesEdits';
 import {
+  DEFAULT_RHYTHM_VELOCITY,
   RHYTHM_EDIT_OPERATION,
   attacksToRhythmPacket,
+  clampRhythmVelocity,
   rhythmBlockToNotesBlock,
   rhythmPacketToRoll,
   type RhythmAttackEntry,
+  type RhythmLaneDef,
 } from '../rhythmPacketEdits';
 import {
+  MAX_RHYTHM_VOICE_COUNT,
   RATIO_GRID_PRESETS,
   parseRatioGrid,
   ratioGridSourceFor,
   withRhythmVoiceProvenance,
 } from '../rhythmRollModel';
+import { useEditorPlayhead } from '../scene/useEditorPlayhead';
 import { parseMeter, transportPulse } from '../transport';
 import { gridSourceFor, NOTE_EDITOR_TIME_ZOOM } from './NotesEditor';
 import classes from './NotesEditor.module.css';
@@ -46,9 +55,17 @@ export const RHYTHM_EDITOR_ID = 'rhythm-roll';
 
 const RHYTHM_TOOLS: EditorTool[] = [
   { id: 'pointer', label: 'Pointer', shortcut: '1' },
+  { id: 'time', label: 'Time', shortcut: '2' },
   { id: 'pencil', label: 'Pencil', shortcut: '3' },
+  { id: 'paint', label: 'Paint', shortcut: '4' },
+  { id: 'knife', label: 'Knife', shortcut: '5' },
   { id: 'eraser', label: 'Eraser', shortcut: '6' },
 ];
+
+type CommitTransform = (
+  entries: RhythmAttackEntry[],
+  lanes: RhythmLaneDef[]
+) => { entries: RhythmAttackEntry[]; lanes?: RhythmLaneDef[] } | RhythmAttackEntry[];
 
 function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   const { addDataBlock, commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
@@ -73,6 +90,8 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     () => []
   );
   const [notice, setNotice] = useState<string | null>(null);
+  const [selectedRange, setSelectedRange] = useState<PianoRollRange | null>(null);
+  const [activeRamp, setActiveRamp] = useState<VelocityRamp | null>(null);
   const [view, setView] = useDataBlockSlot<PianoRollViewState>(
     session,
     dataBlock.id,
@@ -120,7 +139,10 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     () => transportPulse(settings.transport).duration,
     [settings.transport]
   );
-  const rolled = useMemo(() => rhythmPacketToRoll(packet, fallbackPulse), [packet, fallbackPulse]);
+  const rolled = useMemo(
+    () => rhythmPacketToRoll(packet, fallbackPulse, { minLanes: 1 }),
+    [packet, fallbackPulse]
+  );
 
   const activeRatioGrid = useMemo(
     () => parseRatioGrid(preferences.ratioGrid),
@@ -154,18 +176,24 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     [ratioGrid, settings.transport.meter, gridOption.quarters]
   );
 
-  function commitEntries(transform: (entries: RhythmAttackEntry[]) => RhythmAttackEntry[]) {
+  function commitEntries(transform: CommitTransform) {
     if (loading || locked) {
       setNotice('The desk cannot be edited right now.');
       return;
     }
     const current = latestDataBlockById(dataBlock.id)?.payload.packet ?? packet;
-    const baseView = rhythmPacketToRoll(current, fallbackPulse);
-    const nextPacket = attacksToRhythmPacket(
-      current,
-      transform(baseView.entries),
-      baseView.pulseQuarters
-    );
+    const baseView = rhythmPacketToRoll(current, fallbackPulse, { minLanes: 1 });
+    const baseLanes: RhythmLaneDef[] = baseView.voices.map((v) => ({
+      id: v.id,
+      label: v.label,
+      order: v.order,
+    }));
+    const outcome = transform(baseView.entries, baseLanes);
+    const nextEntries = Array.isArray(outcome) ? outcome : outcome.entries;
+    const nextLanes = Array.isArray(outcome) ? baseLanes : (outcome.lanes ?? baseLanes);
+    const nextPacket = attacksToRhythmPacket(current, nextEntries, baseView.pulseQuarters, {
+      lanes: nextLanes,
+    });
     const result = commitDataBlockEditById(dataBlock.id, nextPacket, RHYTHM_EDIT_OPERATION, {
       handEdit: true,
     });
@@ -182,6 +210,9 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
       (note.rowId ? rolled.voiceByRowId.get(note.rowId) : undefined) ?? rolled.voices[0];
     const durationQuarters =
       Number.isFinite(note.duration) && note.duration > 0 ? note.duration : rolled.pulseQuarters;
+    const velocity = clampRhythmVelocity(
+      note.velocity ?? preferences.entryVelocity ?? DEFAULT_RHYTHM_VELOCITY
+    );
     commitEntries((entries) => [
       ...entries,
       {
@@ -189,6 +220,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
         rowId: voice.id,
         startQuarters: Math.max(0, note.start),
         durationQuarters,
+        velocity,
         explicitDuration: true,
         provenance: withRhythmVoiceProvenance([], voice),
       },
@@ -278,6 +310,215 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     setSelectedIds([]);
   }
 
+  function handleAddLane() {
+    commitEntries((entries, lanes) => {
+      if (lanes.length >= MAX_RHYTHM_VOICE_COUNT) {
+        return { entries, lanes };
+      }
+      const usedIds = new Set(lanes.map((lane) => lane.id));
+      const usedLabels = new Set(lanes.map((lane) => lane.label));
+      let slot = 1;
+      while (usedIds.has(`voice:${slot}`) || usedLabels.has(String(slot))) {
+        slot += 1;
+      }
+      const nextLane: RhythmLaneDef = {
+        id: `voice:${slot}`,
+        label: String(slot),
+        order: 1000 + slot,
+      };
+      return { entries, lanes: [...lanes, nextLane] };
+    });
+  }
+
+  function handleRemoveEmptyLane() {
+    commitEntries((entries, lanes) => {
+      if (lanes.length <= 1) {
+        return { entries, lanes };
+      }
+      const populated = new Set(entries.map((entry) => entry.rowId));
+      const removeIdx = [...lanes].reverse().findIndex((lane) => !populated.has(lane.id));
+      if (removeIdx < 0) {
+        return { entries, lanes };
+      }
+      const targetIndex = lanes.length - 1 - removeIdx;
+      return {
+        entries,
+        lanes: lanes.filter((_, index) => index !== targetIndex),
+      };
+    });
+  }
+
+  function handleVelocityChange(ids: string[], delta: number) {
+    const chosen = new Set(ids);
+    commitEntries((entries) =>
+      entries.map((entry) =>
+        chosen.has(entry.id)
+          ? { ...entry, velocity: clampRhythmVelocity(entry.velocity + delta) }
+          : entry
+      )
+    );
+  }
+
+  function handleSetVelocities(values: Record<string, number>) {
+    commitEntries((entries) =>
+      entries.map((entry) =>
+        entry.id in values ? { ...entry, velocity: clampRhythmVelocity(values[entry.id]) } : entry
+      )
+    );
+  }
+
+  function handlePaintNotes(notes: PianoRollNewNote[]) {
+    if (notes.length === 0) {
+      return;
+    }
+    const addedIds: string[] = [];
+    commitEntries((entries) => {
+      const additions: RhythmAttackEntry[] = notes.map((note) => {
+        const id = newNoteItemId(dataBlock.id);
+        addedIds.push(id);
+        const voice =
+          (note.rowId ? rolled.voiceByRowId.get(note.rowId) : undefined) ?? rolled.voices[0];
+        const durationQuarters =
+          Number.isFinite(note.duration) && note.duration > 0
+            ? note.duration
+            : rolled.pulseQuarters;
+        const velocity = clampRhythmVelocity(
+          note.velocity ?? preferences.entryVelocity ?? DEFAULT_RHYTHM_VELOCITY
+        );
+        return {
+          id,
+          rowId: voice.id,
+          startQuarters: Math.max(0, note.start),
+          durationQuarters,
+          velocity,
+          explicitDuration: true,
+          provenance: withRhythmVoiceProvenance([], voice),
+        };
+      });
+      return [...entries, ...additions];
+    });
+    if (addedIds.length > 0) {
+      setSelectedIds(addedIds);
+    }
+  }
+
+  function handleSplitNote(id: string, at: number) {
+    const minDur = Math.max(1 / 64, rolled.pulseQuarters * 0.25);
+    let rightId: string | null = null;
+    commitEntries((entries) => {
+      const target = entries.find((entry) => entry.id === id);
+      if (
+        !target ||
+        at <= target.startQuarters + minDur ||
+        at >= target.startQuarters + target.durationQuarters - minDur
+      ) {
+        return entries;
+      }
+      rightId = newNoteItemId(dataBlock.id);
+      const leftDur = at - target.startQuarters;
+      const rightDur = target.startQuarters + target.durationQuarters - at;
+      return entries.flatMap((entry) =>
+        entry.id === id
+          ? [
+              { ...entry, durationQuarters: leftDur, explicitDuration: true },
+              {
+                ...entry,
+                id: rightId!,
+                startQuarters: at,
+                durationQuarters: rightDur,
+                explicitDuration: true,
+              },
+            ]
+          : [entry]
+      );
+    });
+    if (rightId) {
+      setSelectedIds([id, rightId]);
+    }
+  }
+
+  const handleToolChange = useCallback(
+    (nextTool: string) => {
+      setActiveRamp(null);
+      setTool(nextTool);
+    },
+    [setTool]
+  );
+
+  const handleSelectionChange = useCallback(
+    (ids: string[]) => {
+      setSelectedIds(ids);
+      if (ids.length === 0 && tool !== 'time') {
+        setSelectedRange(null);
+      }
+    },
+    [setSelectedIds, tool]
+  );
+
+  const handleMarqueeRange = useCallback(
+    (range: PianoRollRange, timeOnly: boolean, additive?: boolean) => {
+      const nextRange: PianoRollRange =
+        additive && selectedRange
+          ? {
+              start: Math.min(selectedRange.start, range.start),
+              end: Math.max(selectedRange.end, range.end),
+            }
+          : range;
+      setSelectedRange(nextRange);
+      if (!timeOnly) {
+        return;
+      }
+      const overlapping = rolled.entries
+        .filter(
+          (entry) =>
+            entry.startQuarters + entry.durationQuarters > nextRange.start + 1e-6 &&
+            entry.startQuarters < nextRange.end - 1e-6
+        )
+        .map((entry) => entry.id);
+      setSelectedIds(additive ? [...new Set([...selectedIds, ...overlapping])] : overlapping);
+    },
+    [rolled.entries, selectedIds, selectedRange, setSelectedIds]
+  );
+
+  function handleMoveTimeRange(
+    range: PianoRollRange,
+    delta: number,
+    options?: { copy?: boolean; merge?: boolean }
+  ) {
+    const shift = Math.max(-range.start, delta);
+    if (Math.abs(shift) < 1e-9) {
+      return;
+    }
+    const nextRange: PianoRollRange = { start: range.start + shift, end: range.end + shift };
+    const copiedIds: string[] = [];
+    commitEntries((entries) => {
+      const inRange = (entry: RhythmAttackEntry) =>
+        entry.startQuarters >= range.start - 1e-6 && entry.startQuarters < range.end - 1e-6;
+      if (options?.copy) {
+        const copies = entries.filter(inRange).map((entry) => {
+          const id = newNoteItemId(dataBlock.id);
+          copiedIds.push(id);
+          return { ...entry, id, startQuarters: Math.max(0, entry.startQuarters + shift) };
+        });
+        return [...entries, ...copies];
+      }
+      return entries.map((entry) =>
+        inRange(entry)
+          ? { ...entry, startQuarters: Math.max(0, entry.startQuarters + shift) }
+          : entry
+      );
+    });
+    setSelectedRange(nextRange);
+    if (options?.copy && copiedIds.length > 0) {
+      setSelectedIds(copiedIds);
+    }
+  }
+
+  function handleRamp(ramp: VelocityRamp, values: Record<string, number>) {
+    setActiveRamp(ramp);
+    handleSetVelocities(values);
+  }
+
   function handleConvertToNotes() {
     const createdName = `${dataBlock.name} (Notes)`;
     const notesBlock = rhythmBlockToNotesBlock(dataBlock, fallbackPulse, settings.transport.meter, {
@@ -288,6 +529,15 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     addDataBlock(notesBlock);
     setNotice(`Created Notes block "${createdName}" on the desk.`);
   }
+
+  const onLaneCollapsedChange = useCallback(
+    (velocityLaneCollapsed: boolean) => updatePreferences({ velocityLaneCollapsed }),
+    [updatePreferences]
+  );
+  const onLaneHeightChange = useCallback(
+    (laneHeight: number | null) => updatePreferences({ laneHeight }),
+    [updatePreferences]
+  );
 
   const parsedMeter = useMemo(
     () => parseMeter(settings.transport.meter),
@@ -306,20 +556,31 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     () => ({ invertZoomDrag: preferences.invertZoomDrag }),
     [preferences.invertZoomDrag]
   );
+  const { playheadSource, isPlaying, onSeek } = useEditorPlayhead(
+    dataBlock.id,
+    rolled.durationQuarters
+  );
+
+  const populatedLaneIds = new Set(rolled.entries.map((entry) => entry.rowId));
+  const hasEmptyLane = rolled.voices.some((voice) => !populatedLaneIds.has(voice.id));
 
   return (
     <div className={classes.editor} data-note-editor-scope="">
       <RhythmRollHeader
         name={dataBlock.name}
         entryCount={rolled.entries.length}
+        laneCount={rolled.voices.length}
+        hasEmptyLane={hasEmptyLane}
         notice={notice}
         tool={tool}
         activeRatioGridLabel={activeRatioGrid?.label ?? null}
         ratioGridScope={preferences.ratioGridScope}
         gridOption={gridOption}
         customRatioText={customRatioText}
+        onAddLane={handleAddLane}
+        onRemoveEmptyLane={handleRemoveEmptyLane}
         onConvertToNotes={handleConvertToNotes}
-        onToolChange={setTool}
+        onToolChange={handleToolChange}
         onCustomRatioTextChange={setCustomRatioText}
         onUpdatePreferences={updatePreferences}
       />
@@ -327,6 +588,8 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
         <PianoRoll
           ariaLabel="Rhythm block roll"
           fill
+          detachedScroll
+          velocityFill
           ghostDrag
           toolCursors
           wheelZoom
@@ -337,21 +600,67 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
           gridUnit={gridUnit}
           gridGuide={gridGuide}
           snapQuarters={effectiveSnapQuarters}
+          entryVelocity={preferences.entryVelocity ?? DEFAULT_RHYTHM_VELOCITY}
+          onEntryVelocityChange={(velocity) => updatePreferences({ entryVelocity: velocity })}
+          playheadSource={playheadSource}
+          isPlaying={isPlaying}
+          onSeek={onSeek}
           notes={rolled.notes}
           duration={rolled.durationQuarters}
           gridLines={gridLines}
           view={view}
           onViewChange={setView}
           selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          onSelectionChange={handleSelectionChange}
+          onMarqueeRange={handleMarqueeRange}
+          onMoveTimeRange={handleMoveTimeRange}
+          selectedRange={selectedRange}
           tools={RHYTHM_TOOLS}
           activeTool={tool}
-          onToolChange={setTool}
+          onToolChange={handleToolChange}
           onAddNote={handleAddNote}
+          onPaintNotes={handlePaintNotes}
+          onSplitNote={handleSplitNote}
           onMoveNotes={handleMoveNotes}
           onResizeNotes={handleResizeNotes}
           onResizeNotesStart={handleResizeNotesStart}
           onDeleteNotes={handleDeleteNotes}
+          lane={(metrics) =>
+            preferences.velocityLaneCollapsed ? null : (
+              <VelocityLane
+                notes={rolled.notes}
+                pixelsPerQuarter={view.pixelsPerQuarter}
+                scrollLeft={view.scrollLeft}
+                duration={rolled.durationQuarters}
+                selectedIds={selectedIds}
+                selectedRange={selectedRange}
+                onCollapsedChange={onLaneCollapsedChange}
+                onVelocityChange={handleVelocityChange}
+                tool={tool}
+                onSelectionChange={handleSelectionChange}
+                onMarqueeRange={handleMarqueeRange}
+                onMoveTimeRange={handleMoveTimeRange}
+                onSetVelocities={handleSetVelocities}
+                ramp={activeRamp}
+                onRamp={handleRamp}
+                onRampStart={() => setActiveRamp(null)}
+                height={preferences.laneHeight ?? undefined}
+                onHeightChange={onLaneHeightChange}
+                availableHeight={metrics.panelHeight}
+                gutterWidth={metrics.gutterWidth}
+                gridLines={gridLines}
+                gridUnit={gridUnit}
+                viewWidth={metrics.viewWidth}
+                velocityFill
+                toolCursors
+              />
+            )
+          }
+          barGutter={
+            preferences.velocityLaneCollapsed ? (
+              <VelocityLaneToggle collapsed onCollapsedChange={onLaneCollapsedChange} />
+            ) : null
+          }
         />
       </div>
     </div>
@@ -361,12 +670,16 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
 interface RhythmRollHeaderProps {
   name: string;
   entryCount: number;
+  laneCount: number;
+  hasEmptyLane: boolean;
   notice: string | null;
   tool: string;
   activeRatioGridLabel: string | null;
   ratioGridScope: 'bar' | 'beat';
   gridOption: (typeof GRID_OPTIONS)[number];
   customRatioText: string;
+  onAddLane: () => void;
+  onRemoveEmptyLane: () => void;
   onConvertToNotes: () => void;
   onToolChange: (id: string) => void;
   onCustomRatioTextChange: (text: string) => void;
@@ -376,17 +689,30 @@ interface RhythmRollHeaderProps {
 const RhythmRollHeader = memo(function RhythmRollHeader({
   name,
   entryCount,
+  laneCount,
+  hasEmptyLane,
   notice,
   tool,
   activeRatioGridLabel,
   ratioGridScope,
   gridOption,
   customRatioText,
+  onAddLane,
+  onRemoveEmptyLane,
   onConvertToNotes,
   onToolChange,
   onCustomRatioTextChange,
   onUpdatePreferences,
 }: RhythmRollHeaderProps) {
+  const canAddLane = laneCount < MAX_RHYTHM_VOICE_COUNT;
+  const canRemoveLane = laneCount > 1 && hasEmptyLane;
+  const removeLaneTitle =
+    laneCount <= 1
+      ? 'Keep at least one lane.'
+      : hasEmptyLane
+        ? 'Remove the last empty lane'
+        : 'Clear hits from a lane before removing it.';
+
   return (
     <div className={classes.header}>
       <div className={classes.title}>
@@ -396,10 +722,25 @@ const RhythmRollHeader = memo(function RhythmRollHeader({
         <span className={classes.count}>{entryCount} hits</span>
       </div>
       <Text className={classes.notice} c="dimmed" aria-live="polite">
-        {notice ??
-          'Monophonic rhythm sequence (inter-onset durations). Convert to Notes for multi-voice polyrhythms.'}
+        {notice ?? 'Multi-lane rhythm composer (composited stream, plays on C4).'}
       </Text>
       <div className={classes.controls}>
+        <Button
+          variant="default"
+          disabled={!canAddLane}
+          title={canAddLane ? 'Add a rhythm lane' : 'Maximum 16 rhythm lanes.'}
+          onClick={onAddLane}
+        >
+          + Lane
+        </Button>
+        <Button
+          variant="default"
+          disabled={!canRemoveLane}
+          title={removeLaneTitle}
+          onClick={onRemoveEmptyLane}
+        >
+          - Lane
+        </Button>
         <Button variant="default" onClick={onConvertToNotes}>
           Convert to Notes
         </Button>
