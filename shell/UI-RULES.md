@@ -56,6 +56,12 @@ When a view should look or behave like an existing one, open that component and 
   - `src/ui/tokens.ts`, `src/ui/kit.module.css` (`ScrubNumber`, `Section`, `Row`), `src/ui/letterToggle.module.css` (`MuteButton`/`SoloButton`), and the target feature's existing component CSS & SVG icon paths (e.g. `PropertiesTabs.tsx`, `ScenePanels.module.css`, `ArrangerTrackHeader.tsx`).
   - Only the specific change under review may differ from the existing app; everything around it must match the live app pixel-for-pixel so the human is judging the real look, not made-up styling.
 
+- **Pixel-exact SVG icons (standing rule, human 2026-11-29):** Every inline UI icon MUST render crisply on integer pixels with zero fractional-scale blur:
+  1. **Two fixed even sizes only:** `16×16` (`1rem`) inside standard `22px` (`1.375rem`) buttons/rows (`20px` inner box → exact `2px` margin) and `12×12` (`0.75rem`) inside compact `16–18px` headers, clip badges, and `18px` square buttons (`16px` inner box → exact `2px` margin). Never use odd sizes (`11`, `13`, `15`) inside even containers (`(even - odd) / 2` forces a `.5px` subpixel offset).
+  2. **1:1 `viewBox` (no fractional scaling):** Author icons on `viewBox="0 0 16 16"` (for `16px`) or `viewBox="0 0 12 12"` (for `12px`). Never render a `24×24` SVG directly at `13px`, `14px`, or `16px` (`16/24 = 0.667` pushes straight lines onto `.33`/`.67px`); when adopting a `24×24` Lucide/Tabler icon, port its paths onto the `16×16` (or `12×12`) grid.
+  3. **Pixel-aligned rectilinear strokes:** On a 1:1 `viewBox`, place straight horizontal/vertical edges on `.5` coordinates for `strokeWidth="1"` (fills whole pixels solidly) or on integer coordinates for `strokeWidth="2"`.
+  4. **No baseline drift:** Always set `display: block; flex: none` on icon `<svg>` elements inside flex buttons and headers.
+
 ## 7. How a look change is delivered (the human)
 Thin slice first: the smallest working version, then STOP and tell the person exactly what to click and what to look at. No reviewer, gate, decision row or commit for a look until they have tried it. Design questions come before building, with an example where the options differ and one recommendation, in plain words.
 
