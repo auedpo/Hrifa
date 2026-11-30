@@ -19,19 +19,25 @@ const DEFAULT_MAX_FILE_BYTES = 40 * 1024;
 
 const IMPORT_RE =
   /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-const RAW_AUDIO_CTX_RE = /\bnew\s+(?:globalThis\.|window\.)?(?:webkit)?AudioContext\s*\(/;
+// Value uses of an audio context constructor: `new AudioContext(`, `new self.OfflineAudioContext(`,
+// any property access (`w.AudioContext ?? w.webkitAudioContext`, which covers `new Ctor()` aliasing and
+// `new (window.AudioContext || ...)()`), and `globalThis['AudioContext']`. Type positions (`: AudioContext`,
+// `AudioContextLike`, `instanceof`) do not match.
+const RAW_AUDIO_CTX_RE =
+  /\bnew\s+(?:[\w$]+\.)*(?:webkit)?(?:Offline)?AudioContext\b\s*\(|\.\s*(?:webkit)?(?:Offline)?AudioContext\b|\[\s*['"](?:webkit)?(?:Offline)?AudioContext['"]\s*\]/g;
+const RAW_KEYDOWN_RE = /\baddEventListener\s*\(\s*['"]keydown['"]/g;
 const RAW_TONE_CTX_RE = /\bnew\s+(?:[A-Za-z_$][\w$]*\.)?Context\s*\(|\.\s*setContext\s*\(/;
 const TRANSPORT_FULL_SUB_RE = /\buseSyncExternalStore\s*\(\s*transportStore\.subscribe\b/;
 const RAW_RAMP_TO_RE = /\.rampTo\s*\(/;
 const RAW_FREQ_RAMP_TO_RE = /\.frequency\.rampTo\s*\(/;
-const RAW_RAF_RE = /\brequestAnimationFrame\s*\(/;
-const RAW_LOCAL_STORAGE_RE = /\blocalStorage\b/;
+const RAW_RAF_RE = /\brequestAnimationFrame\s*\(/g;
+const RAW_LOCAL_STORAGE_RE = /\blocalStorage\b/g;
 const TYPO_WEIGHT_RE = /\bfw\s*=|\bfontWeight\s*[:=]|<b>|<strong>/;
 const TYPO_HEADING_SIZE_RE = /\bsize\s*=\s*(?:["']h[1-6]["']|\{\s*["']h[1-6]["']\s*\})/;
 const TYPO_TEXT_SIZE_RE =
   /<(?:Text|Title)\b[^>]*\bsize\s*=\s*(?:["'](xs|lg|xl)["']|\{\s*["'](xs|lg|xl)["']\s*\})/;
 const TYPO_INLINE_FS_RE = /\bfontSize\s*:/;
-const DECISION_ID_RE = /\b[A-Z]+-\d+\b/;
+const DECISION_ID_RE = /\b[A-Z][A-Z0-9]*-\d+\b/;
 const TEST_FILE_RE = /\.(test|stories)\.(ts|tsx)$/;
 
 function stripComments(source) {
@@ -44,183 +50,251 @@ const LEGACY_TONE_CTX_ALLOWLIST = {};
 /** Frozen allowlist of legacy non-hot-path rAF call sites. New loops must use `subscribeFrame`. */
 const LEGACY_RAF_ALLOWLIST = {
   'src/pages/composition-workbench/components/CompositionCanvas.tsx': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
   'src/pages/composition-workbench/components/RhythmDiff.tsx': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
   'src/pages/harmonic-field-lab/components/Lattice3D.tsx': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
   'src/pages/harmonic-field-lab/components/RoughnessView.tsx': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
   'src/pages/harmonic-field-lab/components/useLocalMonzo.ts': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
   'src/pages/radial-growth-tree/GrowthTreeRenderer.ts': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
   'src/pages/radial-growth-tree/SolidView.ts': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
   'src/pages/scale-explorer/usePlayback.ts': {
+    max: 1,
     reason: 'FOUNDATION-2: legacy rAF ratchet',
   },
 };
 
 /** Frozen allowlist of legacy localStorage sites. New persistence must use `createPersistedStore`. */
 const LEGACY_LOCALSTORAGE_ALLOWLIST = {
-  'src/components/Stage/dock/DockStage.tsx': {
-    reason: 'FOUNDATION-1: legacy localStorage ratchet',
-  },
-  'src/components/Stage/persistence.ts': {
-    reason: 'FOUNDATION-1: legacy localStorage ratchet',
-  },
   'src/lib/usernameSeeds.ts': {
+    max: 1,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/affine-focus/state.ts': {
+    max: 6,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/CompositionWorkbench.page.tsx': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/compositionSettings.tsx': {
-    reason: 'FOUNDATION-1: legacy localStorage ratchet',
-  },
-  'src/pages/composition-workbench/deskStore.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/history.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/labHandoff.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/layout/workspaceFixtures.ts': {
+    max: 1,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/projects.ts': {
-    reason: 'FOUNDATION-1: legacy localStorage ratchet',
-  },
-  'src/pages/composition-workbench/reloading.ts': {
+    max: 9,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/runtime/stateStore.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/scene/sceneSession.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/composition-workbench/tuningRows.ts': {
-    reason: 'FOUNDATION-1: legacy localStorage ratchet',
-  },
-  'src/pages/harmonic-field-lab/audio/impulseStorage.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/harmonic-field-lab/state/persist.ts': {
+    max: 3,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/harmonic-field-lab/testUtils.tsx': {
+    max: 1,
     reason: 'FOUNDATION-1: test helper',
   },
   'src/pages/interval-placement/settings.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/PointConstruction.page.tsx': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/RadialGrowthTree.page.tsx': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/raga-explorer/settings.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/scale-explorer/settings.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/scale-explorer/useSoundfont.ts': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/SegmentTangentConstruction.page.tsx': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/pages/UsernameSeeds.page.tsx': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/theme/ThemeProvider.tsx': {
+    max: 2,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
   },
   'src/theme/tokens.ts': {
+    max: 1,
     reason: 'FOUNDATION-1: legacy localStorage ratchet',
+  },
+};
+
+/** Frozen allowlist of legacy raw `addEventListener('keydown'` sites. New shortcuts must use `commandRouter` (`FOUNDATION-3`). */
+const LEGACY_KEYDOWN_ALLOWLIST = {
+  'src/components/PianoRoll/VelocityLane.tsx': {
+    max: 3,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/components/PianoRoll/toolCursors.ts': {
+    max: 1,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/components/Stage/dock/DockStage.tsx': {
+    max: 1,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/pages/composition-workbench/chordInput/ChordSessionProvider.tsx': {
+    max: 2,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/pages/composition-workbench/components/VuGainPill.tsx': {
+    max: 1,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/pages/composition-workbench/components/mixerDrag.ts': {
+    max: 3,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/pages/harmonic-field-lab/audio/useLabAudio.ts': {
+    max: 1,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/pages/harmonic-field-lab/components/MonzoPanel.tsx': {
+    max: 1,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/pages/harmonic-field-lab/components/Send.tsx': {
+    max: 1,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+  'src/ui/Kit.tsx': {
+    max: 1,
+    reason: 'AUDITFIXES-1: legacy keydown ratchet (use commandRouter, FOUNDATION-3)',
+  },
+};
+
+/** Frozen allowlist of raw AudioContext constructor uses outside the host (counts of matches). */
+const LEGACY_AUDIO_CTX_ALLOWLIST = {
+  'src/pages/harmonic-field-lab/audio/engine.ts': {
+    max: 4,
+    reason: 'AUDITFIXES-2: engine closes its own context on dispose, so it cannot share the host context',
   },
 };
 
 /** Frozen byte ceilings for existing large files; new non-test files cap at 40 KiB. */
 const LEGACY_FILE_SIZE_CEILINGS = {
   'src/pages/harmonic-field-lab/texts.ts': {
-    maxBytes: 190464,
+    maxBytes: 188139,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/components/PianoRoll/PianoRoll.tsx': {
-    maxBytes: 75776,
+    maxBytes: 75596,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/noteTransforms.ts': {
-    maxBytes: 65536,
+    maxBytes: 63048,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/components/ArrangerPanel.tsx': {
-    maxBytes: 63488,
+    maxBytes: 62718,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/harmonic-field-lab/components/RelativeMenu.tsx': {
-    maxBytes: 59392,
+    maxBytes: 57525,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/components/NotesEditor.tsx': {
-    maxBytes: 58368,
+    maxBytes: 57959,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/notesEdits.ts': {
-    maxBytes: 53248,
+    maxBytes: 51611,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/ThemeEditor.page.tsx': {
-    maxBytes: 50176,
+    maxBytes: 48378,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/components/Stage/dock/DockStage.tsx': {
-    maxBytes: 49152,
+    maxBytes: 47375,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/harmonic-field-lab/state/intervalColor.ts': {
-    maxBytes: 49152,
+    maxBytes: 46820,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/scene/sceneOps.ts': {
-    maxBytes: 49152,
+    maxBytes: 48266,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/audio/ToneAudioEngine.ts': {
-    maxBytes: 24576,
+    maxBytes: 20347,
     reason: 'W-113: post-decomposition ceiling for ToneAudioEngine',
   },
   'src/components/PianoRoll/VelocityLane.tsx': {
-    maxBytes: 48128,
+    maxBytes: 45892,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/components/MixerPanel.tsx': {
-    maxBytes: 47104,
+    maxBytes: 41939,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/harmonic-field-lab/audio/useLabAudio.ts': {
-    maxBytes: 45056,
+    maxBytes: 43028,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/harmonic-field-lab/components/ChordLibrary.tsx': {
-    maxBytes: 45056,
+    maxBytes: 42694,
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
 };
@@ -338,111 +412,167 @@ function ownerPageDir(filePath) {
   return null;
 }
 
-const violations = [];
+const DECISIONS_FILE = path.join(SHELL_ROOT, 'DECISIONS.md');
 
-function checkAllowlistMetadata(tableName, table) {
+/** Ids (first cell) of every DECISIONS.md table row, e.g. `FOUNDATION-8`, `W-113`. */
+export function collectDecisionIds(decisionsText) {
+  const ids = new Set();
+  for (const m of decisionsText.matchAll(/^\|\s*([A-Z][A-Z0-9]*-\d+)\s*\|/gm)) {
+    ids.add(m[1]);
+  }
+  return ids;
+}
+
+/** Every allowlist or ceiling `reason` must cite a DECISIONS.md id that exists. */
+export function checkAllowlistMetadata(tableName, table, knownIds) {
+  const out = [];
   for (const [file, entry] of Object.entries(table)) {
     const reason = entry && typeof entry.reason === 'string' ? entry.reason.trim() : '';
-    if (!reason || !DECISION_ID_RE.test(reason)) {
-      violations.push(
-        `[decisions-policy] ${tableName}["${file}"] -> missing valid DECISIONS.md id in reason (add e.g. 'FOUNDATION-8: why')`
+    const id = reason.match(DECISION_ID_RE)?.[0];
+    if (!id) {
+      out.push(
+        `[decisions-policy] ${tableName}["${file}"] -> missing DECISIONS.md id in reason (add e.g. 'FOUNDATION-8: why')`
+      );
+    } else if (!knownIds.has(id)) {
+      out.push(
+        `[decisions-policy] ${tableName}["${file}"] -> unknown DECISIONS.md id ${id} in reason (add a row to DECISIONS.md first)`
       );
     }
   }
+  return out;
 }
 
-checkAllowlistMetadata('LEGACY_RAF_ALLOWLIST', LEGACY_RAF_ALLOWLIST);
-checkAllowlistMetadata('LEGACY_LOCALSTORAGE_ALLOWLIST', LEGACY_LOCALSTORAGE_ALLOWLIST);
-checkAllowlistMetadata('LEGACY_TONE_CTX_ALLOWLIST', LEGACY_TONE_CTX_ALLOWLIST);
-checkAllowlistMetadata('LEGACY_FILE_SIZE_CEILINGS', LEGACY_FILE_SIZE_CEILINGS);
-checkAllowlistMetadata('LEGACY_TYPOGRAPHY_ALLOWLIST', LEGACY_TYPOGRAPHY_ALLOWLIST);
+/** Number of places where comment-stripped code builds an audio context outside the host (constructor, property, index form). */
+export function countRawAudioContext(code) {
+  // `typeof w.AudioContext` is a feature test or a type query, not a construction path.
+  const withoutTypeof = code.replace(/\btypeof\s+[\w$.]+/g, 'typeof_');
+  return [...withoutTypeof.matchAll(RAW_AUDIO_CTX_RE)].length;
+}
 
-const files = walkSourceFiles(SRC_ROOT);
-
-for (const { full, rel, size } of files) {
-  const text = readFileSync(full, 'utf8');
-
-  if (rel.startsWith('src/pages/')) {
-    const owner = ownerPageDir(full);
-    for (const match of text.matchAll(IMPORT_RE)) {
-      const spec = match[1] ?? match[2];
-      if (!spec || !spec.startsWith('.')) {
-        continue;
-      }
-      const resolved = path.resolve(path.dirname(full), spec);
-      const target = targetPageDir(resolved);
-      if (target && owner && target !== owner) {
-        violations.push(
-          `[cross-page-import] ${rel} -> ${spec} (target page: ${target}; promote shared code to src/lib/ or src/components/)`
-        );
-      }
-    }
+/** Per-file max-count ratchet: absent file = max 0; over max fails; under max or no match warns. */
+export function checkCountRatchet({ tag, rel, count, table, hint }) {
+  const violations = [];
+  const warnings = [];
+  const entry = Object.hasOwn(table, rel) ? table[rel] : null;
+  const max = entry ? entry.max : 0;
+  if (count > max) {
+    violations.push(`[${tag}] ${rel} -> ${count} match(es) exceed the allowed ${max}; ${hint}`);
+  } else if (entry && count === 0) {
+    warnings.push(`WARNING [${tag}] ${rel} -> no matches left, remove its allowlist entry`);
+  } else if (entry && count < max) {
+    warnings.push(`WARNING [${tag}] ${rel} -> ${count} match(es), lower max from ${max} to ${count}`);
   }
+  return { violations, warnings };
+}
 
-  if (TEST_FILE_RE.test(rel)) {
-    continue;
-  }
-
-  if (rel !== AUDIO_HOST_FILE && RAW_AUDIO_CTX_RE.test(text)) {
+/** Byte ceiling check; a listed ceiling more than 1024 B above the size warns with the new value. */
+export function checkSizeCeiling({ rel, size, table, defaultMax = DEFAULT_MAX_FILE_BYTES }) {
+  const violations = [];
+  const warnings = [];
+  const entry = Object.hasOwn(table, rel) ? table[rel] : null;
+  const maxBytes = entry ? entry.maxBytes : defaultMax;
+  if (size > maxBytes) {
     violations.push(
-      `[raw-audio-context] ${rel} -> use sharedAudioContextHost from src/lib/audio/contextHost.ts (FOUNDATION-4)`
+      `[file-size] ${rel} -> ${size} B exceeds ceiling ${maxBytes} B (split pure logic or subcomponents; FOUNDATION-8)`
+    );
+  } else if (entry && maxBytes - size > 1024) {
+    warnings.push(
+      `WARNING [file-size] ${rel} -> ceiling ${maxBytes} B is more than 1024 B above its size, lower maxBytes to ${size}`
     );
   }
+  return { violations, warnings };
+}
 
+export const DEFAULT_CONFIG = {
+  toneCtx: LEGACY_TONE_CTX_ALLOWLIST,
+  audioCtx: LEGACY_AUDIO_CTX_ALLOWLIST,
+  raf: LEGACY_RAF_ALLOWLIST,
+  localStorage: LEGACY_LOCALSTORAGE_ALLOWLIST,
+  keydown: LEGACY_KEYDOWN_ALLOWLIST,
+  sizes: LEGACY_FILE_SIZE_CEILINGS,
+  typography: LEGACY_TYPOGRAPHY_ALLOWLIST,
+};
+
+/** All per-file checks except imports. Returns { violations, warnings }. */
+export function analyzeSource(rel, text, size, config = DEFAULT_CONFIG) {
+  const violations = [];
+  const warnings = [];
+  const add = (r) => {
+    violations.push(...r.violations);
+    warnings.push(...r.warnings);
+  };
+  if (TEST_FILE_RE.test(rel)) {
+    return { violations, warnings };
+  }
   const codeOnly = stripComments(text);
 
+  if (rel !== AUDIO_HOST_FILE) {
+    add(
+      checkCountRatchet({
+        tag: 'raw-audio-context',
+        rel,
+        count: countRawAudioContext(codeOnly),
+        table: config.audioCtx,
+        hint: 'use sharedAudioContextHost from src/lib/audio/contextHost.ts (FOUNDATION-4)',
+      })
+    );
+  }
   if (
     rel !== AUDIO_HOST_FILE &&
-    !Object.hasOwn(LEGACY_TONE_CTX_ALLOWLIST, rel) &&
+    !Object.hasOwn(config.toneCtx, rel) &&
     RAW_TONE_CTX_RE.test(codeOnly)
   ) {
     violations.push(
       `[raw-tone-context] ${rel} -> unify Tone context creation through src/lib/audio/contextHost.ts (W-102)`
     );
   }
-
   if (TRANSPORT_FULL_SUB_RE.test(codeOnly)) {
     violations.push(
       `[transport-full-snapshot] ${rel} -> use transportStore.subscribeCoarse or subscribePlayhead instead of full-snapshot React subscription (W-102)`
     );
   }
-
-  if (
-    rel.startsWith('src/lib/audio/') &&
-    rel !== SAFE_PARAM_FILE &&
-    RAW_RAMP_TO_RE.test(codeOnly)
-  ) {
+  if (rel.startsWith('src/lib/audio/') && rel !== SAFE_PARAM_FILE && RAW_RAMP_TO_RE.test(codeOnly)) {
     violations.push(
       `[raw-ramp-to] ${rel} -> route parameter transitions through safeRampParam in src/lib/audio/safeParam.ts (W-102)`
     );
   }
-
   if (rel !== SAFE_PARAM_FILE && RAW_FREQ_RAMP_TO_RE.test(codeOnly)) {
     violations.push(
       `[raw-frequency-ramp-to] ${rel} -> use safeRampParam for frequency transitions (W-103)`
     );
   }
-
-  if (rel !== FRAME_LOOP_FILE && !Object.hasOwn(LEGACY_RAF_ALLOWLIST, rel) && RAW_RAF_RE.test(text)) {
-    violations.push(
-      `[raw-raf] ${rel} -> use subscribeFrame from src/lib/core/frameLoop.ts (FOUNDATION-2)`
+  if (rel !== FRAME_LOOP_FILE) {
+    add(
+      checkCountRatchet({
+        tag: 'raw-raf',
+        rel,
+        count: [...codeOnly.matchAll(RAW_RAF_RE)].length,
+        table: config.raf,
+        hint: 'use subscribeFrame from src/lib/core/frameLoop.ts (FOUNDATION-2)',
+      })
     );
   }
-
-  if (
-    rel !== STORAGE_HOST_FILE &&
-    !Object.hasOwn(LEGACY_LOCALSTORAGE_ALLOWLIST, rel) &&
-    RAW_LOCAL_STORAGE_RE.test(text)
-  ) {
-    violations.push(
-      `[raw-local-storage] ${rel} -> use createPersistedStore or StorageHost from src/lib/core/ (FOUNDATION-1)`
+  if (rel !== STORAGE_HOST_FILE) {
+    add(
+      checkCountRatchet({
+        tag: 'raw-local-storage',
+        rel,
+        count: [...codeOnly.matchAll(RAW_LOCAL_STORAGE_RE)].length,
+        table: config.localStorage,
+        hint: 'use createPersistedStore or StorageHost from src/lib/core/ (FOUNDATION-1)',
+      })
     );
   }
-
-  if (
-    !rel.startsWith('src/theme/') &&
-    !Object.hasOwn(LEGACY_TYPOGRAPHY_ALLOWLIST, rel)
-  ) {
+  add(
+    checkCountRatchet({
+      tag: 'raw-keydown',
+      rel,
+      count: [...codeOnly.matchAll(RAW_KEYDOWN_RE)].length,
+      table: config.keydown,
+      hint: 'route shortcuts through commandRouter and clean up with listen/Terminator (FOUNDATION-3)',
+    })
+  );
+  if (!rel.startsWith('src/theme/') && !Object.hasOwn(config.typography, rel)) {
     if (TYPO_WEIGHT_RE.test(codeOnly)) {
       violations.push(
         `[typography-weight] ${rel} -> bold/weight overrides (fw=, fontWeight, <b>, <strong>) are disallowed; all UI text is regular weight 400 (W-114)`
@@ -464,22 +594,74 @@ for (const { full, rel, size } of files) {
       );
     }
   }
-
-  const ceilingEntry = LEGACY_FILE_SIZE_CEILINGS[rel];
-  const maxBytes = ceilingEntry ? ceilingEntry.maxBytes : DEFAULT_MAX_FILE_BYTES;
-  if (size > maxBytes) {
-    violations.push(
-      `[file-size] ${rel} -> ${size} B exceeds ceiling ${maxBytes} B (split pure logic or subcomponents; FOUNDATION-8)`
-    );
-  }
+  add(checkSizeCeiling({ rel, size, table: config.sizes }));
+  return { violations, warnings };
 }
 
-if (violations.length > 0) {
-  console.error(`check:boundaries: FAILED (${violations.length} violation(s)):`);
-  for (const v of violations) {
-    console.error(`  ${v}`);
+function main() {
+  const knownIds = collectDecisionIds(readFileSync(DECISIONS_FILE, 'utf8'));
+  const violations = [];
+  const warnings = [];
+  const tables = {
+    LEGACY_TONE_CTX_ALLOWLIST: DEFAULT_CONFIG.toneCtx,
+    LEGACY_AUDIO_CTX_ALLOWLIST: DEFAULT_CONFIG.audioCtx,
+    LEGACY_RAF_ALLOWLIST: DEFAULT_CONFIG.raf,
+    LEGACY_LOCALSTORAGE_ALLOWLIST: DEFAULT_CONFIG.localStorage,
+    LEGACY_KEYDOWN_ALLOWLIST: DEFAULT_CONFIG.keydown,
+    LEGACY_FILE_SIZE_CEILINGS: DEFAULT_CONFIG.sizes,
+    LEGACY_TYPOGRAPHY_ALLOWLIST: DEFAULT_CONFIG.typography,
+  };
+  for (const [name, table] of Object.entries(tables)) {
+    violations.push(...checkAllowlistMetadata(name, table, knownIds));
   }
-  process.exit(1);
+
+  const files = walkSourceFiles(SRC_ROOT);
+  const seen = new Set(files.map((f) => f.rel));
+  for (const { full, rel, size } of files) {
+    const text = readFileSync(full, 'utf8');
+    if (rel.startsWith('src/pages/')) {
+      const owner = ownerPageDir(full);
+      for (const match of text.matchAll(IMPORT_RE)) {
+        const spec = match[1] ?? match[2];
+        if (!spec || !spec.startsWith('.')) {
+          continue;
+        }
+        const resolved = path.resolve(path.dirname(full), spec);
+        const target = targetPageDir(resolved);
+        if (target && owner && target !== owner) {
+          violations.push(
+            `[cross-page-import] ${rel} -> ${spec} (target page: ${target}; promote shared code to src/lib/ or src/components/)`
+          );
+        }
+      }
+    }
+    const r = analyzeSource(rel, text, size);
+    violations.push(...r.violations);
+    warnings.push(...r.warnings);
+  }
+  for (const [name, table] of Object.entries(tables)) {
+    for (const file of Object.keys(table)) {
+      if (!seen.has(file)) {
+        warnings.push(`WARNING [stale-entry] ${name}["${file}"] -> file no longer exists, remove the entry`);
+      }
+    }
+  }
+
+  for (const w of warnings) {
+    console.warn(`  ${w}`);
+  }
+  if (violations.length > 0) {
+    console.error(`check:boundaries: FAILED (${violations.length} violation(s)):`);
+    for (const v of violations) {
+      console.error(`  ${v}`);
+    }
+    process.exit(1);
+  }
+  console.log(
+    `check:boundaries: ok (${files.length} files checked, 0 violations, ${warnings.length} warning(s))`
+  );
 }
 
-console.log(`check:boundaries: ok (${files.length} files checked, 0 violations)`);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
