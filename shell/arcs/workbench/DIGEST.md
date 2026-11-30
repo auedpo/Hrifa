@@ -1,7 +1,7 @@
 # DIGEST — Workbench Ergonomics Arc C (Playhead Alignment & Multi-Lane Rhythm Realization)
 
 ## Current Status
-- **Arc:** Workbench Ergonomics Arc C (`arcs/workbench`, `C0` + `M1`–`M4` complete — at Final Human Checkpoint).
+- **Arc:** Workbench Ergonomics Arc C (`arcs/workbench`, `C0` + `M1`–`M4` **complete and archived** in `old/ARC.ergonomics-c.md`).
 - **Locks:** `0` open locks in `arcs/LOCKS.md`.
 
 ## Active Contracts & Hard Limits
