@@ -59,11 +59,16 @@ Anchor Data-block Editor playhead & ruler seek (`NotesEditor` and `RhythmRollEdi
   - [x] Dynamic populated/1-lane startup, `+ Lane` / `- Lane`, non-truncating cross-lane placement, unified `VelocityLane`, `Convert to Notes` Pitch default, and per-block `editorModeByBlockId` verified
 - Human checkpoint after: yes
 
-### M4: `NotesEditor` Rhythm View — Bitwig-style populated-only lanes
-- Scope: `rhythmRollModel.ts`, `components/NotesEditor.tsx`, targeted tests, `docs/` update if user-visible behavior changed.
+### M3b: `RhythmRollEditor` non-pitch tool parity (`Time`, `Paint`, `Knife`) — **done (Human checkpoint)**
+- Scope: `components/RhythmRollEditor.tsx`, `components/RhythmRollEditor.test.tsx`.
 - Acceptance:
-  - [ ] `corepack yarn check:workbench` passes
-  - [ ] Empty/populated `notes` blocks fold to populated pitches/voices only (`+ Voice` intact) without inventing GM drum lanes
+  - [x] `Time (2)`, `Paint (4)`, `Knife (5)`, and velocity ramps wired into `RhythmRollEditor` + `VelocityLane` (pitch-only `Chords`/`Ratio` omitted)
+
+### M4: `NotesEditor` Rhythm View — Bitwig-style populated-only lanes — **done (Human checkpoint)**
+- Scope: `rhythmRollModel.ts`, `rhythmRollModel.test.ts`, `components/NotesEditor.rhythmRoll.test.tsx`.
+- Acceptance:
+  - [x] `typecheck`, `check:boundaries`, `oxfmt`, `oxlint`, and targeted M3b+M4 vitest suites pass (`rhythmRollModel` 8/8, `RhythmRollEditor` 2/2, `rhythmPacketEdits` 14/14, `NotesEditor.rhythmRoll` 3/3)
+  - [x] Empty/populated `notes` blocks fold to populated pitches/voices only (`DEFAULT_RHYTHM_VOICE_COUNT = 1`, `+ Voice` intact) without inventing GM drum lanes
 - Human checkpoint after: yes
 
 ## Stop-and-ask conditions

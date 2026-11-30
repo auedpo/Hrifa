@@ -119,31 +119,36 @@ describe('provenance voice detection & RhythmRollModel', () => {
     expect(model.rowIdByItemId.get('a')).toBe('gen:0+1');
     expect(model.rowIdByItemId.get('b')).toBe('gen:0');
     expect(model.rowIdByItemId.get('c')).toBe('gen:1');
-    expect(model.voices.map((v) => v.label)).toEqual(['Gen 1', 'Gen 2', 'Gen 1 + 2', '1']);
-    expect(model.rows.rowCount).toBe(DEFAULT_RHYTHM_VOICE_COUNT);
+    expect(model.voices.map((v) => v.label)).toEqual(['Gen 1', 'Gen 2', 'Gen 1 + 2']);
+    expect(model.rows.rowCount).toBe(3);
     expect(model.rows.gutterWidth).toBe(112);
   });
 
-  it('never folds away empty voice rows, supports + Voice, and assigns distinct default pitches', () => {
+  it('folds empty blocks to 1 lane, supports + Voice, and assigns distinct default pitches', () => {
     const blank = packet('events', 'note', []);
     expect(defaultEditorModeForPacket(blank)).toBe('pitch');
 
+    const one = buildRhythmRollRows(blank);
+    expect(one.rows.rowCount).toBe(DEFAULT_RHYTHM_VOICE_COUNT);
+    expect(one.voices.map((v) => v.label)).toEqual(['1']);
+
     const model = buildRhythmRollRows(blank, { extraVoices: 2 });
     expect(model.rows.rowCount).toBe(DEFAULT_RHYTHM_VOICE_COUNT + 2);
-    expect(model.voices.map((v) => v.label)).toEqual(['1', '2', '3', '4', '5', '6']);
-    expect(model.voices.slice(0, 4).map((v) => v.defaultMidicents)).toEqual(
-      DEFAULT_VOICE_MIDICENTS.slice(0, 4)
+    expect(model.voices.map((v) => v.label)).toEqual(['1', '2', '3']);
+    expect(model.voices.slice(0, 3).map((v) => v.defaultMidicents)).toEqual(
+      DEFAULT_VOICE_MIDICENTS.slice(0, 3)
     );
 
     const capped = buildRhythmRollRows(blank, { extraVoices: 50 });
     expect(capped.rows.rowCount).toBe(MAX_RHYTHM_VOICE_COUNT);
   });
 
-  it('gives explicit rhythm-voice provenance precedence over upstream tags and uses generic numbers for melodic packets', () => {
+  it('gives explicit rhythm-voice provenance precedence over upstream tags and folds melodic packets to populated pitches only', () => {
     const melodic = packet('events', 'note', [note('m1', 0, 6000), note('m2', 1, 6700)]);
     expect(defaultEditorModeForPacket(melodic)).toBe('pitch');
     const melModel = buildRhythmRollRows(melodic);
-    expect(melModel.voices.slice(0, 2).map((v) => v.label)).toEqual(['1', '2']);
+    expect(melModel.rows.rowCount).toBe(2);
+    expect(melModel.voices.map((v) => v.label)).toEqual(['1', '2']);
     expect(melModel.rows.rowAt(0).sublabel).toBe('C4');
     expect(melModel.rows.rowAt(1).sublabel).toBe('G4');
 
@@ -190,7 +195,10 @@ describe('provenance voice detection & RhythmRollModel', () => {
       projectPitchSetPcs: [],
       labField: lab,
     }).rows;
-    const jiModel = buildRhythmRollRows(packet('events', 'note', []), { tuningRows: jiTuning });
+    const jiModel = buildRhythmRollRows(packet('events', 'note', []), {
+      extraVoices: 1,
+      tuningRows: jiTuning,
+    });
     expect(jiModel.voices[0].defaultPitch).toEqual(monzoPitch({}));
     expect(jiModel.voices[1].defaultPitch).toEqual(monzoPitch({ '2': -2, '5': 1 }));
     expect(jiModel.rows.rowAt(0).sublabel).toBe('1/1');
@@ -203,7 +211,10 @@ describe('provenance voice detection & RhythmRollModel', () => {
       projectPitchSetPcs: [0, 6, 11],
       labField: null,
     }).rows;
-    const edoModel = buildRhythmRollRows(packet('events', 'note', []), { tuningRows: edo19 });
+    const edoModel = buildRhythmRollRows(packet('events', 'note', []), {
+      extraVoices: 1,
+      tuningRows: edo19,
+    });
     expect(edoModel.voices[0].defaultPitch).toEqual(edoPitch(19, 0));
     expect(edoModel.voices[1].defaultPitch).toEqual(edoPitch(19, 6));
     expect(edoModel.rows.rowAt(1).sublabel).toBe('E4');

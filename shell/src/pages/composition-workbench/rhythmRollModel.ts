@@ -18,7 +18,7 @@ import { formatTuningPitchLabel } from './tuningRows';
 
 export const RHYTHM_GUTTER_WIDTH = 112;
 export const RHYTHM_VOICE_TRANSFORMATION = 'rhythm-voice';
-export const DEFAULT_RHYTHM_VOICE_COUNT = 4;
+export const DEFAULT_RHYTHM_VOICE_COUNT = 1;
 export const MAX_RHYTHM_VOICE_COUNT = 16;
 
 /**
@@ -454,8 +454,8 @@ function collectTuningCandidates(tuningRows: RollRows | undefined): Pitch[] {
 
 /**
  * Builds Bitwig-style Rhythm Roll rows (`kind: 'rhythm'`, `gutterWidth = 112`) from a `Notes`
- * packet. Never folds away empty voice slots: present voices are always shown alongside default
- * numbered slots (`1`, `2`, `3`, `4`, ... up to `MAX_RHYTHM_VOICE_COUNT`).
+ * packet. Folds to populated voices/pitches only (or 1 empty slot when the block is blank), while
+ * `extraVoices` (`+ Voice`) adds extra numbered slots up to `MAX_RHYTHM_VOICE_COUNT`.
  * When a non-12-EDO `tuningRows` axis is active, unassigned/new voice slots take exact canonical
  * `Pitch`es from the tuning so unfolding back to Pitch mode keeps them on-row.
  */

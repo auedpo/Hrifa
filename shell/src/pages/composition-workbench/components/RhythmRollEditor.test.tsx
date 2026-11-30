@@ -160,16 +160,42 @@ describe('RhythmRollEditor for list | duration rhythm blocks', () => {
     expect(document.querySelectorAll('[data-row-id]')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: '+ Lane' }));
 
-    // Draw hit on lane 1 (row 0) and another on lane 2 (row 1): VelocityLane renders stems for both
+    // Draw a 2-quarter hit on lane 1 (0..2q) and an overlapping hit on lane 2 (1..2q): no cross-lane truncation
     roll.focus();
     fireEvent.keyDown(roll, { key: '3' });
-    fireEvent.pointerDown(roll, { clientX: 140, clientY: 11, pointerId: 1 });
-    fireEvent.pointerUp(roll, { clientX: 140, clientY: 11, pointerId: 1 });
-    fireEvent.pointerDown(roll, { clientX: 204, clientY: 36, pointerId: 2 });
-    fireEvent.pointerUp(roll, { clientX: 204, clientY: 36, pointerId: 2 });
+    fireEvent.pointerDown(roll, { clientX: 112, clientY: 11, pointerId: 1 });
+    fireEvent.pointerMove(roll, { clientX: 240, clientY: 11, pointerId: 1 });
+    fireEvent.pointerUp(roll, { clientX: 240, clientY: 11, pointerId: 1 });
+    fireEvent.pointerDown(roll, { clientX: 176, clientY: 36, pointerId: 2 });
+    fireEvent.pointerUp(roll, { clientX: 176, clientY: 36, pointerId: 2 });
 
     expect(screen.getAllByTestId('velocity-stem')).toHaveLength(2);
     expect(screen.getAllByTestId('velocity-pin')).toHaveLength(2);
     expect(removeButton).toBeDisabled();
+
+    // Tool menu includes Time, Paint, Knife and excludes pitch-only Chords & Ratio
+    await user.click(screen.getByRole('button', { name: /^Tool:/ }));
+    expect(screen.getByRole('menuitem', { name: /Time/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Paint/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Knife/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Chords/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Ratio/ })).toBeNull();
+
+    // Paint tool (4) paints repeated hits along lane 1
+    await user.click(screen.getByRole('menuitem', { name: /Paint/ }));
+    const countBeforePaint = roll.querySelectorAll('[data-info]').length;
+    fireEvent.pointerDown(roll, { clientX: 300, clientY: 11, pointerId: 3 });
+    fireEvent.pointerMove(roll, { clientX: 428, clientY: 11, pointerId: 3 });
+    fireEvent.pointerUp(roll, { clientX: 428, clientY: 11, pointerId: 3 });
+    expect(roll.querySelectorAll('[data-info]').length).toBeGreaterThan(countBeforePaint);
+
+    // Knife tool (5) splits the 2-quarter lane 1 hit at quarter 1 (clientX = 112 + 64)
+    const firstNote = roll.querySelector('[data-info]') as HTMLElement;
+    const countBeforeSplit = roll.querySelectorAll('[data-info]').length;
+    roll.focus();
+    fireEvent.keyDown(roll, { key: '5' });
+    fireEvent.pointerDown(firstNote, { clientX: 176, clientY: 11, pointerId: 4 });
+    fireEvent.pointerUp(firstNote, { clientX: 176, clientY: 11, pointerId: 4 });
+    expect(roll.querySelectorAll('[data-info]').length).toBe(countBeforeSplit + 1);
   });
 });
