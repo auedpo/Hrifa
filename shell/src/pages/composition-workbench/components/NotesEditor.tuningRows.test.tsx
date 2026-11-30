@@ -171,7 +171,8 @@ describe('NotesEditor School A tuning-aware rows (M3)', () => {
     await user.click(screen.getByRole('button', { name: /Rows: 12-EDO/i }));
     await user.click(await screen.findByRole('menuitem', { name: /Lab Active Field/i }));
 
-    // Row 0 is the top custom row; click it with Pencil tool (active on empty block)
+    // Row 0 is the top custom row; click it with the Pencil tool (the editor opens on Pointer)
+    await user.click(screen.getByRole('radio', { name: 'Pencil' }));
     fireEvent.pointerDown(roll, { clientX: 64, clientY: 11, pointerId: 1 });
     fireEvent.pointerUp(roll, { clientX: 64, clientY: 11, pointerId: 1 });
 

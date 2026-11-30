@@ -1,5 +1,6 @@
 import { render, screen, userEvent } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_UI_FONT } from '../../../theme/uiFonts';
 import { DEVELOPER_OPTIONS_KEY, readDeveloperOptions } from '../developerOptions';
 import { historyChangeCount, resetHistory } from '../history';
 import { DeveloperMenu } from './DeveloperMenu';
@@ -32,6 +33,7 @@ describe('DeveloperMenu', () => {
       openIncludesLayout: false,
       chordAnchorLabel: 'on-note',
       chordPreviewGate: 'click',
+      uiFont: DEFAULT_UI_FONT,
     });
     expect(historyChangeCount()).toBe(before);
   });

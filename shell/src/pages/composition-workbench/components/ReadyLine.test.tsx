@@ -9,11 +9,12 @@ const live = (container: HTMLElement) =>
   container.querySelector('[data-ready-live]') as HTMLElement;
 
 describe('ReadyLine', () => {
-  it('Ready is plain text with the action name bold; Waiting and No target carry different icons', () => {
+  it('Ready is plain text with the action name as its own span (regular weight, W-114); Waiting and No target carry different icons', () => {
     const ready: ReadyValue = { state: 'ready', text: 'Insert: one chord on the selected note' };
     const { container, rerender } = render(<ReadyLine value={ready} />);
     expect(line(container).querySelector('[data-ready-icon]')).toBeNull();
-    expect(line(container).querySelector('b')?.textContent).toBe('Insert:');
+    expect(line(container).querySelector('b')).toBeNull();
+    expect(line(container).querySelector('span > span')?.textContent).toBe('Insert:');
     expect(line(container)).toHaveAttribute('title', ready.text);
 
     rerender(<ReadyLine value={{ state: 'waiting', text: 'Select a note' }} />);

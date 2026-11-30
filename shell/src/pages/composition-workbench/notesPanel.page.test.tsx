@@ -167,11 +167,9 @@ describe('the bottom panel targets a node or a data-block', () => {
     const grid = screen.getByLabelText('Composition canvas');
     await user.click(within(grid).getByRole('button', { name: /^Pitch List/ }));
     expect(screen.getByRole('button', { name: 'Remove Pitch List' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Play selected node' })).toBeEnabled();
 
     await user.click(footerTab('Desk'));
     await openAlpha(user);
-    expect(screen.getByRole('button', { name: 'Play selected node' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Remove Pitch List' })).not.toBeInTheDocument();
     // The inspector shows the data-block, not a node.
     expect(screen.getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();

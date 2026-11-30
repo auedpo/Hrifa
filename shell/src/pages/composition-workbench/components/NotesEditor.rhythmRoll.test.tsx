@@ -127,6 +127,10 @@ describe('NotesEditor Bitwig-style Rhythm Roll (M4)', () => {
     await user.click(screen.getByRole('button', { name: '+ Voice' }));
     expect(document.querySelectorAll('[data-row-id]')).toHaveLength(5);
 
+    // The editor opens on Pointer; drawing needs Pencil.
+    expect(screen.getByRole('radio', { name: 'Pointer' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Pencil' }));
+
     // Draw on row 0 (voice 1 -> 3600 mc) and row 1 (voice 2 -> 3800 mc)
     fireEvent.pointerDown(roll, { clientX: 64, clientY: 11, pointerId: 1 });
     fireEvent.pointerUp(roll, { clientX: 64, clientY: 11, pointerId: 1 });
