@@ -17,6 +17,6 @@ exact source or license confirmed before they are shown on a page.
 - **Mantine** (React components, color scheme handling), via `mantinedev/vite-template`. MIT.
 - **Radix Colors 3.0.0**: the color steps in `src/theme/radix.ts` (copied, MIT notice in that file).
 - **Lucide**: 14 icon shapes in `src/pages/harmonic-field-lab/components/icons.tsx`, ISC license, notice in that file; https://lucide.dev.
-- **Fonts**: DM Mono and Figtree (Google Fonts); Fraunces self-hosted (`src/theme/fonts.css`). check: licenses.
+- **Fonts**: IBM Plex Sans (default UI) and DM Mono (monospace), plus optional Developer-menu comparison fonts (PT Root UI, Golos UI, ttfautohint-ed Figtree, Barlow, Lato) and Fraunces, all self-hosted under `public/fonts/` and declared in `src/theme/fonts.css` (all SIL OFL 1.1).
 - **Bitwig Studio**: the dark neutral ramp in `src/theme/tokens.ts` was sampled from its UI (see `THEMING.md`). Inspiration only.
 - **React, Vite, Vitest, Yarn Berry, oxfmt, oxlint, stylelint**: tooling.

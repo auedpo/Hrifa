@@ -14,9 +14,16 @@ export interface UiFontOption {
   headingsFamily: string;
 }
 
-export const DEFAULT_UI_FONT: UiFontId = 'pt-root-ui';
+export const DEFAULT_UI_FONT: UiFontId = 'ibm-plex-sans';
 
 export const UI_FONT_OPTIONS: readonly UiFontOption[] = [
+  {
+    id: 'ibm-plex-sans',
+    label: 'IBM Plex Sans',
+    description: 'IBM hand-hinted technical neo-grotesk sans (default).',
+    family: '"IBM Plex Sans", BravuraText, sans-serif',
+    headingsFamily: '"IBM Plex Sans", sans-serif',
+  },
   {
     id: 'pt-root-ui',
     label: 'PT Root UI',
@@ -51,13 +58,6 @@ export const UI_FONT_OPTIONS: readonly UiFontOption[] = [
     description: 'Semi-geometric warm humanist sans with TrueType hinting.',
     family: 'Lato, BravuraText, sans-serif',
     headingsFamily: 'Lato, sans-serif',
-  },
-  {
-    id: 'ibm-plex-sans',
-    label: 'IBM Plex Sans',
-    description: 'IBM hand-hinted technical neo-grotesk sans.',
-    family: '"IBM Plex Sans", BravuraText, sans-serif',
-    headingsFamily: '"IBM Plex Sans", sans-serif',
   },
 ] as const;
 

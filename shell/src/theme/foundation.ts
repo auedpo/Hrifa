@@ -38,10 +38,10 @@ export function createAppTheme(tokens: ThemeTokens) {
     },
     white: tokens.white,
     black: tokens.black,
-    fontFamily: '"PT Root UI", BravuraText, sans-serif',
+    fontFamily: '"IBM Plex Sans", BravuraText, sans-serif',
     fontFamilyMonospace: '"DM Mono", BravuraText, monospace',
     headings: {
-      fontFamily: '"PT Root UI", sans-serif',
+      fontFamily: '"IBM Plex Sans", sans-serif',
       fontWeight: '400',
       sizes: {
         h1: { fontSize: rem(15), lineHeight: '1.3' },
