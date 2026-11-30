@@ -14,6 +14,7 @@ interface Result {
 interface Config {
   toneCtx: Record<string, unknown>;
   audioCtx: Record<string, { max: number; reason: string }>;
+  rawWebAudio: Record<string, { max: number; reason: string }>;
   raf: Record<string, { max: number; reason: string }>;
   localStorage: Record<string, { max: number; reason: string }>;
   keydown: Record<string, { max: number; reason: string }>;
@@ -25,6 +26,7 @@ interface Script {
   collectDecisionIds(s: string): Set<string>;
   checkAllowlistMetadata(name: string, table: Record<string, unknown>, ids: Set<string>): string[];
   analyzeSource(rel: string, text: string, size: number, config?: Config): Result;
+  analyzeImports(rel: string, text: string): string[];
   DEFAULT_CONFIG: Config;
 }
 
@@ -37,6 +39,7 @@ beforeAll(async () => {
 const emptyConfig = (): Config => ({
   toneCtx: {},
   audioCtx: {},
+  rawWebAudio: {},
   raf: {},
   localStorage: {},
   keydown: {},
@@ -115,6 +118,7 @@ const f = (c: OfflineAudioContext, d: AudioContextLike) => c instanceof AudioCon
     );
     for (const table of [
       script.DEFAULT_CONFIG.audioCtx,
+      script.DEFAULT_CONFIG.rawWebAudio,
       script.DEFAULT_CONFIG.raf,
       script.DEFAULT_CONFIG.localStorage,
       script.DEFAULT_CONFIG.keydown,
@@ -160,5 +164,62 @@ window.addEventListener('keydown', f); document.addEventListener("keydown", g);`
     cfg.sizes[REL] = { maxBytes: 100, reason: 'FOUNDATION-7: x' };
     const r = script.analyzeSource(REL, 'const a = 1;', 101, cfg);
     expect(r.violations.some((v) => v.startsWith('[file-size]'))).toBe(true);
+  });
+
+  it('raw-web-audio: flags create* and new *Node( outside src/lib/audio/, not inside it', () => {
+    const webAudio = (rel: string, text: string, cfg = emptyConfig()) =>
+      script
+        .analyzeSource(rel, text, text.length, cfg)
+        .violations.filter((v) => v.startsWith('[raw-web-audio]'));
+    expect(webAudio('src/pages/x/a.ts', 'const g = ctx.createGain();')).toHaveLength(1);
+    expect(webAudio('src/pages/x/a.ts', 'const g = new GainNode(ctx);')).toHaveLength(1);
+    expect(webAudio('src/lib/audio/a.ts', 'ctx.createGain(); new GainNode(ctx);')).toEqual([]);
+    const commented = '// ctx.createGain(); new GainNode(ctx)\n/* ctx.createDelay( */';
+    expect(webAudio('src/pages/x/a.ts', commented)).toEqual([]);
+  });
+
+  it('raw-web-audio: an allowlisted file passes at its max and fails above it', () => {
+    const rel = 'src/pages/x/a.ts';
+    const cfg = emptyConfig();
+    cfg.rawWebAudio[rel] = { max: 2, reason: 'GOVERNANCE-3: x' };
+    const two = 'ctx.createGain(); new GainNode(ctx);';
+    expect(script.analyzeSource(rel, two, two.length, cfg).violations).toEqual([]);
+    const three = `${two} ctx.createOscillator();`;
+    const r = script.analyzeSource(rel, three, three.length, cfg);
+    expect(r.violations.some((v) => v.startsWith('[raw-web-audio]'))).toBe(true);
+  });
+
+  it('layer-import: src/ui, src/components, src/theme never import src/pages', () => {
+    const rel = script.analyzeImports('src/ui/Foo.tsx', "import { a } from '../pages/bar/baz';");
+    expect(rel).toHaveLength(1);
+    expect(rel[0]).toContain('[layer-import]');
+    const alias = script.analyzeImports('src/ui/Foo.tsx', "import { a } from '@/pages/bar/baz';");
+    expect(alias).toHaveLength(1);
+    expect(alias[0]).toContain('[layer-import]');
+    const theme = script.analyzeImports('src/theme/t.ts', "export * from '../pages/x/y';");
+    expect(theme).toHaveLength(1);
+    const okLib = script.analyzeImports('src/ui/Foo.tsx', "import { a } from '../lib/x';");
+    expect(okLib).toEqual([]);
+    const lib = script.analyzeImports('src/lib/x.ts', "import { a } from '../pages/x/y';");
+    expect(lib).toEqual([]);
+  });
+
+  it('cross-page-import: resolves the @/ alias', () => {
+    const bad = script.analyzeImports('src/pages/a/x.ts', "import { y } from '@/pages/b/y';");
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toContain('[cross-page-import]');
+    const same = script.analyzeImports('src/pages/a/x.ts', "import { y } from '@/pages/a/y';");
+    expect(same).toEqual([]);
+    const rel = script.analyzeImports('src/pages/a/x.ts', "import { y } from '../b/y';");
+    expect(rel).toHaveLength(1);
+  });
+
+  it('dnd-kit-import: only inside src/components/Sortable/', () => {
+    // Split so this test file does not itself contain the import the rule forbids.
+    const text = ["import { useSortable } from '@dnd-", "kit/sortable';"].join('');
+    const bad = script.analyzeImports('src/pages/a/x.tsx', text);
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toContain('[dnd-kit-import]');
+    expect(script.analyzeImports('src/components/Sortable/Sortable.tsx', text)).toEqual([]);
   });
 });

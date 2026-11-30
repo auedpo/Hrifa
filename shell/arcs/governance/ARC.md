@@ -56,8 +56,8 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Acceptance: [x] `reviewer.md` step 1 names no whole-file read of `DECISIONS.md` or `shell/ARCHITECTURE.md`; the claim-vs-code step exists. [x] `ARC.template.md` states the checkbox rule.
 
 ### M5: Boundary checks (builder, 100k tokens, target 40 calls; locks `scripts/check-boundaries.mjs`, `src/lib/core/boundaries.test.ts` (human OK 2026-11-30))
-- D2 and D4, following the existing `LEGACY_LOCALSTORAGE_ALLOWLIST` pattern (`max` + `reason` citing `GOVERNANCE-3`; the harmonic-field-lab `engine.ts` entry also cites `AUDITFIXES-2`). D4's hard-zero rules cite `GOVERNANCE-4` in their messages.
-- Acceptance: [ ] `check:boundaries` 0 violations. [ ] `boundaries.test.ts` has one test per new rule that feeds a violating source string and expects the violation (relative and `@/` forms; `create*` and `new *Node(`). [ ] check:governance passes.
+- DONE 2026-11-30 (commit "governance M5"): `raw-web-audio` ratchet (7 files frozen 9/8/7/3/2/1/1, GOVERNANCE-3) and exported `analyzeImports` with `[layer-import]`, `[dnd-kit-import]` and `@/`-aware `[cross-page-import]` (GOVERNANCE-4); 5 new tests. Reviewed by: claude-code (opus), PASS.
+- Acceptance: [x] `check:boundaries` 0 violations. [x] `boundaries.test.ts` has one test per new rule that feeds a violating source string and expects the violation (relative and `@/` forms; `create*` and `new *Node(`). [x] check:governance passes.
 
 ### M6: Exhaustive worklet catalog (builder, 60k, target 25 calls; lock `workletFxCatalog.ts`)
 - `CATALOG` typed `Record<WorkletFxTypeId, WorkletFxSpec>` with `WorkletFxTypeId` derived from the `backend: 'worklet'` entries of `INSERT_FX_REGISTRY`, so a missing entry is a `tsc` error.

@@ -1,6 +1,8 @@
 // Mechanical architecture boundary and ratchet checks: `node scripts/check-boundaries.mjs`.
-// Enforces zero cross-page imports, zero raw AudioContext constructors, and ratchets for
-// legacy rAF loops, raw localStorage access, and oversized files (`FOUNDATION-8`).
+// Enforces zero cross-page imports, zero raw AudioContext constructors, zero `src/pages/` imports
+// from `src/ui/`, `src/components/` and `src/theme/`, `@dnd-kit/*` only in `src/components/Sortable/`
+// (`GOVERNANCE-4`), and ratchets for raw Web Audio node construction outside `src/lib/audio/`
+// (`GOVERNANCE-3`), legacy rAF loops, raw localStorage access, and oversized files (`FOUNDATION-8`).
 // Every allowlist or ceiling entry must cite a DECISIONS.md id (e.g. `FOUNDATION-2`).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -9,13 +11,20 @@ import { fileURLToPath } from 'node:url';
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SHELL_ROOT = path.resolve(THIS_DIR, '..');
 const SRC_ROOT = path.join(SHELL_ROOT, 'src');
-const PAGES_ROOT = path.join(SRC_ROOT, 'pages');
 
 const AUDIO_HOST_FILE = 'src/lib/audio/contextHost.ts';
 const SAFE_PARAM_FILE = 'src/lib/audio/safeParam.ts';
 const FRAME_LOOP_FILE = 'src/lib/core/frameLoop.ts';
 const STORAGE_HOST_FILE = 'src/lib/core/storage.ts';
 const DEFAULT_MAX_FILE_BYTES = 40 * 1024;
+const PAGES_PREFIX = 'src/pages/';
+const LOW_LAYER_PREFIXES = ['src/ui/', 'src/components/', 'src/theme/'];
+const DND_KIT_HOME = 'src/components/Sortable/';
+const AUDIO_LIB_PREFIX = 'src/lib/audio/';
+// Raw Web Audio node construction (D2, GOVERNANCE-3): `ctx.createGain()` style factories and `new XNode(`.
+const RAW_WEB_AUDIO_CREATE_RE =
+  /\.create(?:Oscillator|Gain|BiquadFilter|IIRFilter|Convolver|DynamicsCompressor|BufferSource|ConstantSource|StereoPanner|Panner|Delay|WaveShaper|PeriodicWave|Analyser|ChannelMerger|ChannelSplitter|MediaElementSource)\s*\(/g;
+const RAW_WEB_AUDIO_NODE_RE = /\bnew\s+[A-Za-z]*Node\s*\(/g;
 
 const IMPORT_RE =
   /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
@@ -280,6 +289,39 @@ const LEGACY_AUDIO_CTX_ALLOWLIST = {
   },
 };
 
+/** Frozen allowlist of raw Web Audio node construction outside src/lib/audio/ (counts of matches). */
+const LEGACY_RAW_WEB_AUDIO_ALLOWLIST = {
+  'src/pages/harmonic-field-lab/audio/engine.ts': {
+    max: 9,
+    reason:
+      'GOVERNANCE-3: frozen raw Web Audio ratchet (also AUDITFIXES-2: engine owns its context)',
+  },
+  'src/pages/interval-placement/sonify.ts': {
+    max: 8,
+    reason: 'GOVERNANCE-3: frozen raw Web Audio ratchet',
+  },
+  'src/pages/raga-explorer/audio.ts': {
+    max: 7,
+    reason: 'GOVERNANCE-3: frozen raw Web Audio ratchet',
+  },
+  'src/pages/affine-focus/audio.ts': {
+    max: 3,
+    reason: 'GOVERNANCE-3: frozen raw Web Audio ratchet',
+  },
+  'src/pages/segment-tangent-construction/audio.ts': {
+    max: 2,
+    reason: 'GOVERNANCE-3: frozen raw Web Audio ratchet',
+  },
+  'src/pages/composition-workbench/audio/offlineBounce.ts': {
+    max: 1,
+    reason: 'GOVERNANCE-3: frozen raw Web Audio ratchet',
+  },
+  'src/pages/harmonic-field-lab/audio/fakeContext.ts': {
+    max: 1,
+    reason: 'GOVERNANCE-3: frozen raw Web Audio ratchet (test double, its own FakeNode)',
+  },
+};
+
 /** Frozen byte ceilings for existing large files; new non-test files cap at 40 KiB. */
 const LEGACY_FILE_SIZE_CEILINGS = {
   'src/pages/harmonic-field-lab/texts.ts': {
@@ -434,22 +476,20 @@ function walkSourceFiles(dir) {
 }
 
 /** Returns the top-level page folder under `src/pages/` if `filePath` imports into one, or null. */
-function targetPageDir(filePath) {
-  const rel = path.relative(PAGES_ROOT, filePath);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+function targetPageDir(relPath) {
+  if (!relPath.startsWith(PAGES_PREFIX)) {
     return null;
   }
-  const parts = rel.split(path.sep);
+  const parts = relPath.slice(PAGES_PREFIX.length).split('/');
   return parts.length > 1 ? parts[0] : null;
 }
 
 /** Converts `FooBar.page.tsx` to `foo-bar`, or `pages/<pageDir>/...` to `<pageDir>`. */
-function ownerPageDir(filePath) {
-  const rel = path.relative(PAGES_ROOT, filePath);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+function ownerPageDir(relPath) {
+  if (!relPath.startsWith(PAGES_PREFIX)) {
     return null;
   }
-  const parts = rel.split(path.sep);
+  const parts = relPath.slice(PAGES_PREFIX.length).split('/');
   if (parts.length > 1) {
     return parts[0];
   }
@@ -459,6 +499,50 @@ function ownerPageDir(filePath) {
     return stem.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
   return null;
+}
+
+/**
+ * Import rules on one file (shell-relative POSIX `rel`): cross-page imports (relative and `@/`),
+ * `src/ui|components|theme` never import `src/pages/` (GOVERNANCE-4), `@dnd-kit/*` only in
+ * `src/components/Sortable/` (GOVERNANCE-4). Hard zero, no allowlist.
+ */
+export function analyzeImports(rel, text) {
+  const violations = [];
+  const inPages = rel.startsWith(PAGES_PREFIX);
+  const owner = inPages ? ownerPageDir(rel) : null;
+  const inLowLayer = LOW_LAYER_PREFIXES.some((p) => rel.startsWith(p));
+  for (const match of text.matchAll(IMPORT_RE)) {
+    const spec = match[1] ?? match[2];
+    if (!spec) {
+      continue;
+    }
+    if (spec.startsWith('@dnd-kit/') && !rel.startsWith(DND_KIT_HOME)) {
+      violations.push(
+        `[dnd-kit-import] ${rel} -> ${spec} (@dnd-kit/* is allowed only inside ${DND_KIT_HOME}; GOVERNANCE-4)`
+      );
+    }
+    let resolved = null;
+    if (spec.startsWith('.')) {
+      resolved = path.posix.join(path.posix.dirname(rel), spec);
+    } else if (spec.startsWith('@/')) {
+      resolved = `src/${spec.slice(2)}`;
+    }
+    if (resolved === null) {
+      continue;
+    }
+    if (inLowLayer && (resolved === 'src/pages' || resolved.startsWith(PAGES_PREFIX))) {
+      violations.push(
+        `[layer-import] ${rel} -> ${spec} (src/ui, src/components and src/theme must not import src/pages; GOVERNANCE-4)`
+      );
+    }
+    const target = targetPageDir(resolved);
+    if (inPages && target && owner && target !== owner) {
+      violations.push(
+        `[cross-page-import] ${rel} -> ${spec} (target page: ${target}; promote shared code to src/lib/ or src/components/)`
+      );
+    }
+  }
+  return violations;
 }
 
 const DECISIONS_FILE = path.join(SHELL_ROOT, 'DECISIONS.md');
@@ -535,6 +619,7 @@ export function checkSizeCeiling({ rel, size, table, defaultMax = DEFAULT_MAX_FI
 export const DEFAULT_CONFIG = {
   toneCtx: LEGACY_TONE_CTX_ALLOWLIST,
   audioCtx: LEGACY_AUDIO_CTX_ALLOWLIST,
+  rawWebAudio: LEGACY_RAW_WEB_AUDIO_ALLOWLIST,
   raf: LEGACY_RAF_ALLOWLIST,
   localStorage: LEGACY_LOCALSTORAGE_ALLOWLIST,
   keydown: LEGACY_KEYDOWN_ALLOWLIST,
@@ -563,6 +648,19 @@ export function analyzeSource(rel, text, size, config = DEFAULT_CONFIG) {
         count: countRawAudioContext(codeOnly),
         table: config.audioCtx,
         hint: 'use sharedAudioContextHost from src/lib/audio/contextHost.ts (FOUNDATION-4)',
+      })
+    );
+  }
+  if (!rel.startsWith(AUDIO_LIB_PREFIX)) {
+    add(
+      checkCountRatchet({
+        tag: 'raw-web-audio',
+        rel,
+        count:
+          [...codeOnly.matchAll(RAW_WEB_AUDIO_CREATE_RE)].length +
+          [...codeOnly.matchAll(RAW_WEB_AUDIO_NODE_RE)].length,
+        table: config.rawWebAudio,
+        hint: 'build nodes inside src/lib/audio/ and call them from the page (GOVERNANCE-3)',
       })
     );
   }
@@ -654,6 +752,7 @@ function main() {
   const tables = {
     LEGACY_TONE_CTX_ALLOWLIST: DEFAULT_CONFIG.toneCtx,
     LEGACY_AUDIO_CTX_ALLOWLIST: DEFAULT_CONFIG.audioCtx,
+    LEGACY_RAW_WEB_AUDIO_ALLOWLIST: DEFAULT_CONFIG.rawWebAudio,
     LEGACY_RAF_ALLOWLIST: DEFAULT_CONFIG.raf,
     LEGACY_LOCALSTORAGE_ALLOWLIST: DEFAULT_CONFIG.localStorage,
     LEGACY_KEYDOWN_ALLOWLIST: DEFAULT_CONFIG.keydown,
@@ -668,22 +767,7 @@ function main() {
   const seen = new Set(files.map((f) => f.rel));
   for (const { full, rel, size } of files) {
     const text = readFileSync(full, 'utf8');
-    if (rel.startsWith('src/pages/')) {
-      const owner = ownerPageDir(full);
-      for (const match of text.matchAll(IMPORT_RE)) {
-        const spec = match[1] ?? match[2];
-        if (!spec || !spec.startsWith('.')) {
-          continue;
-        }
-        const resolved = path.resolve(path.dirname(full), spec);
-        const target = targetPageDir(resolved);
-        if (target && owner && target !== owner) {
-          violations.push(
-            `[cross-page-import] ${rel} -> ${spec} (target page: ${target}; promote shared code to src/lib/ or src/components/)`
-          );
-        }
-      }
-    }
+    violations.push(...analyzeImports(rel, text));
     const r = analyzeSource(rel, text, size);
     violations.push(...r.violations);
     warnings.push(...r.warnings);
