@@ -179,13 +179,24 @@ export function rhythmPacketToRoll(
     gutterWidth: RHYTHM_GUTTER_WIDTH,
   });
 
-  const entries: RhythmAttackEntry[] = rawEntries.map((entry) => ({
-    id: entry.id,
-    rowId: entry.voice.id,
-    startQuarters: entry.startQuarters,
-    durationQuarters: entry.durationQuarters,
-    provenance: entry.provenance,
-  }));
+  // A hit shorter than the gap to the next attack means the packet holds an explicit rest after
+  // it; flag it so attacksToRhythmPacket re-emits that rest instead of folding it into the gap.
+  // The last hit is always flagged: unflagged, it is re-extended to the frame extent (or reset to
+  // one pulse without a frame), so an untouched last hit would change on any other edit.
+  const entries: RhythmAttackEntry[] = rawEntries.map((entry, i) => {
+    const next = rawEntries[i + 1];
+    const shortened =
+      next === undefined ||
+      entry.startQuarters + entry.durationQuarters < next.startQuarters - 1e-6;
+    return {
+      id: entry.id,
+      rowId: entry.voice.id,
+      startQuarters: entry.startQuarters,
+      durationQuarters: entry.durationQuarters,
+      provenance: entry.provenance,
+      ...(shortened ? { explicitDuration: true } : {}),
+    };
+  });
 
   const notes: PianoRollNote[] = entries.map((entry, idx) => {
     const voice = voiceByRowId.get(entry.rowId)!;
@@ -336,18 +347,28 @@ export function attacksToRhythmPacket(
         });
       }
     } else {
+      // Room left in the frame after the last attack (null without a frame, or past its end).
+      const remaining =
+        prevExtent > current.pulseAt + 1e-4 ? cleanPulse(prevExtent - current.pulseAt) : null;
       const dur =
         requestedPulses !== null
-          ? requestedPulses
-          : Math.max(
-              1,
-              prevExtent > current.pulseAt + 1e-4 ? cleanPulse(prevExtent - current.pulseAt) : 1
-            );
+          ? remaining !== null
+            ? Math.min(requestedPulses, remaining)
+            : requestedPulses
+          : Math.max(1, remaining ?? 1);
       nextItems.push({
         id: current.id,
         value: dur,
         provenance: [...current.provenance],
       });
+      // Keep the cycle length: a last hit shorter than the frame is followed by a trailing rest.
+      if (remaining !== null && dur < remaining - 1e-4) {
+        nextItems.push({
+          id: `rhythm:rest:${(restIdx += 1)}`,
+          value: -cleanPulse(remaining - dur),
+          provenance: [],
+        });
+      }
     }
   }
   const totalSpan = cleanPulse(nextItems.reduce((acc, item) => acc + Math.abs(item.value), 0));

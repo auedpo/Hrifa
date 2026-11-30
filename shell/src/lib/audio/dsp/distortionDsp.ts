@@ -1,4 +1,5 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * MIT-attributed TypeScript translation of Airwindows `Distortion` (`processDoubleReplacing`).
  *
  * Original C++ source: Airwindows `Distortion` (`DistortionProc.cpp`).

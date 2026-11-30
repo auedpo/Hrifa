@@ -450,9 +450,7 @@ export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
     <div className={classes.root} role="region" aria-label={`${typeLabel} sequence editor`}>
       <div className={classes.toolbar}>
         <div className={classes.meta}>
-          <Text size="sm">
-            {dataBlock.name}
-          </Text>
+          <Text size="sm">{dataBlock.name}</Text>
           <span className={classes.shapeBadge}>
             {packet.kind} | {packet.domain}
           </span>

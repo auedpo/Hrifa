@@ -28,7 +28,7 @@ import {
   reorderMemberInScene,
   reorderObjectInScene,
 } from '../scene/trackOps';
-import { useSceneEvaluation, useScenePlayback } from '../scene/useScenePlayback';
+import { useSceneEvaluation } from '../scene/useScenePlayback';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
 import { useOpenDataBlock } from './OpenDataBlockContext';
 import { TRACK_COLOR, TabIcon, TrackIcon, tabColor } from './PropertiesTabs';
@@ -60,11 +60,9 @@ function OutlinerBody() {
   } | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
 
-  // The evaluation and the one play controller are shared with the Arranger (scene/useScenePlayback.ts).
+  // The evaluation is shared with the Arranger (scene/useScenePlayback.ts). The only Play is the
+  // header transport (AUDITFIXES-6); the Outliner has none.
   const evaluation = useSceneEvaluation(blocks, scene?.id ?? null);
-  const playback = useScenePlayback(scene?.id ?? null, evaluation);
-  const playRefusal = playback.refusal;
-  const togglePlay = playback.toggle;
 
   function report(result: SceneOpResult) {
     setMessage(result.ok ? '' : result.error);
@@ -203,18 +201,6 @@ function OutlinerBody() {
         >
           New scene
         </Button>
-        <Button
-          variant="default"
-          disabled={!playback.playing && playRefusal !== null}
-          data-info={
-            playback.playing
-              ? 'Stop the scene'
-              : (playRefusal ?? 'Play the scene once through on the transport')
-          }
-          onClick={togglePlay}
-        >
-          {playback.playing ? '■ Stop' : '▶ Play'}
-        </Button>
       </div>
       <div className={classes.bar}>
         <Button
@@ -340,12 +326,8 @@ function OutlinerBody() {
           </Popover.Dropdown>
         </Popover>
       </div>
-      <div
-        className={classes.line}
-        title={message || evaluation?.warnings.join(' ') || playback.status}
-        role="status"
-      >
-        {message || evaluation?.warnings.join(' ') || playback.status}
+      <div className={classes.line} title={message || evaluation?.warnings.join(' ')} role="status">
+        {message || evaluation?.warnings.join(' ')}
       </div>
       <div
         ref={treeRef}

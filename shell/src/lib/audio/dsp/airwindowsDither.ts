@@ -1,4 +1,5 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * Airwindows-compatible 32-bit xorshift PRNG, IEEE-754 `frexpf` exponent reader, denormal guard,
  * and 32-bit float output dithering (`W-116`).
  *

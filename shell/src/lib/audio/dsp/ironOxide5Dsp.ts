@@ -1,4 +1,5 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * MIT-attributed TypeScript translation of Airwindows `IronOxide5` (`processDoubleReplacing`).
  *
  * Original C++ source: Airwindows `IronOxide5` (`IronOxide5Proc.cpp`).

@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MusicalPerformancePlan } from '../audio/types';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
@@ -45,7 +44,6 @@ async function renderPanels() {
 
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
-const playButton = () => screen.getByRole('button', { name: /▶ Play|■ Stop/ });
 const names = () => screen.queryAllByRole('treeitem').map((item) => item.textContent);
 
 beforeEach(() => {
@@ -55,9 +53,10 @@ beforeEach(() => {
 });
 
 describe('the Outliner and Properties panels (O2a)', () => {
-  it('adds a scene and an Empty, renames it, sets Mapping and Data, and Play follows the data', async () => {
+  it('adds a scene and an Empty, renames it, sets Mapping and Data, and has no Play button', async () => {
     await renderPanels();
-    expect(playButton()).toBeDisabled();
+    // The only Play is the header transport (AUDITFIXES-6, human 2026-11-30).
+    expect(screen.queryByRole('button', { name: /▶ Play|■ Stop/ })).toBeNull();
     await click('New scene');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Empty' })).toBeEnabled());
     expect(screen.getByRole('button', { name: 'Add Child Empty' })).toBeDisabled();
@@ -66,9 +65,6 @@ describe('the Outliner and Properties panels (O2a)', () => {
     const item = await screen.findByRole('treeitem', { name: /Empty/ });
     expect(item).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText('Name')).toHaveValue('Empty');
-    // An empty scene is not sent to the engine.
-    expect(playButton()).toBeDisabled();
-    expect(playButton().getAttribute('data-info')).toMatch(/Add an object with data/);
 
     const name = screen.getByLabelText('Name');
     await userEvent.clear(name);
@@ -82,16 +78,8 @@ describe('the Outliner and Properties panels (O2a)', () => {
     await openTab('Data');
     await userEvent.click(screen.getByRole('button', { name: 'Data' }));
     await userEvent.click(await screen.findByRole('button', { name: /Clave/ }));
-    await waitFor(() => expect(playButton()).toBeEnabled());
-    expect(names()[1]).toContain('Clave');
-
-    await userEvent.click(playButton());
-    await waitFor(() => expect(played).toHaveLength(1));
-    const plan = played[0].plan as MusicalPerformancePlan;
-    expect(plan.events).toHaveLength(5);
-    expect(played[0].loop).toBeFalsy();
-    await userEvent.click(await screen.findByRole('button', { name: '■ Stop' }));
-    expect(mockEngineState.stopped).toBe(1);
+    await waitFor(() => expect(names()[1]).toContain('Clave'));
+    expect(played).toHaveLength(0);
   });
 
   it('Register: Fold and the span land in the record, the readout follows, and Low cannot pass High', async () => {

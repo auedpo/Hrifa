@@ -41,6 +41,7 @@ import {
   type PlaybackSession,
   type TriggerEvent,
 } from './types';
+import { withWarmTimeout } from './warmTimeout';
 
 interface HeldVoice {
   busId: string;
@@ -566,7 +567,7 @@ export class ToneAudioEngine implements AudioEngine {
       ) {
         const voice = this.getOrCreatePatchVoice(tone, busId, patch);
         if (voice.ready) {
-          tasks.push(voice.ready.catch(() => undefined));
+          tasks.push(withWarmTimeout(voice.ready, `channel ${busId} (${patch.kind} patch)`));
         }
         continue;
       }
@@ -574,13 +575,22 @@ export class ToneAudioEngine implements AudioEngine {
       const definition = instrumentDefinition(instrumentId);
       if (definition.kind === 'soundfont') {
         tasks.push(
-          this.soundfontHost
-            .warmUpAsync(tone, busId, this.graph.getChannelInput(busId), instrumentId)
-            .catch(() => undefined)
+          withWarmTimeout(
+            this.soundfontHost.warmUpAsync(
+              tone,
+              busId,
+              this.graph.getChannelInput(busId),
+              instrumentId
+            ),
+            `channel ${busId} (${instrumentId})`
+          )
         );
       } else if (definition.kind === 'sampled') {
         tasks.push(
-          this.samplerHost.loadSampledVoice(tone, instrumentId, definition).catch(() => undefined)
+          withWarmTimeout(
+            this.samplerHost.loadSampledVoice(tone, instrumentId, definition),
+            `channel ${busId} (${instrumentId})`
+          )
         );
       }
     }

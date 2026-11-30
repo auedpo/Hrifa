@@ -1,6 +1,7 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * MIT-attributed Airwindows `CreamCoat` AudioWorkletProcessor (`W-116`).
- * Copyright (c) Airwindows / Chris Johnson, MIT License.
+ * Copyright (c) 2016 Chris Johnson / Airwindows, MIT License.
  */
 import { createCreamCoatState, processCreamCoatBlock } from '../dsp/creamCoatDsp';
 

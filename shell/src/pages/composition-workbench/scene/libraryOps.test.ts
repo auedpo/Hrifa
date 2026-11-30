@@ -452,3 +452,15 @@ describe('M5 Object Library & Linked Aliases (SCENARIOS.object-library.md)', () 
     expect(eventMidicents(rDup.blocks, sceneId)).toEqual([6000, 7200, 6400, 7200, 6000, 6400]);
   });
 });
+
+describe('one-level alias invariant (W-121)', () => {
+  it('setAliasSource refuses a library Object that has aliases of its own', () => {
+    const blocks = [
+      objectBlock('libA', { trackRef: null, parentRef: null }),
+      objectBlock('libB', { trackRef: null, parentRef: null }),
+      objectBlock('al', { trackRef: { id: 'trk' }, sourceObjectRef: { id: 'libA' } }),
+    ];
+    const result = setAliasSource(blocks, 'libA', 'libB');
+    expect(result.ok).toBe(false);
+  });
+});

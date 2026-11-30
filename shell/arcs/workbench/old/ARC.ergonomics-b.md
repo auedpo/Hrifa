@@ -54,7 +54,7 @@ Deliver **M5 (Object Library & Linked Aliases)** — project-wide library Object
 
 ### M6: Blender-Philosophy Inspector & Properties Audit — **done (Human checkpoint)**
 - Approved static mock (`arcs/workbench/old/mock-inspector-blender.html`).
-- Extended `src/ui/Kit.tsx` (`SectionGroup`, collapsible horizontal-divider `Section` with Ctrl+click solo-accordion, opt-in `propertySplit` 38/62 right-aligned `Row`, uniform `Figtree` + `tabular-nums` `ScrubNumber` with `line-height: 1.3`), added `src/ui/ActionGlyphs.tsx` (`CloseIconButton`, shared 8-dot `DragGrip` vertical/horizontal, Lucide `DuplicateCopyIcon`, Lucide `UnlinkIcon`), and aligned `src/theme/global.css` to Blender's 2-tier interaction backgrounds + flush joined `SegmentedControl`.
+- Extended `src/ui/Kit.tsx` (`SectionGroup`, collapsible horizontal-divider `Section` with Ctrl+click solo-accordion, opt-in `propertySplit` 38/62 right-aligned `Row`, uniform UI-font (`var(--mantine-font-family)`; Figtree at the time, IBM Plex Sans since `74f3140`) + `tabular-nums` `ScrubNumber` with `line-height: 1.3`), added `src/ui/ActionGlyphs.tsx` (`CloseIconButton`, shared 8-dot `DragGrip` vertical/horizontal, Lucide `DuplicateCopyIcon`, Lucide `UnlinkIcon`), and aligned `src/theme/global.css` to Blender's 2-tier interaction backgrounds + flush joined `SegmentedControl`.
 - Rebased `PropertiesPanel` (+ extracted `PropertiesModifiersSection.tsx`), `PropertiesObjectExtras`, `ChannelStripInspector`, `CompositionInspector`, and `DeviceChainPanel`.
 
 ## Stop-and-ask conditions

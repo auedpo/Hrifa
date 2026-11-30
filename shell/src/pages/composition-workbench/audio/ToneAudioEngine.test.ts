@@ -3,6 +3,7 @@ import { centsPitch, monzoPitch } from '../../../lib/pitch-output/pitch';
 import { defaultMusicalTimeline, musicalDuration, musicalPosition } from '../musicalTime';
 import { ToneAudioEngine } from './ToneAudioEngine';
 import type { MusicalPerformancePlan, SecondsPerformancePlan } from './types';
+import { VOICE_WARM_TIMEOUT_MS } from './warmTimeout';
 
 function createFakeTone() {
   const gains: FakeGain[] = [];
@@ -923,6 +924,41 @@ describe('ToneAudioEngine', () => {
       await readyPromise;
       expect(readyResolved).toBe(true);
       engine.dispose();
+    });
+
+    it('ensureReady stops waiting for a hung voice load after the warm timeout and warns', async () => {
+      const fake = createFakeTone();
+      const smplr = {
+        Soundfont: vi.fn(() => ({
+          ready: new Promise<void>(() => undefined),
+          start: vi.fn(),
+          stop: vi.fn(),
+        })),
+      };
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const engine = new ToneAudioEngine(
+        async () => fake.tone as never,
+        async () => smplr as never
+      );
+      engine.configureChannel('t-piano', { instrumentId: 'gm.piano' });
+
+      vi.useFakeTimers();
+      try {
+        let readyResolved = false;
+        const readyPromise = engine.ensureReady().then(() => {
+          readyResolved = true;
+        });
+        await vi.advanceTimersByTimeAsync(VOICE_WARM_TIMEOUT_MS - 1);
+        expect(readyResolved).toBe(false);
+        await vi.advanceTimersByTimeAsync(2);
+        await readyPromise;
+        expect(readyResolved).toBe(true);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('t-piano'));
+      } finally {
+        vi.useRealTimers();
+        warn.mockRestore();
+        engine.dispose();
+      }
     });
   });
 });

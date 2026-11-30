@@ -33,6 +33,7 @@ Deliver four contract-safe daily-workflow fixes in the Composition Workbench wit
 ### M4: Contract-Safe Rhythm Editor Fixes — **done**
 - Fixed row-jumping sort in `rhythmPacketEdits.ts` and `rhythmRollModel.ts` (sort after filling empty slots), fixed pitch-by-insertion-index (assign by final sorted index), wired `onResizeNotes` / `onResizeNotesStart` + Pencil duration in `RhythmRollEditor.tsx` (preserving `list | duration`, `W-60`, `W-94`, `DATA-BLOCK-CONTRACT.md`).
 - **Human checkpoint:** awaiting final Arc A sign-off before transitioning to Arc B (M5 Object Library & Linked Aliases → M6 Blender Inspector Audit).
+- **Audit 2026-11-30:** Arc A was archived (`b7e58c5`) with no recorded sign-off for M2 (this file says "awaiting", PROGRESS says "passed") or M4; M3 and M4 were committed 4 and 2 minutes apart with no `check:workbench` run recorded. M4 lost resized Rhythm hits on the next edit (fixed `arcs/audit-fixes` M2). The Space/Shift+Space law, fit-to-data on pick and the header transport consolidation had no W- rows (recorded as AUDITFIXES-4..6).
 
 ## Follow-Up (Arc B — Confirmed Design)
 - **M5 (Object Library & Linked Aliases — confirmed 2026-11-29):** Dedicated `objects` dock panel (`W-68` untouched), project-wide library Objects (`trackRef: null`, `parentRef: null`, in no collection), one-level `sourceObjectRef` Aliases (`W-` decision row superseding `W-77`/`W-82` for aliases, `"Alias"` in `VOCABULARY.md`), `scene/libraryOps.ts`, `components/ObjectsPanel.tsx`, make-unique-on-delete, `M5a`–`M5d`.

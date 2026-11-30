@@ -4,7 +4,7 @@ import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { recordAudioTelemetryEvent, reportAudioUnderrun } from '../audio/audioTelemetryStore';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { RollingScheduler } from '../audio/rollingScheduler';
-import { transportStore, type LoopRegion } from '../audio/transportStore';
+import { transportStore, type LoopRegion, type ToggleRegistration } from '../audio/transportStore';
 import { useAuditionSettings } from '../auditionPreferences';
 import { useCompositionSettings } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
@@ -99,6 +99,26 @@ type Evaluation = ReturnType<typeof useSceneEvaluation>;
 
 const SCENE_VOLUME = 30;
 
+type LivePlan = NonNullable<Evaluation>['plan'] | null;
+
+/**
+ * `evaluation` is null/undefined only while it is pending (cold start, no active scene yet): keep the
+ * previous plan then. A settled evaluation without a plan clears it, so a stale plan never keeps playing.
+ */
+export function nextLivePlan(
+  previous: LivePlan,
+  evaluation: { plan?: LivePlan } | null | undefined
+): LivePlan {
+  if (evaluation === null || evaluation === undefined) {
+    return previous;
+  }
+  return evaluation.plan ?? null;
+}
+
+/**
+ * The scene playback owner. Only the Arranger mounts it; the header transport Play is the only Play
+ * button and drives it through `transportStore.requestToggle` (AUDITFIXES-6).
+ */
 export function useScenePlayback(sceneId: string | null, evaluation: Evaluation) {
   const engine = useAudioEngine();
   const runtime = usePlaybackRuntimeFor(engine);
@@ -112,10 +132,9 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
   );
   if (
     sceneId !== null &&
-    evaluation?.plan &&
     (transport.activeSceneId === null || transport.activeSceneId === sceneId)
   ) {
-    runtime.livePlan = evaluation.plan;
+    runtime.livePlan = nextLivePlan(runtime.livePlan, evaluation);
   }
 
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
@@ -242,11 +261,23 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
 
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
+  const registrationRef = useRef<ToggleRegistration | null>(null);
   useEffect(() => {
-    return transportStore.registerToggle(() => {
+    const registration = transportStore.registerToggle(() => {
       void toggleRef.current();
     });
+    registrationRef.current = registration;
+    return () => {
+      registrationRef.current = null;
+      registration();
+    };
   }, []);
+
+  // The owner publishes its refusal so the header Play can state why it is disabled; it goes
+  // away with the owner.
+  useEffect(() => {
+    registrationRef.current?.setRefusal(refusal);
+  }, [refusal]);
 
   const seek = useCallback(
     (quarters: number) => {

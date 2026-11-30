@@ -789,9 +789,7 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
       onMouseDown={keepFocus}
     >
       <div className={classes.headerRow}>
-        <Text size="md">
-          Operators
-        </Text>
+        <Text size="md">Operators</Text>
         <Text className={classes.scopeText} c="dimmed" size="sm" aria-live="polite">
           Acts on {scope}.
         </Text>

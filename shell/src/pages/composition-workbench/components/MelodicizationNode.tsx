@@ -5,6 +5,7 @@ import {
   defaultPianoRollView,
   PianoRoll,
   type PianoRollGridLine,
+  type PlayheadSource,
   type PianoRollViewState,
 } from '../../../components/PianoRoll';
 import { subscribeFrame, type Terminable } from '../../../lib/core';
@@ -38,7 +39,7 @@ import { pickMelodicizationInputs } from '../runtime/evaluators/melodicization';
 import { useNodeState } from '../runtime/nodeState';
 import { melodicizationState } from '../runtime/nodeState/melodicization';
 import { countInSeconds, parseMeter, transportPulse } from '../transport';
-import { useNodePreview, type PreviewEnd } from '../useNodePreview';
+import { useNodePreview } from '../useNodePreview';
 import {
   acceptsFiniteNumber,
   compositionStateKeys,
@@ -156,7 +157,28 @@ export function MelodicizationNode({
       setPianoRollView((view) => (view.framed ? { ...view, framed: false } : view));
     }
   }, [active, setPianoRollView]);
-  const [playheadQuarterNotes, setPlayheadQuarterNotes] = useState(0);
+  // The playhead position lives in a ref and the roll reads it each frame (PlayheadSource), so the
+  // 60fps tick never re-renders this node.
+  const playheadQuarters = useRef<number | undefined>(undefined);
+  const playheadListeners = useRef(new Set<() => void>());
+  const playheadSource = useMemo<PlayheadSource>(
+    () => ({
+      getQuarters: () => playheadQuarters.current,
+      subscribe: (listener) => {
+        playheadListeners.current.add(listener);
+        return () => {
+          playheadListeners.current.delete(listener);
+        };
+      },
+    }),
+    []
+  );
+  const setPlayheadQuarterNotes = (value: number | undefined, notify = true) => {
+    playheadQuarters.current = value;
+    if (notify) {
+      playheadListeners.current.forEach((listener) => listener());
+    }
+  };
   const playheadFrame = useRef<Terminable | null>(null);
 
   // Tempo, meter, and pulse value come from the header transport, shared by every node.
@@ -233,10 +255,10 @@ export function MelodicizationNode({
     []
   );
 
-  function endPlayhead(reason: PreviewEnd) {
+  function endPlayhead() {
     playheadFrame.current?.terminate();
     playheadFrame.current = null;
-    setPlayheadQuarterNotes(reason === 'complete' ? pianoRollDuration : 0);
+    setPlayheadQuarterNotes(undefined);
   }
 
   const preview = useNodePreview({
@@ -256,7 +278,7 @@ export function MelodicizationNode({
     setPlayheadQuarterNotes(from);
     playheadFrame.current = subscribeFrame((now) => {
       const position = from + Math.max(0, ((now - startsAt) / 1000) * (bpm / 60));
-      setPlayheadQuarterNotes(Math.min(end, position));
+      setPlayheadQuarterNotes(Math.min(end, position), false);
       if (position >= end) {
         playheadFrame.current?.terminate();
         playheadFrame.current = null;
@@ -424,7 +446,7 @@ export function MelodicizationNode({
           gridLines={pianoRollGrid}
           view={pianoRollView}
           onViewChange={setPianoRollView}
-          playhead={playheadQuarterNotes}
+          playheadSource={playheadSource}
           isPlaying={preview.playing}
           selectedIds={selection}
           onSelectionChange={setSelection}

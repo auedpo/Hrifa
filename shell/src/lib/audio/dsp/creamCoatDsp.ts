@@ -1,8 +1,9 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * MIT-attributed TypeScript translation of Airwindows `CreamCoat` (`processDoubleReplacing`).
  *
  * Original C++ source: Airwindows `CreamCoat` (`CreamCoatProc.cpp`).
- * Copyright (c) Airwindows / Chris Johnson, MIT License.
+ * Copyright (c) 2016 Chris Johnson / Airwindows, MIT License.
  *
  * 17-room Householder matrix short reverb with Bezier undersampling (`DeRez`),
  * predelay, and additive submix dry/wet law (0.5 = full dry + full wet).

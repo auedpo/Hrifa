@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { edoPitch } from '../../../lib/pitch-output/pitch';
 import { defaultMusicalTimeline, rational } from '../musicalTime';
 import { bounceSceneToWav } from './offlineBounce';

@@ -116,6 +116,43 @@ describe('createWorkerTicker & warmWorkerTicker', () => {
     expect(mock.terminated).not.toHaveBeenCalled();
   });
 
+  it('bridges a slow worker boot with a main-thread interval until its first tick, with no double ticks', () => {
+    vi.useFakeTimers();
+    const mock = stubMockWorker();
+
+    const ticks = vi.fn();
+    const handle = createWorkerTicker(20, ticks);
+    expect(handle.mode).toBe('worker');
+
+    // Worker still booting: the bootstrap interval keeps scheduling alive.
+    vi.advanceTimersByTime(60);
+    expect(ticks).toHaveBeenCalledTimes(3);
+
+    // First worker tick for this id: one tick, and the bootstrap interval stops.
+    mock.workerRef.current?.onmessage?.({ data: { type: 'tick', id: 1 } } as MessageEvent);
+    expect(ticks).toHaveBeenCalledTimes(4);
+    vi.advanceTimersByTime(100);
+    expect(ticks).toHaveBeenCalledTimes(4);
+
+    mock.workerRef.current?.onmessage?.({ data: { type: 'tick', id: 1 } } as MessageEvent);
+    expect(ticks).toHaveBeenCalledTimes(5);
+    handle.stop();
+  });
+
+  it('keeps ticking from the interval when the worker never boots, and stops on stop()', () => {
+    vi.useFakeTimers();
+    stubMockWorker();
+
+    const ticks = vi.fn();
+    const handle = createWorkerTicker(25, ticks);
+    vi.advanceTimersByTime(250);
+    expect(ticks).toHaveBeenCalledTimes(10);
+
+    handle.stop();
+    vi.advanceTimersByTime(100);
+    expect(ticks).toHaveBeenCalledTimes(10);
+  });
+
   it('falls back active subscribers to setInterval on runtime worker error', () => {
     vi.useFakeTimers();
     const mock = stubMockWorker();

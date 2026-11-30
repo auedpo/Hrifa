@@ -101,7 +101,9 @@ describe('RhythmRollEditor for list | duration rhythm blocks', () => {
     fireEvent.keyDown(roll, { key: '3' });
     fireEvent.pointerDown(roll, { clientX: 64 * 1.5, clientY: 11, pointerId: 1 });
     fireEvent.pointerUp(roll, { clientX: 64 * 1.5, clientY: 11, pointerId: 1 });
-    expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(3);
+    // The earlier hit keeps its stored length; the gap before the new hit is a rest (AUDITFIXES-9).
+    expect(desk.dataBlocks[0].payload.packet.items.map((i) => i.value)).toEqual([2, 3, -1, 2]);
+    expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(4);
 
     // Convert to Notes creates a Notes block on the desk
     const user = userEvent.setup();
@@ -114,6 +116,6 @@ describe('RhythmRollEditor for list | duration rhythm blocks', () => {
     expect(readNoteEditor('gen2-block')?.selection.ids).toHaveLength(1);
     expect(screen.getByText('Acts on 1 selected attack.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Scale by 2' }));
-    expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(3);
+    expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(4);
   });
 });
