@@ -49,7 +49,7 @@ const fmtFixed =
   (v: number) =>
     v.toFixed(digits);
 
-export const INSERT_FX_REGISTRY: Record<InsertFxTypeId, InsertFxDescriptor> = {
+const REGISTRY = {
   filter: {
     id: 'filter',
     label: 'Filter',
@@ -684,7 +684,14 @@ export const INSERT_FX_REGISTRY: Record<InsertFxTypeId, InsertFxDescriptor> = {
       { key: 'mix', label: 'Mix', min: 0, max: 1, default: 0.45, step: 0.01, format: fmtPct },
     ],
   },
-};
+} satisfies Record<InsertFxTypeId, InsertFxDescriptor>;
+
+export const INSERT_FX_REGISTRY: Record<InsertFxTypeId, InsertFxDescriptor> = REGISTRY;
+
+/** Ids whose registry entry has `backend: 'worklet'`; derived, so the worklet catalog must cover exactly these. */
+export type WorkletFxTypeId = {
+  [K in InsertFxTypeId]: (typeof REGISTRY)[K]['backend'] extends 'worklet' ? K : never;
+}[InsertFxTypeId];
 
 export const INSERT_FX_TYPES = Object.keys(INSERT_FX_REGISTRY) as InsertFxTypeId[];
 

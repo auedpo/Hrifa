@@ -60,8 +60,8 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Acceptance: [x] `check:boundaries` 0 violations. [x] `boundaries.test.ts` has one test per new rule that feeds a violating source string and expects the violation (relative and `@/` forms; `create*` and `new *Node(`). [x] check:governance passes.
 
 ### M6: Exhaustive worklet catalog (builder, 60k, target 25 calls; lock `workletFxCatalog.ts`)
-- `CATALOG` typed `Record<WorkletFxTypeId, WorkletFxSpec>` with `WorkletFxTypeId` derived from the `backend: 'worklet'` entries of `INSERT_FX_REGISTRY`, so a missing entry is a `tsc` error.
-- Acceptance: [ ] typecheck green. [ ] `src/lib/audio/parity/workletCatalog.parity.test.ts` asserts the catalog keys equal the registry's worklet ids.
+- DONE 2026-11-30 (commit "governance M6"): `INSERT_FX_REGISTRY` = inner `REGISTRY` `satisfies` the old type (exported type unchanged); derived `WorkletFxTypeId` (8 ids); `CATALOG: Record<WorkletFxTypeId, WorkletFxSpec>` (missing or extra key is a `tsc` error; proved with `creamCoat`, TS2741); `WORKLET_FX_TYPE_IDS` exported for the parity test. Reviewed by: claude-code (opus), PASS.
+- Acceptance: [x] typecheck green. [x] `src/lib/audio/parity/workletCatalog.parity.test.ts` asserts the catalog keys equal the registry's worklet ids.
 
 ### M7a: Breakage tables (orchestrator, no code)
 - Per D1: for the 11 `SynthPatch` kinds and for insert FX slots, a table `field | how it is broken | expected (reject / KNOWN_UNCHECKED)`, read from `validateSynthPatch` (`audioSchema.ts:220`) and `validateInsertFxList` (`:353`, which checks finite numbers but no ranges). Stop and ask only if a row needs a storage decision.

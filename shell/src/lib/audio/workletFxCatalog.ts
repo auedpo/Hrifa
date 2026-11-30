@@ -1,8 +1,8 @@
 /**
  * Maps `backend: 'worklet'` `InsertFxTypeId`s to their Vite `?worker&url` bundle URL and
- * `AudioWorkletProcessor` registration name (`W-116`).
+ * `AudioWorkletProcessor` registration name (`W-116`); exhaustive over the registry's worklet ids (`tsc` errors on a missing or extra key).
  */
-import type { InsertFxTypeId } from './insertFxRegistry';
+import type { InsertFxTypeId, WorkletFxTypeId } from './insertFxRegistry';
 import awDistortionUrl from './worklets/awDistortion.worklet.ts?worker&url';
 import combResonatorUrl from './worklets/combResonator.worklet.ts?worker&url';
 import consoleSatUrl from './worklets/consoleSat.worklet.ts?worker&url';
@@ -18,7 +18,7 @@ export interface WorkletFxSpec {
   url: string;
 }
 
-const CATALOG: Partial<Record<InsertFxTypeId, WorkletFxSpec>> = {
+const CATALOG: Record<WorkletFxTypeId, WorkletFxSpec> = {
   consoleSat: {
     moduleKey: 'hrifa-fx-console-sat',
     processorName: 'hrifa-console-sat-processor',
@@ -61,6 +61,11 @@ const CATALOG: Partial<Record<InsertFxTypeId, WorkletFxSpec>> = {
   },
 };
 
+/** The catalog's own keys, for the parity test (`src/lib/audio/parity/`). */
+export const WORKLET_FX_TYPE_IDS: readonly WorkletFxTypeId[] = Object.keys(
+  CATALOG
+) as WorkletFxTypeId[];
+
 export function getWorkletFxSpec(type: InsertFxTypeId): WorkletFxSpec | undefined {
-  return CATALOG[type];
+  return Object.hasOwn(CATALOG, type) ? CATALOG[type as WorkletFxTypeId] : undefined;
 }

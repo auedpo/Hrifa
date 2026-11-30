@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: governance (`arcs/governance`)
-- Current milestone: M6 (M5 done 2026-11-30)
-- State: D0, Setup, C0, M1 to M5 closed; next is M6 (ARC.md approved 2026-11-30; M8 in)
+- Current milestone: M7a (M6 done 2026-11-30)
+- State: D0, Setup, C0, M1 to M6 closed; next is M7a (ARC.md approved 2026-11-30; M8 in)
 - Source: `_Ideas/Locked Decisions by Branch.md` (Gemini Q&A, 2026-11-30) is superseded by `ARC.md` "Decisions"; every R item there corrects a claim that did not match the code.
 
 ## Log
@@ -20,6 +20,7 @@
 | M3 | THEMING §7 → UI-RULES §6 (no icon library), THEMING status "a plan"; UI-RULES §6 Extended-tier 20/24 icons; `shell/ARCHITECTURE.md` "Recipes" (new page, node with playback, persistence) + GOVERNANCE-10 bullet; `shell/CLAUDE.md` 2 sentences (snapshot, `core.hooksPath`); `WORKFLOW_HANDOFF.md` §5 snapshot (5 locks taken and released) | Acceptance: phrase gone from THEMING (left only as a quote in GOVERNANCE-9 and ARC.md); `shell/CLAUDE.md` 1 sentence replaced + 1 added. `check:governance`: boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Reviewed by: none (docs, batch review at M11) |
 | M4 | `reviewer.md`: step 1 greps `DECISIONS.md` by id and `ARCHITECTURE.md` by heading (never whole), step 3 checkbox rule, new step 4 claim-vs-code (steps 0 to 8); `ARC.template.md`: checkbox rule under "Milestones", C0 greps `DECISIONS.md` (beyond D8's letter, for consistency with `AGENTS.md`) (2 locks taken and released) | Acceptance: step numbers 0 to 8 in order, step 1 says "Never read", claim-vs-code and checkbox rule present (1 each), no doc cites old step numbers. `check:governance`: boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Reviewed by: none (docs, batch review at M11). `builder.md` already avoids `DECISIONS.md`; `WORKFLOW_HANDOFF.md` §5 snapshot left as is (D10) |
 | M5 | `check-boundaries.mjs`: `raw-web-audio` ratchet (`LEGACY_RAW_WEB_AUDIO_ALLOWLIST`, 7 files 9/8/7/3/2/1/1, counts exact) and exported `analyzeImports` (`[layer-import]`, `[dnd-kit-import]`, `@/`-aware `[cross-page-import]`); `boundaries.test.ts` +5 tests. Orchestrator review fixes: header lists the rules, unused `PAGES_ROOT` removed, regexes allow whitespace before `(` (2 locks taken and released) | `check:governance`: typecheck ok, boundaries 1283 files / 0 violations / 0 warnings, format ok, vitest 1 file 16 passed, exit 0. `oxfmt --check` on `check-boundaries.mjs` (outside the gate) flags 50 lines, identical in HEAD (pre-existing, 0 new) | Builder (sonnet, fresh): about 110k tokens, 35 calls (cap 100k, slightly over). Reviewed by: claude-code (opus), PASS, about 86k tokens, 10 calls; its 2 low findings + design note in BACKLOG ("Import-rule gaps", "Raw Web Audio ratchet spellings") |
+| M6 | `insertFxRegistry.ts`: inner `REGISTRY` `satisfies Record<InsertFxTypeId, InsertFxDescriptor>`, exported type unchanged, derived `WorkletFxTypeId`; `workletFxCatalog.ts`: `CATALOG: Record<WorkletFxTypeId, WorkletFxSpec>`, `WORKLET_FX_TYPE_IDS`; new `parity/workletCatalog.parity.test.ts` (3 tests). Orchestrator review fix: key-set equality test (2 locks taken and released) | Deleting `creamCoat` gave TS2741 (restored). `check:governance`: typecheck ok, boundaries 1284 files / 0 violations, format ok, vitest 2 files 19 passed, exit 0; `insertFxFactory.worklet.test.ts` 3 passed | Builder (sonnet, fresh): about 82k tokens, 20 calls (cap 60k, over; it self-reported 45k). Reviewed by: claude-code (opus), PASS, about 73k tokens (cap 40k, over); its one low finding fixed |
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
@@ -29,4 +30,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-M6 (builder, hard cap 60k tokens, target 25 calls; lock `src/lib/audio/workletFxCatalog.ts`, plus `insertFxRegistry.ts` only if it needs `as const`): `CATALOG` typed `Record<WorkletFxTypeId, WorkletFxSpec>` with the id type derived from the `backend: 'worklet'` entries of `INSERT_FX_REGISTRY`; new `src/lib/audio/parity/workletCatalog.parity.test.ts`. Orchestrator first reads both files so the brief names exact lines; then reviewer by D17 order; gate; commit.
+M7a (orchestrator, no code): breakage tables per D1 / GOVERNANCE-2 for the 11 `SynthPatch` kinds (`validateSynthPatch`, `src/lib/audio/audioSchema.ts:220`) and insert FX slots (`validateInsertFxList`, `:353`): `field | how it is broken | expected (reject / KNOWN_UNCHECKED)`, written into ARC.md M7a. Stop and ask only if a row needs a storage decision. Builder and reviewer runs have all overshot their caps (M5 110k/100k, M6 82k/60k, reviewers 86k and 73k): tell the human before M7b and consider tighter briefs.
