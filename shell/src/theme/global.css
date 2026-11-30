@@ -275,14 +275,12 @@ body {
   color: var(--mantine-primary-color-contrast);
 }
 
-/* Switch, Checkbox, Radio, Badge, Chip */
+/* Switch, Checkbox, Radio, Badge, Chip, Tabs */
 .mantine-Switch-root {
   --switch-height-sm: 1rem;
   --switch-width-sm: 1.875rem;
   --switch-thumb-size-sm: 0.75rem;
   --switch-radius: var(--radius-control);
-  --switch-label-font-size-sm: var(--mantine-font-size-md);
-  --switch-label-font-size-xs: var(--mantine-font-size-md);
 }
 
 .mantine-Switch-track {
@@ -297,9 +295,22 @@ body {
   --checkbox-size-sm: 0.9375rem;
 }
 
+/*
+ * Mantine v9 renders Switch/Checkbox/Radio labels via InlineInput (`.m_d3ea56bb`), which uses
+ * inline `--label-fz: var(--mantine-font-size-xs|sm)` (NOT `--switch-label-font-size-*`, which is
+ * the tiny onLabel/offLabel inside the track). Pin every control label to `--mantine-font-size-md`
+ * (13px) so `size="xs"` controls like `Follow playback` match adjacent buttons and text.
+ */
+.mantine-Switch-labelWrapper,
+.mantine-Switch-label,
+.mantine-Checkbox-labelWrapper,
 .mantine-Checkbox-label,
-.mantine-Radio-label {
+.mantine-Radio-labelWrapper,
+.mantine-Radio-label,
+.mantine-Tabs-tab,
+.mantine-Chip-label {
   font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-md);
 }
 
 .mantine-Radio-root {

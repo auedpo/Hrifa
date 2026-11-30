@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   ActionIcon,
   Button,
+  Checkbox,
+  Chip,
   InputBase,
   MantineProvider,
   Menu,
@@ -13,8 +15,11 @@ import {
   NativeSelect,
   NumberInput,
   Popover,
+  Radio,
   SegmentedControl,
   Select,
+  Switch,
+  Tabs,
   Textarea,
   TextInput,
 } from "@mantine/core";
@@ -68,7 +73,7 @@ function normalizeColor(raw: string): string {
  * `.mantine-Input-input`), walking up from the input finds Mantine's shadowed value immediately
  * instead of falsely reading `:root`.
  */
-function resolveComputedBg(el: Element): string {
+function resolveComputedProp(el: Element, prop: string): string {
   const readVar = (start: Element, varName: string): string => {
     let node: Element | null = start;
     while (node) {
@@ -97,16 +102,28 @@ function resolveComputedBg(el: Element): string {
       }
       return "";
     }
-    return normalizeColor(trimmed);
+    return trimmed;
   };
 
+  let node: Element | null = el;
+  while (node) {
+    const val = getComputedStyle(node).getPropertyValue(prop).trim();
+    if (val && val !== "inherit") {
+      return resolveValue(node, val);
+    }
+    node = node.parentElement;
+  }
+  return "";
+}
+
+function resolveComputedBg(el: Element): string {
   const style = getComputedStyle(el);
   const bgColor = style.getPropertyValue("background-color").trim();
-  const bg =
+  const prop =
     bgColor && bgColor !== "transparent" && bgColor !== "rgba(0, 0, 0, 0)"
-      ? bgColor
-      : style.getPropertyValue("background").trim();
-  return resolveValue(el, bg);
+      ? "background-color"
+      : "background";
+  return normalizeColor(resolveComputedProp(el, prop));
 }
 
 function hexLuminance(hex: string): number {
@@ -272,14 +289,53 @@ describe("Blender 2-tier widget surfaces (UI-RULES.md §3)", () => {
     expect(resolveComputedBg(screen.getByRole("button", { name: "Light fit" }))).toBe(slot);
   });
 
-  it("keeps ScrubNumber typing on --surface, resting scrubber on --panel-slot, and font sizes uniform (--mantine-font-size-md)", () => {
+  it("computes uniform 13px (--mantine-font-size-md) text across compact buttons, xs Switch/Checkbox/Radio labels, Tabs, Chips, and NotesEditor pickers", () => {
+    document.documentElement.setAttribute("data-mantine-color-scheme", "dark");
+
+    render(
+      <MantineProvider
+        theme={appTheme}
+        cssVariablesResolver={semanticVariablesResolver}
+        forceColorScheme="dark"
+      >
+        <Button size="compact-xs" variant="subtle">
+          Center playhead
+        </Button>
+        <Switch size="xs" label="Follow playback" />
+        <Switch size="sm" label="Follow sm" />
+        <Checkbox size="xs" label="Snap to grid" />
+        <Radio size="xs" label="Equal" />
+        <Tabs defaultValue="a">
+          <Tabs.List>
+            <Tabs.Tab value="a">Pitch</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+        <Chip size="sm" defaultChecked>
+          Prime 5
+        </Chip>
+      </MantineProvider>,
+    );
+
+    const mdFontSize = getComputedStyle(document.documentElement)
+      .getPropertyValue("--mantine-font-size-md")
+      .trim();
+    expect(mdFontSize).toContain("0.8125rem");
+
+    const expectMdFont = (el: Element | null) => {
+      expect(el).not.toBeNull();
+      expect(resolveComputedProp(el!, "font-size")).toBe(mdFontSize);
+    };
+
+    expectMdFont(screen.getByRole("button", { name: "Center playhead" }));
+    expectMdFont(screen.getByText("Follow playback"));
+    expectMdFont(screen.getByText("Follow sm"));
+    expectMdFont(screen.getByText("Snap to grid"));
+    expectMdFont(screen.getByText("Equal"));
+    expectMdFont(screen.getByRole("tab", { name: "Pitch" }));
+    expectMdFont(screen.getByText("Prime 5").closest(".mantine-Chip-label"));
+
     expect(kitCss).toMatch(/\.scrub\s*\{[^}]*background:\s*var\(--panel-slot\)/);
     expect(kitCss).toMatch(/\.scrubInput\s*\{[^}]*background:\s*var\(--surface\)/);
-
-    expect(globalCss).toMatch(
-      /\.mantine-Button-root\[data-size='compact-xs'\]\s*\{[^}]*font-size:\s*var\(--mantine-font-size-md\)/,
-    );
-    expect(globalCss).toMatch(/--switch-label-font-size-xs:\s*var\(--mantine-font-size-md\)/);
     expect(notesEditorCss).toMatch(
       /\.segmentedButton\s*\{[^}]*font-size:\s*var\(--mantine-font-size-md\)/,
     );
