@@ -31,6 +31,7 @@ import {
 } from './rhythmRollModel';
 
 export const RHYTHM_EDIT_OPERATION = 'edit-rhythm';
+export const CONVERT_TO_NOTES_TRANSFORMATION = 'convert-to-notes';
 export const DEFAULT_RHYTHM_VELOCITY = 0.85;
 export const BARE_RHYTHM_PITCH_MC = 6000;
 
@@ -670,9 +671,18 @@ export function rhythmBlockToNotesBlock(
     const durPulses = rationalFromNumber(entry.durationQuarters / rolled.pulseQuarters);
     const onset = { quarterNotes: multiplyRational(atPulses, pulseQ) };
     const duration = { quarterNotes: multiplyRational(durPulses, pulseQ) };
-    const provenance = entry.provenance.length
+    const baseProvenance = entry.provenance.length
       ? [...entry.provenance]
       : withRhythmVoiceProvenance([], voice);
+    const provenance: Provenance[] = [
+      ...baseProvenance,
+      {
+        sourceNodeInstance: 'rhythm-editor',
+        sourceItemIds: [entry.id],
+        transformation: CONVERT_TO_NOTES_TRANSFORMATION,
+        parameters: {},
+      },
+    ];
     return {
       id: `${options.id}:note:${idx}`,
       value: {

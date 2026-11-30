@@ -362,6 +362,11 @@ export function defaultEditorModeForPacket(packet: DataPacket): 'pitch' | 'rhyth
     return 'pitch';
   }
   if (
+    items.some((item) => item.provenance.some((step) => step.transformation === 'convert-to-notes'))
+  ) {
+    return 'pitch';
+  }
+  if (
     items.some((item) =>
       item.provenance.some((step) => step.transformation === RHYTHM_VOICE_TRANSFORMATION)
     )

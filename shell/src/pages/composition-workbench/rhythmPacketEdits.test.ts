@@ -134,7 +134,7 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
         ).onset.quarterNotes
       )
     ).toBe(2);
-    expect(defaultEditorModeForPacket(notesBlock.payload.packet)).toBe('rhythm');
+    expect(defaultEditorModeForPacket(notesBlock.payload.packet)).toBe('pitch');
   });
 
   it('keeps row order and default pitches stable when adding a hit to lane 3 (no row jumping)', () => {

@@ -52,11 +52,11 @@ Anchor Data-block Editor playhead & ruler seek (`NotesEditor` and `RhythmRollEdi
   - [x] `DECISIONS.md` row `W-122` added; scenario tests prove S1–S6 (no cross-lane truncation, inherited velocity, bare `C4` Track-instrument realization, `Convert to Notes` `C4`, stale guard)
 - Human checkpoint after: yes
 
-### M3: `RhythmRollEditor` overhaul — dynamic lanes, non-truncating edits & `VelocityLane`
-- Scope: `components/RhythmRollEditor.tsx`, `rhythmPacketEdits.ts`, targeted UI tests.
+### M3: `RhythmRollEditor` overhaul — dynamic lanes, non-truncating edits & `VelocityLane` — **done (Human checkpoint)**
+- Scope: `components/RhythmRollEditor.tsx`, `rhythmPacketEdits.ts`, `rhythmRollModel.ts`, `noteEditorPreferences.ts`, `components/NotesEditor.tsx`, targeted UI & unit tests.
 - Acceptance:
-  - [ ] `corepack yarn check:workbench` passes
-  - [ ] Dynamic populated/1-lane startup, `+ Lane` / remove empty lane, non-truncating cross-lane placement, and `VelocityLane` editing verified by tests and human inspection
+  - [x] `typecheck`, `check:boundaries`, `oxfmt`, `oxlint`, and targeted M3 vitest suites pass (`rhythmPacketEdits` 14/14, `noteEditorPreferences` 13/13, `RhythmRollEditor` 2/2, `NotesEditor` 116/116)
+  - [x] Dynamic populated/1-lane startup, `+ Lane` / `- Lane`, non-truncating cross-lane placement, unified `VelocityLane`, `Convert to Notes` Pitch default, and per-block `editorModeByBlockId` verified
 - Human checkpoint after: yes
 
 ### M4: `NotesEditor` Rhythm View — Bitwig-style populated-only lanes

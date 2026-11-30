@@ -422,13 +422,12 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     }));
   }
 
-  const [modeOverride, setModeOverride] = useState<'pitch' | 'rhythm' | null>(null);
   const [extraRhythmVoices, setExtraRhythmVoices] = useState(0);
   const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
   const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
   const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
-  const editorMode = modeOverride ?? smartDefaultMode;
+  const editorMode = preferences.editorModeByBlockId[dataBlock.id] ?? smartDefaultMode;
   const isRhythmMode = editorMode === 'rhythm';
   const editorTools = isRhythmMode ? baseTools : pitchTools;
 
@@ -1500,7 +1499,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         gridOption={gridOption}
         customRatioText={customRatioText}
         tool={tool}
-        onModeChange={setModeOverride}
+        onModeChange={(nextMode) =>
+          updatePreferences({
+            editorModeByBlockId: {
+              ...preferences.editorModeByBlockId,
+              [dataBlock.id]: nextMode,
+            },
+          })
+        }
         onAddRhythmVoice={() => setExtraRhythmVoices((count) => count + 1)}
         onRefreshLabField={() => setLabField(readLabActiveField())}
         onCustomRatioTextChange={setCustomRatioText}

@@ -31,6 +31,7 @@ describe('note editor preferences', () => {
       radialAnchorAsUnison: false,
       notationOverride: null,
       notationRootOverride: null,
+      editorModeByBlockId: {},
     });
   });
 
@@ -54,6 +55,7 @@ describe('note editor preferences', () => {
       radialAnchorAsUnison: false,
       notationOverride: null,
       notationRootOverride: null,
+      editorModeByBlockId: {},
     });
     expect(NOTE_EDITOR_PREFERENCES_KEY.startsWith('hrifa.composition-workbench.')).toBe(false);
     localStorage.setItem(
@@ -78,6 +80,7 @@ describe('note editor preferences', () => {
       radialAnchorAsUnison: false,
       notationOverride: null,
       notationRootOverride: null,
+      editorModeByBlockId: {},
     });
     localStorage.setItem(NOTE_EDITOR_PREFERENCES_KEY, '{nope');
     expect(readNoteEditorPreferences()).toEqual({
@@ -98,6 +101,7 @@ describe('note editor preferences', () => {
       radialAnchorAsUnison: false,
       notationOverride: null,
       notationRootOverride: null,
+      editorModeByBlockId: {},
     });
   });
 
@@ -257,5 +261,24 @@ describe('note editor preferences', () => {
     expect(by('1/8T')).toBeCloseTo(1 / 3);
     expect(by('1/2T')).toBeCloseTo(4 / 3);
     expect(by('auto')).toBeNull();
+  });
+
+  it('remembers per-block editor mode overrides and ignores invalid entries', () => {
+    writeNoteEditorPreferences({
+      editorModeByBlockId: { 'blk-1': 'rhythm', 'blk-2': 'pitch' },
+    });
+    expect(readNoteEditorPreferences().editorModeByBlockId).toEqual({
+      'blk-1': 'rhythm',
+      'blk-2': 'pitch',
+    });
+    localStorage.setItem(
+      NOTE_EDITOR_PREFERENCES_KEY,
+      JSON.stringify({
+        editorModeByBlockId: { 'blk-1': 'rhythm', bad: 'bogus', '': 'pitch' },
+      })
+    );
+    expect(readNoteEditorPreferences().editorModeByBlockId).toEqual({
+      'blk-1': 'rhythm',
+    });
   });
 });

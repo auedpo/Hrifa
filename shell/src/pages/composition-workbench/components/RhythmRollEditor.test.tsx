@@ -118,4 +118,58 @@ describe('RhythmRollEditor for list | duration rhythm blocks', () => {
     await user.click(screen.getByRole('button', { name: 'Scale by 2' }));
     expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(4);
   });
+
+  it('starts blank blocks with 1 lane, supports + Lane / - Lane, keeps cross-lane durations intact, and mounts VelocityLane', async () => {
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <Harness />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    await waitFor(() => expect(desk.loading).toBe(false));
+    act(() => {
+      desk.addDataBlock({
+        schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+        id: 'blank-rhythm',
+        typeId: 'rhythm',
+        name: 'Blank Rhythm',
+        createdAt: '2026-11-30T00:00:00Z',
+        payload: {
+          kind: 'packet',
+          packet: packet('list', 'duration', [], [], {}, { role: 'interOnset' }),
+        },
+      });
+    });
+
+    const roll = await screen.findByRole('group', { name: /Rhythm block roll/ });
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(1);
+    expect(document.querySelector('[data-row-id="voice:1"]')).toBeTruthy();
+
+    const user = userEvent.setup();
+    const removeButton = screen.getByRole('button', { name: '- Lane' });
+    expect(removeButton).toBeDisabled();
+
+    // + Lane adds voice:2, and - Lane becomes enabled to remove an empty lane
+    await user.click(screen.getByRole('button', { name: '+ Lane' }));
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(2);
+    expect(document.querySelector('[data-row-id="voice:2"]')).toBeTruthy();
+    expect(removeButton).toBeEnabled();
+
+    await user.click(removeButton);
+    expect(document.querySelectorAll('[data-row-id]')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: '+ Lane' }));
+
+    // Draw hit on lane 1 (row 0) and another on lane 2 (row 1): VelocityLane renders stems for both
+    roll.focus();
+    fireEvent.keyDown(roll, { key: '3' });
+    fireEvent.pointerDown(roll, { clientX: 140, clientY: 11, pointerId: 1 });
+    fireEvent.pointerUp(roll, { clientX: 140, clientY: 11, pointerId: 1 });
+    fireEvent.pointerDown(roll, { clientX: 204, clientY: 36, pointerId: 2 });
+    fireEvent.pointerUp(roll, { clientX: 204, clientY: 36, pointerId: 2 });
+
+    expect(screen.getAllByTestId('velocity-stem')).toHaveLength(2);
+    expect(screen.getAllByTestId('velocity-pin')).toHaveLength(2);
+    expect(removeButton).toBeDisabled();
+  });
 });
