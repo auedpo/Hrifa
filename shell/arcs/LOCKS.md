@@ -17,8 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/pages/composition-workbench/ | audit-fixes | 2026-11-30 | audit fixes #1-#9 (Arc B paused at M6 checkpoint; human to confirm) |
-| src/lib/audio/ | audit-fixes | 2026-11-30 | worker cold-boot fallback, license headers |
-| src/pages/harmonic-field-lab/audio/ | audit-fixes | 2026-11-30 | engine onto shared AudioContext host |
-| scripts/check-boundaries.mjs | audit-fixes | 2026-11-30 | regex holes, count ratchets, DECISIONS id check |
-| public/ | audit-fixes | 2026-11-30 | third-party license notices |
