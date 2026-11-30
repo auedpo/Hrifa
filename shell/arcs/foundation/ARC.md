@@ -47,13 +47,13 @@ Unify six structural seams across `shell/` before Audio & DSP Arc 2 or new featu
 ### M2: 60fps hot paths onto `frameLoop` & imperative DOM writes
 - Scope: `Playhead.tsx`, `VuGainPill.tsx`, and remaining workbench RAF loops (`FollowPlayhead`, `ArrangerPanel`, `MixerPanel`, `MistStage`, `MistSnapshot`; `MelodicizationNode` and `MixerNode` deferred due to dirty working tree), plus `ARCHITECTURE.md` / `UI-RULES.md` rule.
 - Acceptance:
-  - [x] `check:foundation` passes; `tsc --noEmit`, `oxfmt`, `oxlint`, and related workbench tests (`5` files / `52` tests) pass on all M2 files (`check:workbench` failed only at `oxfmt` on 8 untouched dirty files)
+  - [ ] `check:foundation` passes; `tsc --noEmit`, `oxfmt`, `oxlint`, and related workbench tests (`5` files / `52` tests) pass on all M2 files (`check:workbench` failed only at `oxfmt` on 8 untouched dirty files). **Audit 2026-11-30: un-ticked: the gate was red; also `MistStage`/`MixerNode`/`MelodicizationNode` still set state every frame (fixed in `arcs/audit-fixes` M6).**
 - Human checkpoint after: yes
 
 ### M3: Store & persistence unification (M3a UI+Workbench, M3b Lab+Pages)
 - Scope: Migrate hand-rolled stores and `localStorage` helpers onto `src/lib/core/store` / `createPersistedStore` keeping 100% key/API backwards compatibility.
 - Acceptance:
-  - [x] `check:foundation`, `check:workbench`, `check:hfl`, `check:stage` pass
+  - [ ] `check:foundation`, `check:workbench`, `check:hfl`, `check:stage` pass. **Audit 2026-11-30: un-ticked: PROGRESS records `check:workbench` 170/171 with the failure unexplained.**
 - Human checkpoint after: no
 
 ### M4: Focus-scoped command & keymap router (`src/lib/commands/`)
