@@ -137,3 +137,6 @@ local-soundfonts/
 
 # Pre-commit hook temp lint root (arcs/gates, GATES-1)
 .precommit-tmp/
+
+# Gate stamps (arcs/gates, GATES-2)
+.gate/

@@ -39,26 +39,10 @@ Make the shell's checks block bad commits mechanically instead of relying on ses
 ### Setup (after approval, before C0)
 - Lock `package.json`; add `check:gates` and `hooks:install`; commit with `arcs/gates/`; release.
 
-### M1: Pre-commit hook
-- Scope: `shell/.githooks/pre-commit` (sh), `scripts/precommit.mjs`, `src/lib/gates/precommit.test.ts` (pure functions: staged-file filtering, which tool gets which file, message text), `hooks:install` script.
-- Acceptance:
-  - [x] `check:gates` passes
-  - [x] Staging a file with a format error, a lint error, a type error and a boundary violation is each rejected with the tool's message and the exact fix command (manual run recorded in PROGRESS; scratch commits on a throwaway branch, then deleted)
-  - [x] A docs-only commit and a commit with no `shell/` files pass in under 1 s; a typical 3-file `src` commit passes in under 15 s (times recorded)
-  - [x] A partially staged file is checked as staged
-  - [x] A type error in an unstaged file elsewhere prints a warning and does not block the commit
-  - [x] `GATES-1` (prefix + D1, D2) in `DECISIONS.md`
-- Human checkpoint after: yes (try a commit; is the wait acceptable?)
+### M1: Pre-commit hook: DONE (GATES-1, 1d3c4fe + d8d0d7e)
+- Checkpoint decision (human, 2026-11-30): 6 to 8 s per `src` commit is fine, typecheck stays in the hook; `hooks:install` approved. The harness blocks this session from setting shared git config, so the human runs it; until then the orchestrator commits with `git -c core.hooksPath=shell/.githooks`.
 
-### M2: Gates run every step
-- Scope: `scripts/run-gate.mjs`, `scripts/gates.config.mjs`, `src/lib/gates/runGate.test.ts`, the `check:<arc>` entries in `package.json`, `.gitignore`.
-- Acceptance:
-  - [ ] `check:gates` passes
-  - [ ] Every `check:<arc>` runs the same commands as before (diffed against the C0 list)
-  - [ ] With one format error and one failing test planted, `check:workbench` reports both and exits non-zero (today it stops at format)
-  - [ ] Summary prints one line per step (step, pass/fail, counts, seconds); `.gate/<arc>.json` is written
-  - [ ] `GATES-2` (D3, D4) in `DECISIONS.md`
-- Human checkpoint after: no
+### M2: Gates run every step: DONE (GATES-2; planted run reported format + vitest, exit 1; real workbench failures in `M2.workbench-failures.md`)
 
 ### M3: Known-failures baseline
 - Scope: baseline compare and flaky re-run in `run-gate.mjs` (vitest JSON reporter), `gate-baselines/workbench.txt` (14 lines), `gate-baselines/foundation.txt` (empty), `shell/.githooks/commit-msg` + `scripts/commit-msg.mjs` (D6), tests in `src/lib/gates/`.
@@ -68,6 +52,7 @@ Make the shell's checks block bad commits mechanically instead of relying on ses
   - [ ] Unit tests: new failure fails; listed-but-passing fails with "remove this line"; listed-but-missing fails with "stale entry"; a failure that passes alone is FLAKY, not new
   - [ ] Adding a baseline line without `Baseline-grow:` is rejected by `commit-msg`; deleting one is accepted
   - [ ] `GATES-3` (D5..D8) in `DECISIONS.md`; `shell/CLAUDE.md` "Checks" updated (gate output, baseline rules, hooks install)
+  - [ ] New-arc instructions point at `gates.config.mjs` instead of an `&&` chain in `package.json` (found in M2): `shell/CLAUDE.md` "Several arcs at once" rules 15 and 16, `shell/ARCHITECTURE.md` "Check script" step (line ~107), `ARC.template.md` precondition. Orchestrator edits, locks on each.
 - Human checkpoint after: yes (read the baseline file and the gate summary)
 
 ### M4: Claims audit and close
