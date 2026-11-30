@@ -17,4 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/pages/composition-workbench/notesEdits.test.ts | governance (main merge) | 2026-11-30 | stale after Arc C folded rhythm rows (`DEFAULT_RHYTHM_VOICE_COUNT` 4 to 1); red on `main` too |
