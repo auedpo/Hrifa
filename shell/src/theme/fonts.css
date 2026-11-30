@@ -1,4 +1,166 @@
 /**
+ * Self-hosted hinted UI & monospace fonts (browsers lazy-fetch only the active family):
+ * - PT Root UI (ParaType, OFL 1.1): static hand-hinted WOFF2 (`cvt`/`fpgm`/`prep`/`gasp`)
+ * - Golos UI (ParaType, OFL 1.1): static hand-hinted WOFF2 (`cvt`/`fpgm`/`prep`/`gasp`)
+ * - Figtree Hinted (Erik Kennedy, OFL 1.1): static TTF processed via `ttfautohint` (`cvt`/`fpgm`/`prep`/`gasp`)
+ * - Barlow (Jeremy Tribby, OFL 1.1): static hinted WOFF2 (`cvt`/`fpgm`/`prep`/`gasp`)
+ * - Lato (Łukasz Dziedzic, OFL 1.1): static hinted WOFF2 (`cvt`/`fpgm`/`prep`/`gasp`)
+ * - IBM Plex Sans (IBM, OFL 1.1): static hand-hinted WOFF2 (`cvt`/`fpgm`/`prep`/`gasp`)
+ * - DM Mono (Colophon / Google Fonts, OFL 1.1): static hinted TTF (`cvt`/`fpgm`/`prep`/`gasp` 0xf)
+ */
+@font-face {
+  font-family: 'PT Root UI';
+  src: url('/fonts/pt-root-ui_regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PT Root UI';
+  src: url('/fonts/pt-root-ui_medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PT Root UI';
+  src: url('/fonts/pt-root-ui_bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Golos UI';
+  src: url('/fonts/golos-ui_regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Golos UI';
+  src: url('/fonts/golos-ui_medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Golos UI';
+  src: url('/fonts/golos-ui_bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Figtree Hinted';
+  src: url('/fonts/Figtree-Regular-Hinted.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Figtree Hinted';
+  src: url('/fonts/Figtree-Medium-Hinted.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Figtree Hinted';
+  src: url('/fonts/Figtree-Bold-Hinted.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Barlow;
+  src: url('/fonts/Barlow-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Barlow;
+  src: url('/fonts/Barlow-Medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Barlow;
+  src: url('/fonts/Barlow-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Lato;
+  src: url('/fonts/Lato-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Lato;
+  src: url('/fonts/Lato-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/fonts/IBMPlexSans-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/fonts/IBMPlexSans-Medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/fonts/IBMPlexSans-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/fonts/DMMono-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/fonts/DMMono-Medium.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+/**
  * Fraunces is self-hosted rather than pulled from Google Fonts: the css2
  * endpoint only lets you parameterize registered axes (wght, opsz) via URL,
  * not custom axes like WONK, so there is no way to request the wonky

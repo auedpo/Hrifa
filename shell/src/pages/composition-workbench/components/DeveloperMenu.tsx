@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { Popover, Stack, Text } from '@mantine/core';
-import { SegmentedControl, Switch, Button } from '../../../ui';
+import { getUiFontOption, isUiFontId, UI_FONT_OPTIONS } from '../../../theme/uiFonts';
+import { Button, SegmentedControl, Select, Switch } from '../../../ui';
 import { useDeveloperOptions } from '../developerOptions';
+
+const UI_FONT_DATA = UI_FONT_OPTIONS.map((font) => ({
+  value: font.id,
+  label: font.label,
+}));
 
 /** Top-bar menu for options that are for working on the workbench, not for composing in it. */
 export function DeveloperMenu() {
   const [opened, setOpened] = useState(false);
   const [options, update] = useDeveloperOptions();
+  const activeFont = getUiFontOption(options.uiFont);
   return (
     <Popover
       position="bottom-end"
@@ -23,9 +30,23 @@ export function DeveloperMenu() {
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="sm">
-          <Text size="sm">
-            Developer
-          </Text>
+          <Text size="sm">Developer</Text>
+          <Stack gap={4}>
+            <Text>UI font</Text>
+            <Select
+              aria-label="UI font"
+              allowDeselect={false}
+              data={UI_FONT_DATA}
+              value={options.uiFont}
+              onChange={(value) => {
+                if (isUiFontId(value)) {
+                  update({ uiFont: value });
+                }
+              }}
+              comboboxProps={{ withinPortal: false, transitionProps: { duration: 0 } }}
+            />
+            <Text c="dimmed">{activeFont.description}</Text>
+          </Stack>
           <Switch
             label="Open transport and sounds too"
             description="Off keeps your current tempo, metronome, and voices."

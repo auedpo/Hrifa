@@ -38,10 +38,10 @@ export function createAppTheme(tokens: ThemeTokens) {
     },
     white: tokens.white,
     black: tokens.black,
-    fontFamily: 'Figtree, BravuraText, sans-serif',
+    fontFamily: '"PT Root UI", BravuraText, sans-serif',
     fontFamilyMonospace: '"DM Mono", BravuraText, monospace',
     headings: {
-      fontFamily: 'Figtree, sans-serif',
+      fontFamily: '"PT Root UI", sans-serif',
       fontWeight: '400',
       sizes: {
         h1: { fontSize: rem(15), lineHeight: '1.3' },

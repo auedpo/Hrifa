@@ -8,3 +8,4 @@ export { createAppTheme } from './foundation';
 export { defaultThemeTokens } from './tokens';
 export * from './radix';
 export * from './radixRoles';
+export * from './uiFonts';

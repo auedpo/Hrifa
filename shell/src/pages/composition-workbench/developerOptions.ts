@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { createPersistedStore } from '../../lib/core';
 import { useStore } from '../../lib/core/react';
+import { applyUiFont, DEFAULT_UI_FONT, isUiFontId, type UiFontId } from '../../theme/uiFonts';
 
 /**
  * Per-viewer developer options. They live under a key outside the workbench prefix
@@ -24,6 +25,8 @@ export interface DeveloperOptions {
    * default), or only Ctrl+click (Cmd+click on macOS). Hover never sounds in either mode.
    */
   chordPreviewGate: 'click' | 'ctrl-click';
+  /** Active self-hosted hinted UI font family for live visual comparison. */
+  uiFont: UiFontId;
 }
 
 const defaults: DeveloperOptions = {
@@ -31,6 +34,7 @@ const defaults: DeveloperOptions = {
   openIncludesLayout: false,
   chordAnchorLabel: 'on-note',
   chordPreviewGate: 'click',
+  uiFont: DEFAULT_UI_FONT,
 };
 
 function sanitizeDeveloperOptions(raw: unknown): DeveloperOptions {
@@ -49,6 +53,7 @@ function sanitizeDeveloperOptions(raw: unknown): DeveloperOptions {
         : defaults.openIncludesLayout,
     chordAnchorLabel: parsed.chordAnchorLabel === 'side' ? 'side' : 'on-note',
     chordPreviewGate: parsed.chordPreviewGate === 'ctrl-click' ? 'ctrl-click' : 'click',
+    uiFont: isUiFontId(parsed.uiFont) ? parsed.uiFont : defaults.uiFont,
   };
 }
 
@@ -58,12 +63,21 @@ const developerOptionsStore = createPersistedStore<DeveloperOptions>({
   parse: sanitizeDeveloperOptions,
 });
 
+// Apply any persisted UI font preference immediately on load.
+applyUiFont(developerOptionsStore.get().uiFont);
+
 export function readDeveloperOptions(): DeveloperOptions {
   return developerOptionsStore.get();
 }
 
 export function writeDeveloperOptions(patch: Partial<DeveloperOptions>) {
-  developerOptionsStore.set((prev) => sanitizeDeveloperOptions({ ...prev, ...patch }));
+  developerOptionsStore.set((prev) => {
+    const next = sanitizeDeveloperOptions({ ...prev, ...patch });
+    if (next.uiFont !== prev.uiFont) {
+      applyUiFont(next.uiFont);
+    }
+    return next;
+  });
 }
 
 /** The developer options, shared live between every component that uses them. */
