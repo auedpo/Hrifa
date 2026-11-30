@@ -222,6 +222,44 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
     expect(out.items.map((i) => i.value)).toEqual([1, 3]);
   });
 
+  it('round trip keeps a trailing rest in a cyclic frame (cycle length unchanged)', () => {
+    const p = packet(
+      'list',
+      'duration',
+      [
+        { id: 'a', value: 1, provenance: [] },
+        { id: 'r1', value: -1, provenance: [] },
+        { id: 'b', value: 1, provenance: [] },
+        { id: 'r2', value: -1, provenance: [] },
+      ],
+      [],
+      {},
+      { role: 'interOnset', frame: { topology: 'cyclic', unit: 'pulse', extent: 4, origin: 0 } }
+    );
+    const out = attacksToRhythmPacket(p, rhythmPacketToRoll(p, musicalDuration(1)).entries, 1);
+    expect(out.items.map((i) => i.value)).toEqual([1, -1, 1, -1]);
+    expect(out.frame?.extent).toBe(4);
+  });
+
+  it('round trip does not grow a cyclic frame when the last hit is tied across the wrap', () => {
+    const p = packet(
+      'list',
+      'duration',
+      [
+        { id: 'a', value: 1, provenance: [] },
+        { id: 'b', value: 1, provenance: [] },
+        { id: 'c', value: 2, tie: true, provenance: [] },
+      ],
+      [],
+      {},
+      { role: 'interOnset', frame: { topology: 'cyclic', unit: 'pulse', extent: 4, origin: 0 } }
+    );
+    const out = attacksToRhythmPacket(p, rhythmPacketToRoll(p, musicalDuration(1)).entries, 1);
+    const sum = out.items.reduce((acc, i) => acc + Math.abs(Number(i.value)), 0);
+    expect(sum).toBe(4);
+    expect(out.frame?.extent).toBe(4);
+  });
+
   it('editing hit A after shortening the last hit keeps the last hit short', () => {
     const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
     const first = attacksToRhythmPacket(

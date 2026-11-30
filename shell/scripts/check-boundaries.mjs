@@ -40,8 +40,57 @@ const TYPO_INLINE_FS_RE = /\bfontSize\s*:/;
 const DECISION_ID_RE = /\b[A-Z][A-Z0-9]*-\d+\b/;
 const TEST_FILE_RE = /\.(test|stories)\.(ts|tsx)$/;
 
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+/**
+ * Removes `//` and block comments while leaving string and template literals intact, so a `//`
+ * inside a URL string or a `/*` inside an import glob does not hide real code. Newlines inside
+ * block comments are kept so reported line numbers stay right.
+ */
+export function stripComments(source) {
+  let out = '';
+  let i = 0;
+  const n = source.length;
+  while (i < n) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (ch === '/' && next === '/') {
+      while (i < n && source[i] !== '\n') {
+        i += 1;
+      }
+    } else if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') {
+          out += '\n';
+        }
+        i += 1;
+      }
+      i += 2;
+    } else if (ch === '"' || ch === "'" || ch === '`') {
+      const quote = ch;
+      out += ch;
+      i += 1;
+      while (i < n && source[i] !== quote) {
+        if (source[i] === '\\' && i + 1 < n) {
+          out += source[i] + source[i + 1];
+          i += 2;
+          continue;
+        }
+        if (quote !== '`' && source[i] === '\n') {
+          break;
+        }
+        out += source[i];
+        i += 1;
+      }
+      if (i < n && source[i] === quote) {
+        out += quote;
+        i += 1;
+      }
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
 }
 
 /** Hard zero legacy Tone context sites: all Tone contexts bind via `bindToneToSharedContext` (`W-103`). */

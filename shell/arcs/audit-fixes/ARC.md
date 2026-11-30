@@ -12,6 +12,7 @@ Fix the 17 findings of the 2026-11-30 adversarial audit of the 11-28..11-30 comm
 
 ## Orchestrator decisions (defaults; human may overturn)
 - D1 (#3): exactly one playback owner. Panels (Arranger, Outliner) no longer each register a toggle; one registration, panels call the shared transport.
+  - Checkpoint decision (human, 2026-11-30): "i DO NOT want a play button on outliner" / "the only play button for the arranger should be in the upper bar". The Outliner Play button and its playback hook are removed; the header transport is the only Play.
 - D2 (#4): header Play is disabled with the refusal as its hover text when nothing can play (UI-RULES: a disabled control states its reason). The removed "Play selected node" header button is NOT restored without the human.
 - D3 (#5): restore a fallback interval that ticks until the worker's first tick. `livePlan` keeps the old plan only while evaluation is pending; a settled null plan clears it.
 - D4 (#6): each voice warm-up gets a timeout (8 s); Play proceeds after it, with a console warning naming the voice.

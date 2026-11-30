@@ -347,18 +347,28 @@ export function attacksToRhythmPacket(
         });
       }
     } else {
+      // Room left in the frame after the last attack (null without a frame, or past its end).
+      const remaining =
+        prevExtent > current.pulseAt + 1e-4 ? cleanPulse(prevExtent - current.pulseAt) : null;
       const dur =
         requestedPulses !== null
-          ? requestedPulses
-          : Math.max(
-              1,
-              prevExtent > current.pulseAt + 1e-4 ? cleanPulse(prevExtent - current.pulseAt) : 1
-            );
+          ? remaining !== null
+            ? Math.min(requestedPulses, remaining)
+            : requestedPulses
+          : Math.max(1, remaining ?? 1);
       nextItems.push({
         id: current.id,
         value: dur,
         provenance: [...current.provenance],
       });
+      // Keep the cycle length: a last hit shorter than the frame is followed by a trailing rest.
+      if (remaining !== null && dur < remaining - 1e-4) {
+        nextItems.push({
+          id: `rhythm:rest:${(restIdx += 1)}`,
+          value: -cleanPulse(remaining - dur),
+          provenance: [],
+        });
+      }
     }
   }
   const totalSpan = cleanPulse(nextItems.reduce((acc, item) => acc + Math.abs(item.value), 0));

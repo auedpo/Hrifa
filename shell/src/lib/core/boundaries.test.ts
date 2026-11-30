@@ -57,6 +57,14 @@ describe('architecture boundaries', () => {
 });
 
 describe('check-boundaries negative fixtures', () => {
+  it('does not let a // or /* inside a string hide real code', () => {
+    const url = `const u = 'https://example.com/x'; const c = new AudioContext();`;
+    expect(rawAudio(run(url))).toHaveLength(1);
+    const glob = `const g = 'audio/*';\nconst c = new AudioContext();\n/* later comment */`;
+    expect(rawAudio(run(glob))).toHaveLength(1);
+    expect(script.stripComments(`a; // note\nb; /* x\ny */ c;`)).toBe('a; \nb; \n c;');
+  });
+
   it('rejects constructor aliasing (const Ctor = w.AudioContext ?? ...; new Ctor())', () => {
     const text = `const w = window as any;
 const Ctor = w.AudioContext ?? w.webkitAudioContext;
@@ -68,7 +76,9 @@ const ctx = new Ctor();`;
     expect(rawAudio(run('const c = new OfflineAudioContext(2, 100, 44100);'))).toHaveLength(1);
     expect(rawAudio(run('const c = new self.AudioContext();'))).toHaveLength(1);
     expect(rawAudio(run('const c = new globalThis.webkitAudioContext();'))).toHaveLength(1);
-    expect(rawAudio(run('const c = new (window.AudioContext || window.webkitAudioContext)();'))).toHaveLength(1);
+    expect(
+      rawAudio(run('const c = new (window.AudioContext || window.webkitAudioContext)();'))
+    ).toHaveLength(1);
     expect(rawAudio(run("const C = globalThis['AudioContext'];"))).toHaveLength(1);
   });
 
