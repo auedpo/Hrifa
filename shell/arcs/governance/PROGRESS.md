@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: governance (`arcs/governance`)
-- Current milestone: M2 (M1 done 2026-11-30)
-- State: D0, Setup, C0, M1 closed; next is M2 (ARC.md approved 2026-11-30; M8 in)
+- Current milestone: M3 (M2 built 2026-11-30, its human Antigravity check open)
+- State: D0, Setup, C0, M1 closed; M2 built; next is M3 (ARC.md approved 2026-11-30; M8 in)
 - Source: `_Ideas/Locked Decisions by Branch.md` (Gemini Q&A, 2026-11-30) is superseded by `ARC.md` "Decisions"; every R item there corrects a claim that did not match the code.
 
 ## Log
@@ -16,6 +16,7 @@
 | Merge `main` | Human OK 2026-11-30: `main` `49fad6c` (Arc C) merged in; `NotesEditor.rhythmRoll.test.tsx` = `main`'s version plus the "opens on Pointer" check; `notesEdits.test.ts` stale after Arc C folded rhythm rows (red on `main` too): `extraVoices: 2` | `check:workbench` on the merged tree: 1 failed (`notesEdits`) / 2407 passed / 1 skipped (195 files, 215 s); then `notesEdits.test.ts` alone 45/45, `rhythmRoll` alone 3/3 | - |
 | Setup | `check:governance` added to `package.json` exactly as ARC.md Parameters (lock taken and released; main checkout had no locks) | `check:governance`: typecheck ok, boundaries 1280 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | - |
 | M1 | `DECISIONS.md`: GOVERNANCE-1 to 13 (prefix registered in the registry table too; D-item to id map in ARC.md M1); `BACKLOG.md`: 12 governance follow-ups + D15 note on the Dual-Resonator item | `collectDecisionIds` finds all 13 ids (232 total); `check:governance`: typecheck ok, boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Docs only, no builder; reviewed by: none (docs, batch review at M11). Every row claim checked against the code first; suppression count is 53 with the wider pattern (ARC.md's 47 used a narrower one), recorded with its pattern. `AUDITFIXES` is missing from the prefix registry table (not this arc's row; left for audit-fixes or the human) |
+| M2 | Root `AGENTS.md` rewritten to stand alone (32 lines: read order, reading/counting rules, five safety rules, hook setup line, `Agent:` trailer, checks, D17 review order); `GEMINI.md` one line importing it; root `CLAUDE.md` item 3 greps `DECISIONS.md` by id (lock on root `CLAUDE.md` taken and released) | Scripted acceptance: 32 lines, both `DECISIONS.md` mentions say grep, 5/5 safety rules, hook line present, every named path exists. `check:governance`: boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Reviewed by: none (docs, batch review at M11). Open: human asks Antigravity which context files it loaded; `.githooks/` does not exist until M10 (the setup line is harmless before) |
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
@@ -25,4 +26,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-M2 (orchestrator; lock root `CLAUDE.md` in the main checkout's `arcs/LOCKS.md` view first): D9, write root `AGENTS.md` (at most 40 lines, stands alone, cites GOVERNANCE-6, 12, 13), `GEMINI.md` (one line), root `CLAUDE.md` read order "grep `shell/DECISIONS.md` by id". Then the human asks Antigravity which context files it loaded.
+M3 (orchestrator, docs; locks `src/theme/`, `UI-RULES.md`, `shell/ARCHITECTURE.md`, `shell/CLAUDE.md`, `WORKFLOW_HANDOFF.md`): D10, D11, D12, D13 text and the D6 setup line, per ARC.md M3. Pending from M2: the human's answer from Antigravity ("which context files did you load?"); if it did not load `AGENTS.md`/`GEMINI.md`, fix the entry before M3's commit.

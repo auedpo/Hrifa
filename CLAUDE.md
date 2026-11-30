@@ -26,7 +26,7 @@ Work in `shell/` is organized as several concurrent arcs. Before starting, read:
 
 1. `shell/CLAUDE.md`: workflow rules, checks, environment notes
 2. `shell/ARCHITECTURE.md`: the shared map
-3. `shell/DECISIONS.md`: cross-project decisions
+3. `shell/DECISIONS.md`: cross-project decisions (about 270 KB: grep it by id, e.g. `grep -n "^| W-122 " shell/DECISIONS.md`, never read it whole)
 4. `shell/UI-RULES.md`: standing UI rules
 5. `shell/arcs/`: one folder per arc (`LOCKS.md` says who owns what right now)
 
