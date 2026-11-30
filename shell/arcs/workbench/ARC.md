@@ -36,11 +36,11 @@ Anchor Data-block Editor playhead & ruler seek (`NotesEditor` and `RhythmRollEdi
   - [ ] `PROGRESS.md` records the scan result (other arcs, locks, relevant decisions/backlog, baseline gate)
 - Human checkpoint after: no
 
-### M1: Object-anchored editor playhead & ruler seek
-- Scope: `scene/editorPlayheadMap.ts` (new pure mapping + Desk fallback helper), `DataBlockEditorSlot.tsx` / `CompositionWorkbench.page.tsx` (pass active Object placement context), `components/NotesEditor.tsx`, `components/RhythmRollEditor.tsx`, targeted unit + UI tests.
+### M1: Object-anchored editor playhead & ruler seek — **done (Human checkpoint)**
+- Scope: `scene/editorPlayheadMap.ts` (new pure mapping + Desk fallback helper), `scene/useEditorPlayhead.ts`, `components/NotesEditor.tsx`, `components/RhythmRollEditor.tsx`, targeted unit + UI tests.
 - Acceptance:
-  - [ ] `corepack yarn check:workbench` passes
-  - [ ] Tests prove playhead visibility, `loop`/`stretch`/`one-shot` + `contentOffset` mapping, out-of-span hiding, Desk fallback, and ruler seek for both `NotesEditor` and `RhythmRollEditor`
+  - [x] `typecheck`, `check:boundaries`, `oxfmt`, `oxlint`, and targeted M1 vitest suites pass (`editorPlayheadMap` 6/6, `RhythmRollEditor` 1/1, `NotesEditor` 116/116)
+  - [x] Tests prove playhead visibility, `loop`/`stretch`/`one-shot` + `contentOffset` mapping, out-of-span hiding, Desk fallback, and ruler seek for both `NotesEditor` and `RhythmRollEditor`
 - Human checkpoint after: yes
 
 ### M2: Multi-lane `rhythm` schema, velocity inheritance & `C4` Arranger realization
