@@ -631,7 +631,7 @@
 }
 
 .metaInput {
-  background: transparent;
+  background: var(--surface);
   border: 1px solid var(--grid);
   border-radius: var(--radius-control);
   box-sizing: border-box;

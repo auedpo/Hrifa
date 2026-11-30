@@ -45,7 +45,20 @@ body {
  * the 22px (1.375rem) / 12px (sm) / 11px (xs) dense baseline and Blender well-vs-chrome surfaces.
  */
 
-/* Inputs (TextInput, NumberInput, Select, NativeSelect, MultiSelect, Textarea) */
+/*
+ * Defeat Mantine v9's `[data-mantine-color-scheme='...'] .m_6c018570[data-variant='default'|'filled']`
+ * (specificity 0,3,0), which shadows `:root --input-bg` with `dark-6` (`--panel-slot`) in dark mode
+ * and `white` in light mode. Every text, number, and select field gets the darker recessed `--surface`
+ * tier (Blender wcol_text / wcol_menu).
+ */
+[data-mantine-color-scheme] .mantine-Input-wrapper[data-variant='default'],
+[data-mantine-color-scheme] .mantine-Input-wrapper[data-variant='filled'] {
+  --input-bg: var(--surface);
+  --input-bd: var(--grid);
+  --input-bd-focus: var(--focus-ring);
+}
+
+/* Inputs (TextInput, NumberInput, Select, NativeSelect, MultiSelect, Textarea, InputBase) */
 .mantine-Input-wrapper[data-size='sm'],
 .mantine-Input-wrapper[data-size='xs'] {
   --input-height: 1.375rem;
@@ -55,15 +68,33 @@ body {
   --input-padding-y-xs: 0;
 }
 
-.mantine-Input-input {
-  background-color: var(--input-bg);
+.mantine-Input-input:not([data-variant='unstyled']) {
+  background-color: var(--surface);
   border-color: var(--grid);
   font-size: var(--mantine-font-size-md);
   line-height: var(--mantine-line-height-md);
 }
 
-.mantine-Input-input:hover:not(:disabled, :focus) {
+.mantine-Input-input:not([data-variant='unstyled']):hover:not(
+    :disabled,
+    [data-disabled],
+    :focus,
+    [data-error='true']
+  ) {
   border-color: var(--control-border);
+}
+
+.mantine-Input-input:not([data-variant='unstyled']):disabled,
+.mantine-Input-input:not([data-variant='unstyled'])[data-disabled] {
+  background-color: var(--surface);
+  border-color: var(--grid);
+  color: var(--text-subtle);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mantine-Input-input[data-error='true'] {
+  border-color: var(--mantine-color-error);
 }
 
 .mantine-InputWrapper-label {
@@ -82,8 +113,8 @@ body {
   padding-block: 0;
 }
 
-.mantine-Input-input:focus,
-.mantine-Input-input:focus-within {
+.mantine-Input-input:not([data-error='true']):focus,
+.mantine-Input-input:not([data-error='true']):focus-within {
   border-color: var(--focus-ring);
 }
 
@@ -148,27 +179,52 @@ body {
 /* Raised push / operator buttons (Blender wcol_regular = --panel-slot). */
 .mantine-Button-root[data-variant='default'],
 .mantine-ActionIcon-root[data-variant='default'] {
-  background: var(--panel-slot);
+  background-color: var(--panel-slot);
   border-color: var(--grid);
   color: var(--text);
 }
 
-.mantine-Button-root[data-variant='default']:hover,
-.mantine-ActionIcon-root[data-variant='default']:hover {
-  background: var(--chrome);
+.mantine-Button-root[data-variant='default']:hover:not(:disabled, [data-disabled]),
+.mantine-ActionIcon-root[data-variant='default']:hover:not(:disabled, [data-disabled]) {
+  background-color: var(--chrome);
 }
 
-/* Dropdown / menu / popover triggers (Blender wcol_menu = darker recessed --input-bg). */
+.mantine-Button-root[data-variant='default']:disabled,
+.mantine-Button-root[data-variant='default'][data-disabled],
+.mantine-ActionIcon-root[data-variant='default']:disabled,
+.mantine-ActionIcon-root[data-variant='default'][data-disabled] {
+  background-color: var(--panel-slot);
+  border-color: var(--grid);
+  color: var(--text-subtle);
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+/* Dropdown / menu / popover triggers (Blender wcol_menu = darker recessed --surface). */
 .mantine-Button-root[data-variant='default'][aria-haspopup],
 .mantine-ActionIcon-root[data-variant='default'][aria-haspopup] {
-  background: var(--input-bg);
+  background-color: var(--surface);
   border-color: var(--grid);
 }
 
-.mantine-Button-root[data-variant='default'][aria-haspopup]:hover,
-.mantine-ActionIcon-root[data-variant='default'][aria-haspopup]:hover {
-  background: var(--panel-slot);
+.mantine-Button-root[data-variant='default'][aria-haspopup]:hover:not(:disabled, [data-disabled]),
+.mantine-ActionIcon-root[data-variant='default'][aria-haspopup]:hover:not(
+    :disabled,
+    [data-disabled]
+  ) {
+  background-color: var(--panel-slot);
   border-color: var(--control-border);
+}
+
+.mantine-Button-root[data-variant='default'][aria-haspopup]:disabled,
+.mantine-Button-root[data-variant='default'][aria-haspopup][data-disabled],
+.mantine-ActionIcon-root[data-variant='default'][aria-haspopup]:disabled,
+.mantine-ActionIcon-root[data-variant='default'][aria-haspopup][data-disabled] {
+  background-color: var(--surface);
+  border-color: var(--grid);
+  color: var(--text-subtle);
+  cursor: not-allowed;
+  opacity: 0.48;
 }
 
 /* SegmentedControl: flush Blender joined picker (wcol_radio) matching 1.375rem box geometry */
@@ -177,7 +233,7 @@ body {
   --sc-padding-sm: 0 0.4rem;
   --sc-padding-xs: 0 0.35rem;
 
-  background: var(--panel-slot);
+  background-color: var(--panel-slot);
   border: 1px solid var(--grid);
   border-radius: var(--radius-control);
   height: 1.375rem;
@@ -293,6 +349,12 @@ body {
   font-size: var(--mantine-font-size-md);
   min-height: 1.375rem;
   padding: 0.2rem 0.5rem;
+}
+
+.mantine-Menu-item:hover:not(:disabled, [data-disabled]),
+.mantine-Menu-item[data-hovered]:not(:disabled, [data-disabled]),
+.mantine-Combobox-option:hover:not([data-combobox-selected], [data-combobox-disabled]) {
+  background-color: var(--panel-slot);
 }
 
 .mantine-Menu-label {

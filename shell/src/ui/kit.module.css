@@ -368,7 +368,7 @@
 }
 
 .scrubInput {
-  background: var(--input-bg);
+  background: var(--surface);
   border: 1px solid var(--focus-ring);
   border-radius: var(--radius-control);
   color: var(--text);

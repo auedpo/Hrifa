@@ -1,23 +1,116 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { ActionIcon, Button, Menu, NumberInput, Popover, Select, TextInput } from '@mantine/core';
-import { AppThemeProvider } from './ThemeProvider';
-import { defaultThemeTokens } from './tokens';
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { render, screen } from "@testing-library/react";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  ActionIcon,
+  Button,
+  InputBase,
+  MantineProvider,
+  Menu,
+  MultiSelect,
+  NativeSelect,
+  NumberInput,
+  Popover,
+  SegmentedControl,
+  Select,
+  Textarea,
+  TextInput,
+} from "@mantine/core";
+import { createAppTheme } from "./foundation";
+import { semanticVariablesResolver } from "./semantic";
+import { defaultThemeTokens } from "./tokens";
+
+const appTheme = createAppTheme(defaultThemeTokens);
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
-const SHELL_ROOT = path.resolve(THIS_DIR, '../..');
-const globalCss = readFileSync(path.join(THIS_DIR, 'global.css'), 'utf8');
-const kitCss = readFileSync(path.join(SHELL_ROOT, 'src/ui/kit.module.css'), 'utf8');
+const SHELL_ROOT = path.resolve(THIS_DIR, "../..");
+const mantineCss = readFileSync(
+  path.join(SHELL_ROOT, "node_modules/@mantine/core/styles.css"),
+  "utf8",
+);
+const globalCss = readFileSync(path.join(THIS_DIR, "global.css"), "utf8");
+const kitCss = readFileSync(path.join(SHELL_ROOT, "src/ui/kit.module.css"), "utf8");
 const notesEditorCss = readFileSync(
-  path.join(SHELL_ROOT, 'src/pages/composition-workbench/components/NotesEditor.module.css'),
-  'utf8'
+  path.join(SHELL_ROOT, "src/pages/composition-workbench/components/NotesEditor.module.css"),
+  "utf8",
 );
 
+/**
+ * Strip `@import` and `@layer` wrappers (jsdom's CSS parser drops `@layer` blocks) while keeping
+ * every real selector, attribute matcher, and custom property declaration from Mantine + global.css.
+ */
+function stripUnsupportedAtRules(css: string): string {
+  return css.replace(/@import\s+[^;]+;/g, "");
+}
+
+function normalizeColor(raw: string): string {
+  const trimmed = raw.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const rgb = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (rgb) {
+    const hex = [rgb[1], rgb[2], rgb[3]]
+      .map((n) => Number.parseInt(n, 10).toString(16).padStart(2, "0"))
+      .join("");
+    return `#${hex}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Resolves a CSS color property on `el` through the REAL jsdom CSS cascade AND true DOM-tree
+ * custom-property inheritance/shadowing (walking `el -> parent -> ... -> :root`).
+ *
+ * If Mantine redefines `--input-bg` on `.m_6c018570[data-variant='default']` (an ancestor of
+ * `.mantine-Input-input`), walking up from the input finds Mantine's shadowed value immediately
+ * instead of falsely reading `:root`.
+ */
+function resolveComputedBg(el: Element): string {
+  const readVar = (start: Element, varName: string): string => {
+    let node: Element | null = start;
+    while (node) {
+      const val = getComputedStyle(node).getPropertyValue(varName).trim();
+      if (val) {
+        return val;
+      }
+      node = node.parentElement;
+    }
+    return "";
+  };
+
+  const resolveValue = (start: Element, raw: string, depth = 0): string => {
+    if (depth > 12) {
+      return raw;
+    }
+    const trimmed = raw.trim();
+    const varMatch = trimmed.match(/^var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,\s*(.+))?\)$/);
+    if (varMatch) {
+      const found = readVar(start, varMatch[1]);
+      if (found) {
+        return resolveValue(start, found, depth + 1);
+      }
+      if (varMatch[2]) {
+        return resolveValue(start, varMatch[2], depth + 1);
+      }
+      return "";
+    }
+    return normalizeColor(trimmed);
+  };
+
+  const style = getComputedStyle(el);
+  const bgColor = style.getPropertyValue("background-color").trim();
+  const bg =
+    bgColor && bgColor !== "transparent" && bgColor !== "rgba(0, 0, 0, 0)"
+      ? bgColor
+      : style.getPropertyValue("background").trim();
+  return resolveValue(el, bg);
+}
+
 function hexLuminance(hex: string): number {
-  const clean = hex.replace('#', '');
+  const clean = hex.replace("#", "");
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
@@ -25,46 +118,62 @@ function hexLuminance(hex: string): number {
 }
 
 /**
- * Enforces Blender's 2-tier widget surface grammar (UI-RULES.md §3):
- * - Recessed darker well (`--input-bg`): ALL dropdowns/menus/popovers (`wcol_menu`) and ALL
+ * Enforces Blender's 2-tier widget surface grammar (UI-RULES.md §3) against the REAL cascade of
+ * `@mantine/core/styles.css` + `src/theme/global.css`:
+ * - Recessed darker well (`--surface`): ALL dropdowns/menus/popovers (`wcol_menu`) and ALL
  *   text/number entry fields (`wcol_text`, including `ScrubNumber` while typing).
  * - Raised lighter slot (`--panel-slot`): regular push buttons (`wcol_regular`), joined radio
  *   pickers (`wcol_radio`), and `ScrubNumber` at rest (`wcol_num`).
  */
-describe('Blender 2-tier widget surfaces (UI-RULES.md §3)', () => {
-  it('dark theme places --input-bg (--surface) strictly darker than --panel and --panel-slot', () => {
-    const surface = defaultThemeTokens.dark[8]; // --surface / --input-bg
+describe("Blender 2-tier widget surfaces (UI-RULES.md §3)", () => {
+  const injectedStyles: HTMLStyleElement[] = [];
+
+  beforeAll(() => {
+    // Load stylesheets in the exact order `main.tsx` loads them: Mantine first, then `global.css`.
+    for (const css of [stripUnsupportedAtRules(mantineCss), stripUnsupportedAtRules(globalCss)]) {
+      const styleEl = document.createElement("style");
+      styleEl.textContent = css;
+      document.head.appendChild(styleEl);
+      injectedStyles.push(styleEl);
+    }
+  });
+
+  afterAll(() => {
+    for (const el of injectedStyles) {
+      el.remove();
+    }
+  });
+
+  it("dark theme places --surface strictly darker than --panel and --panel-slot", () => {
+    const surface = defaultThemeTokens.dark[8]; // --surface (recessed inputs & dropdowns)
     const panel = defaultThemeTokens.dark[7]; // --panel
-    const slot = defaultThemeTokens.dark[6]; // --panel-slot
+    const slot = defaultThemeTokens.dark[6]; // --panel-slot (raised buttons, scrubbers, segments)
 
     expect(hexLuminance(surface)).toBeLessThan(hexLuminance(panel));
     expect(hexLuminance(panel)).toBeLessThan(hexLuminance(slot));
   });
 
-  it('pins all inputs and dropdown/menu/popover triggers to recessed var(--input-bg) in global.css', () => {
-    // Text, Select, NativeSelect, NumberInput (wcol_text / wcol_menu)
-    expect(globalCss).toMatch(
-      /\.mantine-Input-input\s*\{[^}]*background-color:\s*var\(--input-bg\)/
-    );
+  it("computes recessed --surface (#2a2825) on EVERY input & dropdown and raised --panel-slot (#44413c) on buttons/segments in dark mode", () => {
+    document.documentElement.setAttribute("data-mantine-color-scheme", "dark");
+    const surface = defaultThemeTokens.dark[8].toLowerCase();
+    const slot = defaultThemeTokens.dark[6].toLowerCase();
 
-    // Dropdown / Menu / Popover trigger buttons (wcol_menu)
-    expect(globalCss).toMatch(
-      /\.mantine-Button-root\[data-variant='default'\]\[aria-haspopup\],\s*\.mantine-ActionIcon-root\[data-variant='default'\]\[aria-haspopup\]\s*\{[^}]*background:\s*var\(--input-bg\)/
-    );
-
-    // Plain push buttons stay raised on --panel-slot (wcol_regular)
-    expect(globalCss).toMatch(
-      /\.mantine-Button-root\[data-variant='default'\],\s*\.mantine-ActionIcon-root\[data-variant='default'\]\s*\{[^}]*background:\s*var\(--panel-slot\)/
-    );
-
-    // ScrubNumber typing input uses recessed --input-bg while resting scrubber sits on --panel-slot
-    expect(kitCss).toMatch(/\.scrub\s*\{[^}]*background:\s*var\(--panel-slot\)/);
-    expect(kitCss).toMatch(/\.scrubInput\s*\{[^}]*background:\s*var\(--input-bg\)/);
-  });
-
-  it('renders Mantine Menu/Popover triggers with aria-haspopup so global wcol_menu styling applies, unlike plain buttons', () => {
     render(
-      <AppThemeProvider>
+      <MantineProvider
+        theme={appTheme}
+        cssVariablesResolver={semanticVariablesResolver}
+        forceColorScheme="dark"
+      >
+        <TextInput aria-label="Object name" defaultValue="Csound Pad" />
+        <TextInput aria-label="Filled input" variant="filled" defaultValue="Filled" />
+        <NumberInput aria-label="Tempo" defaultValue={120} />
+        <Select aria-label="Parent" data={["None", "Object A"]} defaultValue="None" />
+        <NativeSelect aria-label="Scale" data={["31-EDO", "12-EDO"]} defaultValue="31-EDO" />
+        <MultiSelect aria-label="Tags" data={["Pad", "Lead"]} defaultValue={["Pad"]} />
+        <Textarea aria-label="Notes" defaultValue="Draft" />
+        <InputBase component="button" type="button" aria-label="Source picker">
+          Source
+        </InputBase>
         <Menu>
           <Menu.Target>
             <Button variant="default">Rows: 31-EDO</Button>
@@ -89,44 +198,90 @@ describe('Blender 2-tier widget surfaces (UI-RULES.md §3)', () => {
             <Menu.Item>Dark</Menu.Item>
           </Menu.Dropdown>
         </Menu>
-        <Button variant="default">Apply</Button>
-        <TextInput aria-label="Name" defaultValue="Phrase 1" />
-        <NumberInput aria-label="Tempo" defaultValue={120} />
-        <Select aria-label="Mapping" data={['Repeat', 'Stretch']} defaultValue="Repeat" />
-      </AppThemeProvider>
+        <Button variant="default">Fit</Button>
+        <Button variant="default" disabled>
+          1
+        </Button>
+        <SegmentedControl
+          aria-label="Register mapping"
+          data={["Show", "Filter", "Fold"]}
+          defaultValue="Show"
+        />
+      </MantineProvider>,
     );
 
-    // Dropdown / menu / popover triggers match [data-variant='default'][aria-haspopup] -> var(--input-bg)
-    const rowsMenu = screen.getByRole('button', { name: 'Rows: 31-EDO' });
-    expect(rowsMenu).toHaveAttribute('data-variant', 'default');
-    expect(rowsMenu).toHaveAttribute('aria-haspopup', 'menu');
+    // Every text, number, and select/dropdown input MUST resolve to recessed --surface (never Mantine's shadowed dark-6!)
+    expect(resolveComputedBg(screen.getByRole("textbox", { name: "Object name" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("textbox", { name: "Filled input" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("textbox", { name: "Tempo" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("combobox", { name: "Parent" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("combobox", { name: "Scale" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("textbox", { name: "Notes" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("button", { name: "Source picker" }))).toBe(surface);
 
-    const viewPopover = screen.getByRole('button', { name: 'View options' });
-    expect(viewPopover).toHaveAttribute('data-variant', 'default');
-    expect(viewPopover).toHaveAttribute('aria-haspopup', 'dialog');
+    const multiInput = screen
+      .getByRole("combobox", { name: "Tags" })
+      .closest(".mantine-Input-input");
+    expect(multiInput).not.toBeNull();
+    expect(resolveComputedBg(multiInput!)).toBe(surface);
 
-    const iconMenu = screen.getByRole('button', { name: 'Color scheme' });
-    expect(iconMenu).toHaveAttribute('data-variant', 'default');
-    expect(iconMenu).toHaveAttribute('aria-haspopup', 'menu');
+    // Confirm Mantine's `.m_6c018570[data-variant='default']` is NOT shadowing `--input-bg` to dark-6
+    const wrapper = screen
+      .getByRole("textbox", { name: "Object name" })
+      .closest(".mantine-Input-wrapper");
+    expect(wrapper).not.toBeNull();
+    expect(getComputedStyle(wrapper!).getPropertyValue("--input-bg").trim()).toBe("var(--surface)");
 
-    // Plain push button has NO aria-haspopup -> stays raised var(--panel-slot)
-    const applyButton = screen.getByRole('button', { name: 'Apply' });
-    expect(applyButton).toHaveAttribute('data-variant', 'default');
-    expect(applyButton).not.toHaveAttribute('aria-haspopup');
+    // Every Menu/Popover trigger button (wcol_menu) MUST resolve to recessed --surface
+    expect(resolveComputedBg(screen.getByRole("button", { name: "Rows: 31-EDO" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("button", { name: "View options" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("button", { name: "Color scheme" }))).toBe(surface);
 
-    // Text, number, and select inputs all carry .mantine-Input-input -> recessed var(--input-bg)
-    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveClass('mantine-Input-input');
-    expect(screen.getByRole('textbox', { name: 'Tempo' })).toHaveClass('mantine-Input-input');
-    expect(screen.getByRole('combobox', { name: 'Mapping' })).toHaveClass('mantine-Input-input');
+    // Plain push button (wcol_regular) and SegmentedControl (wcol_radio) MUST stay raised --panel-slot
+    expect(resolveComputedBg(screen.getByRole("button", { name: "Fit" }))).toBe(slot);
+    const segRoot = document.querySelector(".mantine-SegmentedControl-root");
+    expect(segRoot).not.toBeNull();
+    expect(resolveComputedBg(segRoot!)).toBe(slot);
+
+    // Disabled default button MUST be visibly dimmed (never full-brightness enabled look)
+    const disabledBtn = screen.getByRole("button", { name: "1" });
+    expect(Number.parseFloat(getComputedStyle(disabledBtn).opacity)).toBeLessThan(0.7);
   });
 
-  it('keeps font sizes uniform (--mantine-font-size-md) across compact buttons, switches, and NotesEditor pickers', () => {
+  it("computes recessed --surface (#f3f0ea) on inputs & dropdowns in light mode (never Mantine white)", () => {
+    document.documentElement.setAttribute("data-mantine-color-scheme", "light");
+    const surface = defaultThemeTokens.gray[0].toLowerCase();
+    const slot = defaultThemeTokens.gray[1].toLowerCase();
+
+    render(
+      <MantineProvider
+        theme={appTheme}
+        cssVariablesResolver={semanticVariablesResolver}
+        forceColorScheme="light"
+      >
+        <TextInput aria-label="Light name" defaultValue="Pad" />
+        <Select aria-label="Light mapping" data={["Loop", "Stretch"]} defaultValue="Loop" />
+        <Button variant="default">Light fit</Button>
+      </MantineProvider>,
+    );
+
+    expect(resolveComputedBg(screen.getByRole("textbox", { name: "Light name" }))).toBe(surface);
+    expect(resolveComputedBg(screen.getByRole("combobox", { name: "Light mapping" }))).toBe(
+      surface,
+    );
+    expect(resolveComputedBg(screen.getByRole("button", { name: "Light fit" }))).toBe(slot);
+  });
+
+  it("keeps ScrubNumber typing on --surface, resting scrubber on --panel-slot, and font sizes uniform (--mantine-font-size-md)", () => {
+    expect(kitCss).toMatch(/\.scrub\s*\{[^}]*background:\s*var\(--panel-slot\)/);
+    expect(kitCss).toMatch(/\.scrubInput\s*\{[^}]*background:\s*var\(--surface\)/);
+
     expect(globalCss).toMatch(
-      /\.mantine-Button-root\[data-size='compact-xs'\]\s*\{[^}]*font-size:\s*var\(--mantine-font-size-md\)/
+      /\.mantine-Button-root\[data-size='compact-xs'\]\s*\{[^}]*font-size:\s*var\(--mantine-font-size-md\)/,
     );
     expect(globalCss).toMatch(/--switch-label-font-size-xs:\s*var\(--mantine-font-size-md\)/);
     expect(notesEditorCss).toMatch(
-      /\.segmentedButton\s*\{[^}]*font-size:\s*var\(--mantine-font-size-md\)/
+      /\.segmentedButton\s*\{[^}]*font-size:\s*var\(--mantine-font-size-md\)/,
     );
   });
 });

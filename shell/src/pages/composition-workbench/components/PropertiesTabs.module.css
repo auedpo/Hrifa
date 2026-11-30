@@ -127,13 +127,19 @@
 
 .idpick {
   align-items: center;
-  background: var(--panel-well);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
   color: var(--tab);
   display: flex;
   gap: 0.15rem;
   padding: 0 0.35rem;
+}
+
+.tabTint {
+  color: var(--tab);
+  display: inline-flex;
+  flex: none;
 }
 
 .idpick[data-plain] {
