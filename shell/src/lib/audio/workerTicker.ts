@@ -180,7 +180,23 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
     nextTickerId += 1;
     let activeMode: 'worker' | 'interval' = 'worker';
 
+    // Bridge a cold or slow Worker boot: tick from the main thread until this ticker's first worker
+    // tick arrives. If the worker never boots, this interval simply keeps ticking.
+    let bootstrapId: ReturnType<typeof globalThis.setInterval> | undefined =
+      globalThis.setInterval(() => {
+        if (!stopped) {
+          onTick();
+        }
+      }, ms);
+    const clearBootstrap = () => {
+      if (bootstrapId !== undefined) {
+        globalThis.clearInterval(bootstrapId);
+        bootstrapId = undefined;
+      }
+    };
+
     const startFallbackInterval = () => {
+      clearBootstrap();
       if (stopped || fallbackId !== undefined) {
         return;
       }
@@ -195,6 +211,7 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
     host.subscribers.set(id, {
       ms,
       onTick: () => {
+        clearBootstrap();
         if (!stopped) {
           onTick();
         }
@@ -218,6 +235,7 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
           return;
         }
         stopped = true;
+        clearBootstrap();
         host.subscribers.delete(id);
         if (activeMode === 'worker' && sharedHost === host) {
           try {
