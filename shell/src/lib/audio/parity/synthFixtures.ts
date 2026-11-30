@@ -1,7 +1,8 @@
 // One valid SynthPatch per kind (GOVERNANCE-2, arcs/governance/BREAKAGE.md "Valid fixtures").
-// Values follow defaultPatchForKind in SynthPatchControls.tsx (src/lib may not import pages),
-// with every optional field filled so the breakage test can break it. A new SynthPatch kind
-// without a fixture here is a tsc error.
+// Values are based on defaultPatchForKind in SynthPatchControls.tsx (src/lib may not import
+// pages); modal ratios, sampler URLs and csound values are plain literals. Every optional field
+// is filled so the breakage test can break it: add a new optional field here too. A new
+// SynthPatch kind without a fixture here is a tsc error.
 import type { SynthPatch } from '../audioSchema';
 
 const envelope = { attack: 0.015, decay: 0.18, sustain: 0.65, release: 0.35 };

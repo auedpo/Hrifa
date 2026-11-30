@@ -187,6 +187,17 @@ describe('SynthPatch breakage (GOVERNANCE-2)', () => {
     }
   });
 
+  // A field added to an existing kind (and to its fixture) must get rows in FIELDS.
+  it('FIELDS lists every field of every fixture', () => {
+    for (const [kind, patch] of Object.entries(SYNTH_FIXTURES)) {
+      const listed = FIELDS[kind as keyof typeof SYNTH_FIXTURES].map((f) => f.name).sort();
+      const keys = Object.keys(patch)
+        .filter((k) => k !== 'kind')
+        .sort();
+      expect({ kind, keys }).toEqual({ kind, keys: listed });
+    }
+  });
+
   it("rejects a patch that is not an object ('x')", () => {
     expect(typeof validateSynthPatch('x')).toBe('string');
   });

@@ -67,12 +67,12 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - DONE 2026-11-30 (commit "governance M7a"): tables in `arcs/governance/BREAKAGE.md`. No row needs a storage decision; KNOWN_UNCHECKED: sampler `baseUrl`, sampler `envelope`, a missing insert FX param key.
 
 ### M7b: SynthPatch breakage test (builder, 100k, target 40 calls; owned path)
-- BUILT, UNREVIEWED 2026-11-30 (commit "governance M7b"; review batched with M7c): `synthFixtures.ts` (`SYNTH_FIXTURES` typed one entry per `SynthPatch['kind']`, so a new kind without a fixture is a `tsc` error) and `synthPatch.parity.test.ts` (249 generated cases: 247 reject, 2 accepted = `KNOWN_UNCHECKED`; plus 3 fixed tests).
+- DONE 2026-11-30 (commit "governance M7b"; reviewed with M7c in commit "governance M7c": claude-code (opus), PASS; review fix: test that `FIELDS` lists every fixture field): `synthFixtures.ts` (`SYNTH_FIXTURES` typed one entry per `SynthPatch['kind']`, so a new kind without a fixture is a `tsc` error) and `synthPatch.parity.test.ts` (249 generated cases: 247 reject, 2 accepted = `KNOWN_UNCHECKED`; plus 3 fixed tests).
 - Acceptance: [x] one generated case per table row; [x] `KNOWN_UNCHECKED` entries each cite a `GOVERNANCE` id; [x] check:governance passes.
 
 ### M7c: Insert FX breakage test (builder, 60k, target 25 calls; owned path)
-- `insertFx.parity.test.ts`: every `INSERT_FX_REGISTRY` entry, default params from its descriptor, each param broken per the M7a table (`BREAKAGE.md`); plus every descriptor's defaults lie within its own `min`/`max` and pass `validateInsertFxList`. (Not instantiation: `createInsertFx` needs an AudioContext, and these tests run in plain Node.)
-- Acceptance: as M7b.
+- DONE 2026-11-30 (commit "governance M7c"; reviewed with M7b: claude-code (opus), PASS): `insertFx.parity.test.ts`, 567 generated cases over all 18 types (489 reject, 78 accepted = `KNOWN_UNCHECKED` missing param key), plus fixtures-valid, undefined list, accepted-set-equals-list and 18 descriptor checks (`min < max`, default in range, default keys). No descriptor default is out of range.
+- Acceptance: [x] one generated case per table row; [x] `KNOWN_UNCHECKED` entries each cite a `GOVERNANCE` id; [x] check:governance passes.
 - Checkpoint decision (human, 2026-11-30): "we can batch those reviews": one reviewer pass (D17 order) over M7b and M7c together, after M7c; M7b is committed as "built, unreviewed" and stays on this branch.
 
 ### M8 (optional, human decides): DataBlock and Modifier breakage tests
