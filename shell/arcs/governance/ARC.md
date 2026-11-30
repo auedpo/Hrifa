@@ -67,8 +67,8 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - DONE 2026-11-30 (commit "governance M7a"): tables in `arcs/governance/BREAKAGE.md`. No row needs a storage decision; KNOWN_UNCHECKED: sampler `baseUrl`, sampler `envelope`, a missing insert FX param key.
 
 ### M7b: SynthPatch breakage test (builder, 100k, target 40 calls; owned path)
-- `src/lib/audio/parity/synthFixtures.ts` (one valid patch per kind; none exist today) and `synthPatch.parity.test.ts` from the M7a table (`arcs/governance/BREAKAGE.md`).
-- Acceptance: [ ] one generated case per table row; [ ] `KNOWN_UNCHECKED` entries each cite a `GOVERNANCE` id; [ ] check:governance passes.
+- BUILT, UNREVIEWED 2026-11-30 (commit "governance M7b"; review batched with M7c): `synthFixtures.ts` (`SYNTH_FIXTURES` typed one entry per `SynthPatch['kind']`, so a new kind without a fixture is a `tsc` error) and `synthPatch.parity.test.ts` (249 generated cases: 247 reject, 2 accepted = `KNOWN_UNCHECKED`; plus 3 fixed tests).
+- Acceptance: [x] one generated case per table row; [x] `KNOWN_UNCHECKED` entries each cite a `GOVERNANCE` id; [x] check:governance passes.
 
 ### M7c: Insert FX breakage test (builder, 60k, target 25 calls; owned path)
 - `insertFx.parity.test.ts`: every `INSERT_FX_REGISTRY` entry, default params from its descriptor, each param broken per the M7a table (`BREAKAGE.md`); plus every descriptor's defaults lie within its own `min`/`max` and pass `validateInsertFxList`. (Not instantiation: `createInsertFx` needs an AudioContext, and these tests run in plain Node.)

@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: governance (`arcs/governance`)
-- Current milestone: M7b (M7a done 2026-11-30)
-- State: D0, Setup, C0, M1 to M7a closed; next is M7b (review batched with M7c, human OK) (ARC.md approved 2026-11-30; M8 in)
+- Current milestone: M7c (M7b built, unreviewed, 2026-11-30)
+- State: D0, Setup, C0, M1 to M7a closed; M7b built, unreviewed; next is M7c, then one review over M7b + M7c (human OK) (ARC.md approved 2026-11-30; M8 in)
 - Source: `_Ideas/Locked Decisions by Branch.md` (Gemini Q&A, 2026-11-30) is superseded by `ARC.md` "Decisions"; every R item there corrects a claim that did not match the code.
 
 ## Log
@@ -22,6 +22,7 @@
 | M5 | `check-boundaries.mjs`: `raw-web-audio` ratchet (`LEGACY_RAW_WEB_AUDIO_ALLOWLIST`, 7 files 9/8/7/3/2/1/1, counts exact) and exported `analyzeImports` (`[layer-import]`, `[dnd-kit-import]`, `@/`-aware `[cross-page-import]`); `boundaries.test.ts` +5 tests. Orchestrator review fixes: header lists the rules, unused `PAGES_ROOT` removed, regexes allow whitespace before `(` (2 locks taken and released) | `check:governance`: typecheck ok, boundaries 1283 files / 0 violations / 0 warnings, format ok, vitest 1 file 16 passed, exit 0. `oxfmt --check` on `check-boundaries.mjs` (outside the gate) flags 50 lines, identical in HEAD (pre-existing, 0 new) | Builder (sonnet, fresh): about 110k tokens, 35 calls (cap 100k, slightly over). Reviewed by: claude-code (opus), PASS, about 86k tokens, 10 calls; its 2 low findings + design note in BACKLOG ("Import-rule gaps", "Raw Web Audio ratchet spellings") |
 | M6 | `insertFxRegistry.ts`: inner `REGISTRY` `satisfies Record<InsertFxTypeId, InsertFxDescriptor>`, exported type unchanged, derived `WorkletFxTypeId`; `workletFxCatalog.ts`: `CATALOG: Record<WorkletFxTypeId, WorkletFxSpec>`, `WORKLET_FX_TYPE_IDS`; new `parity/workletCatalog.parity.test.ts` (3 tests). Orchestrator review fix: key-set equality test (2 locks taken and released) | Deleting `creamCoat` gave TS2741 (restored). `check:governance`: typecheck ok, boundaries 1284 files / 0 violations, format ok, vitest 2 files 19 passed, exit 0; `insertFxFactory.worklet.test.ts` 3 passed | Builder (sonnet, fresh): about 82k tokens, 20 calls (cap 60k, over; it self-reported 45k). Reviewed by: claude-code (opus), PASS, about 73k tokens (cap 40k, over); its one low finding fixed |
 | M7a | `BREAKAGE.md`: break values, SynthPatch table (11 kinds, envelope recursion), insert FX slot table; fixtures from `defaultPatchForKind` (`SynthPatchControls.tsx:92-187`, copied, not imported) and `createInsertFxSlot` | No code changed (gate unchanged since M6: 19 passed) | No storage decision needed. KNOWN_UNCHECKED: sampler `baseUrl`, sampler `envelope`, missing insert FX param key; plus the `filterType` `String()` quirk, all in BACKLOG "Validator tightening". Human 2026-11-30: "we can batch those reviews" (M7b + M7c) |
+| M7b | `parity/synthFixtures.ts` (`SYNTH_FIXTURES`, one per kind, typed so a missing kind is a `tsc` error; values from `defaultPatchForKind` plus filled optional fields) and `parity/synthPatch.parity.test.ts` (249 generated cases from BREAKAGE.md: 247 reject, 2 accepted = `KNOWN_UNCHECKED` `sampler.baseUrl`, `sampler.envelope`; + fixtures-valid, `'x'`, accepted-set-equals-list) | `check:governance`: typecheck ok, boundaries 1286 files / 0 violations, format ok, vitest 3 files 271 passed, exit 0 | Built, unreviewed (review batched with M7c). No disagreement with BREAKAGE.md. Builder (sonnet, fresh): about 86k tokens, 17 calls (cap 70k, over; calls under target) |
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
@@ -31,4 +32,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-M7b (builder; owned path `src/lib/audio/parity/`, no locks): `synthFixtures.ts` + `synthPatch.parity.test.ts` from `BREAKAGE.md`. Tight brief (every past run overshot its cap: M5 110k/100k, M6 82k/60k): name the exact table, files and break values so the builder reads only `BREAKAGE.md`, `audioSchema.ts:14-105,172-351` and `SynthPatchControls.tsx:92-187`; cap 70k. Commit as "built, unreviewed"; then M7c; then ONE reviewer over both.
+M7c (builder; owned path, no locks): `parity/insertFx.parity.test.ts` from BREAKAGE.md "Insert FX slots" (fixtures `createInsertFxSlot('slot-1', type)` + `mix: 0.5` for every `INSERT_FX_TYPES` id; every param of every descriptor broken; `KNOWN_UNCHECKED` = missing param key; plus defaults within min/max). Tight brief like M7b (named line ranges only). Then ONE reviewer (opus) over M7b + M7c, gate, commit.
