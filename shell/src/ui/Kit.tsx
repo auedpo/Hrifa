@@ -37,29 +37,60 @@ import classes from './kit.module.css';
 const DensityContext = createContext<Density>(DEFAULT_DENSITY);
 export const useDensity = () => useContext(DensityContext);
 
+const PropertySplitContext = createContext<boolean>(false);
+
+interface SectionGroupContextValue {
+  soloTarget: { id: string; nonce: number } | null;
+  soloExpand(id: string): void;
+}
+const SectionGroupContext = createContext<SectionGroupContextValue | null>(null);
+
+/**
+ * Coordinates sibling collapsible `Section`s so Blender's Ctrl+click solo-accordion gesture expands
+ * the clicked section and collapses all its siblings inside the same group.
+ */
+export function SectionGroup({ children }: { children: ReactNode }) {
+  const [soloTarget, setSoloTarget] = useState<{ id: string; nonce: number } | null>(null);
+  return (
+    <SectionGroupContext.Provider
+      value={{
+        soloTarget,
+        soloExpand: (id) => setSoloTarget((cur) => ({ id, nonce: (cur?.nonce ?? 0) + 1 })),
+      }}
+    >
+      {children}
+    </SectionGroupContext.Provider>
+  );
+}
+
 /** Writes the density's token set (one density, `compact`) as custom properties for everything inside. */
 export function KitScope({
   density = DEFAULT_DENSITY,
   children,
   className,
   fill,
+  propertySplit = false,
 }: {
   density?: Density;
   children: ReactNode;
   className?: string;
   /** The scope takes the height its parent gives (a column of panels in a fixed region). */
   fill?: boolean;
+  /** Opt-in Blender right-aligned 38/62 property-split layout for every `Row` inside this scope. */
+  propertySplit?: boolean;
 }) {
   return (
     <DensityContext.Provider value={density}>
-      <div
-        className={className ? `${classes.scope} ${className}` : classes.scope}
-        data-kit-density={density}
-        data-fill={fill ? 'true' : undefined}
-        style={tokenStyle(density)}
-      >
-        {children}
-      </div>
+      <PropertySplitContext.Provider value={propertySplit}>
+        <div
+          className={className ? `${classes.scope} ${className}` : classes.scope}
+          data-kit-density={density}
+          data-fill={fill ? 'true' : undefined}
+          style={tokenStyle(density)}
+        >
+          {children}
+        </div>
+      </PropertySplitContext.Provider>
     </DensityContext.Provider>
   );
 }
@@ -121,26 +152,103 @@ export function Panel({
   );
 }
 
-/** An inset group with a heading (and optional small controls at the heading's right). */
+/**
+ * An inset group with a heading (and optional small controls at the heading's right).
+ * Pass `collapsible` for Blender-style flat horizontal-divider accordions (click toggles;
+ * Ctrl/Cmd+click inside a `SectionGroup` expands this section and collapses its siblings).
+ */
 export function Section({
   heading,
   aside,
+  collapsible = false,
+  defaultOpen = true,
+  open: controlledOpen,
+  onOpenChange,
+  divider,
   children,
 }: {
   heading: ReactNode;
   aside?: ReactNode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (next: boolean) => void;
+  divider?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
+  const group = useContext(SectionGroupContext);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const [lastNonce, setLastNonce] = useState(0);
+
+  if (collapsible && group?.soloTarget && group.soloTarget.nonce !== lastNonce) {
+    setLastNonce(group.soloTarget.nonce);
+    const shouldBeOpen = group.soloTarget.id === id;
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(shouldBeOpen);
+    } else if (controlledOpen !== shouldBeOpen) {
+      onOpenChange?.(shouldBeOpen);
+    }
+  }
+
+  const isOpen = collapsible ? (controlledOpen ?? uncontrolledOpen) : true;
+  const showDivider = divider ?? collapsible;
+
+  function setOpen(next: boolean) {
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(next);
+    }
+    onOpenChange?.(next);
+  }
+
   return (
-    <div className={classes.section} role="group" aria-labelledby={id} data-kit="section">
+    <div
+      className={classes.section}
+      role="group"
+      aria-labelledby={id}
+      data-kit="section"
+      data-collapsible={collapsible ? 'true' : undefined}
+      data-divider={showDivider ? 'true' : undefined}
+      data-open={collapsible ? String(isOpen) : undefined}
+    >
       <div className={classes.sectionHead}>
-        <h3 className={classes.sectionTitle} id={id}>
-          {heading}
-        </h3>
-        {aside}
+        {collapsible ? (
+          <button
+            type="button"
+            className={classes.sectionToggle}
+            aria-expanded={isOpen}
+            onClick={(event) => {
+              if ((event.ctrlKey || event.metaKey) && group) {
+                group.soloExpand(id);
+                return;
+              }
+              setOpen(!isOpen);
+            }}
+          >
+            <svg
+              className={classes.sectionChevron}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+            <h3 className={classes.sectionTitle} id={id}>
+              {heading}
+            </h3>
+          </button>
+        ) : (
+          <h3 className={classes.sectionTitle} id={id}>
+            {heading}
+          </h3>
+        )}
+        {aside && <div className={classes.sectionAside}>{aside}</div>}
       </div>
-      {children}
+      {collapsible ? <div className={classes.sectionBody}>{children}</div> : children}
     </div>
   );
 }
@@ -150,22 +258,31 @@ export function Section({
 const RowNameContext = createContext<string | undefined>(undefined);
 
 /**
- * The parameter-list row. Contract: exactly one row height (`--kit-row-height`), name left in muted text, value right
- * aligned, both vertically centred; the name labels the control inside (fields read its id), so a field needs no
- * label of its own. `fill` lets the value take the rest of the row (a segmented control or a wide select).
+ * The parameter-list row. Contract: one row height (`--kit-row-height`), name left in muted text,
+ * value right, both vertically centred; the name labels the control inside (fields read its id).
+ * In `split` layout (or inside `<KitScope propertySplit>`), renders Blender's 38% right-aligned
+ * label | 62% full-width control grid.
  */
 export function Row({
   name,
   children,
   fill,
+  layout,
 }: {
   name: ReactNode;
   children: ReactNode;
   fill?: boolean;
+  layout?: 'between' | 'split';
 }) {
   const nameId = useId();
+  const inheritedSplit = useContext(PropertySplitContext);
+  const resolvedLayout = layout ?? (inheritedSplit ? 'split' : 'between');
   return (
-    <div className={classes.row} data-kit="row">
+    <div
+      className={classes.row}
+      data-kit="row"
+      data-layout={resolvedLayout === 'split' ? 'split' : undefined}
+    >
       <span className={classes.rowName} id={nameId} data-kit="row-name">
         {name}
       </span>

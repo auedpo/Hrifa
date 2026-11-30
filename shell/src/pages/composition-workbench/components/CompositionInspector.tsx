@@ -1,6 +1,15 @@
-import { useState, type ReactNode } from 'react';
-import { Collapse, Stack, Text, Title, UnstyledButton } from '@mantine/core';
-import { ActionButton, Actions, KitScope, Num, Row, Section, Strip, Tip } from '../../../ui';
+import { Stack, Text, Title } from '@mantine/core';
+import {
+  ActionButton,
+  Actions,
+  KitScope,
+  Num,
+  Row,
+  Section,
+  SectionGroup,
+  Strip,
+  Tip,
+} from '../../../ui';
 import {
   boundOutput,
   describeOutputRef,
@@ -212,53 +221,26 @@ function NodePart({
   );
 }
 
-/** A collapsible inspector section: a kit `Section` whose heading is the toggle (the kit has no collapse of its own). */
-function Part({ label, children }: { label: string; children: ReactNode }) {
-  const [expanded, setExpanded] = useState(true);
-  return (
-    <div className={classes.part}>
-      <Section
-        heading={
-          <UnstyledButton
-            className={classes.partHeader}
-            aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              aria-hidden
-            >
-              <path d={expanded ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'} />
-            </svg>
-            {label}
-          </UnstyledButton>
-        }
-      >
-        <Collapse expanded={expanded} keepMounted>
-          {children}
-        </Collapse>
-      </Section>
-    </div>
-  );
-}
-
-/** Two stacked parts: canvas and cables above, the active node below. */
+/** Two stacked collapsible Kit sections: canvas and cables above, the active node below. */
 export function CompositionInspector(props: CompositionInspectorProps) {
   return (
-    <KitScope>
+    <KitScope fill propertySplit>
       <div className={classes.panel}>
         <Strip title="Inspector" />
-        <Part label="Canvas & cables">
-          <CanvasPart {...props} />
-        </Part>
-        <Part label={props.dataBlockId === null ? 'Node' : 'Data-block'}>
-          <NodePart {...props} />
-        </Part>
+        <div className={classes.body}>
+          <SectionGroup>
+            <Section heading="Canvas & cables" collapsible defaultOpen>
+              <CanvasPart {...props} />
+            </Section>
+            <Section
+              heading={props.dataBlockId === null ? 'Node' : 'Data-block'}
+              collapsible
+              defaultOpen
+            >
+              <NodePart {...props} />
+            </Section>
+          </SectionGroup>
+        </div>
       </div>
     </KitScope>
   );

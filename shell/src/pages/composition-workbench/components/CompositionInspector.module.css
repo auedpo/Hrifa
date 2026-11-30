@@ -1,14 +1,15 @@
-.part {
-  border-bottom: 1px solid var(--grid);
-  min-width: 0;
-  padding: 0.4rem 0.5rem;
-}
-
 .panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
   padding: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.45rem 0.5rem;
 }
 
 .blockHeader {

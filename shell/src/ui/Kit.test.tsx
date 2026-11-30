@@ -4,13 +4,17 @@ import { act, fireEvent, render, screen, userEvent } from '@test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { StorageLike } from '../lib/core';
 import {
+  CloseIconButton,
   DEFAULT_TIP_DELAY,
   DENSITY_TOKENS,
+  DragGrip,
   FIXED_TOKENS,
   KitScope,
   NumberField,
   Row,
   ScrubNumber,
+  Section,
+  SectionGroup,
   SelectField,
   TIP_DELAY_KEY,
   TipDelayContext,
@@ -441,5 +445,59 @@ describe('ScrubNumber', () => {
     spin.focus();
     fireEvent.wheel(spin, { deltaY: -48, deltaMode: 0 });
     expect(onChange).toHaveBeenCalledWith(0.24);
+  });
+});
+
+describe('M6 collapsible Section, SectionGroup, propertySplit Row, and ActionGlyphs', () => {
+  it('toggles collapsible Section on click, solo-expands on Ctrl+click, and inherits propertySplit layout', () => {
+    const onClose = vi.fn();
+    render(
+      <KitScope propertySplit>
+        <SectionGroup>
+          <Section heading="Placement" collapsible defaultOpen>
+            <Row name="Start">
+              <span>1.1</span>
+            </Row>
+          </Section>
+          <Section
+            heading="Register"
+            collapsible
+            defaultOpen={false}
+            aside={
+              <>
+                <CloseIconButton label="Remove item" onClick={onClose} />
+                <DragGrip axis="horizontal" data-testid="grip-h" />
+              </>
+            }
+          >
+            <Row name="Low">
+              <span>4800</span>
+            </Row>
+          </Section>
+        </SectionGroup>
+      </KitScope>
+    );
+
+    const rows = document.querySelectorAll('[data-kit="row"]');
+    expect(rows[0]).toHaveAttribute('data-layout', 'split');
+
+    const placementBtn = screen.getByRole('button', { name: 'Placement' });
+    const registerBtn = screen.getByRole('button', { name: 'Register' });
+    expect(placementBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(registerBtn).toHaveAttribute('aria-expanded', 'false');
+
+    // Click toggles normally.
+    fireEvent.click(registerBtn);
+    expect(registerBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(placementBtn).toHaveAttribute('aria-expanded', 'true');
+
+    // Ctrl+click solo-expands Register and collapses Placement.
+    fireEvent.click(registerBtn, { ctrlKey: true });
+    expect(registerBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(placementBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove item' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('grip-h')).toHaveAttribute('data-axis', 'horizontal');
   });
 });

@@ -52,8 +52,10 @@ Deliver **M5 (Object Library & Linked Aliases)** — project-wide library Object
 - Added `components/ObjectsPanel.tsx` + registered `OBJECTS_PANEL = 'objects'` in `layout/workbenchWorkspaces.ts` (beside `desk`) & `layout/workbenchPanels.tsx`.
 - Added `LIBRARY_OBJECT_DRAG_MIME` drop (`placeAlias` / `Alt` `placeCopy`) in `scene/arrangerCreation.ts`, Alias chain-link & muted W-79 data-dots badges + Bitwig hot-swap context menu in `components/ArrangerTrackHeader.tsx`, Outliner alias marker in `scene/outlinerRows.ts` & `components/OutlinerPanel.tsx`, and Properties shared strip + source/alias routing + trackless view in `components/PropertiesPanel.tsx` + `components/PropertiesObjectExtras.tsx`.
 
-### M6: Blender-Philosophy Inspector & Properties Audit — **pending (after M5)**
-- Lock `src/ui/` in `arcs/LOCKS.md`; static HTML mock `arcs/workbench/mock-inspector-blender.html` (Human checkpoint); rebase `PropertiesPanel`, `ChannelStripInspector`, and `CompositionInspector` on `src/ui/Kit.tsx`'s `Row` & `Section`.
+### M6: Blender-Philosophy Inspector & Properties Audit — **done (Human checkpoint)**
+- Approved static mock (`arcs/workbench/mock-inspector-blender.html`).
+- Extended `src/ui/Kit.tsx` (`SectionGroup`, collapsible horizontal-divider `Section` with Ctrl+click solo-accordion, opt-in `propertySplit` 38/62 right-aligned `Row`, uniform `Figtree` + `tabular-nums` `ScrubNumber` with `line-height: 1.3`), added `src/ui/ActionGlyphs.tsx` (`CloseIconButton`, shared 8-dot `DragGrip` vertical/horizontal, Lucide `DuplicateCopyIcon`, Lucide `UnlinkIcon`), and aligned `src/theme/global.css` to Blender's 2-tier interaction backgrounds + flush joined `SegmentedControl`.
+- Rebased `PropertiesPanel` (+ extracted `PropertiesModifiersSection.tsx`), `PropertiesObjectExtras`, `ChannelStripInspector`, `CompositionInspector`, and `DeviceChainPanel`.
 
 ## Stop-and-ask conditions
 - Any edit would exceed `ArrangerPanel.tsx` (`63,488 B`) or `sceneOps.ts` (`49,152 B`), break `W-68` (Desk packet-only), or touch `src/ui/` before M6 lock.

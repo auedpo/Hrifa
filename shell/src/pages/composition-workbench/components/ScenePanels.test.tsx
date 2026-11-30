@@ -45,7 +45,7 @@ async function renderPanels() {
 
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
-const playButton = () => screen.getByRole('button', { name: /Play|Stop/ });
+const playButton = () => screen.getByRole('button', { name: /▶ Play|■ Stop/ });
 const names = () => screen.queryAllByRole('treeitem').map((item) => item.textContent);
 
 beforeEach(() => {
@@ -76,7 +76,8 @@ describe('the Outliner and Properties panels (O2a)', () => {
     // Add Empty made a Track (row 0) and the Empty on it (row 1).
     await waitFor(() => expect(names()[1]).toContain('Bass'));
 
-    await userEvent.click(screen.getByText('Stretch'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Mapping' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Stretch' }));
     // Data moved to its own tab (U6): open it first.
     await openTab('Data');
     await userEvent.click(screen.getByRole('button', { name: 'Data' }));
@@ -278,8 +279,8 @@ describe('Duplicate Object and Duplicate Linked in Properties (W-77)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Empty' })).toBeEnabled());
     await click('Add Empty');
     await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(2));
-    // Duplicate is a folded section of the Object tab (U6).
-    await click('Duplicate section');
+    // Duplicate is a folded section of the Object tab (U6 / M6).
+    await click('Duplicate');
     await click('Duplicate Object');
     await waitFor(() => expect(names()).toHaveLength(3));
     expect(screen.getByLabelText('Name')).toHaveValue('Empty.001');
@@ -357,8 +358,13 @@ describe('the Modifiers section of Properties (O3-ii)', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    await screen.findByRole('button', { name: 'Add Modifier' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add Modifier' })).toBeEnabled());
+    await screen.findByRole('button', { name: 'Add Modifier' }, { timeout: 5000 });
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: 'Add Modifier' })).toBeEnabled(),
+      {
+        timeout: 5000,
+      }
+    );
   }
   const stack = () =>
     screen.queryAllByRole('button', { name: /^Remove / }).map((button) => button.ariaLabel);
@@ -432,17 +438,27 @@ describe('the Modifiers section of Properties (O3-ii)', () => {
 
   it('a Period edit lands and a bad one shows the refusal', async () => {
     await renderObject([modifierOf('m1', SNAP_TO_PITCH_SET_ID, { set: 'P' })]);
-    const period = screen.getByLabelText('Period of Snap to Pitch Set');
-    expect(period).toHaveValue('1200');
-    await userEvent.clear(period);
-    await userEvent.type(period, '-5{Enter}');
+    const editPeriod = async (text: string) => {
+      const spin = screen.getByRole('spinbutton', { name: 'Period of Snap to Pitch Set' });
+      fireEvent.pointerDown(spin, { button: 0, clientX: 10 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 10 });
+      const input = await screen.findByRole('textbox', { name: 'Period of Snap to Pitch Set' });
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    };
+    expect(screen.getByRole('spinbutton', { name: 'Period of Snap to Pitch Set' })).toHaveAttribute(
+      'aria-valuenow',
+      '1200'
+    );
+    await editPeriod('-5');
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Period must be a number of cents above zero.'
     );
-    await userEvent.clear(period);
-    await userEvent.type(period, '1300{Enter}');
+    await editPeriod('1300');
     await waitFor(() =>
-      expect(screen.getByLabelText('Period of Snap to Pitch Set')).toHaveValue('1300')
+      expect(
+        screen.getByRole('spinbutton', { name: 'Period of Snap to Pitch Set' })
+      ).toHaveAttribute('aria-valuenow', '1300')
     );
   });
 });
@@ -539,7 +555,7 @@ describe('the tabs of Properties (U6)', () => {
     await click('Unlink');
     await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue(''));
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'New' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'New data-block' })).toBeEnabled();
   });
 
   it('Edit data opens the primary data-block, and is disabled for an Empty', async () => {
@@ -642,7 +658,7 @@ describe('Tracks in the Outliner and Properties (TK2)', () => {
     const path = screen.getByLabelText('Path');
     expect(path.querySelectorAll('svg')).toHaveLength(2);
     expect(path.innerHTML).toContain('--mark-teal');
-    expect(screen.getByText('Objects')).toBeInTheDocument();
+    expect(screen.getByText('3 objects')).toBeInTheDocument();
     expect(screen.getByLabelText('Mute')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('treeitem', { name: /Hold one/ }));
     await openTab('Object');

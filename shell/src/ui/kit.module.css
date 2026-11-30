@@ -75,22 +75,105 @@
   padding: var(--kit-section-padding);
 }
 
+.section[data-divider="true"] {
+  border-radius: 0;
+  border-top: 1px solid var(--grid);
+  gap: 0;
+  padding: 0.25rem 0 0.375rem;
+}
+
+.section[data-divider="true"]:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.section[data-open="false"] {
+  padding-bottom: 0.2rem;
+}
+
 .sectionTitle {
   font-size: inherit;
   font-weight: inherit;
+  line-height: var(--mantine-line-height-md);
   margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sectionHead {
   align-items: center;
+  border-radius: var(--radius-hairline);
   display: flex;
   font-size: var(--mantine-font-size-md);
   gap: var(--kit-row-gap);
   justify-content: space-between;
   margin: 0;
+  min-height: var(--kit-row-height);
 }
 
-/* row: every row is exactly one row height, name left (muted), value right, vertically centred */
+.section[data-collapsible="true"] .sectionHead {
+  padding: 0 0.15rem;
+  user-select: none;
+}
+
+.section[data-collapsible="true"] .sectionHead:hover {
+  background: color-mix(in srgb, var(--panel-slot) 65%, transparent);
+}
+
+.sectionToggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 1 1 0;
+  font: inherit;
+  gap: 0.3rem;
+  line-height: var(--mantine-line-height-md);
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.sectionToggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.sectionChevron {
+  color: var(--text-muted);
+  flex: none;
+  height: 0.7rem;
+  transition: transform 80ms ease;
+  width: 0.7rem;
+}
+
+.section[data-open="false"] .sectionChevron {
+  transform: rotate(-90deg);
+}
+
+.sectionAside {
+  align-items: center;
+  display: inline-flex;
+  flex: none;
+  gap: var(--kit-actions-gap);
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-section-gap);
+  padding: 0.25rem 0 0.125rem;
+}
+
+.section[data-open="false"] .sectionBody {
+  display: none;
+}
+
+/* row: one row height; default space-between, or opt-in Blender 38% right-aligned split */
 .row {
   align-items: center;
   display: flex;
@@ -101,6 +184,7 @@
 
 .rowName {
   color: var(--text-muted);
+  line-height: var(--mantine-line-height-md);
   min-width: 0;
 }
 
@@ -110,6 +194,7 @@
   display: flex;
   gap: var(--kit-actions-gap);
   justify-content: flex-end;
+  line-height: var(--mantine-line-height-md);
   min-width: 0;
   text-align: right;
 }
@@ -118,23 +203,41 @@
   flex: 1;
 }
 
+.row[data-layout="split"] {
+  display: grid;
+  grid-template-columns: 38% minmax(0, 1fr);
+}
+
+.row[data-layout="split"] .rowName {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row[data-layout="split"] .rowValue {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+}
+
 .num {
   font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
 }
 
-/* a segmented control is exactly one row height (Mantine's own padding would make it taller) */
+/* a segmented control is exactly one row height, flush Blender joined picker (wcol_radio) */
 .scope .segRoot {
   box-sizing: border-box;
   height: var(--kit-row-height);
-  padding: 2px;
+  padding: 0;
 }
 
 .scope .segRoot .segLabel {
   --sc-padding: 0 0.375rem;
 
   font-size: var(--mantine-font-size-md);
-  line-height: calc(var(--kit-row-height) - 4px);
+  line-height: var(--mantine-line-height-md);
 }
 
 /* field widths */
@@ -179,7 +282,7 @@
   outline-offset: 1px;
 }
 
-/* scrub number: Blender wcol_num (slot fill on drag/rest -> recessed --panel-well on text edit) */
+/* scrub number: Blender wcol_num (slot fill on drag/rest -> recessed --input-bg on text edit) */
 .scrub {
   align-items: center;
   background: var(--panel-slot);
@@ -189,10 +292,11 @@
   /* The box scrubs by dragging; the image lives in the theme (semantic.ts). */
   cursor: var(--cursor-scrub);
   display: flex;
-  font-family: var(--mantine-font-family-monospace);
+  font-family: var(--mantine-font-family);
   font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
   height: var(--kit-row-height, var(--ui-row-height));
+  line-height: var(--mantine-line-height-md);
   overflow: hidden;
   padding: 0 0.5rem;
   position: relative;
@@ -225,11 +329,8 @@
 }
 
 .scrubValue {
+  line-height: var(--mantine-line-height-md);
   position: relative;
-  /* Trim the font's empty space above the digits and below the baseline so the digits sit in the middle. */
-  text-box: trim-both cap alphabetic;
-  /* Measured on Edge: the monospace digits still sat about 1.5px high, so move them down by that. */
-  top: 0.09em;
   z-index: 1;
 }
 
@@ -256,13 +357,13 @@
 .scrubLabel {
   color: var(--text-muted);
   font-size: var(--mantine-font-size-sm);
-  line-height: 1.2;
+  line-height: var(--mantine-line-height-md);
 }
 
 .scrubDescription {
   color: var(--text-subtle);
   font-size: var(--mantine-font-size-sm);
-  line-height: 1.25;
+  line-height: var(--mantine-line-height-md);
 }
 
 .scrubInput {
@@ -270,10 +371,11 @@
   border: 1px solid var(--focus-ring);
   border-radius: var(--radius-control);
   color: var(--text);
-  font-family: var(--mantine-font-family-monospace);
+  font-family: var(--mantine-font-family);
   font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
   height: var(--kit-row-height, var(--ui-row-height));
+  line-height: var(--mantine-line-height-md);
   outline: none;
   padding: 0 0.5rem;
   width: 100%;

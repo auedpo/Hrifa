@@ -1,0 +1,68 @@
+/* Shared boxed [×] button and 8-dot Blender drag grabber (M6). */
+.closeBtn {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  box-sizing: border-box;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 1.125rem;
+  height: 1.125rem;
+  justify-content: center;
+  padding: 0;
+  width: 1.125rem;
+}
+
+.closeBtn:hover:not(:disabled) {
+  background: var(--chrome);
+  border-color: var(--mark-red);
+  color: var(--mark-red);
+}
+
+.closeBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.closeBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.closeBtn svg {
+  display: block;
+  height: 0.6875rem;
+  width: 0.6875rem;
+}
+
+.grip {
+  align-items: center;
+  color: var(--text-subtle);
+  cursor: grab;
+  display: inline-flex;
+  flex: none;
+  height: 1.125rem;
+  justify-content: center;
+  padding: 0 0.15rem;
+  user-select: none;
+}
+
+.grip:hover {
+  color: var(--text);
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.grip svg {
+  display: block;
+  height: 0.625rem;
+  width: 1.0625rem;
+}
+
+.grip[data-axis='horizontal'] svg {
+  transform: rotate(90deg);
+}

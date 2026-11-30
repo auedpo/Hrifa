@@ -1,38 +1,15 @@
-import type { ReactNode } from 'react';
-import { Button, MuteButton, ScrubNumber, Section, Select, SoloButton } from '../../../ui';
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.4rem',
-        minHeight: 'var(--ui-row-height)',
-      }}
-    >
-      <span
-        style={{
-          flex: '0 0 4.5rem',
-          color: 'var(--text-muted)',
-        }}
-      >
-        {label}
-      </span>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.3rem',
-          flex: '1 1 auto',
-          minWidth: 0,
-        }}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
+import { useState } from 'react';
+import {
+  Button,
+  CloseIconButton,
+  DragGrip,
+  MuteButton,
+  Row,
+  ScrubNumber,
+  Section,
+  Select,
+  SoloButton,
+} from '../../../ui';
 import {
   createInsertFxSlot,
   dbToLinearGain,
@@ -68,6 +45,7 @@ import {
   updateTrackSynthPatchInList,
 } from './busCommitHelpers';
 import { defaultPatchForKind, SynthPatchControls } from './SynthPatchControls';
+import classes from './ScenePanels.module.css';
 
 export type ChannelApplyOp = (
   fn: (list: readonly StoredDataBlock[]) => SceneOpResult,
@@ -94,16 +72,16 @@ export function MasterChannelInspector({
 }) {
   const masterGainDb = scene.masterGainDb === undefined ? 0 : scene.masterGainDb;
   return (
-    <Section heading="Master Output">
-      <Field label="Master Mute">
+    <Section heading="Master Output" collapsible defaultOpen>
+      <Row name="Master Mute">
         <MuteButton
           label="Mute Master"
           pressed={scene.masterMute ?? false}
           disabled={disabled}
           onToggle={(next) => apply((list) => setMasterMute(list, sceneId, next))}
         />
-      </Field>
-      <Field label="Master Gain">
+      </Row>
+      <Row name="Master Gain">
         <ScrubNumber
           aria-label="Master Gain dB"
           value={masterGainDb}
@@ -126,16 +104,133 @@ export function MasterChannelInspector({
             )
           }
         />
-      </Field>
+      </Row>
     </Section>
+  );
+}
+
+function InsertFxItemCard({
+  slot,
+  index,
+  busId,
+  disabled,
+  engine,
+  dropSide,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onToggleBypass,
+  onRemove,
+  onParamChange,
+}: {
+  slot: InsertFxSlot;
+  index: number;
+  busId: string;
+  disabled: boolean;
+  engine?: AudioEngine | null;
+  dropSide?: 'before' | 'after';
+  onDragStart: () => void;
+  onDragOver: (side: 'before' | 'after') => void;
+  onDrop: () => void;
+  onDragEnd: () => void;
+  onToggleBypass: (muted: boolean) => void;
+  onRemove: () => void;
+  onParamChange: (key: string, value: number) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const desc = INSERT_FX_REGISTRY[slot.type];
+  const label = desc?.label ?? slot.type;
+
+  return (
+    <div
+      className={`${classes.card} ${!slot.enabled ? classes.cardMuted : ''}`}
+      data-testid={`insert-fx-${slot.type}`}
+      data-open={String(open)}
+      data-drop-side={dropSide}
+      onDragOver={(event) => {
+        event.preventDefault();
+        const rect = event.currentTarget.getBoundingClientRect();
+        onDragOver(event.clientY > rect.top + rect.height / 2 ? 'after' : 'before');
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        onDrop();
+      }}
+    >
+      <div
+        className={classes.cardHead}
+        draggable={!disabled}
+        onDragStart={(event) => {
+          event.dataTransfer?.setData('text/plain', `fx:${index}:${slot.id}`);
+          onDragStart();
+        }}
+        onDragEnd={onDragEnd}
+      >
+        <button
+          type="button"
+          className={classes.cardToggle}
+          aria-expanded={open}
+          onClick={() => setOpen((cur) => !cur)}
+        >
+          <svg
+            className={classes.cardChevron}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+          <span className={classes.cardName} title={label}>
+            {label}
+          </span>
+        </button>
+        <MuteButton
+          label={`Bypass ${label}`}
+          pressed={!slot.enabled}
+          disabled={disabled}
+          onToggle={onToggleBypass}
+        />
+        <CloseIconButton label={`Remove ${label}`} disabled={disabled} onClick={onRemove} />
+        <DragGrip axis="vertical" />
+      </div>
+      <div className={classes.cardBody}>
+        {desc?.params.map((spec) => (
+          <Row key={spec.key} name={spec.label}>
+            <ScrubNumber
+              aria-label={`${desc.label} ${spec.label}`}
+              value={slot.params[spec.key] ?? spec.default}
+              range={[spec.min, spec.max]}
+              step={spec.step ?? (spec.max - spec.min) / 100}
+              defaultValue={spec.default}
+              scale={spec.curve === 'exp' ? 'log' : 'linear'}
+              format={spec.format}
+              suffix={spec.format ? '' : spec.unit ? ` ${spec.unit}` : ''}
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) =>
+                      engine.setChannelParam?.(busId, `insert:${slot.id}:${spec.key}`, value)
+                  : undefined
+              }
+              onChange={(value) => onParamChange(spec.key, value)}
+            />
+          </Row>
+        ))}
+      </div>
+    </div>
   );
 }
 
 /**
  * Inspector sections for a selected Track or Collection:
- * - Solo/Mute, Gain (-60..+6 dB / -∞), Pan (-1..+1)
+ * - Solo/Mute (combined row), Gain (-60..+6 dB / -∞), Pan (-1..+1)
  * - Track SynthPatch selector + parameter scrubbers
- * - Backend-agnostic Insert FX chain rendered generically from `InsertFxDescriptor.params`
+ * - Backend-agnostic Insert FX chain with vertical drag-to-reorder
  * - Parallel Send FX scrubbers (`0..100%`)
  */
 export function ChannelStripInspector({
@@ -144,6 +239,7 @@ export function ChannelStripInspector({
   scene,
   track,
   collection,
+  objectCount,
   disabled,
   engine,
   apply,
@@ -153,12 +249,17 @@ export function ChannelStripInspector({
   scene?: SceneData;
   track?: TrackData;
   collection?: CollectionData;
+  objectCount?: number;
   disabled: boolean;
   engine?: AudioEngine | null;
   apply: ChannelApplyOp;
 }) {
   const settingsCtx = useOptionalCompositionSettings();
   const soloInFront = settingsCtx?.settings.soloInFront ?? false;
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ index: number; side: 'before' | 'after' } | null>(
+    null
+  );
   const bus = track ?? collection;
   if (!bus) {
     return null;
@@ -183,6 +284,23 @@ export function ChannelStripInspector({
     );
   }
 
+  function reorderInsert(fromIndex: number, toIndex: number) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) {
+      return;
+    }
+    apply((list) =>
+      updateBusInsertsInList(list, busId, (cur) => {
+        if (fromIndex >= cur.length || toIndex >= cur.length) {
+          return cur;
+        }
+        const next = [...cur];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        return next;
+      })
+    );
+  }
+
   function updateSendPct(targetBusId: string, pct: number) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
     const nextDb = clamped <= 0 ? null : linearGainToDb(Math.max(0.01, clamped / 100));
@@ -198,11 +316,35 @@ export function ChannelStripInspector({
     );
   }
 
+  const sendRows = returnBuses.map((sendBus) => {
+    const existing = sends.find((s) => s.targetBusId === sendBus.id);
+    const pct =
+      existing && existing.gainDb !== null && existing.gainDb > GAIN_DB_MIN
+        ? Math.round(dbToLinearGain(Math.min(0, existing.gainDb)) * 100)
+        : 0;
+    return { sendBus, pct };
+  });
+  const activeSendLabel = sendRows
+    .filter((entry) => entry.pct > 0)
+    .map((entry) => `${entry.sendBus.name} ${entry.pct}%`)
+    .join(' · ');
+
   return (
     <>
-      <Section heading="Playback">
-        {sceneId && (
-          <Field label="Solo">
+      <Section
+        heading="Playback"
+        collapsible
+        defaultOpen
+        aside={
+          objectCount !== undefined ? (
+            <span className={classes.asideSummary}>
+              {objectCount === 1 ? '1 object' : `${objectCount} objects`}
+            </span>
+          ) : undefined
+        }
+      >
+        <Row name={sceneId ? 'Solo / Mute' : 'Mute'}>
+          {sceneId && (
             <SoloButton
               label="Solo"
               pressed={bus.solo ?? false}
@@ -224,17 +366,15 @@ export function ChannelStripInspector({
                 );
               }}
             />
-          </Field>
-        )}
-        <Field label="Mute">
+          )}
           <MuteButton
             label="Mute"
             pressed={bus.mute}
             disabled={disabled}
             onToggle={(next) => apply((list) => setMute(list, busId, next))}
           />
-        </Field>
-        <Field label="Gain">
+        </Row>
+        <Row name="Gain">
           <ScrubNumber
             aria-label="Channel Gain dB"
             value={gainDb}
@@ -260,8 +400,8 @@ export function ChannelStripInspector({
           >
             -∞
           </Button>
-        </Field>
-        <Field label="Pan">
+        </Row>
+        <Row name="Pan">
           <ScrubNumber
             aria-label="Channel Pan"
             value={pan}
@@ -279,18 +419,18 @@ export function ChannelStripInspector({
               apply((list) => setPan(list, busId, Math.round(value * 100) / 100), `${busId}:pan`)
             }
           />
-        </Field>
+        </Row>
       </Section>
 
       {track && (
-        <Section heading="Synth">
+        <Section heading="Synth" collapsible defaultOpen>
           <SynthPatchControls
             busId={busId}
             patch={patch}
             disabled={disabled}
             engine={engine}
             coalescePrefix={`${busId}:synth`}
-            renderRow={(label, control) => <Field label={label}>{control}</Field>}
+            renderRow={(label, control) => <Row name={label}>{control}</Row>}
             onCommitPatch={(updater, coalesceKey) =>
               apply(
                 (list) => updateTrackSynthPatchInList(list, busId, defaultPreset, updater),
@@ -301,9 +441,19 @@ export function ChannelStripInspector({
         </Section>
       )}
 
-      <Section heading="Insert FX">
-        <Field label="Add Insert">
+      <Section
+        heading="Insert FX"
+        collapsible
+        defaultOpen
+        aside={
+          inserts.length > 0 ? (
+            <span className={classes.asideSummary}>{inserts.length}</span>
+          ) : undefined
+        }
+      >
+        <Row name="Add Insert">
           <Select
+            className={classes.grow}
             aria-label="Add Insert FX"
             size="xs"
             placeholder="+ Select FX"
@@ -318,101 +468,92 @@ export function ChannelStripInspector({
               apply((list) => updateBusInsertsInList(list, busId, (cur) => [...cur, slot]));
             }}
           />
-        </Field>
-        {inserts.map((slot) => {
-          const desc = INSERT_FX_REGISTRY[slot.type];
-          return (
-            <div key={slot.id} data-testid={`insert-fx-${slot.type}`}>
-              <Field label={desc?.label ?? slot.type}>
-                <MuteButton
-                  label={`Bypass ${desc?.label ?? slot.type}`}
-                  pressed={!slot.enabled}
-                  disabled={disabled}
-                  onToggle={(muted) =>
-                    apply((list) =>
-                      updateBusInsertsInList(list, busId, (cur) =>
-                        cur.map((s) => (s.id === slot.id ? { ...s, enabled: !muted } : s))
-                      )
-                    )
+        </Row>
+        <div className={classes.cards}>
+          {inserts.map((slot, index) => (
+            <InsertFxItemCard
+              key={slot.id}
+              slot={slot}
+              index={index}
+              busId={busId}
+              disabled={disabled}
+              engine={engine}
+              dropSide={dropTarget?.index === index ? dropTarget.side : undefined}
+              onDragStart={() => setDragIndex(index)}
+              onDragOver={(side) => {
+                if (dragIndex !== null && dragIndex !== index) {
+                  setDropTarget({ index, side });
+                }
+              }}
+              onDrop={() => {
+                if (dragIndex !== null && dropTarget) {
+                  let to = dropTarget.side === 'after' ? dropTarget.index + 1 : dropTarget.index;
+                  if (dragIndex < to) {
+                    to -= 1;
                   }
-                />
-                <Button
-                  size="compact-xs"
-                  variant="subtle"
-                  disabled={disabled}
-                  aria-label={`Remove ${desc?.label ?? slot.type}`}
-                  onClick={() =>
-                    apply((list) =>
-                      updateBusInsertsInList(list, busId, (cur) =>
-                        cur.filter((s) => s.id !== slot.id)
-                      )
-                    )
-                  }
-                >
-                  ×
-                </Button>
-              </Field>
-              {desc?.params.map((spec) => (
-                <Field key={spec.key} label={spec.label}>
-                  <ScrubNumber
-                    aria-label={`${desc.label} ${spec.label}`}
-                    value={slot.params[spec.key] ?? spec.default}
-                    range={[spec.min, spec.max]}
-                    step={spec.step ?? (spec.max - spec.min) / 100}
-                    defaultValue={spec.default}
-                    scale={spec.curve === 'exp' ? 'log' : 'linear'}
-                    format={spec.format}
-                    suffix={spec.format ? '' : spec.unit ? ` ${spec.unit}` : ''}
-                    disabled={disabled}
-                    onPreview={
-                      engine
-                        ? (value) =>
-                            engine.setChannelParam?.(busId, `insert:${slot.id}:${spec.key}`, value)
-                        : undefined
-                    }
-                    onChange={(value) => updateInsertParam(slot.id, spec.key, value)}
-                  />
-                </Field>
-              ))}
-            </div>
-          );
-        })}
+                  reorderInsert(dragIndex, to);
+                }
+                setDragIndex(null);
+                setDropTarget(null);
+              }}
+              onDragEnd={() => {
+                setDragIndex(null);
+                setDropTarget(null);
+              }}
+              onToggleBypass={(muted) =>
+                apply((list) =>
+                  updateBusInsertsInList(list, busId, (cur) =>
+                    cur.map((s) => (s.id === slot.id ? { ...s, enabled: !muted } : s))
+                  )
+                )
+              }
+              onRemove={() =>
+                apply((list) =>
+                  updateBusInsertsInList(list, busId, (cur) => cur.filter((s) => s.id !== slot.id))
+                )
+              }
+              onParamChange={(key, value) => updateInsertParam(slot.id, key, value)}
+            />
+          ))}
+        </div>
       </Section>
 
-      <Section heading="Sends">
-        {returnBuses.map((sendBus) => {
-          const existing = sends.find((s) => s.targetBusId === sendBus.id);
-          const pct =
-            existing && existing.gainDb !== null && existing.gainDb > GAIN_DB_MIN
-              ? Math.round(dbToLinearGain(Math.min(0, existing.gainDb)) * 100)
-              : 0;
-          return (
-            <Field key={sendBus.id} label={sendBus.name}>
-              <ScrubNumber
-                aria-label={`${sendBus.name} Send`}
-                value={pct}
-                range={[0, 100]}
-                step={1}
-                defaultValue={0}
-                suffix="%"
-                disabled={disabled}
-                onPreview={
-                  engine
-                    ? (value) => {
-                        const rounded = Math.max(0, Math.min(100, Math.round(value)));
-                        engine.setChannelParam?.(
-                          busId,
-                          `send:${sendBus.id}`,
-                          rounded <= 0 ? 0 : Math.min(1, rounded / 100)
-                        );
-                      }
-                    : undefined
-                }
-                onChange={(value) => updateSendPct(sendBus.id, value)}
-              />
-            </Field>
-          );
-        })}
+      <Section
+        heading="Sends"
+        collapsible
+        defaultOpen
+        aside={
+          activeSendLabel ? (
+            <span className={classes.asideSummary}>{activeSendLabel}</span>
+          ) : undefined
+        }
+      >
+        {sendRows.map(({ sendBus, pct }) => (
+          <Row key={sendBus.id} name={sendBus.name}>
+            <ScrubNumber
+              aria-label={`${sendBus.name} Send`}
+              value={pct}
+              range={[0, 100]}
+              step={1}
+              defaultValue={0}
+              suffix="%"
+              disabled={disabled}
+              onPreview={
+                engine
+                  ? (value) => {
+                      const rounded = Math.max(0, Math.min(100, Math.round(value)));
+                      engine.setChannelParam?.(
+                        busId,
+                        `send:${sendBus.id}`,
+                        rounded <= 0 ? 0 : Math.min(1, rounded / 100)
+                      );
+                    }
+                  : undefined
+              }
+              onChange={(value) => updateSendPct(sendBus.id, value)}
+            />
+          </Row>
+        ))}
       </Section>
     </>
   );

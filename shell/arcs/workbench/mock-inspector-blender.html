@@ -1,0 +1,1422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M6a wireframe (v3): Unified Blender Control Grammar</title>
+<style>
+/*
+ * Exact theme tokens copied verbatim from:
+ * - shell/src/theme/tokens.ts
+ * - shell/src/theme/semantic.ts
+ * - shell/src/theme/radix.ts (step 11 -> --mark-<hue>)
+ * - shell/src/theme/foundation.ts & global.css
+ * - shell/src/ui/tokens.ts, kit.module.css, letterToggle.module.css
+ * - shell/src/pages/composition-workbench/components/PropertiesTabs.tsx & .module.css
+ * - shell/src/pages/composition-workbench/components/ScenePanels.module.css
+ * - shell/src/pages/composition-workbench/components/DeviceChainPanel.module.css
+ */
+:root {
+  --mantine-color-white: #fbf9f5;
+  --mantine-color-black: #1b1814;
+  --mantine-color-dark-0: #ece9e4;
+  --mantine-color-dark-1: #d2cfca;
+  --mantine-color-dark-2: #b9b5af;
+  --mantine-color-dark-3: #a4a09c;
+  --mantine-color-dark-4: #8a8682;
+  --mantine-color-dark-5: #514e49;
+  --mantine-color-dark-6: #44413c;
+  --mantine-color-dark-7: #363430;
+  --mantine-color-dark-8: #2a2825;
+  --mantine-color-dark-9: #1e1c1a;
+  --mantine-color-gray-0: #f3f0ea;
+  --mantine-color-gray-1: #ece8e0;
+  --mantine-color-gray-2: #ddd7cc;
+  --mantine-color-gray-3: #b8b0a3;
+  --mantine-color-gray-4: #8c8478;
+  --mantine-color-gray-5: #6f685e;
+  --mantine-color-gray-6: #554f47;
+  --mantine-primary-color-filled: #4772b3;
+  --mantine-primary-color-contrast: #ffffff;
+
+  /* Foundation typography & radii (foundation.ts) */
+  --mantine-font-family: Figtree, system-ui, sans-serif;
+  --mantine-font-family-monospace: "DM Mono", ui-monospace, monospace;
+  --mantine-font-size-sm: 0.75rem;   /* 12px */
+  --mantine-font-size-md: 0.8125rem; /* 13px */
+  --mantine-line-height-md: 1.3;
+  --radius-panel: 0.125rem;          /* xs = 2px */
+  --radius-control: 0.1875rem;       /* sm = 3px */
+  --radius-hairline: 2px;
+
+  /* Kit & UI heights (src/ui/tokens.ts & semantic.ts) */
+  --ui-row-height: 1.375rem;         /* 22px */
+  --ui-strip-height: 1.625rem;       /* 26px */
+  --kit-row-height: 1.375rem;
+  --kit-strip-height: 1.625rem;
+  --kit-strip-padding: 0 0.375rem;
+  --kit-section-gap: 0.25rem;
+  --kit-row-gap: 0.375rem;
+  --kit-actions-gap: 0.25rem;
+
+  /* Dark semantic roles (semantic.ts) */
+  --accent: var(--mantine-primary-color-filled);
+  --focus-ring: var(--mantine-primary-color-filled);
+  --surface: var(--mantine-color-dark-8);
+  --panel: var(--mantine-color-dark-7);
+  --panel-well: var(--mantine-color-dark-9);
+  --panel-slot: var(--mantine-color-dark-6);
+  --panel-body: var(--mantine-color-dark-5);
+  --panel-header: color-mix(in srgb, var(--mantine-color-dark-4) 10%, var(--mantine-color-dark-5));
+  --grid: color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5));
+  --chrome: color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5));
+  --border: var(--mantine-color-dark-5);
+  --control-border: var(--mantine-color-dark-4);
+  --input-bg: var(--surface);
+  --text: var(--mantine-color-dark-0);
+  --text-muted: var(--mantine-color-dark-2);
+  --text-subtle: var(--mantine-color-dark-3);
+  --text-danger: #ffd1d9;
+
+  /* Dark marker hues (radix.ts step 11 + markers.ts teal) */
+  --mark-violet: #baa7ff;
+  --mark-yellow: #f5e147;
+  --mark-orange: #ffa057;
+  --mark-blue: #70b8ff;
+  --mark-green: #3dd68c;
+  --mark-red: #ff9592;
+  --mark-teal: oklch(0.74 0.12 178);
+
+  --pane-w: 20rem;
+}
+
+:root[data-theme="light"] {
+  --surface: var(--mantine-color-gray-0);
+  --panel: color-mix(in srgb, var(--mantine-color-gray-0) 40%, var(--mantine-color-white));
+  --panel-well: var(--mantine-color-gray-2);
+  --panel-slot: var(--mantine-color-gray-1);
+  --panel-body: var(--mantine-color-white);
+  --panel-header: var(--mantine-color-gray-1);
+  --grid: color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2));
+  --chrome: var(--mantine-color-white);
+  --border: var(--mantine-color-gray-2);
+  --control-border: var(--mantine-color-gray-4);
+  --input-bg: var(--surface);
+  --text: var(--mantine-color-black);
+  --text-muted: var(--mantine-color-gray-6);
+  --text-subtle: var(--mantine-color-gray-5);
+  --text-danger: color-mix(in srgb, var(--mark-red) 85%, var(--text));
+
+  /* Light marker hues (radix.ts step 11 + markers.ts teal) */
+  --mark-violet: #6550b9;
+  --mark-yellow: #9e6c00;
+  --mark-orange: #cc4e00;
+  --mark-blue: #0d74ce;
+  --mark-green: #218358;
+  --mark-red: #ce2c31;
+  --mark-teal: oklch(0.54 0.12 178);
+}
+
+/* Regular weight (400) everywhere (global.css, W-114) */
+* { box-sizing: border-box; font-weight: 400; }
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-md);
+  padding: 1rem 1.25rem 3rem;
+}
+h1, h2, h3 { margin: 0; font-size: var(--mantine-font-size-md); }
+h1 { font-size: 0.9375rem; margin-bottom: 0.25rem; }
+.lede { color: var(--text-muted); max-width: 74rem; margin: 0 0 0.75rem; }
+.lede code { font-family: var(--mantine-font-family-monospace); color: var(--text); }
+
+/* Mock controls bar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0.375rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  max-width: 86rem;
+}
+.toolbar-group { display: inline-flex; align-items: center; gap: 0.25rem; }
+.toolbar-label { color: var(--text-muted); font-size: var(--mantine-font-size-sm); }
+.divider { width: 1px; height: 1.125rem; background: var(--grid); margin: 0 0.125rem; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+
+/* =========================================================
+   BLENDER WIDGET GRAMMAR (verified against Blender Dark & Hrifa theme roles):
+   - Uniform geometry across EVERY control: 1.375rem (22px) height, Figtree 13px regular 400
+     (tabular-nums for numbers), 1px solid var(--grid), var(--radius-control), flex vertical centering.
+   - TWO deliberate backgrounds by interaction type (Blender's exact wcol split):
+     1. Recessed (--input-bg, darker than --panel):
+        - Plain text input (wcol_text): click & type
+        - Dropdown / Select menu (wcol_menu): click to open menu
+        - Scrubber while actively typing
+     2. Raised (--panel-slot, lighter than --panel):
+        - Number scrubber (wcol_num / wcol_numslider): drag to scrub (+ 26% --accent fill if bounded)
+        - Joined picker (wcol_radio, e.g. [Show | Filter | Fold]): flush segments, --accent active
+        - Action button (wcol_regular): click to run
+   ========================================================= */
+.ui-input,
+.ui-select,
+.ui-scrub,
+.ui-btn {
+  align-items: center;
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  display: inline-flex;
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  font-variant-numeric: tabular-nums;
+  height: var(--ui-row-height);
+  line-height: var(--mantine-line-height-md);
+  min-width: 0;
+  padding: 0 0.5rem;
+}
+
+/* Recessed well: Plain text input (wcol_text) */
+.ui-input {
+  background: var(--input-bg);
+  flex: 1 1 0;
+  outline: none;
+  width: 100%;
+}
+.ui-input:hover { border-color: var(--control-border); }
+.ui-input:focus { border-color: var(--focus-ring); }
+
+/* Recessed well: Dropdown / Select menu (wcol_menu) */
+.ui-select {
+  background: var(--input-bg);
+  cursor: pointer;
+  flex: 1 1 0;
+  justify-content: space-between;
+  padding-right: 1.35rem;
+  position: relative;
+}
+.ui-select:hover { border-color: var(--control-border); }
+.ui-select::after {
+  content: "▾";
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1;
+}
+.ui-select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Raised slot: Number scrubber (wcol_num / wcol_numslider) */
+.ui-scrub {
+  background: var(--panel-slot);
+  cursor: ew-resize;
+  flex: 1 1 0;
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+}
+.ui-scrub:hover { background: var(--chrome); }
+.ui-scrub-fill {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+}
+.ui-scrub-fill.bipolar { left: 50%; }
+.ui-scrub-val { position: relative; z-index: 1; }
+
+/* Raised slot: Flush Blender joined picker (wcol_radio) */
+.ui-seg {
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  display: grid;
+  flex: 1 1 0;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  height: var(--ui-row-height);
+  min-width: 0;
+  overflow: hidden;
+}
+.ui-seg button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--grid);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  height: 100%;
+  justify-content: center;
+  line-height: var(--mantine-line-height-md);
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 0.35rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-seg button:first-child { border-left: 0; }
+.ui-seg button:hover:not(.on) { background: var(--chrome); color: var(--text); }
+.ui-seg button.on {
+  background: var(--accent);
+  color: var(--mantine-primary-color-contrast);
+}
+
+/* Raised slot: Action button (wcol_regular) — same --panel-slot at rest, --chrome on hover */
+.ui-btn {
+  background: var(--panel-slot);
+  cursor: pointer;
+  flex: none;
+  gap: 0.25rem;
+  justify-content: center;
+  white-space: nowrap;
+}
+.ui-btn:hover { background: var(--chrome); }
+.ui-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--mantine-primary-color-contrast);
+}
+.ui-btn.compact { padding: 0 0.4rem; }
+.ui-btn.mini {
+  height: 1.125rem;
+  font-size: var(--mantine-font-size-sm);
+  padding: 0 0.35rem;
+  border-radius: var(--radius-hairline);
+}
+
+/* Boxed [×] remove/delete button: matched 1.125rem square with [S]/[M] in headers, larger crisp 11px × */
+.ui-close {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 1.125rem;
+  height: 1.125rem;
+  justify-content: center;
+  padding: 0;
+  width: 1.125rem;
+}
+.ui-close:hover {
+  background: var(--chrome);
+  border-color: var(--mark-red);
+  color: var(--mark-red);
+}
+.ui-close svg {
+  height: 0.6875rem; /* 11px inside 18px box */
+  width: 0.6875rem;
+}
+
+/* Shared 8-dot Blender drag grabber: 4x2 horizontal for vertical lists, rotated 90deg for horizontal Device Chain */
+.drag-grip {
+  align-items: center;
+  color: var(--text-subtle);
+  cursor: grab;
+  display: inline-flex;
+  flex: none;
+  height: 1.125rem;
+  justify-content: center;
+  padding: 0 0.15rem;
+  user-select: none;
+}
+.drag-grip:hover { color: var(--text); }
+.drag-grip:active { cursor: grabbing; }
+.drag-grip svg {
+  display: block;
+  height: 0.625rem;
+  width: 1.0625rem;
+}
+.drag-grip[data-axis="horizontal"] svg {
+  transform: rotate(90deg);
+}
+
+/* Standard MuteButton / SoloButton (letterToggle.module.css) */
+.ui-letter {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-subtle);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 1.125rem;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  height: 1.125rem;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  width: 1.125rem;
+}
+.ui-letter:hover { color: var(--text); }
+.ui-letter[data-kind="mute"][aria-pressed="true"] {
+  background: var(--mark-orange);
+  border-color: var(--mark-orange);
+  color: var(--mantine-color-dark-9);
+}
+.ui-letter[data-kind="solo"][aria-pressed="true"] {
+  background: var(--mark-yellow);
+  border-color: var(--mark-yellow);
+  color: var(--mantine-color-dark-9);
+}
+
+/* Pane showcase layout */
+.stage { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.pane-wrap { display: flex; flex-direction: column; gap: 0.35rem; width: var(--pane-w); flex: none; }
+.pane-cap { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--mantine-font-size-sm); color: var(--text-muted); }
+.pane-cap span:first-child { color: var(--text); }
+
+/* Docked Properties panel (PropertiesTabs.module.css) */
+.dock {
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 31rem;
+  overflow: hidden;
+}
+.strip {
+  align-items: center;
+  background: var(--panel-header);
+  display: flex;
+  flex: none;
+  height: var(--kit-strip-height);
+  justify-content: space-between;
+  padding: var(--kit-strip-padding);
+}
+.strip-sub { color: var(--text-muted); font-size: var(--mantine-font-size-sm); }
+.tabs { display: flex; flex: 1; min-height: 0; }
+.rail {
+  background: var(--panel-well);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.25rem 0;
+  width: 2rem;
+}
+.tab {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--tab);
+  cursor: pointer;
+  display: grid;
+  height: 2rem;
+  padding: 0;
+  place-items: center;
+}
+.tab:hover { background: color-mix(in srgb, var(--tab) 10%, transparent); }
+.tab[aria-selected="true"] { background: var(--panel-body); box-shadow: inset 2px 0 0 var(--tab); }
+.tab[aria-disabled="true"] { cursor: not-allowed; opacity: 0.3; }
+.icon {
+  fill: none;
+  height: 1rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+  width: 1rem;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0.5rem;
+}
+.header-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding-bottom: 0.5rem;
+}
+
+/* PathLine & IdRow (PropertiesTabs.module.css) */
+.path {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  flex: none;
+  font-size: var(--mantine-font-size-md);
+  gap: 0.3rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.path .icon { flex: none; height: 0.85rem; width: 0.85rem; }
+.step { align-items: center; display: inline-flex; gap: 0.3rem; min-width: 0; }
+.step-icon { color: var(--tab); display: inline-flex; flex: none; }
+.chevron { opacity: 0.6; }
+
+.idrow { display: flex; flex: none; gap: 2px; height: var(--ui-row-height); }
+.idrow.indented { padding-left: 1.1rem; }
+.idpick {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  color: var(--tab);
+  display: flex;
+  gap: 0.15rem;
+  padding: 0 0.45rem;
+}
+
+/* SharedAliasStrip (ScenePanels.module.css) */
+.shared-strip {
+  align-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel-slot));
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--grid));
+  border-radius: var(--radius-control);
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.2rem 0.35rem 0.2rem 0.45rem;
+  font-size: var(--mantine-font-size-sm);
+}
+.shared-strip-label {
+  align-items: center;
+  display: inline-flex;
+  flex: 1 1 0;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Flat horizontal-divider accordion sections (zero nested outer borders) */
+.kit-section {
+  background: transparent;
+  border-top: 1px solid var(--grid);
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem 0 0.375rem;
+}
+.kit-section.first-top {
+  border-top: 0;
+  padding-top: 0;
+}
+.kit-section-head {
+  align-items: center;
+  border-radius: var(--radius-hairline);
+  display: flex;
+  gap: var(--kit-row-gap);
+  justify-content: space-between;
+  min-height: var(--kit-row-height);
+  padding: 0 0.15rem;
+  user-select: none;
+}
+.kit-section[data-collapsible="true"] .kit-section-head:hover {
+  background: color-mix(in srgb, var(--panel-slot) 65%, transparent);
+}
+.kit-section-toggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 1 1 0;
+  font: inherit;
+  gap: 0.3rem;
+  line-height: var(--mantine-line-height-md);
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+.kit-chevron {
+  color: var(--text-muted);
+  flex: none;
+  height: 0.7rem;
+  transition: transform 80ms ease;
+  width: 0.7rem;
+}
+.kit-section[data-open="false"] { padding-bottom: 0.2rem; }
+.kit-section[data-open="false"] .kit-chevron { transform: rotate(-90deg); }
+.kit-section-aside { align-items: center; display: inline-flex; flex: none; gap: 0.25rem; }
+.kit-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-section-gap);
+  padding: 0.25rem 0 0.125rem;
+}
+.kit-section[data-open="false"] .kit-section-body { display: none; }
+
+/* Reorderable stack items (Insert FX / Modifiers):
+   Calm header strip + flat --panel body so EVERY control box inside stays on the exact same --panel-slot surface! */
+.stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.stack-item {
+  display: flex;
+  flex-direction: column;
+}
+.stack-item-head {
+  align-items: center;
+  background: var(--panel-header);
+  border-radius: var(--radius-hairline);
+  display: flex;
+  gap: 0.25rem;
+  min-height: var(--ui-row-height);
+  padding: 0.125rem 0.25rem 0.125rem 0.35rem;
+}
+.stack-item-toggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 1 1 0;
+  font: inherit;
+  gap: 0.25rem;
+  line-height: var(--mantine-line-height-md);
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+.stack-item-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stack-item[data-open="false"] .kit-chevron { transform: rotate(-90deg); }
+.stack-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-section-gap);
+  padding: 0.3rem 0.15rem 0.15rem;
+}
+.stack-item[data-open="false"] .stack-item-body { display: none; }
+
+/* Split column row: 38% right-aligned label | 62% full-width control */
+.kit-row {
+  align-items: center;
+  display: grid;
+  gap: var(--kit-row-gap);
+  grid-template-columns: 38% minmax(0, 1fr);
+  min-height: var(--kit-row-height);
+}
+.kit-row-name {
+  color: var(--text-muted);
+  line-height: var(--mantine-line-height-md);
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-row-val {
+  align-items: center;
+  color: var(--text);
+  display: flex;
+  gap: var(--kit-actions-gap);
+  line-height: var(--mantine-line-height-md);
+  min-width: 0;
+  width: 100%;
+}
+
+/* Comparison toggle modes */
+body[data-align="left-split"] .kit-row-name { text-align: left; }
+body[data-align="before"] .kit-section { border-top-color: transparent; }
+body[data-align="before"] .kit-chevron { display: none; }
+body[data-align="before"] .kit-row { grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.4rem; }
+body[data-align="before"] .kit-row-name { text-align: left; }
+
+.route-path {
+  align-items: center;
+  background: var(--panel-well);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  display: flex;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  height: var(--ui-row-height);
+  line-height: var(--mantine-line-height-md);
+  overflow: hidden;
+  padding: 0 0.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tabular { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-muted); font-size: var(--mantine-font-size-sm); }
+.bar { display: flex; gap: 0.25rem; align-items: center; }
+
+/* Companion Device Chain strip */
+.chain-demo {
+  margin-top: 1.25rem;
+  max-width: 86rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.chain-box {
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.chain-scroll {
+  background: var(--panel-well);
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  overflow-x: auto;
+}
+.chain-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 13.5rem;
+  width: 13.5rem;
+  overflow: hidden;
+}
+.chain-card-head {
+  align-items: center;
+  background: var(--panel-header);
+  border-bottom: 1px solid var(--grid);
+  display: flex;
+  gap: 0.3rem;
+  justify-content: space-between;
+  padding: 0.25rem 0.4rem;
+}
+.chain-card-title {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+.chain-card-tools {
+  align-items: center;
+  display: flex;
+  gap: 0.2rem;
+}
+.chain-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.4rem;
+}
+.chain-arrow {
+  align-self: center;
+  color: var(--text-subtle);
+}
+
+.t-scene { --tab: var(--mark-violet); }
+.t-collection { --tab: var(--mark-yellow); }
+.t-track { --tab: var(--mark-teal); }
+.t-object { --tab: var(--mark-orange); }
+.t-mod { --tab: var(--mark-blue); }
+.t-data { --tab: var(--mark-green); }
+
+/* Data-block IdRow icon study strip (same exact theme tokens) */
+.icon-study {
+  margin-top: 1.25rem;
+  max-width: 86rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.icon-study-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  padding: 0.65rem;
+}
+.study-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.study-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.45rem 0.55rem;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+}
+.study-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+.study-zoom {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  display: inline-flex;
+  height: 2rem;
+  justify-content: center;
+  width: 2rem;
+  flex: none;
+}
+.study-zoom svg { width: 1.25rem; height: 1.25rem; }
+.study-btn-icon { width: 0.8125rem; height: 0.8125rem; display: block; }
+</style>
+</head>
+<body data-align="right-split">
+
+<svg style="display:none" aria-hidden="true">
+  <symbol id="ico-close" viewBox="0 0 16 16">
+    <path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="ico-grip" viewBox="0 0 17 10">
+    <circle cx="2.5" cy="2.5" r="1.2" fill="currentColor"/>
+    <circle cx="6.5" cy="2.5" r="1.2" fill="currentColor"/>
+    <circle cx="10.5" cy="2.5" r="1.2" fill="currentColor"/>
+    <circle cx="14.5" cy="2.5" r="1.2" fill="currentColor"/>
+    <circle cx="2.5" cy="7.5" r="1.2" fill="currentColor"/>
+    <circle cx="6.5" cy="7.5" r="1.2" fill="currentColor"/>
+    <circle cx="10.5" cy="7.5" r="1.2" fill="currentColor"/>
+    <circle cx="14.5" cy="7.5" r="1.2" fill="currentColor"/>
+  </symbol>
+  <symbol id="ico-chev" viewBox="0 0 24 24">
+    <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<h1>M6a wireframe (v4): Blender Interaction Backgrounds + Uniform Control Geometry</h1>
+<p class="lede">
+  Follows Blender's real widget split: <b>uniform geometry</b> everywhere (<code>1.375rem</code> height, <code>1px solid var(--grid)</code>, <code>--radius-control</code>, <code>Figtree</code> 13 px regular <code>400</code> with tabular numerals, flex vertical centering), and <b>two deliberate backgrounds by interaction</b>: recessed <code>--input-bg</code> for <b>text inputs</b> &amp; <b>dropdowns</b> (<code>wcol_text</code> / <code>wcol_menu</code>) vs. raised <code>--panel-slot</code> for <b>scrubbers</b>, <b>joined pickers</b>, &amp; <b>buttons</b> (<code>wcol_num</code> / <code>wcol_radio</code> / <code>wcol_regular</code>). Wide enums like <b>Mapping</b> become a Dropdown.
+</p>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <span class="toolbar-label">Row layout:</span>
+    <button class="ui-btn" data-mode="right-split" aria-pressed="true">Divider accordions · right-aligned split</button>
+    <button class="ui-btn" data-mode="left-split" aria-pressed="false">Divider accordions · left-aligned split</button>
+    <button class="ui-btn" data-mode="before" aria-pressed="false">Before (current flat)</button>
+  </div>
+  <div class="divider"></div>
+  <div class="toolbar-group">
+    <span class="toolbar-label">Pane width:</span>
+    <input id="widthSlider" type="range" min="256" max="360" value="320">
+    <span id="widthVal" class="tabular muted">320 px</span>
+  </div>
+  <div class="divider"></div>
+  <button class="ui-btn" id="themeBtn">Switch light / dark</button>
+</div>
+
+<div class="stage">
+
+  <!-- PANE 1: Properties -> Object (Linked Alias) -->
+  <div class="pane-wrap">
+    <div class="pane-cap"><span>1. Properties · Object (Alias)</span><span>Mapping → Dropdown; Register → flush picker</span></div>
+    <div class="dock">
+      <div class="strip"><h2>Properties</h2><span class="strip-sub">Object</span></div>
+      <div class="tabs">
+        <div class="rail" role="tablist" aria-orientation="vertical">
+          <button class="tab t-scene" title="Scene"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></button>
+          <button class="tab t-collection" aria-disabled="true" title="Collection"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h12M4 12h16M8 17h12"/></svg></button>
+          <button class="tab t-object" aria-selected="true" title="Object"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+          <button class="tab t-mod" title="Modifiers"><svg class="icon" viewBox="0 0 24 24"><path d="M7 5H4v14h3M17 5h3v14h-3"/><path d="M7.5 12c1.5-3 3.2-3 4.5 0s3 3 4.5 0"/></svg></button>
+          <button class="tab t-data" title="Data"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="body">
+          <div class="header-stack">
+            <div class="path">
+              <span class="step"><span class="step-icon t-scene"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></span><span>Song</span></span>
+              <span class="step"><span class="chevron">›</span><span class="step-icon t-track"><svg class="icon" viewBox="0 0 24 24"><path d="M5 4v16"/><rect x="9" y="4.5" width="7" height="6" rx="1"/><rect x="9" y="13.5" width="11" height="6" rx="1"/></svg></span><span>Piano RH</span></span>
+              <span class="step"><span class="chevron">›</span><span class="step-icon t-object"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span><span>Verse Chords</span></span>
+            </div>
+
+            <div class="shared-strip">
+              <span class="shared-strip-label">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor"/><path d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+                Shared Object · 3 uses
+              </span>
+              <button class="ui-btn mini">Make Unique</button>
+            </div>
+
+            <div class="idrow t-object">
+              <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>
+              <input class="ui-input" value="Verse Chords" aria-label="Object name">
+            </div>
+            <div class="idrow indented t-data">
+              <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+              <input class="ui-input" value="Verse Notes" aria-label="Data-block name">
+              <button class="ui-btn compact" title="Make single user">3</button>
+              <button class="ui-btn compact" aria-label="Duplicate and use copy here" title="Duplicate and use copy here"><svg class="study-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+              <button class="ui-btn compact" aria-label="Unlink" title="Unlink (object becomes Empty)"><svg class="study-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" x2="8" y1="2" y2="5"/><line x1="2" x2="5" y1="8" y2="8"/><line x1="16" x2="16" y1="19" y2="22"/><line x1="19" x2="22" y1="16" y2="16"/></svg></button>
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="true">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Placement</span>
+              </button>
+            </div>
+            <div class="kit-section-body">
+              <div class="kit-row"><span class="kit-row-name">Track</span><span class="kit-row-val">Piano RH</span></div>
+              <div class="kit-row"><span class="kit-row-name">Parent</span><span class="kit-row-val"><div class="ui-select"><span>None</span></div></span></div>
+              <div class="kit-row"><span class="kit-row-name">Start</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">5.1.1.00</span></div></span></div>
+              <div class="kit-row">
+                <span class="kit-row-name">Duration</span>
+                <span class="kit-row-val">
+                  <div class="ui-scrub"><span class="ui-scrub-val">2.0.0.00</span></div>
+                  <button class="ui-btn compact">Fit</button>
+                </span>
+              </div>
+              <div class="kit-row">
+                <span class="kit-row-name">Mapping</span>
+                <span class="kit-row-val"><div class="ui-select"><span>Loop</span></div></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="true">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Register</span>
+              </button>
+              <span class="kit-section-aside muted tabular">C3–G5</span>
+            </div>
+            <div class="kit-section-body">
+              <div class="kit-row"><span class="kit-row-name">Low</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">4800</span></div></span></div>
+              <div class="kit-row"><span class="kit-row-name">High</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">7900</span></div></span></div>
+              <div class="kit-row">
+                <span class="kit-row-name">Mapping</span>
+                <span class="kit-row-val"><div class="ui-seg"><button type="button" class="on">Show</button><button type="button">Filter</button><button type="button">Fold</button></div></span>
+              </div>
+              <div class="kit-row"><span class="kit-row-name">Data range</span><span class="kit-row-val muted tabular">C3 to G5</span></div>
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="true">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Playback</span>
+              </button>
+            </div>
+            <div class="kit-section-body">
+              <div class="kit-row"><span class="kit-row-name">Mute</span><span class="kit-row-val"><button class="ui-letter" data-kind="mute" aria-pressed="false">M</button></span></div>
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="false">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Duplicate</span>
+              </button>
+            </div>
+            <div class="kit-section-body">
+              <div class="bar">
+                <button class="ui-btn" style="flex:1">Duplicate Object</button>
+                <button class="ui-btn" style="flex:1">Duplicate Linked</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANE 2: Properties -> Track (ChannelStripInspector) -->
+  <div class="pane-wrap">
+    <div class="pane-cap"><span>2. Properties · Track</span><span>Identical boxes inside FX too (no color flip)</span></div>
+    <div class="dock">
+      <div class="strip"><h2>Properties</h2><span class="strip-sub">Track</span></div>
+      <div class="tabs">
+        <div class="rail" role="tablist" aria-orientation="vertical">
+          <button class="tab t-scene" title="Scene"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></button>
+          <button class="tab t-track" aria-selected="true" title="Track"><svg class="icon" viewBox="0 0 24 24"><path d="M5 4v16"/><rect x="9" y="4.5" width="7" height="6" rx="1"/><rect x="9" y="13.5" width="11" height="6" rx="1"/></svg></button>
+          <button class="tab t-object" aria-disabled="true" title="Object"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+          <button class="tab t-mod" aria-disabled="true" title="Modifiers"><svg class="icon" viewBox="0 0 24 24"><path d="M7 5H4v14h3M17 5h3v14h-3"/><path d="M7.5 12c1.5-3 3.2-3 4.5 0s3 3 4.5 0"/></svg></button>
+          <button class="tab t-data" aria-disabled="true" title="Data"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="body">
+          <div class="header-stack">
+            <div class="path">
+              <span class="step"><span class="step-icon t-scene"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></span><span>Song</span></span>
+              <span class="step"><span class="chevron">›</span><span class="step-icon t-track"><svg class="icon" viewBox="0 0 24 24"><path d="M5 4v16"/><rect x="9" y="4.5" width="7" height="6" rx="1"/><rect x="9" y="13.5" width="11" height="6" rx="1"/></svg></span><span>Piano RH</span></span>
+            </div>
+            <div class="idrow t-track">
+              <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><path d="M5 4v16"/><rect x="9" y="4.5" width="7" height="6" rx="1"/><rect x="9" y="13.5" width="11" height="6" rx="1"/></svg></span>
+              <input class="ui-input" value="Piano RH" aria-label="Track name">
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="true">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Playback</span>
+              </button>
+              <span class="kit-section-aside muted tabular">4 objects</span>
+            </div>
+            <div class="kit-section-body">
+              <div class="kit-row">
+                <span class="kit-row-name">Solo / Mute</span>
+                <span class="kit-row-val">
+                  <button class="ui-letter" data-kind="solo" aria-pressed="true">S</button>
+                  <button class="ui-letter" data-kind="mute" aria-pressed="false">M</button>
+                </span>
+              </div>
+              <div class="kit-row">
+                <span class="kit-row-name">Gain</span>
+                <span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:76%"></div><span class="ui-scrub-val">-2.4 dB</span></div></span>
+              </div>
+              <div class="kit-row">
+                <span class="kit-row-name">Pan</span>
+                <span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill bipolar" style="width:14%"></div><span class="ui-scrub-val">0.28</span></div></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="true">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Instrument</span>
+              </button>
+            </div>
+            <div class="kit-section-body">
+              <div class="kit-row"><span class="kit-row-name">Engine</span><span class="kit-row-val"><div class="ui-select"><span>Subtractive (Filter)</span></div></span></div>
+              <div class="kit-row"><span class="kit-row-name">Cutoff</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:42%"></div><span class="ui-scrub-val">2400 Hz</span></div></span></div>
+              <div class="kit-row"><span class="kit-row-name">Resonance</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:22%"></div><span class="ui-scrub-val">1.50</span></div></span></div>
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="true">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Insert FX</span>
+              </button>
+              <span class="kit-section-aside"><button class="ui-btn mini">+ Add</button></span>
+            </div>
+            <div class="kit-section-body">
+              <div class="stack-list">
+                <div class="stack-item" data-open="true">
+                  <div class="stack-item-head">
+                    <button class="stack-item-toggle" type="button">
+                      <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                      <span>EQ3</span>
+                    </button>
+                    <button class="ui-letter" data-kind="mute" aria-pressed="false" title="Bypass">M</button>
+                    <button class="ui-close" aria-label="Remove EQ3" title="Remove"><svg><use href="#ico-close"/></svg></button>
+                    <span class="drag-grip" data-axis="vertical" title="Drag vertically to reorder"><svg><use href="#ico-grip"/></svg></span>
+                  </div>
+                  <div class="stack-item-body">
+                    <div class="kit-row"><span class="kit-row-name">Low</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill bipolar" style="width:12%"></div><span class="ui-scrub-val">1.5 dB</span></div></span></div>
+                    <div class="kit-row"><span class="kit-row-name">High</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill bipolar" style="width:8%"></div><span class="ui-scrub-val">0.8 dB</span></div></span></div>
+                  </div>
+                </div>
+
+                <div class="stack-item" data-open="false">
+                  <div class="stack-item-head">
+                    <button class="stack-item-toggle" type="button">
+                      <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                      <span>Compressor</span>
+                    </button>
+                    <button class="ui-letter" data-kind="mute" aria-pressed="false" title="Bypass">M</button>
+                    <button class="ui-close" aria-label="Remove Compressor" title="Remove"><svg><use href="#ico-close"/></svg></button>
+                    <span class="drag-grip" data-axis="vertical" title="Drag vertically to reorder"><svg><use href="#ico-grip"/></svg></span>
+                  </div>
+                  <div class="stack-item-body">
+                    <div class="kit-row"><span class="kit-row-name">Threshold</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:55%"></div><span class="ui-scrub-val">-18 dB</span></div></span></div>
+                    <div class="kit-row"><span class="kit-row-name">Ratio</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:35%"></div><span class="ui-scrub-val">4.0</span></div></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kit-section" data-collapsible="true" data-open="false">
+            <div class="kit-section-head">
+              <button class="kit-section-toggle" type="button">
+                <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                <span>Sends</span>
+              </button>
+              <span class="kit-section-aside muted tabular">Rev 28%</span>
+            </div>
+            <div class="kit-section-body">
+              <div class="kit-row"><span class="kit-row-name">Reverb</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:28%"></div><span class="ui-scrub-val">28%</span></div></span></div>
+              <div class="kit-row"><span class="kit-row-name">Delay</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">0%</span></div></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANE 3: Properties -> Modifiers -->
+  <div class="pane-wrap">
+    <div class="pane-cap"><span>3. Properties · Modifiers</span><span>Calm header strip + identical boxes</span></div>
+    <div class="dock">
+      <div class="strip"><h2>Properties</h2><span class="strip-sub">Modifiers</span></div>
+      <div class="tabs">
+        <div class="rail" role="tablist" aria-orientation="vertical">
+          <button class="tab t-scene" title="Scene"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></button>
+          <button class="tab t-collection" aria-disabled="true" title="Collection"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h12M4 12h16M8 17h12"/></svg></button>
+          <button class="tab t-object" title="Object"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+          <button class="tab t-mod" aria-selected="true" title="Modifiers"><svg class="icon" viewBox="0 0 24 24"><path d="M7 5H4v14h3M17 5h3v14h-3"/><path d="M7.5 12c1.5-3 3.2-3 4.5 0s3 3 4.5 0"/></svg></button>
+          <button class="tab t-data" title="Data"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="body">
+          <div class="header-stack">
+            <div class="path">
+              <span class="step"><span class="step-icon t-object"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span><span>Verse Chords</span></span>
+              <span class="step"><span class="chevron">›</span><span class="step-icon t-mod"><svg class="icon" viewBox="0 0 24 24"><path d="M7 5H4v14h3M17 5h3v14h-3"/><path d="M7.5 12c1.5-3 3.2-3 4.5 0s3 3 4.5 0"/></svg></span><span>Modifiers</span></span>
+            </div>
+            <div class="bar">
+              <button class="ui-btn" style="flex:1">Add Modifier ▾</button>
+              <button class="ui-btn">Apply All</button>
+            </div>
+          </div>
+
+          <div class="stack-list">
+            <div class="stack-item" data-open="true">
+              <div class="stack-item-head">
+                <button class="stack-item-toggle" type="button">
+                  <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                  <span>Transpose</span>
+                </button>
+                <button class="ui-letter" data-kind="mute" aria-pressed="false" title="Mute modifier">M</button>
+                <button class="ui-btn mini">Apply</button>
+                <button class="ui-close" aria-label="Remove Transpose" title="Remove"><svg><use href="#ico-close"/></svg></button>
+                <span class="drag-grip" data-axis="vertical" title="Drag vertically to reorder"><svg><use href="#ico-grip"/></svg></span>
+              </div>
+              <div class="stack-item-body">
+                <div class="kit-row"><span class="kit-row-name">Semitones</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">7</span></div></span></div>
+                <div class="kit-row"><span class="kit-row-name">Cents</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">0</span></div></span></div>
+              </div>
+            </div>
+
+            <div class="stack-item" data-open="true">
+              <div class="stack-item-head">
+                <button class="stack-item-toggle" type="button">
+                  <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                  <span>Snap to Pitch Set</span>
+                </button>
+                <button class="ui-letter" data-kind="mute" aria-pressed="false" title="Mute modifier">M</button>
+                <button class="ui-btn mini">Apply</button>
+                <button class="ui-close" aria-label="Remove Snap to Pitch Set" title="Remove"><svg><use href="#ico-close"/></svg></button>
+                <span class="drag-grip" data-axis="vertical" title="Drag vertically to reorder"><svg><use href="#ico-grip"/></svg></span>
+              </div>
+              <div class="stack-item-body">
+                <div class="kit-row"><span class="kit-row-name">Pitch set</span><span class="kit-row-val"><div class="ui-select"><span>4:5:6:7</span></div></span></div>
+                <div class="kit-row"><span class="kit-row-name">Tie break</span><span class="kit-row-val"><div class="ui-seg"><button type="button" class="on">Down</button><button type="button">Up</button></div></span></div>
+              </div>
+            </div>
+
+            <div class="stack-item" data-open="false">
+              <div class="stack-item-head">
+                <button class="stack-item-toggle" type="button">
+                  <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+                  <span>Time Scale</span>
+                </button>
+                <button class="ui-letter" data-kind="mute" aria-pressed="true" title="Mute modifier">M</button>
+                <button class="ui-btn mini">Apply</button>
+                <button class="ui-close" aria-label="Remove Time Scale" title="Remove"><svg><use href="#ico-close"/></svg></button>
+                <span class="drag-grip" data-axis="vertical" title="Drag vertically to reorder"><svg><use href="#ico-grip"/></svg></span>
+              </div>
+              <div class="stack-item-body">
+                <div class="kit-row"><span class="kit-row-name">Factor</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">1.50</span></div></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANE 4: CompositionInspector (Canvas + Node) -->
+  <div class="pane-wrap">
+    <div class="pane-cap"><span>4. Inspector · Canvas &amp; Node</span><span>Same boxes &amp; flush pickers</span></div>
+    <div class="dock">
+      <div class="strip"><h2>Inspector</h2><span class="strip-sub">Route + Node</span></div>
+      <div class="body">
+        <div class="kit-section first-top" data-collapsible="true" data-open="true">
+          <div class="kit-section-head">
+            <button class="kit-section-toggle" type="button">
+              <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+              <span>Canvas</span>
+            </button>
+            <span class="kit-section-aside muted">Pitch input</span>
+          </div>
+          <div class="kit-section-body">
+            <div class="route-path">Scale 1 → Melodicization · Pitch</div>
+            <div class="kit-row"><span class="kit-row-name">Treatment</span><span class="kit-row-val tabular">+5 · invert</span></div>
+            <div class="kit-row"><span class="kit-row-name">Transpose</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">5</span></div></span></div>
+            <div class="kit-row"><span class="kit-row-name">Order</span><span class="kit-row-val"><div class="ui-seg"><button type="button" class="on">Forward</button><button type="button">Reverse</button></div></span></div>
+          </div>
+        </div>
+
+        <div class="kit-section" data-collapsible="true" data-open="true">
+          <div class="kit-section-head">
+            <button class="kit-section-toggle" type="button">
+              <svg class="kit-chevron"><use href="#ico-chev"/></svg>
+              <span>Node</span>
+            </button>
+            <span class="kit-section-aside">
+              <button class="ui-close" aria-label="Remove node" title="Remove node"><svg><use href="#ico-close"/></svg></button>
+            </span>
+          </div>
+          <div class="kit-section-body">
+            <div class="kit-row"><span class="kit-row-name">Allocation</span><span class="kit-row-val"><div class="ui-select"><span>Cycle Rhythm</span></div></span></div>
+            <div class="kit-row"><span class="kit-row-name">Register</span><span class="kit-row-val"><div class="ui-scrub"><span class="ui-scrub-val">6000</span></div></span></div>
+            <div class="kit-row"><span class="kit-row-name">Gate</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:85%"></div><span class="ui-scrub-val">85%</span></div></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Companion preview: Device Chain horizontal cards -->
+<div class="chain-demo">
+  <div class="pane-cap"><span>Companion · Device Chain (left-to-right)</span><span>Same 8-dot grabber rotated 90° (2×4 vertical) + same boxed [×] &amp; unified boxes</span></div>
+  <div class="chain-box">
+    <div class="strip"><h2>Device Chain · Piano RH</h2><button class="ui-btn mini">+ Insert FX</button></div>
+    <div class="chain-scroll">
+      <div class="chain-card">
+        <div class="chain-card-head">
+          <div class="chain-card-title"><span>Synth</span></div>
+        </div>
+        <div class="chain-card-body">
+          <div class="kit-row"><span class="kit-row-name">Engine</span><span class="kit-row-val"><div class="ui-select"><span>Subtractive</span></div></span></div>
+          <div class="kit-row"><span class="kit-row-name">Cutoff</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:42%"></div><span class="ui-scrub-val">2400 Hz</span></div></span></div>
+        </div>
+      </div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-card">
+        <div class="chain-card-head">
+          <div class="chain-card-title">
+            <span class="drag-grip" data-axis="horizontal" title="Drag horizontally to reorder"><svg><use href="#ico-grip"/></svg></span>
+            <span>EQ3</span>
+          </div>
+          <div class="chain-card-tools">
+            <button class="ui-letter" data-kind="mute" aria-pressed="false">M</button>
+            <button class="ui-close" aria-label="Remove EQ3"><svg><use href="#ico-close"/></svg></button>
+          </div>
+        </div>
+        <div class="chain-card-body">
+          <div class="kit-row"><span class="kit-row-name">Low</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill bipolar" style="width:12%"></div><span class="ui-scrub-val">1.5 dB</span></div></span></div>
+          <div class="kit-row"><span class="kit-row-name">High</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill bipolar" style="width:8%"></div><span class="ui-scrub-val">0.8 dB</span></div></span></div>
+        </div>
+      </div>
+      <span class="chain-arrow">→</span>
+      <div class="chain-card">
+        <div class="chain-card-head">
+          <div class="chain-card-title">
+            <span class="drag-grip" data-axis="horizontal" title="Drag horizontally to reorder"><svg><use href="#ico-grip"/></svg></span>
+            <span>Compressor</span>
+          </div>
+          <div class="chain-card-tools">
+            <button class="ui-letter" data-kind="mute" aria-pressed="false">M</button>
+            <button class="ui-close" aria-label="Remove Compressor"><svg><use href="#ico-close"/></svg></button>
+          </div>
+        </div>
+        <div class="chain-card-body">
+          <div class="kit-row"><span class="kit-row-name">Threshold</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:55%"></div><span class="ui-scrub-val">-18 dB</span></div></span></div>
+          <div class="kit-row"><span class="kit-row-name">Ratio</span><span class="kit-row-val"><div class="ui-scrub"><div class="ui-scrub-fill" style="width:35%"></div><span class="ui-scrub-val">4.0</span></div></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Data-block IdRow icon study: Duplicate (use copy here) vs Unlink (object becomes Empty) -->
+<div class="icon-study">
+  <div class="pane-cap"><span>Data-block ID row icon study</span><span>Shown at 2× zoom and real 1× (22 px) inside the Data-block row</span></div>
+  <div class="icon-study-grid">
+
+    <!-- Duplicate / Branch copy options -->
+    <div class="study-col">
+      <div class="muted">Duplicate data-block &amp; use copy here (replaces <code>+</code>)</div>
+
+      <div class="study-option">
+        <div class="study-head">
+          <span>A. Overlapping outline pages (Blender's files/copy icon)</span>
+          <span class="study-zoom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7.5" height="9" rx="1"/><path d="M5.5 5V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H10"/></svg></span>
+        </div>
+        <div class="idrow t-data">
+          <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+          <input class="ui-input" value="Verse Notes" aria-label="Verse Notes A">
+          <button class="ui-btn compact" title="Make single user">3</button>
+          <button class="ui-btn compact" title="Duplicate and use copy here"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7.5" height="9" rx="1"/><path d="M5.5 5V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H10"/></svg></button>
+          <button class="ui-btn compact" title="Unlink"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.2 9.8l-1.5 1.5a2.4 2.4 0 0 1-3.4-3.4l1.5-1.5M9.8 6.2l1.5-1.5a2.4 2.4 0 0 1 3.4 3.4l-1.5 1.5M4.5 4.5l2 1.2M11.5 11.5l-2-1.2"/></svg></button>
+        </div>
+      </div>
+
+      <div class="study-option">
+        <div class="study-head">
+          <span>B. Overlapping pages with tiny + (new copy)</span>
+          <span class="study-zoom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="8.5" height="9.5" rx="1"/><path d="M5.5 4.5V2.8a.8.8 0 0 1 .8-.8h6.7a.8.8 0 0 1 .8.8v7.4a.8.8 0 0 1-.8.8h-2.5M6.25 7.25v4M4.25 9.25h4"/></svg></span>
+        </div>
+        <div class="idrow t-data">
+          <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+          <input class="ui-input" value="Verse Notes" aria-label="Verse Notes B">
+          <button class="ui-btn compact" title="Make single user">3</button>
+          <button class="ui-btn compact" title="Duplicate and use copy here"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="8.5" height="9.5" rx="1"/><path d="M5.5 4.5V2.8a.8.8 0 0 1 .8-.8h6.7a.8.8 0 0 1 .8.8v7.4a.8.8 0 0 1-.8.8h-2.5M6.25 7.25v4M4.25 9.25h4"/></svg></button>
+          <button class="ui-btn compact" title="Unlink"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.2 9.8l-1.5 1.5a2.4 2.4 0 0 1-3.4-3.4l1.5-1.5M9.8 6.2l1.5-1.5a2.4 2.4 0 0 1 3.4 3.4l-1.5 1.5M4.5 4.5l2 1.2M11.5 11.5l-2-1.2"/></svg></button>
+        </div>
+      </div>
+
+      <div class="study-option">
+        <div class="study-head">
+          <span>C. Branch / Fork (make variation)</span>
+          <span class="study-zoom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.8" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 10.5c0-2.5 2-3.2 5.5-3.8"/></svg></span>
+        </div>
+        <div class="idrow t-data">
+          <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+          <input class="ui-input" value="Verse Notes" aria-label="Verse Notes C">
+          <button class="ui-btn compact" title="Make single user">3</button>
+          <button class="ui-btn compact" title="Duplicate and use copy here"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.8" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 10.5c0-2.5 2-3.2 5.5-3.8"/></svg></button>
+          <button class="ui-btn compact" title="Unlink"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.2 9.8l-1.5 1.5a2.4 2.4 0 0 1-3.4-3.4l1.5-1.5M9.8 6.2l1.5-1.5a2.4 2.4 0 0 1 3.4 3.4l-1.5 1.5M4.5 4.5l2 1.2M11.5 11.5l-2-1.2"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unlink options -->
+    <div class="study-col">
+      <div class="muted">Unlink data-block — object becomes Empty, block stays on Desk (replaces <code>×</code>)</div>
+
+      <div class="study-option">
+        <div class="study-head">
+          <span>1. Broken link (free now that Alias uses Solid Stacked Cards)</span>
+          <span class="study-zoom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.2 9.8l-1.5 1.5a2.4 2.4 0 0 1-3.4-3.4l1.5-1.5M9.8 6.2l1.5-1.5a2.4 2.4 0 0 1 3.4 3.4l-1.5 1.5M4.5 4.5l2 1.2M11.5 11.5l-2-1.2"/></svg></span>
+        </div>
+        <div class="idrow t-data">
+          <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+          <input class="ui-input" value="Verse Notes" aria-label="Unlink 1">
+          <button class="ui-btn compact">3</button>
+          <button class="ui-btn compact"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7.5" height="9" rx="1"/><path d="M5.5 5V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H10"/></svg></button>
+          <button class="ui-btn compact" title="Unlink (object becomes Empty)"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.2 9.8l-1.5 1.5a2.4 2.4 0 0 1-3.4-3.4l1.5-1.5M9.8 6.2l1.5-1.5a2.4 2.4 0 0 1 3.4 3.4l-1.5 1.5M4.5 4.5l2 1.2M11.5 11.5l-2-1.2"/></svg></button>
+        </div>
+      </div>
+
+      <div class="study-option">
+        <div class="study-head">
+          <span>2. Eject (unload from slot; data stays safely on Desk)</span>
+          <span class="study-zoom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.2L13 9.2H3L8 3.2Z"/><path d="M3 12.2h10"/></svg></span>
+        </div>
+        <div class="idrow t-data">
+          <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+          <input class="ui-input" value="Verse Notes" aria-label="Unlink 2">
+          <button class="ui-btn compact">3</button>
+          <button class="ui-btn compact"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7.5" height="9" rx="1"/><path d="M5.5 5V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H10"/></svg></button>
+          <button class="ui-btn compact" title="Eject / Unlink"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.2L13 9.2H3L8 3.2Z"/><path d="M3 12.2h10"/></svg></button>
+        </div>
+      </div>
+
+      <div class="study-option">
+        <div class="study-head">
+          <span>3. Open link gap (clean horizontal split, no slash)</span>
+          <span class="study-zoom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6.2 4.8H4.5a3.2 3.2 0 0 0 0 6.4h1.7M9.8 4.8h1.7a3.2 3.2 0 0 1 0 6.4H9.8M8 2.2v1.6M8 12.2v1.6"/></svg></span>
+        </div>
+        <div class="idrow t-data">
+          <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+          <input class="ui-input" value="Verse Notes" aria-label="Unlink 3">
+          <button class="ui-btn compact">3</button>
+          <button class="ui-btn compact"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7.5" height="9" rx="1"/><path d="M5.5 5V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H10"/></svg></button>
+          <button class="ui-btn compact" title="Unlink"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6.2 4.8H4.5a3.2 3.2 0 0 0 0 6.4h1.7M9.8 4.8h1.7a3.2 3.2 0 0 1 0 6.4H9.8M8 2.2v1.6M8 12.2v1.6"/></svg></button>
+        </div>
+      </div>
+
+      <div class="study-option">
+        <div class="study-head">
+          <span>4. Lucide Unlink (separated diagonal link + corner break ticks)</span>
+          <span class="study-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" x2="8" y1="2" y2="5"/><line x1="2" x2="5" y1="8" y2="8"/><line x1="16" x2="16" y1="19" y2="22"/><line x1="19" x2="22" y1="16" y2="16"/></svg></span>
+        </div>
+        <div class="idrow t-data">
+          <span class="idpick"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></span>
+          <input class="ui-input" value="Verse Notes" aria-label="Unlink 4">
+          <button class="ui-btn compact">3</button>
+          <button class="ui-btn compact"><svg class="study-btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7.5" height="9" rx="1"/><path d="M5.5 5V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H10"/></svg></button>
+          <button class="ui-btn compact" title="Unlink"><svg class="study-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" x2="8" y1="2" y2="5"/><line x1="2" x2="5" y1="8" y2="8"/><line x1="16" x2="16" y1="19" y2="22"/><line x1="19" x2="22" y1="16" y2="16"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('[data-mode]').forEach((btn) => {
+  btn.onclick = () => {
+    document.body.dataset.align = btn.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+  };
+});
+const slider = document.getElementById('widthSlider');
+const widthVal = document.getElementById('widthVal');
+slider.oninput = () => {
+  document.documentElement.style.setProperty('--pane-w', slider.value + 'px');
+  widthVal.textContent = slider.value + ' px';
+};
+document.getElementById('themeBtn').onclick = () => {
+  const r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light';
+};
+document.querySelectorAll('.kit-section[data-collapsible="true"] .kit-section-toggle').forEach((btn) => {
+  btn.onclick = (e) => {
+    const sec = btn.closest('.kit-section');
+    const wasOpen = sec.dataset.open === 'true';
+    if (e.ctrlKey || e.metaKey) {
+      const siblings = sec.parentElement.querySelectorAll(':scope > .kit-section[data-collapsible="true"]');
+      siblings.forEach((s) => { s.dataset.open = s === sec ? 'true' : 'false'; });
+    } else {
+      sec.dataset.open = wasOpen ? 'false' : 'true';
+    }
+  };
+});
+document.querySelectorAll('.stack-item .stack-item-toggle').forEach((btn) => {
+  btn.onclick = () => {
+    const item = btn.closest('.stack-item');
+    item.dataset.open = item.dataset.open === 'true' ? 'false' : 'true';
+  };
+});
+document.querySelectorAll('.ui-seg button').forEach((btn) => {
+  btn.onclick = () => {
+    btn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+  };
+});
+</script>
+</body>
+</html>

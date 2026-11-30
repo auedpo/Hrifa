@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { Collapse, UnstyledButton } from '@mantine/core';
 import { Button, Section } from '../../../ui';
 import { duplicateObject, duplicateObjectLinked } from '../scene/sceneOps';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
 import { newSceneEnv, useSceneEditor } from './SceneEditorContext';
-import tabsClasses from './PropertiesTabs.module.css';
 import classes from './ScenePanels.module.css';
 
 /** Top banner shown in Properties when the selected Object is a linked Alias (W-121). */
@@ -84,7 +81,7 @@ function DuplicateButtons({
   );
 }
 
-/** Duplicate Object and Duplicate Linked in a Section that is folded until opened. */
+/** Duplicate Object and Duplicate Linked in a collapsible Kit Section folded until opened. */
 export function DuplicateSection({
   objectId,
   deskReason,
@@ -92,25 +89,9 @@ export function DuplicateSection({
   objectId: string;
   deskReason: string | null;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <Section
-      heading="Duplicate"
-      aside={
-        <UnstyledButton
-          className={tabsClasses.foldToggle}
-          aria-expanded={open}
-          aria-label="Duplicate section"
-          data-info={open ? 'Hide the duplicate buttons.' : 'Show the duplicate buttons.'}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? '▾' : '▸'}
-        </UnstyledButton>
-      }
-    >
-      <Collapse expanded={open} transitionDuration={0}>
-        <DuplicateButtons objectId={objectId} deskReason={deskReason} />
-      </Collapse>
+    <Section heading="Duplicate" collapsible defaultOpen={false}>
+      <DuplicateButtons objectId={objectId} deskReason={deskReason} />
     </Section>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState, Fragment } from 'react';
 import { Menu } from '@mantine/core';
-import { Button, MuteButton, ScrubNumber } from '../../../ui';
+import { Button, CloseIconButton, DragGrip, MuteButton, ScrubNumber } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { createInsertFxSlot, type InsertFxSlot, type SynthPatch } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
@@ -253,9 +253,7 @@ function DeviceChainBody() {
                   }}
                 >
                   <div className={classes.cardTitleWrap}>
-                    <span className={classes.dragGrip} title="Drag horizontally to reorder">
-                      ⋮⋮
-                    </span>
+                    <DragGrip axis="horizontal" />
                     <span className={classes.cardTitle}>{label}</span>
                   </div>
                   <div className={classes.cardTools}>
@@ -287,17 +285,13 @@ function DeviceChainBody() {
                         )
                       }
                     />
-                    <Button
-                      size="compact-xs"
-                      variant="subtle"
+                    <CloseIconButton
+                      label={`Remove ${label}`}
                       disabled={!writable}
-                      aria-label={`Remove ${label}`}
                       onClick={() =>
                         commitInsertsUpdate((cur) => cur.filter((s) => s.id !== slot.id))
                       }
-                    >
-                      ×
-                    </Button>
+                    />
                   </div>
                 </div>
                 <div className={classes.cardBody}>
