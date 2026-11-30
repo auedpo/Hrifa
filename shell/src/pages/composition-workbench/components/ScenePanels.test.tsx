@@ -39,7 +39,9 @@ async function renderPanels() {
   );
   await screen.findByText('No scene yet');
   // The desk loads asynchronously and the button stays disabled until it has: wait, never click early.
-  await waitFor(() => expect(screen.getByRole('button', { name: 'New scene' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'New scene' })).toBeEnabled(), {
+    timeout: 5000,
+  });
 }
 
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
@@ -308,7 +310,8 @@ describe('the Used by table in Properties (L5)', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    const toggle = await screen.findByRole('button', { name: /Used by 3/ });
+    // The desk loads asynchronously (IndexedDB): the first wait allows for a loaded machine.
+    const toggle = await screen.findByRole('button', { name: /Used by 3/ }, { timeout: 5000 });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'));
@@ -469,10 +472,12 @@ describe('the tabs of Properties (U6)', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    await screen.findByRole('tablist');
+    await screen.findByRole('tablist', undefined, { timeout: 5000 });
     // The desk loads asynchronously: wait until the selection is found.
     const first = session.selectedId === 'a' ? 'First' : '';
-    await waitFor(() => expect(screen.getByLabelText('Path').textContent).toContain(first));
+    await waitFor(() => expect(screen.getByLabelText('Path').textContent).toContain(first), {
+      timeout: 5000,
+    });
   }
   const tab = (name: string) => screen.getByRole('tab', { name });
   const dimmed = () =>
@@ -565,7 +570,7 @@ describe('the tabs of Properties (U6)', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    const button = await screen.findByRole('button', { name: 'Edit data' });
+    const button = await screen.findByRole('button', { name: 'Edit data' }, { timeout: 5000 });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(open).toHaveBeenCalledWith('clave');
@@ -607,7 +612,7 @@ describe('Tracks in the Outliner and Properties (TK2)', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    await screen.findByRole('treeitem', { name: /Theme/ });
+    await screen.findByRole('treeitem', { name: /Theme/ }, { timeout: 5000 });
   }
 
   it('deleting a Track asks first with its object count, then removes the Track and its objects', async () => {

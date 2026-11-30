@@ -139,7 +139,8 @@ const chordsDocker = (workspace: string) =>
 const footerTab = (name: string) => within(screen.getByRole('banner')).getByRole('tab', { name });
 
 async function openDataBlock(user: ReturnType<typeof userEvent.setup>, name: string) {
-  const input = await screen.findByDisplayValue(name);
+  // The page loads the desk asynchronously (IndexedDB): the first wait allows for a loaded machine.
+  const input = await screen.findByDisplayValue(name, undefined, { timeout: 5000 });
   const card = input.closest('div[class*="card"]') as HTMLElement;
   await user.dblClick(within(card).getByText(/^events \| note/));
   return screen.findByRole('group', { name: /Notes piano roll/ });

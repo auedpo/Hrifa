@@ -88,7 +88,8 @@ describe('M2a: Inspector/DeviceChain parity & stale-closure safety', () => {
     );
 
     expect(
-      await screen.findByRole('spinbutton', { name: 'Sub oscillator level' })
+      // The desk loads asynchronously (IndexedDB): the first wait allows for a loaded machine.
+      await screen.findByRole('spinbutton', { name: 'Sub oscillator level' }, { timeout: 5000 })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('spinbutton', { name: 'Chain Sub oscillator level' })

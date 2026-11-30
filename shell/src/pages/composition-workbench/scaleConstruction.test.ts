@@ -136,19 +136,30 @@ describe('scaleConstruction', () => {
   });
 
   it('keeps every menu level at 10 entries or fewer for any number of cycles', () => {
+    // Plain loops and one assertion: an expect() per menu level and a join() per path step made this
+    // take about 2 s alone and over 5 s on a loaded 6-worker gate. Same counts, same check.
+    const oversized: string[] = [];
     for (let count = 1; count <= 5040; count += count < 1200 ? 1 : 97) {
       const children = new Map<string, Set<string>>();
       for (let cycle = 0; cycle < count; cycle += 1) {
-        const path = [...cycleFolders(cycle, count), `Cycle ${cycle}`];
-        path.forEach((part, depth) => {
-          const parent = path.slice(0, depth).join('/');
-          children.set(parent, (children.get(parent) ?? new Set()).add(part));
-        });
+        let parent = '';
+        for (const part of [...cycleFolders(cycle, count), `Cycle ${cycle}`]) {
+          let entries = children.get(parent);
+          if (!entries) {
+            entries = new Set();
+            children.set(parent, entries);
+          }
+          entries.add(part);
+          parent = parent === '' ? part : `${parent}/${part}`;
+        }
       }
-      for (const entries of children.values()) {
-        expect(entries.size).toBeLessThanOrEqual(10);
+      for (const [parent, entries] of children) {
+        if (entries.size > 10) {
+          oversized.push(`${count} cycles: "${parent}" has ${entries.size} entries`);
+        }
       }
     }
+    expect(oversized).toEqual([]);
   });
 
   it('handles a single-interval scale', () => {

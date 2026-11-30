@@ -98,7 +98,8 @@ async function seed() {
 }
 
 async function openDataBlock(user: ReturnType<typeof userEvent.setup>, name: string) {
-  const input = await screen.findByDisplayValue(name);
+  // The page loads the desk asynchronously (IndexedDB): the first wait allows for a loaded machine.
+  const input = await screen.findByDisplayValue(name, undefined, { timeout: 5000 });
   const card = input.closest('div[class*="card"]') as HTMLElement;
   await user.dblClick(within(card).getByText(/^events \| note/));
 }
@@ -122,7 +123,7 @@ describe('the page mounts WorkbenchSessions', () => {
     const user = userEvent.setup();
     await seed();
     render(<CompositionWorkbenchPage />);
-    const alphaName = await screen.findByDisplayValue('Alpha');
+    const alphaName = await screen.findByDisplayValue('Alpha', undefined, { timeout: 5000 });
     expect(chordSession().getState().target).toBeNull();
 
     await openDataBlock(user, 'Alpha');
@@ -171,7 +172,7 @@ describe('the page mounts WorkbenchSessions', () => {
     const user = userEvent.setup();
     await seed();
     render(<CompositionWorkbenchPage />);
-    await screen.findByDisplayValue('Alpha');
+    await screen.findByDisplayValue('Alpha', undefined, { timeout: 5000 });
     // No data-block open: the stored node target (the default Interference node).
     expect(selection()?.chain.map((node) => node.level)).toEqual(['node']);
     expect(selection()?.chain[0]).toMatchObject({ level: 'node', instanceId: 'interference' });

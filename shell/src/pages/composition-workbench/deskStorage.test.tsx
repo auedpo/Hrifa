@@ -349,8 +349,10 @@ describe('save failures', () => {
     const desk = useDesk();
     return (
       <>
+        {/* Disabled until the desk has loaded: an add before that is replaced by the load result. */}
         <button
           type="button"
+          disabled={desk.loading}
           onClick={() => desk.addDataBlock(dataBlock(`c-${desk.dataBlocks.length}`))}
         >
           add
@@ -369,7 +371,11 @@ describe('save failures', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    await user.click(await screen.findByRole('button', { name: 'add' }));
+    // Wait for the desk to load (IndexedDB) before the first add; on a loaded gate a click before
+    // the load was lost and the test stored 2 data-blocks instead of 3.
+    const add = await screen.findByRole('button', { name: 'add' });
+    await waitFor(() => expect(add).toBeEnabled(), { timeout: 5000 });
+    await user.click(add);
     expect(screen.queryByRole('alert')).toBeNull();
 
     const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
