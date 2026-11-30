@@ -169,4 +169,73 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
       [3, 2],
     ]);
   });
+  it('round trip packet -> roll -> packet keeps a shortened hit and its rest', () => {
+    const p = packet(
+      'list',
+      'duration',
+      [
+        { id: 'a', value: 1, provenance: [] },
+        { id: 'r1', value: -2, provenance: [] },
+        { id: 'b', value: 1, provenance: [] },
+      ],
+      [],
+      {},
+      { role: 'interOnset' }
+    );
+    const view = rhythmPacketToRoll(p, musicalDuration(1));
+    const out = attacksToRhythmPacket(p, view.entries, 1);
+    expect(out.items.map((i) => i.value)).toEqual([1, -2, 1]);
+  });
+
+  it('editing hit B after shortening hit A keeps A rest', () => {
+    const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const first = attacksToRhythmPacket(
+      base,
+      [
+        { id: 'a', startQuarters: 0, durationQuarters: 1, explicitDuration: true, provenance: [] },
+        { id: 'b', startQuarters: 3, durationQuarters: 2, explicitDuration: true, provenance: [] },
+      ],
+      1
+    );
+    // Same path commitEntries uses: rebuild from the roll view, change only B.
+    const entries = rhythmPacketToRoll(first, musicalDuration(1)).entries.map((e) =>
+      e.id === 'b' ? { ...e, startQuarters: 4, explicitDuration: true } : e
+    );
+    const second = attacksToRhythmPacket(first, entries, 1);
+    expect(second.items.map((i) => i.value)).toEqual([1, -3, 2]);
+  });
+
+  it('round trip keeps an untouched long last hit', () => {
+    const p = packet(
+      'list',
+      'duration',
+      [
+        { id: 'a', value: 1, provenance: [] },
+        { id: 'b', value: 3, provenance: [] },
+      ],
+      [],
+      {},
+      { role: 'interOnset' }
+    );
+    const view = rhythmPacketToRoll(p, musicalDuration(1));
+    const out = attacksToRhythmPacket(p, view.entries, 1);
+    expect(out.items.map((i) => i.value)).toEqual([1, 3]);
+  });
+
+  it('editing hit A after shortening the last hit keeps the last hit short', () => {
+    const base = packet('list', 'duration', [], [], {}, { role: 'interOnset' });
+    const first = attacksToRhythmPacket(
+      base,
+      [
+        { id: 'a', startQuarters: 0, durationQuarters: 2, explicitDuration: true, provenance: [] },
+        { id: 'b', startQuarters: 2, durationQuarters: 1, explicitDuration: true, provenance: [] },
+      ],
+      1
+    );
+    const entries = rhythmPacketToRoll(first, musicalDuration(1)).entries.map((e) =>
+      e.id === 'a' ? { ...e, durationQuarters: 1, explicitDuration: true } : e
+    );
+    const second = attacksToRhythmPacket(first, entries, 1);
+    expect(second.items.map((i) => i.value)).toEqual([1, -1, 1]);
+  });
 });
