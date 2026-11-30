@@ -198,9 +198,7 @@ export function InterferenceNode({ instanceId, instanceLabel }: InterferenceNode
         />
 
         <div>
-          <Text mb={4}>
-            Generator attacks
-          </Text>
+          <Text mb={4}>Generator attacks</Text>
           {generated.result.recurrence <= 128 ? (
             <Stack gap={3}>
               {patterns.map((pattern, generatorIndex) => {

@@ -182,12 +182,14 @@ export function createWorkerTicker(intervalMs: number, onTick: () => void): Tick
 
     // Bridge a cold or slow Worker boot: tick from the main thread until this ticker's first worker
     // tick arrives. If the worker never boots, this interval simply keeps ticking.
-    let bootstrapId: ReturnType<typeof globalThis.setInterval> | undefined =
-      globalThis.setInterval(() => {
+    let bootstrapId: ReturnType<typeof globalThis.setInterval> | undefined = globalThis.setInterval(
+      () => {
         if (!stopped) {
           onTick();
         }
-      }, ms);
+      },
+      ms
+    );
     const clearBootstrap = () => {
       if (bootstrapId !== undefined) {
         globalThis.clearInterval(bootstrapId);

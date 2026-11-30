@@ -34,7 +34,9 @@ describe('M3: One-step Object + Data-block creation ops', () => {
       timeSignature: '4/4',
     });
     expect(res.ok).toBe(true);
-    if (!res.ok) return;
+    if (!res.ok) {
+      return;
+    }
     expect(res.created).toHaveLength(2);
     const [objId, dataId] = res.created;
     const obj = objectDataOf(res.blocks.find((b) => b.id === objId));
@@ -50,7 +52,9 @@ describe('M3: One-step Object + Data-block creation ops', () => {
     const base = [sceneBlock('s1', 'root'), collectionBlock('root', ['t1']), trackBlock('t1')];
     const res = addPopulatedObject(base, makeEnv(), 's1', 't1', RHYTHM_TYPE_ID);
     expect(res.ok).toBe(true);
-    if (!res.ok) return;
+    if (!res.ok) {
+      return;
+    }
     const [objId, dataId] = res.created;
     expect(objectDataOf(res.blocks.find((b) => b.id === objId))?.primaryDataRef?.id).toBe(dataId);
     expect(res.blocks.find((b) => b.id === dataId)?.typeId).toBe(RHYTHM_TYPE_ID);
@@ -67,7 +71,9 @@ describe('M3: One-step Object + Data-block creation ops', () => {
       duration: rational(8),
     });
     expect(res.ok).toBe(true);
-    if (!res.ok) return;
+    if (!res.ok) {
+      return;
+    }
     const [dataId] = res.created;
     const obj = objectDataOf(res.blocks.find((b) => b.id === 'o1'));
     expect(obj?.primaryDataRef?.id).toBe(dataId);
@@ -83,7 +89,9 @@ describe('M3: One-step Object + Data-block creation ops', () => {
     ];
     const dropped = dropDataBlockOnTrack(base, makeEnv(), 's1', 't1', 'clave', rational(8));
     expect(dropped.ok).toBe(true);
-    if (!dropped.ok) return;
+    if (!dropped.ok) {
+      return;
+    }
     const obj = objectDataOf(dropped.blocks.find((b) => b.id === dropped.created[0]));
     expect(obj?.trackRef?.id).toBe('t1');
     expect(obj?.primaryDataRef?.id).toBe('clave');

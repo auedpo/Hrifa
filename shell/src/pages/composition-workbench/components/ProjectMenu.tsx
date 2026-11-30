@@ -436,9 +436,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
         <Popover.Dropdown>
           <Stack gap="sm">
             <div>
-              <Text size="sm">
-                Projects
-              </Text>
+              <Text size="sm">Projects</Text>
               <Text c="dimmed" truncate title={currentName}>
                 Current project: {currentName}
                 {current.dirty ? ' (unsaved changes)' : ''}
@@ -562,9 +560,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
               </ScrollArea.Autosize>
             )}
             <div>
-              <Text size="sm">
-                Demo projects
-              </Text>
+              <Text size="sm">Demo projects</Text>
               <Stack gap={6} mt={4}>
                 {DEMO_PROJECTS.map((demo) => (
                   <Group key={demo.id} gap="xs" justify="space-between" wrap="nowrap">

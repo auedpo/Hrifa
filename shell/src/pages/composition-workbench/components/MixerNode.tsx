@@ -693,9 +693,7 @@ export function MixerNode({
                             width: 14,
                           }}
                         />
-                        <Text size="sm">
-                          Ch {index + 1}
-                        </Text>
+                        <Text size="sm">Ch {index + 1}</Text>
                         <Text
                           c={material.status === 'error' ? 'red' : 'dimmed'}
                           aria-live="polite"

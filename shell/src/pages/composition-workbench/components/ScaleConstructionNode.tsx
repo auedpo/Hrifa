@@ -67,9 +67,7 @@ function FolderAccordion({ node, first }: { node: FolderNode; first: boolean }) 
       {node.folders.map((folder, index) => (
         <Accordion.Item key={folder.label} value={String(index)}>
           <Accordion.Control>
-            <Text size="sm">
-              {folder.label}
-            </Text>
+            <Text size="sm">{folder.label}</Text>
           </Accordion.Control>
           <Accordion.Panel>
             <FolderAccordion node={folder} first={first && index === 0} />

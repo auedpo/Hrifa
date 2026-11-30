@@ -23,6 +23,7 @@ export function withWarmTimeout(
 ): Promise<unknown> {
   return new Promise((resolve) => {
     const handle = timers.setTimeout(() => {
+      // eslint-disable-next-line no-console
       console.warn(`Voice warm-up timed out after ${timeoutMs} ms: ${label}`);
       resolve(undefined);
     }, timeoutMs);

@@ -28,7 +28,6 @@ import {
 } from './samplerHost';
 import { MonoVoicePool, ScheduledVoiceQueue } from './scheduledVoiceQueue';
 import { SessionPlayer } from './sessionPlayer';
-import { withWarmTimeout } from './warmTimeout';
 import { SoundfontWorkletHost } from './soundfontWorkletHost';
 import {
   PREVIEW_BUS_ID,
@@ -42,6 +41,7 @@ import {
   type PlaybackSession,
   type TriggerEvent,
 } from './types';
+import { withWarmTimeout } from './warmTimeout';
 
 interface HeldVoice {
   busId: string;

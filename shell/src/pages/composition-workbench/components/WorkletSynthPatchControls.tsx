@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Textarea } from '@mantine/core';
 import {
   CSOUND_PRESETS,
   getCsoundPreset,
@@ -8,7 +7,7 @@ import {
   loadGranularAudioFile,
   subscribeGranularBuffers,
 } from '../../../lib/audio';
-import { Button, ScrubNumber, Select } from '../../../ui';
+import { Button, ScrubNumber, Select, Textarea } from '../../../ui';
 import type { SynthPatch } from '../audio/audioSchema';
 import { beginAudioLoad, recordAudioTelemetryEvent } from '../audio/audioTelemetryStore';
 import type { AudioEngine } from '../audio/types';
