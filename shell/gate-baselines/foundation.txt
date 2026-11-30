@@ -1,0 +1,6 @@
+# Known test failures of `check:foundation` (arcs/gates, GATES-3).
+# One line per known failing test: `<file> :: <describe > ... > test title>`; the file path is relative to shell/.
+# Blank lines and lines starting with `#` are ignored; a missing file means no known failures.
+# The gate fails on a failure not listed here, on a listed test that now passes ("remove this line")
+# and on a listed test that no longer exists ("stale entry"). The runner never writes this file.
+# Growth needs a `Baseline-grow:` line quoting the human's OK in the commit message (GATES-3).

@@ -80,8 +80,11 @@ function parseC0(): Record<string, string[]> {
 }
 
 describe('gates.config matches the pre-M2 commands', () => {
-  it('has the same set of gates as C0.gates-before.md', () => {
-    expect(Object.keys(gates).sort()).toEqual(Object.keys(parseC0()).sort());
+  // A gate added after M2 (a new arc) needs no snapshot entry; a C0 gate whose steps change on purpose updates
+  // `arcs/gates/C0.gates-before.md` in the same commit (GATES-2).
+  it('keeps every gate of C0.gates-before.md', () => {
+    const missing = Object.keys(parseC0()).filter((arc) => !(arc in gates));
+    expect(missing).toEqual([]);
   });
   it('every gate has exactly the C0 commands in the C0 order', () => {
     const c0 = parseC0();

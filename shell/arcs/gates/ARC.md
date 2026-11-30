@@ -47,12 +47,12 @@ Make the shell's checks block bad commits mechanically instead of relying on ses
 ### M3: Known-failures baseline
 - Scope: baseline compare and flaky re-run in `run-gate.mjs` (vitest JSON reporter), `gate-baselines/workbench.txt` (14 lines), `gate-baselines/foundation.txt` (empty), `shell/.githooks/commit-msg` + `scripts/commit-msg.mjs` (D6), tests in `src/lib/gates/`.
 - Acceptance:
-  - [ ] `check:gates` passes
-  - [ ] `check:workbench` passes on `main` with the 14-line baseline (and reports FLAKY files separately)
-  - [ ] Unit tests: new failure fails; listed-but-passing fails with "remove this line"; listed-but-missing fails with "stale entry"; a failure that passes alone is FLAKY, not new
-  - [ ] Adding a baseline line without `Baseline-grow:` is rejected by `commit-msg`; deleting one is accepted
-  - [ ] `GATES-3` (D5..D8) in `DECISIONS.md`; `shell/CLAUDE.md` "Checks" updated (gate output, baseline rules, hooks install)
-  - [ ] New-arc instructions point at `gates.config.mjs` instead of an `&&` chain in `package.json` (found in M2): `shell/CLAUDE.md` "Several arcs at once" rules 15 and 16, `shell/ARCHITECTURE.md` "Check script" step (line ~107), `ARC.template.md` precondition. Orchestrator edits, locks on each.
+  - [x] `check:gates` passes
+  - [x] `check:workbench` passes on `main` with the 14-line baseline (and reports FLAKY files separately): PASS, 14 baseline / 3 flaky / 0 new, 303 s
+  - [x] Unit tests: new failure fails; listed-but-passing fails with "remove this line"; listed-but-missing fails with "stale entry"; a failure that passes alone is FLAKY, not new
+  - [x] Adding a baseline line without `Baseline-grow:` is rejected by `commit-msg`; deleting one is accepted
+  - [x] `GATES-3` (D5..D8) in `DECISIONS.md`; `shell/CLAUDE.md` "Checks" updated (gate output, baseline rules, hooks install)
+  - [x] New-arc instructions point at `gates.config.mjs` instead of an `&&` chain in `package.json` (found in M2): `shell/CLAUDE.md` "Several arcs at once" rules 15 and 16, `shell/ARCHITECTURE.md` "Check script" step (line ~107), `ARC.template.md` precondition. Orchestrator edits, locks on each.
 - Human checkpoint after: yes (read the baseline file and the gate summary)
 
 ### M4: Claims audit and close

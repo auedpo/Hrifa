@@ -1,0 +1,23 @@
+# Known test failures of `check:workbench` (arcs/gates, GATES-3).
+# One line per known failing test: `<file> :: <describe > ... > test title>`; the file path is relative to shell/.
+# Blank lines and lines starting with `#` are ignored; a missing file means no known failures.
+# The gate fails on a failure not listed here, on a listed test that now passes ("remove this line")
+# and on a listed test that no longer exists ("stale entry"). The runner never writes this file.
+# Growth needs a `Baseline-grow:` line quoting the human's OK in the commit message (GATES-3).
+# Seeded 2026-11-30 (arcs/gates M3, D7 approved by the human with the arc) from `--print-baseline` at 23936d0:
+# the 14 tests that also fail when their file runs alone. BACKLOG: "check:workbench tests were already red".
+
+src/pages/composition-workbench/notesPanel.page.test.tsx :: the bottom panel targets a node or a data-block > counts no node as active while a data-block is open
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: the playhead and the shared Play controller > Play in the Outliner draws the line, which follows the clock and ends on Stop in the Arranger
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: the playhead and the shared Play controller > Play in the Arranger draws the same line, and Stop in the Outliner ends it
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: the playhead and the shared Play controller > the Arranger Play is disabled with a reason while the scene has no sound
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: Play while the engine is still starting > a second click during the wait cancels the start: nothing sounds when it resolves
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: Play while the engine is still starting > cancel then play again leaves exactly one live session when both starts resolve
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: Play while the engine is still starting > the Outliner's status line follows the engine, not the panel that started
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: Play while the engine is still starting > the status clears when the engine ends the session without a completion callback
+src/pages/composition-workbench/components/ArrangerPanel.test.tsx :: Play while the engine is still starting > changing the active scene stops the old scene
+src/pages/composition-workbench/components/DeveloperMenu.test.tsx :: DeveloperMenu > renders the switch on by default and toggles it, persisting outside history
+src/pages/composition-workbench/components/NotesEditor.rhythmRoll.test.tsx :: NotesEditor Bitwig-style Rhythm Roll (M4) > shows all default numbered voice rows, adds rows with + Voice, and draws distinct pitches + rhythm-voice provenance in one undo step
+src/pages/composition-workbench/components/NotesEditor.tuningRows.test.tsx :: NotesEditor School A tuning-aware rows (M3) > commits exact monzo on Lab row entry and exact edo on Project EDO row entry
+src/pages/composition-workbench/components/ReadyLine.test.tsx :: ReadyLine > Ready is plain text with the action name bold; Waiting and No target carry different icons
+src/pages/composition-workbench/components/ScenePanels.test.tsx :: the Used by table in Properties (L5) > is folded by default, opens sorted by start, marks this one and selects a clicked row

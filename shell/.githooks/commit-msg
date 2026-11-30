@@ -1,0 +1,25 @@
+#!/bin/sh
+# Commit-msg hook (arcs/gates M3, D6). Git runs it with cwd = repo top level and the message file as $1.
+# Fast exit when no gate baseline file is staged; otherwise check for baseline growth.
+case "$1" in
+  /*|?:*) ;;
+  *) set -- "$(pwd)/$1" ;;
+esac
+
+if ! git diff --cached --name-only | grep -q '^shell/gate-baselines/'; then
+  exit 0
+fi
+
+# Prepend the portable Node 24 when present (Git for Windows sh gives C:\Users\... paths).
+home="$USERPROFILE"
+if [ -n "$home" ] && command -v cygpath >/dev/null 2>&1; then
+  home=$(cygpath -u "$home")
+fi
+node24="$home/tools/node-v24.18.1-win-x64"
+if [ -n "$home" ] && [ -d "$node24" ]; then
+  PATH="$node24:$PATH"
+  export PATH
+fi
+
+cd shell || exit 1
+exec node scripts/commit-msg.mjs "$1"
