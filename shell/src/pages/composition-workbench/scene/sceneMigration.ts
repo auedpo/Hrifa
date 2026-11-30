@@ -45,6 +45,80 @@ const newObjectId = (objectId: string, stripId: string) => `${objectId}:${stripI
 
 /** The stored list with every strip-shape object converted; entries that need nothing keep their identity. */
 export function migrateStoredBlocks<T>(entries: readonly T[]): T[] {
+  return repairAliasChains(migrateStrips(entries));
+}
+
+const SHARED_KEYS = [
+  'primaryDataRef',
+  'modifiers',
+  'registerSpan',
+  'registerMapping',
+  'mapping',
+] as const;
+
+/**
+ * Repairs a hand-edited chain (W-121): an alias whose source is itself an alias, or is missing, is made
+ * unique (the shared fields of the end of its chain are copied in, `sourceObjectRef` is cleared) so the
+ * project still loads. Entries that need nothing keep their identity.
+ */
+export function repairAliasChains<T>(entries: readonly T[]): T[] {
+  const byId = new Map<string, Loose>();
+  for (const entry of entries) {
+    if (recordData(entry, OBJECT_TYPE_ID) && isRecord(entry) && typeof entry.id === 'string') {
+      byId.set(entry.id, recordData(entry, OBJECT_TYPE_ID) as Loose);
+    }
+  }
+  const sourceIdOf = (data: Loose): string | null =>
+    isRecord(data.sourceObjectRef) && typeof data.sourceObjectRef.id === 'string'
+      ? data.sourceObjectRef.id
+      : null;
+  const broken = (data: Loose): boolean => {
+    const sourceId = sourceIdOf(data);
+    if (sourceId === null) {
+      return false;
+    }
+    const source = byId.get(sourceId);
+    return source === undefined || sourceIdOf(source) !== null;
+  };
+  if (![...byId.values()].some(broken)) {
+    return entries as T[];
+  }
+  /** The first non-alias Object at the end of `data`'s chain, or null (missing source or a cycle). */
+  const terminalOf = (data: Loose): Loose | null => {
+    const seen = new Set<Loose>([data]);
+    let current: Loose | undefined = data;
+    for (;;) {
+      const nextId: string | null = current ? sourceIdOf(current) : null;
+      if (nextId === null) {
+        return current && current !== data ? current : null;
+      }
+      current = byId.get(nextId);
+      if (!current || seen.has(current)) {
+        return null;
+      }
+      seen.add(current);
+    }
+  };
+  return entries.map((entry) => {
+    const data = recordData(entry, OBJECT_TYPE_ID);
+    if (!data || !broken(data) || !isRecord(entry) || !isRecord(entry.payload)) {
+      return entry;
+    }
+    const terminal = terminalOf(data);
+    const copied: Loose = {};
+    for (const key of SHARED_KEYS) {
+      if (terminal && terminal[key] !== undefined) {
+        copied[key] = structuredClone(terminal[key]);
+      }
+    }
+    return {
+      ...entry,
+      payload: { ...entry.payload, data: { ...data, ...copied, sourceObjectRef: null } },
+    } as T;
+  });
+}
+
+function migrateStrips<T>(entries: readonly T[]): T[] {
   // Which object holds each (object, strip) after the unwrap.
   const holders = new Map<string, string>();
   const stripped = new Map<string, Loose[]>();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateBlock, type StoredDataBlock } from '../dataBlocks/registry';
 import { rational, rationalToNumber } from '../musicalTime';
 import { evaluateScene } from './evaluateScene';
-import { migrateStoredBlocks } from './sceneMigration';
+import { migrateStoredBlocks, repairAliasChains } from './sceneMigration';
 import { claveBlock, collectionBlock, pitchSetBlock, sceneBlock } from './sceneTestHelpers';
 import { collectionDataOf, objectDataOf, objectWorldStart, type ObjectData } from './sceneTypes';
 
@@ -383,5 +383,31 @@ describe('the unwrapped shape', () => {
   it('has exactly the ObjectData fields', () => {
     const list = migrated(stored([w75Object('o', [{ id: 's' }])]));
     expect(Object.keys(data(list, 'o')).sort()).toEqual([...shape].sort());
+  });
+});
+
+describe('alias chains are repaired on load (W-121)', () => {
+  const lib = (id: string, patch: Record<string, unknown> = {}) =>
+    oldObject(id, {
+      trackRef: null,
+      contentOffset: rational(0),
+      registerMapping: 'show',
+      ...patch,
+    });
+  it('makes a chained alias unique with the end-of-chain fields and keeps a clean list as is', () => {
+    const base = lib('libC', { mapping: 'once' });
+    const middle = lib('libB', { sourceObjectRef: { id: 'libC' } });
+    const alias = lib('al', { trackRef: { id: 't' }, sourceObjectRef: { id: 'libB' } });
+    const list = [base, middle, alias];
+    const out = repairAliasChains(list) as unknown as StoredDataBlock[];
+    expect(data(out, 'al').sourceObjectRef).toBeNull();
+    expect(data(out, 'al').mapping).toBe('once');
+    expect(data(out, 'libB').sourceObjectRef).toEqual({ id: 'libC' });
+    const clean = [base, middle];
+    expect(repairAliasChains(clean)).toBe(clean);
+  });
+  it('clears an alias whose source is missing', () => {
+    const out = migrated([lib('al', { sourceObjectRef: { id: 'gone' } })]);
+    expect(data(out, 'al').sourceObjectRef).toBeNull();
   });
 });

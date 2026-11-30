@@ -309,6 +309,9 @@ export function validateAliasLink(
   if (!isLibraryObject(blocks, sourceId)) {
     return 'An alias source must be a Library Object (not placed on a track or in a collection).';
   }
+  if (blocks.some((block) => objectDataOf(block)?.sourceObjectRef?.id === aliasId)) {
+    return 'This object has aliases of its own, so it cannot become an alias (aliases are one level only).';
+  }
   return null;
 }
 
