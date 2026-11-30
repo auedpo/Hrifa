@@ -188,6 +188,8 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
     transportStore.getCoarseSnapshot
   );
   const playing = enginePlaying || coarseTransport.playing;
+  const playRefusal = playing ? null : coarseTransport.refusal;
+  const playRefused = playRefusal !== null;
   const playSelected = useRegisteredPreview(selectedInstanceId);
   const { undo, redo, canUndo, canRedo } = useHistory();
 
@@ -234,7 +236,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
             if (engine.playing || transportStore.getCoarseSnapshot().playing) {
               transportStore.requestStop();
               engine.stopAll();
-            } else {
+            } else if (transportStore.getCoarseSnapshot().refusal === null) {
               transportStore.requestToggle();
             }
           },
@@ -313,8 +315,13 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           </ActionIcon>
         </Tooltip>
       </Group>
-      <Tooltip label={playing ? 'Playing (Space to stop)' : 'Play arranger (Space)'}>
+      <Tooltip
+        label={playing ? 'Playing (Space to stop)' : (playRefusal ?? 'Play arranger (Space)')}
+      >
         <ActionIcon
+          disabled={playRefused}
+          title={playRefused ? (playRefusal ?? undefined) : undefined}
+          data-info={playRefused ? (playRefusal ?? undefined) : undefined}
           variant={playing ? 'filled' : 'default'}
           size="sm"
           aria-label="Play"

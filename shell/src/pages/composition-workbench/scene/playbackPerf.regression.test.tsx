@@ -172,8 +172,10 @@ describe('P0 playback & mix performance regression guards', () => {
     await deskStoreMod.deskStoreIdle();
 
     vi.useFakeTimers();
-    const playButtons = screen.getAllByRole('button', { name: /Play/ });
-    fireEvent.click(playButtons[0]);
+    // Start through the transport, like the header Play (the only Play button, AUDITFIXES-6).
+    act(() => {
+      transportStore.requestToggle();
+    });
 
     // Allow RollingScheduler.start() microtask + initial tick to settle.
     await act(async () => {
@@ -366,8 +368,10 @@ describe('P0 playback & mix performance regression guards', () => {
     await deskStoreMod.deskStoreIdle();
 
     vi.useFakeTimers();
-    const playButtons = screen.getAllByRole('button', { name: /Play/ });
-    fireEvent.click(playButtons[0]);
+    // Start through the transport, like the header Play (the only Play button, AUDITFIXES-6).
+    act(() => {
+      transportStore.requestToggle();
+    });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(25);

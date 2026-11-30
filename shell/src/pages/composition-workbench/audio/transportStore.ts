@@ -15,6 +15,10 @@ export interface TransportSnapshot {
 
 export interface CoarseTransportSnapshot {
   playing: boolean;
+  /** Why the owning controller would refuse to start (null when it can start). */
+  refusal: string | null;
+  /** True while a playback owner (the Arranger's scene playback) has registered a toggle. */
+  hasOwner: boolean;
   loop: LoopRegion;
   activeSceneId: string | null;
 }
@@ -31,6 +35,14 @@ export interface PlayheadAnchor {
 export interface TransportController {
   seek(quarters: number): void;
   stop(): void;
+}
+
+/** Unregisters a toggle owner when called; `setRefusal` publishes that owner's refusal. */
+export type ToggleRegistration = (() => void) & { setRefusal(refusal: string | null): void };
+
+interface ToggleOwner {
+  handler: () => void;
+  refusal: string | null;
 }
 
 const MIN_LOOP_QUARTERS = 0.0625;
@@ -50,6 +62,8 @@ const defaultSnapshot = (): TransportSnapshot => ({
 
 const defaultCoarse = (): CoarseTransportSnapshot => ({
   playing: false,
+  refusal: null,
+  hasOwner: false,
   loop: defaultLoop(),
   activeSceneId: null,
 });
@@ -72,7 +86,13 @@ export class TransportStore {
   private playheadListeners = new Set<() => void>();
   private anchor: PlayheadAnchor | null = null;
   private controller: TransportController | null = null;
-  private toggleHandlers: Array<() => void> = [];
+  private owners: ToggleOwner[] = [];
+  private refusal: string | null = null;
+
+  /** The playback owner (the Arranger's scene playback; AUDITFIXES-6). */
+  private activeOwner(): ToggleOwner | undefined {
+    return this.owners[this.owners.length - 1];
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     return this.store.subscribeReact(listener);
@@ -112,9 +132,14 @@ export class TransportStore {
   private syncCoarse(): void {
     const snap = this.store.get();
     const cur = this.coarseStore.get();
+    const owner = this.activeOwner();
+    const hasOwner = owner !== undefined;
+    const refusal = owner ? owner.refusal : this.refusal;
     if (
       cur.playing === snap.playing &&
       cur.activeSceneId === snap.activeSceneId &&
+      cur.refusal === refusal &&
+      cur.hasOwner === hasOwner &&
       cur.loop.enabled === snap.loop.enabled &&
       cur.loop.startQuarters === snap.loop.startQuarters &&
       cur.loop.endQuarters === snap.loop.endQuarters
@@ -123,31 +148,48 @@ export class TransportStore {
     }
     this.coarseStore.set({
       playing: snap.playing,
+      refusal,
+      hasOwner,
       loop: snap.loop,
       activeSceneId: snap.activeSceneId,
     });
+  }
+
+  /** Refusal shown while no toggle owner is registered (owners publish through their registration). */
+  setRefusal(refusal: string | null): void {
+    this.refusal = refusal;
+    this.syncCoarse();
   }
 
   registerController(controller: TransportController | null): void {
     this.controller = controller;
   }
 
-  registerToggle(handler: () => void): () => void {
-    this.toggleHandlers.push(handler);
-    return () => {
-      const idx = this.toggleHandlers.lastIndexOf(handler);
+  registerToggle(handler: () => void): ToggleRegistration {
+    const owner: ToggleOwner = { handler, refusal: null };
+    this.owners.push(owner);
+    this.syncCoarse();
+    const unregister = () => {
+      const idx = this.owners.lastIndexOf(owner);
       if (idx >= 0) {
-        this.toggleHandlers.splice(idx, 1);
+        this.owners.splice(idx, 1);
+        this.syncCoarse();
       }
     };
+    return Object.assign(unregister, {
+      setRefusal: (refusal: string | null) => {
+        owner.refusal = refusal;
+        this.syncCoarse();
+      },
+    });
   }
 
   requestToggle(): boolean {
-    const handler = this.toggleHandlers[this.toggleHandlers.length - 1];
-    if (!handler) {
+    const owner = this.activeOwner();
+    if (!owner) {
       return false;
     }
-    handler();
+    owner.handler();
     return true;
   }
 
@@ -264,7 +306,8 @@ export class TransportStore {
   reset(): void {
     this.anchor = null;
     this.controller = null;
-    this.toggleHandlers = [];
+    this.owners = [];
+    this.refusal = null;
     this.store.reset();
     this.coarseStore.reset();
     this.notifyPlayhead();
