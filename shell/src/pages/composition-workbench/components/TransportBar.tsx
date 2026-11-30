@@ -4,6 +4,7 @@ import { commandRouter } from '../../../lib/commands';
 import { Terminator } from '../../../lib/core';
 import { ActionIcon, ChevronDownGlyph, ScrubNumber, Select, Switch } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { transportStore } from '../audio/transportStore';
 import { useCompositionSettings } from '../compositionSettings';
 import { useHistory } from '../history';
@@ -179,6 +180,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
   const { settings, updateTransport } = useCompositionSettings();
   const transport = settings.transport;
   const engine = useAudioEngine();
+  const runtime = usePlaybackRuntimeFor(engine);
   const enginePlaying = useSyncExternalStore(
     (listener) => engine.subscribe(listener),
     () => engine.playing
@@ -234,6 +236,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           run: () => {
             consumedSpaceKeyDown = true;
             if (engine.playing || transportStore.getCoarseSnapshot().playing) {
+              runtime.clearAllRequests();
               transportStore.requestStop();
               engine.stopAll();
             } else if (transportStore.getCoarseSnapshot().refusal === null) {
@@ -285,7 +288,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       ])
     );
     return () => bag.terminate();
-  }, [engine, playSelected, undo, redo]);
+  }, [engine, runtime, playSelected, undo, redo]);
 
   return (
     <Group gap={6} wrap="nowrap" role="toolbar" aria-label="Transport">
@@ -352,6 +355,8 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           size="sm"
           aria-label="Stop"
           onClick={() => {
+            // Stop also cancels a start still loading (human 2026-11-30: "Stop cancels").
+            runtime.clearAllRequests();
             transportStore.requestStop();
             engine.stopAll();
           }}

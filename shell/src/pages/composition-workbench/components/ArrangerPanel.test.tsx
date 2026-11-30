@@ -310,10 +310,8 @@ describe('Play while the engine is still starting', () => {
     expect(mockEngineState.live()).toEqual([]);
   }
 
-  // Skipped pending the human (arcs/governance PROGRESS, D0 question 1): the header Stop calls
-  // `transportStore.requestStop()` and `engine.stopAll()` but never clears the pending request, so
-  // the start still sounds when it resolves, and a second Play during the wait cancels instead.
-  it.skip('Stop during the wait cancels the start: nothing sounds when it resolves', async () => {
+  // The header Stop also cancels a start still loading (human 2026-11-30: "Stop cancels").
+  it('Stop during the wait cancels the start: nothing sounds when it resolves', async () => {
     await startPending();
     await userEvent.click(stopButton());
     act(() => mockEngineState.resolvePending());
@@ -323,8 +321,7 @@ describe('Play while the engine is still starting', () => {
     expectNotPlaying();
   });
 
-  // Skipped pending D0 question 1 (see above).
-  it.skip('Stop then Play again leaves exactly one live session when both starts resolve', async () => {
+  it('Stop then Play again leaves exactly one live session when both starts resolve', async () => {
     await startPending();
     await userEvent.click(stopButton());
     await userEvent.click(playButton());
@@ -334,9 +331,10 @@ describe('Play while the engine is still starting', () => {
     await waitFor(() => expect(playButton()).toHaveAttribute('aria-pressed', 'true'));
   });
 
-  // Skipped pending the human (arcs/governance PROGRESS, D0 question 2): since AUDITFIXES-6 the
-  // Outliner status line shows only op errors and warnings, and `useScenePlayback`'s `status`
-  // ("Playing the scene.", "Preview complete.", start errors) is rendered nowhere.
+  // Skipped (human 2026-11-30: "Backlog it"; BACKLOG "Scene playback messages are shown nowhere"):
+  // since AUDITFIXES-6 the Outliner status line shows only op errors and warnings, and
+  // `useScenePlayback`'s `status` ("Playing the scene.", "Preview complete.", start errors) is
+  // rendered nowhere. Unskip with the place the workbench arc picks for them.
   it.skip("the Outliner's status line follows the engine, not the control that started", async () => {
     await startPending();
     expect(outlinerLine()).toHaveTextContent('Playing the scene.');

@@ -49,6 +49,17 @@ export class PlaybackRuntime {
     }
   }
 
+  /**
+   * Cancels every pending start (the header Stop, beside `engine.stopAll()`): a start that resolves
+   * later no longer finds its request and stops itself, so nothing sounds.
+   */
+  clearAllRequests(): void {
+    if (this.startingRequests.size > 0) {
+      this.startingRequests.clear();
+      this.notifyStarting();
+    }
+  }
+
   replaceScheduler(next: RollingScheduler | null): void {
     this.activeScheduler?.dispose();
     this.activeScheduler = next;
@@ -62,10 +73,7 @@ export class PlaybackRuntime {
     this.activeScheduler?.dispose();
     this.activeScheduler = null;
     this.livePlan = null;
-    if (this.startingRequests.size > 0) {
-      this.startingRequests.clear();
-      this.notifyStarting();
-    }
+    this.clearAllRequests();
   }
 
   private notifyStarting(): void {
