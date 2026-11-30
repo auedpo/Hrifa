@@ -122,7 +122,9 @@ body {
 }
 
 .mantine-Button-root[data-size='sm'],
-.mantine-Button-root[data-size='xs'] {
+.mantine-Button-root[data-size='xs'],
+.mantine-Button-root[data-size='compact-sm'],
+.mantine-Button-root[data-size='compact-xs'] {
   font-size: var(--mantine-font-size-md);
   height: 1.375rem;
   line-height: var(--mantine-line-height-md);
@@ -143,15 +145,30 @@ body {
   width: 1.375rem;
 }
 
+/* Raised push / operator buttons (Blender wcol_regular = --panel-slot). */
 .mantine-Button-root[data-variant='default'],
 .mantine-ActionIcon-root[data-variant='default'] {
   background: var(--panel-slot);
   border-color: var(--grid);
+  color: var(--text);
 }
 
 .mantine-Button-root[data-variant='default']:hover,
 .mantine-ActionIcon-root[data-variant='default']:hover {
   background: var(--chrome);
+}
+
+/* Dropdown / menu / popover triggers (Blender wcol_menu = darker recessed --input-bg). */
+.mantine-Button-root[data-variant='default'][aria-haspopup],
+.mantine-ActionIcon-root[data-variant='default'][aria-haspopup] {
+  background: var(--input-bg);
+  border-color: var(--grid);
+}
+
+.mantine-Button-root[data-variant='default'][aria-haspopup]:hover,
+.mantine-ActionIcon-root[data-variant='default'][aria-haspopup]:hover {
+  background: var(--panel-slot);
+  border-color: var(--control-border);
 }
 
 /* SegmentedControl: flush Blender joined picker (wcol_radio) matching 1.375rem box geometry */
@@ -209,6 +226,7 @@ body {
   --switch-thumb-size-sm: 0.75rem;
   --switch-radius: var(--radius-control);
   --switch-label-font-size-sm: var(--mantine-font-size-md);
+  --switch-label-font-size-xs: var(--mantine-font-size-md);
 }
 
 .mantine-Switch-track {
