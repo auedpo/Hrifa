@@ -1,10 +1,10 @@
 # DIGEST: governance (`arcs/governance/`)
 
 ## Contracts and shapes
-- `scripts/check-boundaries.mjs`: allowlists are `{ 'src/<file>': { max: <count>, reason: '<DECISIONS id>: why' } }` (pattern: `LEGACY_LOCALSTORAGE_ALLOWLIST`, line 136). The script refuses a `reason` whose id is not a row in `DECISIONS.md` (line 475), so the `GOVERNANCE-n` rows (M1) must exist before any new entry cites them.
+- `scripts/check-boundaries.mjs`: allowlists are `{ 'src/<file>': { max: <count>, reason: '<DECISIONS id>: why' } }` (pattern: `LEGACY_LOCALSTORAGE_ALLOWLIST`, line 136). The script refuses a `reason` whose id is not a row in `DECISIONS.md` (line 475), The rows exist (M1): D2 entries cite `GOVERNANCE-3` (the harmonic-field-lab `engine.ts` entry also `AUDITFIXES-2`), D4 rules `GOVERNANCE-4`.
 - Raw Web Audio ratchet (D2): the two regexes in `ARC.md` D2; scope every non-test file outside `src/lib/audio/**`; seven frozen files.
 - Hard-zero rules (D4): `src/ui/`, `src/components/`, `src/theme/` never import `src/pages/` (relative or `@/`); `@dnd-kit/*` only in `src/components/Sortable/`; cross-page imports resolved for `@/` too (today the check skips any spec not starting with `.`, line 675).
-- Breakage tests (D1): one valid fixture per kind; break one field at a time; required field: `undefined`, wrong type, `NaN` rejected; optional field: wrong type only; nested object: recurse; ranges only where the validator states one. Unchecked fields go in `KNOWN_UNCHECKED` with a `GOVERNANCE` id. Never tighten a validator in this arc.
+- Breakage tests (D1): one valid fixture per kind; break one field at a time; required field: `undefined`, wrong type, `NaN` rejected; optional field: wrong type only; nested object: recurse; ranges only where the validator states one. Unchecked fields go in `KNOWN_UNCHECKED` citing `GOVERNANCE-2`. Never tighten a validator in this arc.
 - Validators: `validateSynthPatch` (`src/lib/audio/audioSchema.ts:220`), `validateInsertFxList` (`:353`, finite numbers only, no ranges), `createInsertFx` / `createInsertFxSync` (`src/lib/audio/insertFxFactory.ts:519`/`:450`, need an AudioContext: not used by the Node parity tests), `INSERT_FX_REGISTRY` (`src/lib/audio/insertFxRegistry.ts`), `CATALOG` (`src/lib/audio/workletFxCatalog.ts:21`).
 
 ## Active constraints

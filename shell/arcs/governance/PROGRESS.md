@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: governance (`arcs/governance`)
-- Current milestone: M1 (C0 done 2026-11-30)
-- State: D0, Setup, C0 closed; next is M1 (ARC.md approved 2026-11-30; M8 in)
+- Current milestone: M2 (M1 done 2026-11-30)
+- State: D0, Setup, C0, M1 closed; next is M2 (ARC.md approved 2026-11-30; M8 in)
 - Source: `_Ideas/Locked Decisions by Branch.md` (Gemini Q&A, 2026-11-30) is superseded by `ARC.md` "Decisions"; every R item there corrects a claim that did not match the code.
 
 ## Log
@@ -15,6 +15,7 @@
 | C0 | Scan at `main` `49fad6c` (main checkout coordination files) | - | Locks: none. Other arcs: none active in our paths (affine-focus awaits human; interval-placement M3; pitch-output paused; ratio-rhythm research; stage, structure done; foundation closed; audit-fixes status line stale, merged in `6080a17`; workbench Arc C closed and archived on `main`). `main` gained 6 Arc C commits since our base `6080a17`; new DECISIONS row W-122 only (workbench-internal, none of our shared paths). Merge dry run (`git merge-tree`): 1 conflict, `NotesEditor.rhythmRoll.test.tsx` (Arc C fixed it the same way plus new row counts: take `main`'s). D2 at `main`: 7 files 9/8/7/3/2/1/1, unchanged. D4 at `main`: 0 / 0 / 0 (second way: any `pages` import line in ui/components/theme, 0). Importers of our paths: none (parity is new; `check-boundaries.mjs` runs in every gate, so M5 changes reach every arc) |
 | Merge `main` | Human OK 2026-11-30: `main` `49fad6c` (Arc C) merged in; `NotesEditor.rhythmRoll.test.tsx` = `main`'s version plus the "opens on Pointer" check; `notesEdits.test.ts` stale after Arc C folded rhythm rows (red on `main` too): `extraVoices: 2` | `check:workbench` on the merged tree: 1 failed (`notesEdits`) / 2407 passed / 1 skipped (195 files, 215 s); then `notesEdits.test.ts` alone 45/45, `rhythmRoll` alone 3/3 | - |
 | Setup | `check:governance` added to `package.json` exactly as ARC.md Parameters (lock taken and released; main checkout had no locks) | `check:governance`: typecheck ok, boundaries 1280 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | - |
+| M1 | `DECISIONS.md`: GOVERNANCE-1 to 13 (prefix registered in the registry table too; D-item to id map in ARC.md M1); `BACKLOG.md`: 12 governance follow-ups + D15 note on the Dual-Resonator item | `collectDecisionIds` finds all 13 ids (232 total); `check:governance`: typecheck ok, boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Docs only, no builder; reviewed by: none (docs, batch review at M11). Every row claim checked against the code first; suppression count is 53 with the wider pattern (ARC.md's 47 used a narrower one), recorded with its pattern. `AUDITFIXES` is missing from the prefix registry table (not this arc's row; left for audit-fixes or the human) |
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
@@ -24,4 +25,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-Fresh session: read `arcs/governance/HANDOFF.md` (start of M1). M1 (orchestrator, docs only): `GOVERNANCE-1` plus one `DECISIONS.md` row per D-item that touches shared code, and the BACKLOG items listed in ARC.md M1.
+M2 (orchestrator; lock root `CLAUDE.md` in the main checkout's `arcs/LOCKS.md` view first): D9, write root `AGENTS.md` (at most 40 lines, stands alone, cites GOVERNANCE-6, 12, 13), `GEMINI.md` (one line), root `CLAUDE.md` read order "grep `shell/DECISIONS.md` by id". Then the human asks Antigravity which context files it loaded.

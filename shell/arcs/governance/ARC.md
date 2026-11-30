@@ -11,7 +11,7 @@ Turn the decisions locked in the 2026-11-30 governance Q&A (`_Ideas/Locked Decis
 - Concurrency: as `ARC.template.md`. Built in worktree `.claude/worktrees/governance-arc` (branch `worktree-governance-arc`); coordination files (`LOCKS.md`, `DECISIONS.md`, `BACKLOG.md`) are read and written in the main checkout.
 
 ## Decisions (L = locked by the human in the Q&A; R = revised by the orchestrator after verification, human may overturn)
-- D1 (L) Validators stay hand-written TypeScript, no Zod or Valibot. Each registry gets a breakage test: start from a valid fixture, break ONE field at a time, expect the validator to reject it. (R) Rules per field kind: required field: `undefined`, wrong type and `NaN` rejected; optional field (`baseUrl?`, `sampleId?`, `orc?`): only a wrong type rejected; nested object (`envelope`): recurse; a range is tested only where the validator states one. A field the validator does not check today goes into the test's `KNOWN_UNCHECKED` list with a `GOVERNANCE` id, and a BACKLOG item: this arc does NOT tighten validators (a stricter validator can refuse a saved project; that is a storage decision for the human). The list may shrink, never grow.
+- D1 (L) Validators stay hand-written TypeScript, no Zod or Valibot. Each registry gets a breakage test: start from a valid fixture, break ONE field at a time, expect the validator to reject it. (R) Rules per field kind: required field: `undefined`, wrong type and `NaN` rejected; optional field (`baseUrl?`, `sampleId?`, `orc?`): only a wrong type rejected; nested object (`envelope`): recurse; a range is tested only where the validator states one. A field the validator does not check today goes into the test's `KNOWN_UNCHECKED` list citing `GOVERNANCE-2`, and a BACKLOG item: this arc does NOT tighten validators (a stricter validator can refuse a saved project; that is a storage decision for the human). The list may shrink, never grow.
 - D2 (L, R) Raw Web Audio ratchet in `check-boundaries.mjs`: `\.create(Oscillator|Gain|BiquadFilter|IIRFilter|Convolver|DynamicsCompressor|BufferSource|ConstantSource|StereoPanner|Panner|Delay|WaveShaper|PeriodicWave|Analyser|ChannelMerger|ChannelSplitter|MediaElementSource)\(` and `\bnew [A-Za-z]*Node\(`, in every non-test file except `src/lib/audio/**`. Frozen counts (today's narrower grep; the builder records the counts its final regex finds): `harmonic-field-lab/audio/engine.ts` 9, `interval-placement/sonify.ts` 8, `raga-explorer/audio.ts` 7, `affine-focus/audio.ts` 3, `segment-tangent-construction/audio.ts` 2, `composition-workbench/audio/offlineBounce.ts` 1, `harmonic-field-lab/audio/fakeContext.ts` 1. Seven files, not the five the Q&A named.
 - D3 (L) The Harmonic Field Lab engine stays under `AUDITFIXES-2`; porting it is a separate decision.
 - D4 (R) Hard-zero rules, each 0 today (verified 2026-11-30): `src/ui/`, `src/components/` and `src/theme/` never import `src/pages/`; `@dnd-kit/*` is imported only inside `src/components/Sortable/`; the cross-page check also resolves the `@/` alias (configured in `tsconfig.app.json`, 0 users today). All in `check-boundaries.mjs` (one place, no `oxlint` config lock).
@@ -44,9 +44,7 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 ### C0: Context scan (orchestrator)
 - As the template; plus confirm D2 and D4 counts are unchanged at the current `main`.
 
-### M1: Decision rows and backlog (orchestrator, docs only)
-- `GOVERNANCE-1` (registers the prefix) and one row per D-item that touches shared code (D1, D2, D4 to D8, D11, D13, D14, D16, D17). BACKLOG items for every Non-goal follow-up, D12's missing recipes, and a D15 note on the Dual-Resonator item (`BACKLOG.md:10`).
-- Acceptance: [ ] every id later cited in `check-boundaries.mjs` exists (`node scripts/check-boundaries.mjs` reads it).
+### M1: DONE 2026-11-30 (commit "governance M1"). Ids: GOVERNANCE-1 registers the prefix; D1 = GOVERNANCE-2, D2 = 3, D4 = 4, D5 = 5, D6 = 6, D7 = 7, D8 = 8, D11 = 9, D13 = 10, D14 = 11, D16 = 12, D17 = 13. BACKLOG: section "Governance: follow-ups left out of the arc" plus the D15 note on the Dual-Resonator item.
 
 ### M2: Agent entry (orchestrator; lock root `CLAUDE.md`)
 - D9: `AGENTS.md`, `GEMINI.md`, root `CLAUDE.md` read order.
@@ -61,7 +59,7 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Acceptance: [ ] `reviewer.md` step 1 names no whole-file read of `DECISIONS.md` or `shell/ARCHITECTURE.md`; the claim-vs-code step exists. [ ] `ARC.template.md` states the checkbox rule.
 
 ### M5: Boundary checks (builder, 100k tokens, target 40 calls; locks `scripts/check-boundaries.mjs`, `src/lib/core/boundaries.test.ts` (human OK 2026-11-30))
-- D2 and D4, following the existing `LEGACY_LOCALSTORAGE_ALLOWLIST` pattern (`max` + `reason` citing a `GOVERNANCE` id).
+- D2 and D4, following the existing `LEGACY_LOCALSTORAGE_ALLOWLIST` pattern (`max` + `reason` citing `GOVERNANCE-3`; the harmonic-field-lab `engine.ts` entry also cites `AUDITFIXES-2`). D4's hard-zero rules cite `GOVERNANCE-4` in their messages.
 - Acceptance: [ ] `check:boundaries` 0 violations. [ ] `boundaries.test.ts` has one test per new rule that feeds a violating source string and expects the violation (relative and `@/` forms; `create*` and `new *Node(`). [ ] check:governance passes.
 
 ### M6: Exhaustive worklet catalog (builder, 60k, target 25 calls; lock `workletFxCatalog.ts`)

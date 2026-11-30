@@ -1,6 +1,8 @@
-# HANDOFF: governance arc, start of M1 (2026-11-30)
+# HANDOFF: governance arc (written at the start of M1, 2026-11-30)
 
-For a fresh session. Read this, then `ARC.md` ("Decisions", "Non-goals", "M1") and `PROGRESS.md`. Nothing else up front.
+**M1 is DONE (commit "governance M1").** Resume from `PROGRESS.md` "Next action" (M2); the M1 steps below are history. The "Where the work is" and "Rules that bite here" sections still hold.
+
+For a fresh session. Read this, then `ARC.md` ("Decisions", "Non-goals", the next milestone) and `PROGRESS.md`. Nothing else up front.
 
 ## Where the work is
 - Worktree: `C:\Data Files\Projects\Hrifa\.claude\worktrees\governance-arc`, branch `worktree-governance-arc`, pushed, in sync with origin. Work and run from `shell/` inside it.
@@ -9,7 +11,7 @@ For a fresh session. Read this, then `ARC.md` ("Decisions", "Non-goals", "M1") a
 - Dependencies are installed in this worktree (`shell/node_modules`, Node 24.18.1). Before any run: `export PATH="/c/Users/apoor/tools/node-v24.18.1-win-x64:$PATH"` (bash) and check `node -v`.
 - Last full gate (`check:workbench`, 6 workers, merged tree): 1 failed (`notesEdits.test.ts`, fixed after, 45/45 alone) / 2407 passed / 1 skipped. Not re-run after that one-line fix; the next gate covers it.
 
-## Next action: M1 (orchestrator, docs only, no builder)
+## M1 steps (done; kept for reference)
 1. `DECISIONS.md` (columns: `| id | date | arc | decision | why | affects | status | source |`). It is about 270 KB: NEVER read it whole; grep by id (`grep -n "^| W-122 " DECISIONS.md`), append rows at the end with the Edit tool. No `GOVERNANCE` row exists yet.
    - `GOVERNANCE-1` registers the prefix (first row).
    - One row per D-item that touches shared code: D1, D2, D4, D5, D6, D7, D8, D11, D13, D14, D16, D17 (wording from ARC.md "Decisions"; source: the Q&A, ARC.md approval 2026-11-30). Pick the ids now: M5 cites them in `scripts/check-boundaries.mjs` `reason` fields (the script checks that a cited id exists, e.g. `FOUNDATION-2`).
