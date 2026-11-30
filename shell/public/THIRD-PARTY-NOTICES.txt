@@ -1,0 +1,64 @@
+THIRD-PARTY NOTICES
+===================
+
+This site includes the third-party software and fonts listed below.
+
+1. Airwindows (MIT License)
+---------------------------
+Source: https://github.com/airwindows/airwindows
+Used in: the Air2, CreamCoat, Density, Distortion, Galactic and IronOxide5
+effects and the Airwindows dither (TypeScript ports under
+src/lib/audio/dsp/ and src/lib/audio/worklets/).
+Source headers read "Copyright (c) 2016 Chris Johnson / Airwindows"; the
+upstream LICENSE file, reproduced exactly below, reads 2018.
+
+MIT License
+
+Copyright (c) 2018 Chris Johnson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+
+2. Csound (@csound/browser 7.0.0)
+---------------------------------
+Source: https://github.com/csound/csound
+The JavaScript wrapper @csound/browser is licensed under the Apache License,
+Version 2.0 (full text: LICENSE in the package,
+https://www.apache.org/licenses/LICENSE-2.0). It vendors Comlink (Apache-2.0,
+Copyright 2017 Google Inc.), zlib.js (MIT, Copyright 2012 imaya) and wasi-js
+constants (MIT, Copyright 2017 Syrus, Copyright 2019 Gus Caplan).
+The Csound engine it embeds as WebAssembly (@csound/wasm-bin 7.0.0, built from
+Csound) is licensed under the GNU Lesser General Public License, version 2.1
+(https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). The Csound source
+code is available at https://github.com/csound/csound.
+It is loaded lazily as a separate chunk, only when a Csound feature is used.
+
+3. Fonts (SIL Open Font License 1.1)
+------------------------------------
+Full license texts and copyright lines are in /fonts/:
+  IBM Plex Sans   /fonts/IBM-Plex-Sans-OFL.txt
+  DM Mono         /fonts/DM-Mono-OFL.txt
+  Figtree         /fonts/Figtree-OFL.txt
+  Barlow          /fonts/Barlow-OFL.txt
+  Lato            /fonts/Lato-OFL.txt
+  Fraunces        /fonts/Fraunces-OFL.txt
+  Golos UI        /fonts/Golos-UI-OFL.txt
+  PT Root UI      /fonts/PT-Root-UI-OFL.txt
+  Bravura Text    /fonts/Bravura-OFL.txt

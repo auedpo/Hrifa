@@ -1,4 +1,5 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * MIT-attributed Airwindows `IronOxide5` AudioWorkletProcessor (`W-116`).
  * Copyright (c) 2016 Chris Johnson / Airwindows, MIT License.
  */

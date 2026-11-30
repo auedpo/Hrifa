@@ -1,4 +1,5 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * MIT-attributed TypeScript translation of Airwindows `Air2` (`processDoubleReplacing`).
  *
  * Original C++ source: Airwindows `Air2` (`Air2Proc.cpp`).

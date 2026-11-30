@@ -1,4 +1,5 @@
-/**
+/*!
+ * Full MIT license text: /THIRD-PARTY-NOTICES.txt
  * MIT-attributed TypeScript translation of Airwindows `Galactic` (`processDoubleReplacing`).
  *
  * Original C++ source: Airwindows `Galactic` (`GalacticProc.cpp`).
