@@ -52,9 +52,8 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 ### M3: DONE 2026-11-30 (commit "governance M3"): THEMING §7 points to UI-RULES §6 and its status is a plan; UI-RULES §6 Extended-tier icons; `shell/ARCHITECTURE.md` "Recipes" (3 links) and the GOVERNANCE-10 persistence bullet; `shell/CLAUDE.md` two sentences (D10, D6); `WORKFLOW_HANDOFF.md` §5 a snapshot.
 - Acceptance: [x] `grep -n "library Mantine already uses" src/theme/THEMING.md` finds nothing. [x] `shell/CLAUDE.md` diff is two sentences.
 
-### M4: Agent prompts (orchestrator; locks `.claude/agents/`, `ARC.template.md`)
-- D8.
-- Acceptance: [ ] `reviewer.md` step 1 names no whole-file read of `DECISIONS.md` or `shell/ARCHITECTURE.md`; the claim-vs-code step exists. [ ] `ARC.template.md` states the checkbox rule.
+### M4: DONE 2026-11-30 (commit "governance M4"): `reviewer.md` step 1 greps by id or heading, step 3 checkbox rule, new step 4 claim-vs-code (steps now 0 to 8); `ARC.template.md` checkbox rule, and its C0 greps `DECISIONS.md` (consistency with `AGENTS.md`).
+- Acceptance: [x] `reviewer.md` step 1 names no whole-file read of `DECISIONS.md` or `shell/ARCHITECTURE.md`; the claim-vs-code step exists. [x] `ARC.template.md` states the checkbox rule.
 
 ### M5: Boundary checks (builder, 100k tokens, target 40 calls; locks `scripts/check-boundaries.mjs`, `src/lib/core/boundaries.test.ts` (human OK 2026-11-30))
 - D2 and D4, following the existing `LEGACY_LOCALSTORAGE_ALLOWLIST` pattern (`max` + `reason` citing `GOVERNANCE-3`; the harmonic-field-lab `engine.ts` entry also cites `AUDITFIXES-2`). D4's hard-zero rules cite `GOVERNANCE-4` in their messages.
