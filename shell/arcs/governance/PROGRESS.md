@@ -24,4 +24,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-M1 (orchestrator, docs only): `GOVERNANCE-1` plus one `DECISIONS.md` row per D-item that touches shared code, and the BACKLOG items listed in ARC.md M1.
+Fresh session: read `arcs/governance/HANDOFF.md` (start of M1). M1 (orchestrator, docs only): `GOVERNANCE-1` plus one `DECISIONS.md` row per D-item that touches shared code, and the BACKLOG items listed in ARC.md M1.
