@@ -3,7 +3,7 @@
 ## Status
 - Arc: foundation (`arcs/foundation`)
 - Current milestone: M8 done (M0–M8 committed)
-- State: Code closed, **human checkpoint never held**. The M2/M4/M5/M6 browser checkpoint below is still open, and M2/M3 were ticked while `check:workbench` was red (M2: oxfmt on 8 dirty files; M3a: 170/171). Corrections from the 2026-11-30 audit are in `arcs/audit-fixes/` (AUDITFIXES-1..2): the boundary script missed `harmonic-field-lab/audio/engine.ts`'s `new Ctor()` AudioContext, its "ratchets" were per-file presence plus ceilings with 1.5–2 KB headroom, DECISIONS ids were never verified, and `MistStage`/`MixerNode`/`MelodicizationNode` still set React state every frame.
+- State: **Closed.** Human, 2026-11-30: "the final checkpoint was held and approved by me so it does not need to own it anymore". `src/lib/core/`, `src/lib/commands/` are no longer owned by this arc (lock them like any unowned shared path). History: M2/M3 were ticked while `check:workbench` was red (M2: oxfmt on 8 dirty files; M3a: 170/171). Corrections from the 2026-11-30 audit are in `arcs/audit-fixes/` (AUDITFIXES-1..2): the boundary script missed `harmonic-field-lab/audio/engine.ts`'s `new Ctor()` AudioContext, its "ratchets" were per-file presence plus ceilings with 1.5–2 KB headroom, DECISIONS ids were never verified, and `MistStage`/`MixerNode`/`MelodicizationNode` still set React state every frame.
 
 ## C0 Scan Result (2026-11-28)
 - `arcs/LOCKS.md`: 0 active locks at start; `workbench` M4 closed; `stage` finished; `pitch-output` paused; `affine-focus`, `interval-placement`, `ratio-rhythm` awaiting human.

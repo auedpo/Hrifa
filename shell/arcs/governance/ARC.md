@@ -6,7 +6,7 @@ Turn the decisions locked in the 2026-11-30 governance Q&A (`_Ideas/Locked Decis
 ## Parameters
 - DECISIONS prefix: `GOVERNANCE` (registered in `GOVERNANCE-1`, M1).
 - Owned paths: `arcs/governance/`, `src/lib/audio/parity/` (new), repo-root `AGENTS.md`, `GEMINI.md` (new), `.githooks/` (new), `scripts/gate-receipt.mjs` (new), `.github/workflows/verify.yml`, `.github/workflows/deploy-pages.yml` (the shell Node version line only).
-- Shared paths (lock per milestone): `package.json` (setup), `scripts/check-boundaries.mjs`, `scripts/check-fast.mjs`, `src/lib/core/boundaries.test.ts` (owned by `arcs/foundation`, code-closed: human OK needed), `src/lib/audio/workletFxCatalog.ts`, `src/lib/audio/insertFxRegistry.ts` (only if M6 needs `as const`), root `CLAUDE.md`, `shell/CLAUDE.md` (one sentence, M3), `.claude/agents/reviewer.md`, `.claude/settings.json`, `ARC.template.md`, `shell/ARCHITECTURE.md`, `UI-RULES.md`, `src/theme/THEMING.md`, `WORKFLOW_HANDOFF.md`, `.github/workflows/npm_test.yml` (delete).
+- Shared paths (lock per milestone): `package.json` (setup), `scripts/check-boundaries.mjs`, `scripts/check-fast.mjs`, `src/lib/core/boundaries.test.ts` (human 2026-11-30: "yes it can edit it and the final checkpoint was held and approved by me so it does not need to own it anymore"; `arcs/foundation` closed, lock at M5 as an unowned path), `src/lib/audio/workletFxCatalog.ts`, `src/lib/audio/insertFxRegistry.ts` (only if M6 needs `as const`), root `CLAUDE.md`, `shell/CLAUDE.md` (one sentence, M3), `.claude/agents/reviewer.md`, `.claude/settings.json`, `ARC.template.md`, `shell/ARCHITECTURE.md`, `UI-RULES.md`, `src/theme/THEMING.md`, `WORKFLOW_HANDOFF.md`, `.github/workflows/npm_test.yml` (delete).
 - Check command: `corepack yarn check:governance` = `npm run typecheck && npm run check:boundaries && oxfmt -c oxfmt.config.mjs --check --no-error-on-unmatched-pattern "src/lib/audio/parity/**/*.ts" "src/lib/core/boundaries.test.ts" && oxlint -c oxlint.config.mjs --no-error-on-unmatched-pattern src/lib/audio/parity src/lib/core/boundaries.test.ts && vitest run --passWithNoTests src/lib/core/boundaries.test.ts src/lib/audio/parity`.
 - Concurrency: as `ARC.template.md`. Built in worktree `.claude/worktrees/governance-arc` (branch `worktree-governance-arc`); coordination files (`LOCKS.md`, `DECISIONS.md`, `BACKLOG.md`) are read and written in the main checkout.
 
@@ -31,6 +31,7 @@ Turn the decisions locked in the 2026-11-30 governance Q&A (`_Ideas/Locked Decis
 
 ## Dependency D0 (not this arc's paths)
 The 14 workbench test failures plus the timeouts (`BACKLOG.md` "check:workbench tests were already red at main") sit in `src/pages/composition-workbench/`, owned by `arcs/workbench`. Recommended: the workbench arc runs them as its first item before Arc C's C0: (a) builder, 100k: rewrite the 8 `ArrangerPanel.test.tsx` failures against the header transport (`TransportBar`, `transportStore`); (b) orchestrator: run each of the 6 other failing files alone and classify (stale label after the font/icon commits, or a real bug); (c) one builder run per cause; (d) the 3 to 4 tests that time out only at 6 workers are defects: split the heavy suites. M9's vitest step waits for D0.
+- Checkpoint decisions (human, 2026-11-30): "it looks good to me" (ARC.md approved, rule 16). "If we can fix the 14 failing test I would like to just get that done": this arc runs D0 itself, before Setup, under locks on the failing test files (human OK for the workbench-owned paths; Arc C is only drafted). "If you think m8 is helpful for future expansion - I say go for it": M8 is in (orchestrator: yes, data blocks and modifiers are the registries new features extend most).
 
 ## Non-goals
 No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked rule behind them; the audit's suppression count of 5 is about 47), no `CHAINS.md`, no `DECISIONS.md` index or archive split, no validator tightening, no AuditionPlayer, `uiFonts`, `packet.metadata`/`RecordBlock` typing or `ToneAudioEngine` move (each a BACKLOG item, M1).
@@ -58,7 +59,7 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - D8.
 - Acceptance: [ ] `reviewer.md` step 1 names no whole-file read of `DECISIONS.md` or `shell/ARCHITECTURE.md`; the claim-vs-code step exists. [ ] `ARC.template.md` states the checkbox rule.
 
-### M5: Boundary checks (builder, 100k tokens, target 40 calls; locks `scripts/check-boundaries.mjs`, `src/lib/core/boundaries.test.ts`)
+### M5: Boundary checks (builder, 100k tokens, target 40 calls; locks `scripts/check-boundaries.mjs`, `src/lib/core/boundaries.test.ts` (human OK 2026-11-30))
 - D2 and D4, following the existing `LEGACY_LOCALSTORAGE_ALLOWLIST` pattern (`max` + `reason` citing a `GOVERNANCE` id).
 - Acceptance: [ ] `check:boundaries` 0 violations. [ ] `boundaries.test.ts` has one test per new rule that feeds a violating source string and expects the violation (relative and `@/` forms; `create*` and `new *Node(`). [ ] check:governance passes.
 
@@ -98,7 +99,7 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 ## Stop-and-ask conditions
 - A breakage row needs a validator to refuse data it accepts today (storage decision).
 - A CI baseline step is red for reasons outside this arc.
-- A shared path is locked by another arc; `src/lib/core/boundaries.test.ts` without the human's OK.
+- A shared path is locked by another arc.
 - Any look decision (Extended-tier font weights are open, see PROGRESS).
 
 ## Budget

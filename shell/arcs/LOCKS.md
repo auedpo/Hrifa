@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/ (the 7 failing test files and the 4 timing-out suites; source only if triage finds a real bug) | governance (D0) | 2026-11-30 | fix the 14 tests red at main, human OK 2026-11-30; held on branch `worktree-governance-arc` |
