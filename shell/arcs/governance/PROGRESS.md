@@ -20,4 +20,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-D0 (b): run each of the 7 failing test files alone with Node 24 and classify every failure (stale test after `c616872` or the font/icon commits, or a real bug), then brief the fixes.
+Fresh session: read `arcs/governance/HANDOFF.md`, then do D0 step 2 (triage the 6 single failures one file at a time with Node 24).
