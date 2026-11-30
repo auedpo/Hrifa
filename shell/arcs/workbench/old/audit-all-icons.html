@@ -71,6 +71,7 @@
   --mark-green: #3dd68c;
   --mark-red: #ff9592;
   --mark-teal: oklch(0.74 0.12 178);
+  --mark-cyan: #4ccce6;
 
   --preview-sw: 1;
 }
@@ -99,6 +100,7 @@
   --mark-green: #218358;
   --mark-red: #ce2c31;
   --mark-teal: oklch(0.54 0.12 178);
+  --mark-cyan: #107d98;
 }
 
 * { box-sizing: border-box; font-weight: 400; }
@@ -915,6 +917,41 @@ const SNAPPED = {
   rootGlyph: {
     s12: { attrs: STROKE_ATTRS, body: '<path d="M4.5 2.5L8 6l-3.5 3.5"/>' },
   },
+  familyTime: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5V8h5.5"/>',
+    },
+  },
+  familyPitch: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body:
+        '<path d="M8.5 11.5V2.5"/>' +
+        '<path d="M8.5 1.8L13.5 4.6V7L8.5 4.2Z" fill="currentColor" stroke="none"/>' +
+        '<ellipse cx="6.2" cy="12" rx="2.7" ry="1.8" transform="rotate(-18 6.2 12)" fill="currentColor" stroke="none"/>',
+    },
+  },
+  familyPlaced: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body:
+        '<rect x="1.5" y="2.5" width="13" height="10"/>' +
+        '<path d="M10 5.5h4.5M6 7.5h4M1.5 9.5h8.5"/>',
+    },
+  },
+  familyGeneric: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M2.5 4.5h.01M2.5 8.5h.01M2.5 12.5h.01M5.5 4.5h8M5.5 8.5h8M5.5 12.5h8"/>',
+    },
+  },
+  familyComposite: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M8 2.5L14.5 6 8 9.5 1.5 6Z"/><path d="M1.5 10L8 13.5 14.5 10"/>',
+    },
+  },
 };
 
 const GROUPS = [
@@ -1526,6 +1563,72 @@ const GROUPS = [
         vb: '0 0 10 10', now: 10,
         attrs: 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"',
         body: '<path d="M3 1.5L7 5L3 8.5"/>',
+      },
+    ],
+  },
+  {
+    id: 'datablock-families',
+    title: '7. Workbench · Data-Block Family Marks (DataBlockMenu.tsx · FAMILY_MARK)',
+    items: [
+      {
+        name: 'Family: Time / Rhythm',
+        loc: 'dataBlocks/dataBlockMenuModel.ts:19',
+        color: 'var(--mark-yellow)',
+        note: 'Was Unicode ◷ in --mark-orange -> 16×16 quarter-circle in --mark-yellow (matches Desk rhythm)',
+        target: '16',
+        snap: 'familyTime',
+        vb: '0 0 16 16',
+        now: 16,
+        attrs: 'fill="none"',
+        body: '<text x="8" y="12" text-anchor="middle" font-size="13" fill="currentColor">&#9719;</text>',
+      },
+      {
+        name: 'Family: Pitch / Pitch Classes',
+        loc: 'dataBlocks/dataBlockMenuModel.ts:18',
+        color: 'var(--mark-blue)',
+        note: 'Was Unicode ♪ -> 16×16 Berio-style eighth note (straight slanted flag)',
+        target: '16',
+        snap: 'familyPitch',
+        vb: '0 0 16 16',
+        now: 16,
+        attrs: 'fill="none"',
+        body: '<text x="8" y="12" text-anchor="middle" font-size="13" fill="currentColor">&#9834;</text>',
+      },
+      {
+        name: 'Family: Placed / Events',
+        loc: 'dataBlocks/dataBlockMenuModel.ts:20',
+        color: 'var(--mark-green)',
+        note: 'Was Unicode ▭ -> 16×16 green clip rectangle with 3 note bars (low 0..2/3, mid 1/3..2/3, high 2/3..1)',
+        target: '16',
+        snap: 'familyPlaced',
+        vb: '0 0 16 16',
+        now: 16,
+        attrs: 'fill="none"',
+        body: '<text x="8" y="12" text-anchor="middle" font-size="13" fill="currentColor">&#9645;</text>',
+      },
+      {
+        name: 'Family: Generic / Values (Lucide List)',
+        loc: 'dataBlocks/dataBlockMenuModel.ts:22',
+        color: 'var(--text-muted)',
+        note: 'Was Unicode ≡ -> Lucide list ported 1:1 onto 16×16 in neutral --text-muted',
+        target: '16',
+        snap: 'familyGeneric',
+        vb: '0 0 16 16',
+        now: 16,
+        attrs: 'fill="none"',
+        body: '<text x="8" y="12" text-anchor="middle" font-size="13" fill="currentColor">&#8801;</text>',
+      },
+      {
+        name: 'Family: Composite (Lucide Layers2)',
+        loc: 'dataBlocks/dataBlockMenuModel.ts:21',
+        color: 'var(--mark-violet)',
+        note: 'Was Unicode ▦ -> Lucide Layers2 ported 1:1 onto 16×16 (record blocks: scene, collection, track)',
+        target: '16',
+        snap: 'familyComposite',
+        vb: '0 0 16 16',
+        now: 16,
+        attrs: 'fill="none"',
+        body: '<text x="8" y="12" text-anchor="middle" font-size="13" fill="currentColor">&#9638;</text>',
       },
     ],
   },
