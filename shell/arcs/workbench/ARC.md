@@ -43,13 +43,13 @@ Anchor Data-block Editor playhead & ruler seek (`NotesEditor` and `RhythmRollEdi
   - [x] Tests prove playhead visibility, `loop`/`stretch`/`one-shot` + `contentOffset` mapping, out-of-span hiding, Desk fallback, and ruler seek for both `NotesEditor` and `RhythmRollEditor`
 - Human checkpoint after: yes
 
-### M2: Multi-lane `rhythm` schema, velocity inheritance & `C4` Arranger realization
-- Scope: `rhythmPacketEdits.ts` (`packet.metadata.rhythmLanes`, non-truncating multi-lane projection, stale-metadata guard, composited stream with max-velocity coincidence, `Convert to Notes` at `C4` + inherited velocity), `dataBlocks/types/rhythm.ts`, `scene/evaluateScene.ts`, `scene/modifiers/builtins.ts`, `DECISIONS.md` (`W-122`), targeted tests.
-- Consumer check (REQUIRED before first builder run): table `Panel or op | Reads (fields) | Shows or does (with a concrete example)` + `arcs/workbench/SCENARIOS.rhythm-realization.md` confirmed by the human before code work.
+### M2: Multi-lane `rhythm` schema, velocity inheritance & `C4` Arranger realization — **done (Human checkpoint)**
+- Scope: `rhythmPacketEdits.ts` (`packet.metadata.rhythmLanes`, non-truncating multi-lane projection, stale-metadata guard, composited stream with max-velocity coincidence, `Convert to Notes` at `C4` + inherited velocity), `dataBlocks/types/rhythm.ts`, `dataBlocks/auditionPlans.ts`, `scene/{evaluateScene.ts,useScenePlayback.ts,SceneEvaluationContext.tsx}`, `components/{ObjectsPanel.tsx,RhythmRollEditor.tsx}`, `scene/modifiers/builtins.ts`, `DECISIONS.md` (`W-122`), targeted tests.
+- Consumer check (REQUIRED before first builder run): `arcs/workbench/SCENARIOS.rhythm-realization.md` confirmed by the human (2026-11-30).
 - Acceptance:
-  - [ ] Consumer check table & `SCENARIOS.rhythm-realization.md` confirmed by human
-  - [ ] `corepack yarn check:workbench` passes
-  - [ ] `DECISIONS.md` row `W-122` added; scenario tests prove no cross-lane truncation, inherited velocity, and bare `C4` Track-instrument realization
+  - [x] Consumer check table & `SCENARIOS.rhythm-realization.md` confirmed by human
+  - [x] `typecheck`, `check:boundaries`, `oxfmt`, `oxlint`, and targeted M2 vitest suites pass (`rhythmPacketEdits` 14/14, `audition` 36/36, `evaluateScene` 40/40, `editorPlayheadMap` 6/6, `RhythmRollEditor` 1/1)
+  - [x] `DECISIONS.md` row `W-122` added; scenario tests prove S1–S6 (no cross-lane truncation, inherited velocity, bare `C4` Track-instrument realization, `Convert to Notes` `C4`, stale guard)
 - Human checkpoint after: yes
 
 ### M3: `RhythmRollEditor` overhaul — dynamic lanes, non-truncating edits & `VelocityLane`

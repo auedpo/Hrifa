@@ -1,5 +1,5 @@
-import type { StoredDataBlock } from "../dataBlocks/registry";
-import { rationalToNumber } from "../musicalTime";
+import type { StoredDataBlock } from '../dataBlocks/registry';
+import { rationalToNumber } from '../musicalTime';
 import {
   chainPlacement,
   collectionDataOf,
@@ -9,7 +9,7 @@ import {
   sceneDataOf,
   trackDataOf,
   type ObjectData,
-} from "./sceneTypes";
+} from './sceneTypes';
 
 const EPSILON = 1e-9;
 
@@ -18,7 +18,7 @@ export interface PlacedObjectContext {
   startQ: number;
   durationQ: number;
   contentOffsetQ: number;
-  mapping: ObjectData["mapping"];
+  mapping: ObjectData['mapping'];
   cycleLengthQ: number;
 }
 
@@ -36,7 +36,7 @@ export function placementsForDataBlock(
   activeSceneId: string | null,
   dataBlockId: string,
   cycleLengthByObjectId?: Readonly<Record<string, { cycleLengthQ?: number | null }>>,
-  fallbackCycleLengthQ?: number,
+  fallbackCycleLengthQ?: number
 ): PlacedObjectContext[] {
   if (!activeSceneId) {
     return [];
@@ -112,9 +112,9 @@ export function placementsForDataBlock(
     const contentOffsetQ = rationalToNumber(object.contentOffset);
     const evaluatedCycleQ = cycleLengthByObjectId?.[block.id]?.cycleLengthQ;
     const cycleLengthQ =
-      typeof evaluatedCycleQ === "number" && Number.isFinite(evaluatedCycleQ) && evaluatedCycleQ > 0
+      typeof evaluatedCycleQ === 'number' && Number.isFinite(evaluatedCycleQ) && evaluatedCycleQ > 0
         ? evaluatedCycleQ
-        : typeof fallbackCycleLengthQ === "number" &&
+        : typeof fallbackCycleLengthQ === 'number' &&
             Number.isFinite(fallbackCycleLengthQ) &&
             fallbackCycleLengthQ > 0
           ? fallbackCycleLengthQ
@@ -140,7 +140,7 @@ export function placementsForDataBlock(
  */
 export function worldToLocalQuarters(
   worldQ: number,
-  placement: PlacedObjectContext,
+  placement: PlacedObjectContext
 ): number | undefined {
   if (
     !Number.isFinite(worldQ) ||
@@ -151,13 +151,13 @@ export function worldToLocalQuarters(
     return undefined;
   }
   const rel = Math.max(0, worldQ - placement.startQ);
-  if (placement.mapping === "stretch") {
+  if (placement.mapping === 'stretch') {
     if (placement.cycleLengthQ <= 0) {
       return undefined;
     }
     return (rel / placement.durationQ) * placement.cycleLengthQ;
   }
-  if (placement.mapping === "one-shot") {
+  if (placement.mapping === 'one-shot') {
     const localQ = rel + placement.contentOffsetQ;
     return localQ < -EPSILON ? undefined : Math.max(0, localQ);
   }
@@ -174,20 +174,20 @@ export function worldToLocalQuarters(
 export function localToWorldQuarters(
   localQ: number,
   placement: PlacedObjectContext,
-  currentWorldQ?: number,
+  currentWorldQ?: number
 ): number {
   const local = Math.max(0, Number.isFinite(localQ) ? localQ : 0);
   const startQ = Math.max(0, placement.startQ);
   const endQ = Math.max(startQ, placement.startQ + placement.durationQ);
   const clampToSpan = (q: number) => Math.max(0, Math.max(startQ, Math.min(endQ, q)));
 
-  if (placement.mapping === "stretch") {
+  if (placement.mapping === 'stretch') {
     if (placement.cycleLengthQ <= 0 || placement.durationQ <= 0) {
       return startQ;
     }
     return clampToSpan(placement.startQ + (local / placement.cycleLengthQ) * placement.durationQ);
   }
-  if (placement.mapping === "one-shot") {
+  if (placement.mapping === 'one-shot') {
     return clampToSpan(placement.startQ + (local - placement.contentOffsetQ));
   }
   if (placement.cycleLengthQ <= 0) {
@@ -240,7 +240,7 @@ export function localToWorldQuarters(
 export function resolveEditorPlayhead(
   worldQ: number,
   placements: readonly PlacedObjectContext[],
-  selectedId: string | null,
+  selectedId: string | null
 ): number | undefined {
   if (selectedId !== null) {
     const anchored = placements.find((p) => p.objectId === selectedId);
@@ -265,7 +265,7 @@ export function resolveEditorSeek(
   localQ: number,
   placements: readonly PlacedObjectContext[],
   selectedId: string | null,
-  currentWorldQ?: number,
+  currentWorldQ?: number
 ): number | undefined {
   if (placements.length === 0) {
     return undefined;

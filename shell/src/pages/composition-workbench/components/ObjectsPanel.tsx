@@ -10,7 +10,7 @@ import { isPacketBlock } from '../dataBlocks/registry';
 import { formatLength } from '../meterTime';
 import { transportRhythmContext } from '../rhythmRealization';
 import { LIBRARY_OBJECT_DRAG_MIME } from '../scene/arrangerCreation';
-import { auditionObjectPlan } from '../scene/evaluateScene';
+import { BARE_RHYTHM_SCENE_SOUND, auditionObjectPlan } from '../scene/evaluateScene';
 import {
   addLibraryObject,
   addToLibrary,
@@ -18,7 +18,6 @@ import {
   uniqueObjectsOf,
 } from '../scene/libraryOps';
 import { isLibraryObject, libraryObjectsOf, objectDataOf } from '../scene/sceneTypes';
-import { layerSound } from '../sounds';
 import { transportTimeline } from '../transport';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
 import { DataBlockPreview } from './DataBlockPreview';
@@ -100,7 +99,7 @@ function ObjectsPanelBody() {
       settings: { ...auditionSettings, loop: false },
       context: {
         pulseUnit: transportRhythmContext(settings.transport).pulseUnit,
-        rhythmSound: layerSound(settings.sounds.rhythm, 0),
+        rhythmSound: BARE_RHYTHM_SCENE_SOUND,
       },
       timeline: transportTimeline(settings.transport),
     });

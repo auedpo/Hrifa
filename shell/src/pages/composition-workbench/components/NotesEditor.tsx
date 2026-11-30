@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { EditorAction } from "../../../components/EditorPalette";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { EditorAction } from '../../../components/EditorPalette';
 import {
   formatGridLevel,
   gridLevel,
@@ -9,30 +9,30 @@ import {
   type PianoRollNewNote,
   type PianoRollRange,
   type VelocityRamp,
-} from "../../../components/PianoRoll";
-import { commandRouter, type KeyEventLike } from "../../../lib/commands";
-import { listen } from "../../../lib/core";
-import type { NotationId, NotationRoot } from "../../../lib/pitch-output/notation";
-import { pitchFromMidicents, type Pitch } from "../../../lib/pitch-output/pitch";
-import { useLiveAudition } from "../audio/liveAudition";
-import { PREVIEW_BUS_ID } from "../audio/types";
+} from '../../../components/PianoRoll';
+import { commandRouter, type KeyEventLike } from '../../../lib/commands';
+import { listen } from '../../../lib/core';
+import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
+import { pitchFromMidicents, type Pitch } from '../../../lib/pitch-output/pitch';
+import { useLiveAudition } from '../audio/liveAudition';
+import { PREVIEW_BUS_ID } from '../audio/types';
 import type {
   ChordCell,
   ChordClaim,
   ChordInsertRequest,
   ChordNoteHit,
   ChordTarget,
-} from "../chordInput/chordSession";
+} from '../chordInput/chordSession';
 import {
   ChordSessionProvider,
   useChordSession,
   useOptionalChordSession,
-} from "../chordInput/ChordSessionProvider";
-import { mergeChordInserts } from "../chordInput/placeChords";
-import { useChordGhosts, useSelectionGhosts } from "../chordInput/useChordGhosts";
-import { useCompositionSettings } from "../compositionSettings";
-import { jsonEqual } from "../dataBlock";
-import { DATA_BLOCK_SLOT, nextReveal, type RevealRequest } from "../dataBlockEditorSession";
+} from '../chordInput/ChordSessionProvider';
+import { mergeChordInserts } from '../chordInput/placeChords';
+import { useChordGhosts, useSelectionGhosts } from '../chordInput/useChordGhosts';
+import { useCompositionSettings } from '../compositionSettings';
+import { jsonEqual } from '../dataBlock';
+import { DATA_BLOCK_SLOT, nextReveal, type RevealRequest } from '../dataBlockEditorSession';
 import {
   DataBlockEditorSessionProvider,
   useDataBlockAttachment,
@@ -40,16 +40,16 @@ import {
   useDataBlockSlot,
   useCommand,
   useOptionalDataBlockEditorSession,
-} from "../DataBlockEditorSessionProvider";
-import { PITCH_SET_TYPE_ID } from "../dataBlocks/types/pitchSet";
-import { registerDataBlockEditor, type DataBlockEditorProps } from "../dataBlockTypes";
-import { useDesk } from "../desk";
-import { inInputScope, isTyping } from "../inputScope";
-import { useInputScope } from "../InputScopeProvider";
-import type { DataPacket } from "../model";
-import { rationalToNumber } from "../musicalTime";
-import { publishNoteEditor, withdrawNoteEditor, type PickPitchRequest } from "../noteEditorChannel";
-import { GRID_OPTIONS, useNoteEditorPreferences } from "../noteEditorPreferences";
+} from '../DataBlockEditorSessionProvider';
+import { PITCH_SET_TYPE_ID } from '../dataBlocks/types/pitchSet';
+import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
+import { useDesk } from '../desk';
+import { inInputScope, isTyping } from '../inputScope';
+import { useInputScope } from '../InputScopeProvider';
+import type { DataPacket } from '../model';
+import { rationalToNumber } from '../musicalTime';
+import { publishNoteEditor, withdrawNoteEditor, type PickPitchRequest } from '../noteEditorChannel';
+import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import {
   addNote,
   addNotes,
@@ -77,7 +77,7 @@ import {
   timeMoveDelta,
   timeMoveResult,
   type TimeMoveOptions,
-} from "../notesEdits";
+} from '../notesEdits';
 import {
   clearTimeSelection,
   emptyNoteSelection,
@@ -88,27 +88,27 @@ import {
   selectIds,
   selectTime,
   type NoteSelection,
-} from "../noteSelection";
-import { freezeNotesProperties, readNotesProperties } from "../notesProperties";
-import { jumpPrimeRing } from "../radialRatioModel";
+} from '../noteSelection';
+import { freezeNotesProperties, readNotesProperties } from '../notesProperties';
+import { jumpPrimeRing } from '../radialRatioModel';
 import {
   buildRhythmRollRows,
   defaultEditorModeForPacket,
   parseRatioGrid,
   ratioGridSourceFor,
   withRhythmVoiceProvenance,
-} from "../rhythmRollModel";
-import { selectionKeyOf } from "../rotationSession";
-import { scaleDegreeColor } from "../scaleDegreeColor";
-import { useEditorPlayhead } from "../scene/useEditorPlayhead";
-import { parseMeter } from "../transport";
+} from '../rhythmRollModel';
+import { selectionKeyOf } from '../rotationSession';
+import { scaleDegreeColor } from '../scaleDegreeColor';
+import { useEditorPlayhead } from '../scene/useEditorPlayhead';
+import { parseMeter } from '../transport';
 import {
   LAB_TABS_STORAGE_KEY,
   buildTuningRollRows,
   formatTuningPitchLabel,
   readLabActiveField,
   type LabActiveFieldSnapshot,
-} from "../tuningRows";
+} from '../tuningRows';
 import {
   baseTools,
   currentSelection,
@@ -125,12 +125,12 @@ import {
   type ActiveRotation,
   type BandMove,
   type SelectionState,
-} from "./notesEditorController";
-import { NotesEditorHeader } from "./NotesEditorHeader";
-import { RadialRatioMenu } from "./RadialRatioMenu";
-import { useNotesEditorKeyboard } from "./useNotesEditorKeyboard";
-import { useRadialRatioSession } from "./useRadialRatioSession";
-import classes from "./NotesEditor.module.css";
+} from './notesEditorController';
+import { NotesEditorHeader } from './NotesEditorHeader';
+import { RadialRatioMenu } from './RadialRatioMenu';
+import { useNotesEditorKeyboard } from './useNotesEditorKeyboard';
+import { useRadialRatioSession } from './useRadialRatioSession';
+import classes from './NotesEditor.module.css';
 
 export { gridSourceFor, NOTE_EDITOR_ID, NOTE_EDITOR_TIME_ZOOM, noteAtCell };
 
@@ -141,10 +141,10 @@ export { gridSourceFor, NOTE_EDITOR_ID, NOTE_EDITOR_TIME_ZOOM, noteAtCell };
  * window origin of a huge data-block is already accounted for.
  */
 function startsBandMove(pressed: Element, target: Element, clientX: number, tool: string): boolean {
-  if (!pressed.hasAttribute("data-tool")) {
+  if (!pressed.hasAttribute('data-tool')) {
     // The lane: only the Time tool moves the band from here, and only from the track's own area
     // (the header sits left of the track and must not be tested against the scrolled band).
-    if (tool !== "time" || !target.closest("[data-tool]")) {
+    if (tool !== 'time' || !target.closest('[data-tool]')) {
       return false;
     }
     const laneBand = pressed.querySelector<HTMLElement>('[data-testid="velocity-range"]');
@@ -156,10 +156,10 @@ function startsBandMove(pressed: Element, target: Element, clientX: number, tool
     const from = parseFloat(laneBand.style.left);
     return at >= from && at <= from + parseFloat(laneBand.style.width);
   }
-  if (tool !== "time" && tool !== "pointer") {
+  if (tool !== 'time' && tool !== 'pointer') {
     return false;
   }
-  if (tool === "pointer" && target.closest("[data-info]")) {
+  if (tool === 'pointer' && target.closest('[data-info]')) {
     return false;
   }
   const band = pressed.querySelector<HTMLElement>('[data-testid="roll-range"]');
@@ -184,25 +184,25 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.view,
-    () => openingView(packet),
+    () => openingView(packet)
   );
   // Default every new editor instance to the pointer (cursor) tool.
   const [tool, setToolState] = useDataBlockSlot<string>(
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.tool,
-    () => "pointer",
+    () => 'pointer'
   );
   // The tool to go back to when the picker's Stage strip closes it (that is leaving the Chords tool).
   const toolBeforeChords = useMemo(
-    () => dataBlockSession.peek(dataBlockId, DATA_BLOCK_SLOT.toolBeforeChords, () => "pointer"),
-    [dataBlockSession, dataBlockId],
+    () => dataBlockSession.peek(dataBlockId, DATA_BLOCK_SLOT.toolBeforeChords, () => 'pointer'),
+    [dataBlockSession, dataBlockId]
   );
   const [rampState, setRampState] = useDataBlockSlot<ActiveRamp | null>(
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.ramp,
-    () => null,
+    () => null
   );
   // The pick-pitch mode the inspector's Invert / Make equal > Pitch put the editor in (the second part
   // of a two-part action). Editor-side only, like the selection: never in the packet or the history.
@@ -210,13 +210,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.pick,
-    () => null,
+    () => null
   );
   const [rotationState, setRotationState] = useDataBlockSlot<ActiveRotation | null>(
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.rotation,
-    () => null,
+    () => null
   );
   const session = useChordSession();
   const clearRadialSessionRef = useRef<() => void>(() => undefined);
@@ -225,13 +225,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   // claims it while this data-block is open (below) and reads the anchor, hover cell and ghosts.
   // Any tool change ends the ramp (it is a Paint-tool secondary selection) and a waiting pick.
   function setTool(next: string) {
-    if (next === "chords" && tool !== "chords") {
+    if (next === 'chords' && tool !== 'chords') {
       toolBeforeChords.current = tool;
     }
     setToolState(next);
     setRampState(null);
     setPick(null);
-    if (next !== "ratio") {
+    if (next !== 'ratio') {
       clearRadialSessionRef.current();
     }
     session.leaveTool();
@@ -251,7 +251,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       selection: emptyNoteSelection,
       basis: packet,
       moves: [],
-    }),
+    })
   );
   const [notice, setNotice] = useState<string | null>(null);
   // Keyboard selection moves ask the roll to scroll the new note into view (token: once per press).
@@ -259,24 +259,24 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.reveal,
-    () => null,
+    () => null
   );
   const editorRoot = useRef<HTMLDivElement | null>(null);
   // Panel commands (design 7.3): the session routes a reveal (once per press; a repeat counts), a
   // clear of the chord anchor and a focus of the roll here.
-  useCommand(dataBlockSession, "reveal", (command) =>
-    setReveal((current) => nextReveal(current, command.target)),
+  useCommand(dataBlockSession, 'reveal', (command) =>
+    setReveal((current) => nextReveal(current, command.target))
   );
-  useCommand(dataBlockSession, "clearAnchor", () => session.closePicker());
-  useCommand(dataBlockSession, "focus", () => {
-    editorRoot.current?.querySelector<HTMLElement>("[data-tool]")?.focus();
+  useCommand(dataBlockSession, 'clearAnchor', () => session.closePicker());
+  useCommand(dataBlockSession, 'focus', () => {
+    editorRoot.current?.querySelector<HTMLElement>('[data-tool]')?.focus();
   });
   // The pointer tracker and the pointer-inside test are the input scope's (inputScope.ts), installed
   // by WorkbenchSessions or privately here when none is above.
   const inputScope = useInputScope();
   const selection = useMemo(
     () => currentSelection(selectionState, packet),
-    [selectionState, packet],
+    [selectionState, packet]
   );
   // The latest selection, kept in step synchronously by every writer (commit, adopt, navigation), so
   // a key press under auto-repeat that lands before the next render never reads a stale one.
@@ -290,7 +290,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       dataBlockId,
       DATA_BLOCK_SLOT.shownSelection,
       () => emptyNoteSelection,
-      selection,
+      selection
     );
   }, [dataBlockSession, dataBlockId, selection]);
   // What assistive technology hears when Alt+arrow moves the selection.
@@ -298,21 +298,21 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     dataBlockSession,
     dataBlockId,
     DATA_BLOCK_SLOT.announcement,
-    () => "",
+    () => ''
   );
 
-  const selectionKey = selection.ids.join("\u0000");
+  const selectionKey = selection.ids.join('\u0000');
   // The ramp stays active until another edit (the packet's notes are no longer the ones it wrote), a
   // tool change, a selection change or Escape.
   const activeRamp = useMemo(
     () =>
       rampState &&
-      tool === "paint" &&
+      tool === 'paint' &&
       rampState.selectionKey === selectionKey &&
       (rampState.items === packet.items || jsonEqual(rampState.items, packet.items))
         ? rampState.ramp
         : null,
-    [rampState, tool, selectionKey, packet.items],
+    [rampState, tool, selectionKey, packet.items]
   );
   const rampActive = activeRamp !== null;
   const picking = pick !== null;
@@ -329,10 +329,10 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       ...(rampActive
         ? [
             {
-              id: "notes-editor.ramp-escape",
-              label: "Cancel velocity ramp",
-              scope: "modal" as const,
-              chords: [{ key: "Escape" }],
+              id: 'notes-editor.ramp-escape',
+              label: 'Cancel velocity ramp',
+              scope: 'modal' as const,
+              chords: [{ key: 'Escape' }],
               when: (event: KeyEventLike) => {
                 const target = event.target as HTMLElement | null;
                 return (
@@ -349,20 +349,20 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       ...(picking
         ? [
             {
-              id: "notes-editor.pick-escape",
-              label: "Cancel pitch pick",
-              scope: "modal" as const,
-              chords: [{ key: "Escape" }],
+              id: 'notes-editor.pick-escape',
+              label: 'Cancel pitch pick',
+              scope: 'modal' as const,
+              chords: [{ key: 'Escape' }],
               when: (event: KeyEventLike) => !isTyping(event.target as HTMLElement | null),
               run: () => {
                 modalRouterRef.current.setPick(null);
               },
             },
             {
-              id: "notes-editor.pick-enter",
-              label: "Confirm default pitch pick",
-              scope: "modal" as const,
-              chords: [{ key: "Enter" }],
+              id: 'notes-editor.pick-enter',
+              label: 'Confirm default pitch pick',
+              scope: 'modal' as const,
+              chords: [{ key: 'Enter' }],
               when: (event: KeyEventLike) => {
                 const target = event.target as HTMLElement | null;
                 return (
@@ -396,7 +396,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       (rotationState.items === packet.items || jsonEqual(rotationState.items, packet.items))
         ? rotationState.core
         : null,
-    [rotationState, currentSelectionKey, packet.items],
+    [rotationState, currentSelectionKey, packet.items]
   );
   const rotationEnded = rotationState !== null && rotation === null;
   useEffect(() => {
@@ -407,7 +407,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
 
   // One band at a time: the cyan time band for a time selection, otherwise the faint neutral band
   // over the span the selected notes occupy.
-  const timeBand = selection.kind === "time" ? selection.range : null;
+  const timeBand = selection.kind === 'time' ? selection.range : null;
   const notesBand = useMemo(() => itemsBand(selection), [selection]);
 
   // Functional, because one roll event can change the selection twice (a marquee sets the ids, then
@@ -422,14 +422,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     }));
   }
 
-  const [modeOverride, setModeOverride] = useState<"pitch" | "rhythm" | null>(null);
+  const [modeOverride, setModeOverride] = useState<'pitch' | 'rhythm' | null>(null);
   const [extraRhythmVoices, setExtraRhythmVoices] = useState(0);
-  const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? "");
+  const [customRatioText, setCustomRatioText] = useState(preferences.ratioGrid ?? '');
   const rollAreaRef = useRef<HTMLDivElement | null>(null);
   const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
   const smartDefaultMode = useMemo(() => defaultEditorModeForPacket(packet), [packet]);
   const editorMode = modeOverride ?? smartDefaultMode;
-  const isRhythmMode = editorMode === "rhythm";
+  const isRhythmMode = editorMode === 'rhythm';
   const editorTools = isRhythmMode ? baseTools : pitchTools;
 
   // Optionally coloured by scale degree (a setting); otherwise the roll's single note color.
@@ -442,11 +442,11 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const activeNotation: NotationId = preferences.notationOverride ?? projectNotation;
   const activeNotationRoot: NotationRoot = preferences.notationRootOverride ?? projectNotationRoot;
   const [labField, setLabField] = useState<LabActiveFieldSnapshot | null>(() =>
-    readLabActiveField(),
+    readLabActiveField()
   );
   useEffect(() => {
     setLabField(readLabActiveField());
-    const sub = listen(window, "storage", (event) => {
+    const sub = listen(window, 'storage', (event) => {
       const storageEvent = event as StorageEvent;
       if (storageEvent.key === null || storageEvent.key === LAB_TABS_STORAGE_KEY) {
         setLabField(readLabActiveField());
@@ -456,14 +456,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   }, [preferences.tuningRowSource]);
   const pitchSetBlocks = useMemo(
     () => dataBlocks.filter((block) => block.typeId === PITCH_SET_TYPE_ID),
-    [dataBlocks],
+    [dataBlocks]
   );
   const selectedDeskPitchSet = useMemo(
     () =>
       pitchSetBlocks.find((block) => block.id === preferences.tuningDeskBlockId) ??
       pitchSetBlocks[0] ??
       null,
-    [pitchSetBlocks, preferences.tuningDeskBlockId],
+    [pitchSetBlocks, preferences.tuningDeskBlockId]
   );
   const tuning = useMemo(
     () =>
@@ -494,7 +494,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       settings.pitchSet.pcs,
       labField,
       selectedDeskPitchSet,
-    ],
+    ]
   );
   const rhythm = useMemo(
     () =>
@@ -515,13 +515,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       preferences.unfoldedRatioLabels,
       activeNotation,
       activeNotationRoot,
-    ],
+    ]
   );
   const tuningRows = isRhythmMode ? undefined : tuning.rows;
   const activeRows = rhythm ? rhythm.rows : tuningRows;
   const notes = useMemo(() => {
     const labelFormatter =
-      tuningRows || activeNotation !== "default"
+      tuningRows || activeNotation !== 'default'
         ? (pitch: Parameters<typeof formatTuningPitchLabel>[0]) =>
             formatTuningPitchLabel(pitch, {
               unfoldedRatio: preferences.unfoldedRatioLabels,
@@ -550,7 +550,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const pitchColor = useCallback(
     (pitchMidicents: number) =>
       colorByScaleDegree ? scaleDegreeColor(pitchMidicents, edo) : undefined,
-    [colorByScaleDegree, edo],
+    [colorByScaleDegree, edo]
   );
   const notesProperties = useMemo(() => readNotesProperties(packet), [packet]);
   const extent = useMemo(() => notesExtent(packet), [packet]);
@@ -562,7 +562,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
             end: rationalToNumber(notesProperties.loopEnd),
           }
         : undefined,
-    [notesProperties],
+    [notesProperties]
   );
   const blockMeter = notesProperties.timeSignature;
   const { numerator, denominator } = parseMeter(blockMeter);
@@ -571,24 +571,24 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const duration = useMemo(() => notesRollDuration(packet) + barLength, [packet, barLength]);
   const { playheadSource, isPlaying, onSeek } = useEditorPlayhead(
     dataBlock.id,
-    extent > 0 ? extent : duration,
+    extent > 0 ? extent : duration
   );
   const activeRatioGrid = useMemo(
     () => parseRatioGrid(preferences.ratioGrid),
-    [preferences.ratioGrid],
+    [preferences.ratioGrid]
   );
   const ratioGrid = useMemo(
     () =>
       activeRatioGrid
         ? ratioGridSourceFor(blockMeter, activeRatioGrid, preferences.ratioGridScope)
         : null,
-    [blockMeter, activeRatioGrid, preferences.ratioGridScope],
+    [blockMeter, activeRatioGrid, preferences.ratioGridScope]
   );
   const gridUnit = ratioGrid ? ratioGrid.gridUnit : (gridOption.quarters ?? undefined);
   const autoGridSpacing = gridLevel(
     parseMeter(blockMeter),
     undefined,
-    view.pixelsPerQuarter,
+    view.pixelsPerQuarter
   ).spacing;
   const snapUnit = gridUnit ?? autoGridSpacing;
   const effectiveSnapQuarters = useMemo(() => {
@@ -598,8 +598,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     if (gridUnit !== undefined) {
       return undefined;
     }
-    return (q: number, mode: "nearest" | "floor" = "nearest") =>
-      mode === "floor"
+    return (q: number, mode: 'nearest' | 'floor' = 'nearest') =>
+      mode === 'floor'
         ? Math.floor(q / autoGridSpacing + 1e-9) * autoGridSpacing
         : Math.round(q / autoGridSpacing) * autoGridSpacing;
   }, [ratioGrid, gridUnit, autoGridSpacing]);
@@ -608,7 +608,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const gridLines = useMemo(
     () =>
       ratioGrid ? ratioGrid.gridLines : gridSourceFor(blockMeter, gridOption.quarters ?? undefined),
-    [ratioGrid, blockMeter, gridOption.quarters],
+    [ratioGrid, blockMeter, gridOption.quarters]
   );
   // The inspector's actions panel reads the selection and grid from here when a button is pressed
   // (noteEditorChannel.ts), and hands back the selection a transform leaves (`adopt`).
@@ -632,7 +632,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         const present = new Set(committed.items.map((item) => item.id));
         const survivors = (ids: readonly string[]) =>
           (survivorOf?.size ? [...mapMergedIds(ids, survivorOf)] : [...ids]).filter((id) =>
-            present.has(id),
+            present.has(id)
           );
         const adopted: NoteSelection = wanted
           ? {
@@ -640,11 +640,11 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
               range: wanted.range,
               ...(wanted.kind ? { kind: wanted.kind } : {}),
             }
-          : selection.kind === "time" && selection.range
+          : selection.kind === 'time' && selection.range
             ? {
                 ids: notesOverlapping(committed, selection.range),
                 range: selection.range,
-                kind: "time",
+                kind: 'time',
               }
             : selectIds(committed, survivors(selection.ids));
         selectionRef.current = adopted;
@@ -660,16 +660,16 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
                 items: committed.items,
                 selectionKey: selectionKeyOf(adopted),
               }
-            : null,
+            : null
         );
       },
     });
   }, [dataBlock.id, selection, gridUnit, pick?.actionId, rotation]);
   useEffect(() => () => withdrawNoteEditor(dataBlock.id), [dataBlock.id]);
   const refusal = loading
-    ? "The desk is still loading, so the data-block cannot be edited yet."
+    ? 'The desk is still loading, so the data-block cannot be edited yet.'
     : locked
-      ? "The saved desk could not be read, so changes to it are turned off."
+      ? 'The saved desk could not be read, so changes to it are turned off.'
       : null;
 
   /**
@@ -679,7 +679,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   function commit(
     edit: (current: DataPacket) => DataPacket,
     after?: (next: DataPacket) => NoteSelection,
-    lineage?: ReadonlyMap<string, string>,
+    lineage?: ReadonlyMap<string, string>
   ): { base: DataPacket; committed: DataPacket; selection: NoteSelection } | null {
     if (refusal) {
       setNotice(refusal);
@@ -703,7 +703,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       edited,
       base,
       () => newNoteItemId(dataBlock.id),
-      lineage,
+      lineage
     );
     const next = resolved.packet;
     const survivorOf = resolved.survivorOf;
@@ -738,7 +738,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     const voice =
       (note.rowId ? rhythm.voiceByRowId.get(note.rowId) : undefined) ??
       rhythm.voices.find(
-        (entry) => Math.abs(entry.defaultMidicents - note.pitchMidicents) <= 0.5,
+        (entry) => Math.abs(entry.defaultMidicents - note.pitchMidicents) <= 0.5
       ) ??
       rhythm.voices[0];
     if (!voice) {
@@ -757,12 +757,12 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     const enriched = enrichRhythmInput(note);
     commit(
       (current) => addNote(current, enriched, id, enriched.velocity),
-      (next) => selectIds(next, [id]),
+      (next) => selectIds(next, [id])
     );
     liveAudition.audition(
-      "notes-editor-draw",
+      'notes-editor-draw',
       [enriched.pitch ?? pitchFromMidicents(Math.round(enriched.pitchMidicents))],
-      { velocity: enriched.velocity ?? 0.8 },
+      { velocity: enriched.velocity ?? 0.8 }
     );
   }
 
@@ -771,7 +771,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     const enriched = painted.map(enrichRhythmInput);
     commit(
       (current) => addNotes(current, enriched, ids),
-      (next) => selectIds(next, ids),
+      (next) => selectIds(next, ids)
     );
   }
 
@@ -791,7 +791,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   function moveTime(
     range: { start: number; end: number },
     delta: number,
-    options: TimeMoveOptions = {},
+    options: TimeMoveOptions = {}
   ) {
     const shift = timeMoveDelta(range, delta);
     if (shift === 0) {
@@ -799,8 +799,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     }
     const moved = { start: range.start + shift, end: range.end + shift };
     const current = latestDataBlockById(dataBlock.id)?.payload.packet ?? packet;
-    if (timeMoveResult(current, range, delta, () => "", undefined, options).packet === current) {
-      setSelection(() => ({ ids: notesOverlapping(current, moved), range: moved, kind: "time" }));
+    if (timeMoveResult(current, range, delta, () => '', undefined, options).packet === current) {
+      setSelection(() => ({ ids: notesOverlapping(current, moved), range: moved, kind: 'time' }));
       return;
     }
     let movedIds: string[] = [];
@@ -813,14 +813,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           delta,
           () => newNoteItemId(dataBlock.id),
           undefined,
-          options,
+          options
         );
         movedIds = result.movedIds;
         result.pieceOf.forEach((source, piece) => lineage.set(piece, source));
         return result.packet;
       },
-      () => ({ ids: movedIds, range: moved, kind: "time" }),
-      lineage,
+      () => ({ ids: movedIds, range: moved, kind: 'time' }),
+      lineage
     );
     if (done) {
       const record: BandMove = {
@@ -839,7 +839,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   /** Ctrl/Cmd-drag of notes: copies land at the destination, the originals stay, the copies are selected. */
   function copySelection(
     ids: string[],
-    delta: { start: number; pitchMidicents: number; deltaRows?: number },
+    delta: { start: number; pitchMidicents: number; deltaRows?: number }
   ) {
     let copyIds: string[] = [];
     commit(
@@ -851,7 +851,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
                 ids,
                 { start: delta.start, deltaRows: delta.deltaRows },
                 rhythm,
-                () => newNoteItemId(dataBlock.id),
+                () => newNoteItemId(dataBlock.id)
               )
             : tuningRows && delta.deltaRows !== undefined
               ? copyNotesOnRows(
@@ -859,20 +859,20 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
                   ids,
                   { start: delta.start, deltaRows: delta.deltaRows },
                   tuningRows,
-                  () => newNoteItemId(dataBlock.id),
+                  () => newNoteItemId(dataBlock.id)
                 )
               : copyNotes(base, ids, delta, () => newNoteItemId(dataBlock.id));
         copyIds = result.copyIds;
         return result.packet;
       },
-      (next) => selectIds(next, copyIds),
+      (next) => selectIds(next, copyIds)
     );
   }
 
   function remove(ids: string[]) {
     commit(
       (current) => deleteNotes(current, ids),
-      (next) => pruneSelection(selection, next),
+      (next) => pruneSelection(selection, next)
     );
   }
 
@@ -900,7 +900,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     setRampState({
       ramp,
       items: done ? done.committed.items : latest.items,
-      selectionKey: done ? done.selection.ids.join("\u0000") : selectionKey,
+      selectionKey: done ? done.selection.ids.join('\u0000') : selectionKey,
     });
   }
 
@@ -911,7 +911,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       }
       // Every note overlapping the span (an edge touch included), whichever tool dragged it.
       const next = selectTime(current, range, additive);
-      return next.range && next.kind === "time"
+      return next.range && next.kind === 'time'
         ? { ...next, ids: notesOverlapping(packet, next.range) }
         : next;
     });
@@ -942,7 +942,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       setAnnouncement,
       setNotice,
       onRevealNote: (chosen) =>
-        dataBlockSession.dispatch({ type: "reveal", target: { id: chosen } }),
+        dataBlockSession.dispatch({ type: 'reveal', target: { id: chosen } }),
     });
 
   const actionsRef = useRef({
@@ -973,110 +973,110 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const actions = useMemo<EditorAction[]>(
     () => [
       {
-        id: "delete",
-        label: "Delete",
-        shortcut: "Delete",
+        id: 'delete',
+        label: 'Delete',
+        shortcut: 'Delete',
         run: ({ selectedIds }) => actionsRef.current.remove(selectedIds),
       },
       {
-        id: "louder",
-        label: "Louder",
-        shortcut: "]",
+        id: 'louder',
+        label: 'Louder',
+        shortcut: ']',
         run: ({ selectedIds }) =>
           actionsRef.current.commit((current) =>
-            changeVelocity(current, selectedIds, VELOCITY_STEP),
+            changeVelocity(current, selectedIds, VELOCITY_STEP)
           ),
       },
       {
-        id: "softer",
-        label: "Softer",
-        shortcut: "[",
+        id: 'softer',
+        label: 'Softer',
+        shortcut: '[',
         run: ({ selectedIds }) =>
           actionsRef.current.commit((current) =>
-            changeVelocity(current, selectedIds, -VELOCITY_STEP),
+            changeVelocity(current, selectedIds, -VELOCITY_STEP)
           ),
       },
     ],
-    [],
+    []
   );
 
   const keyActions = useMemo(
     () => [
       {
-        shortcut: "v",
+        shortcut: 'v',
         run: () =>
           actionsRef.current.updatePreferences({
             velocityLaneCollapsed: !preferences.velocityLaneCollapsed,
           }),
       },
     ],
-    [preferences.velocityLaneCollapsed],
+    [preferences.velocityLaneCollapsed]
   );
 
   const fluidNavigationOption = useMemo(
     () => ({ invertZoomDrag: preferences.invertZoomDrag }),
-    [preferences.invertZoomDrag],
+    [preferences.invertZoomDrag]
   );
 
   const parsedSettingsMeter = useMemo(
     () => parseMeter(settings.transport.meter),
-    [settings.transport.meter],
+    [settings.transport.meter]
   );
   const gridGuide = useMemo(
     () =>
       activeRatioGrid
         ? `Ratio ${activeRatioGrid.label}`
         : formatGridLevel(
-            gridLevel(parsedSettingsMeter, gridOption.quarters ?? undefined, view.pixelsPerQuarter),
+            gridLevel(parsedSettingsMeter, gridOption.quarters ?? undefined, view.pixelsPerQuarter)
           ),
-    [activeRatioGrid, parsedSettingsMeter, gridOption.quarters, view.pixelsPerQuarter],
+    [activeRatioGrid, parsedSettingsMeter, gridOption.quarters, view.pixelsPerQuarter]
   );
 
   const onLaneCollapsedChange = useCallback(
     (velocityLaneCollapsed: boolean) =>
       actionsRef.current.updatePreferences({ velocityLaneCollapsed }),
-    [],
+    []
   );
   const onLaneVelocityChange = useCallback(
     (ids: string[], delta: number) => actionsRef.current.changeSelectionVelocity(ids, delta),
-    [],
+    []
   );
   const onLaneSelectionChange = useCallback(
     (ids: string[]) => actionsRef.current.selectIdsByList(ids),
-    [],
+    []
   );
   const onLaneMarqueeRange = useCallback(
     (range: PianoRollRange, timeOnly: boolean, additive?: boolean) =>
       actionsRef.current.marqueeRange(range, timeOnly, additive),
-    [],
+    []
   );
   const onLaneMoveTimeRange = useCallback(
     (range: { start: number; end: number }, delta: number, options?: TimeMoveOptions) =>
       actionsRef.current.moveTime(range, delta, options),
-    [],
+    []
   );
   const onLaneSetVelocities = useCallback(
     (values: Record<string, number>) => actionsRef.current.drawVelocities(values),
-    [],
+    []
   );
   const onLaneRamp = useCallback(
     (ramp: VelocityRamp, values: Record<string, number>) =>
       actionsRef.current.applyRamp(ramp, values),
-    [],
+    []
   );
   const onLaneRampStart = useCallback(() => actionsRef.current.clearRamp(), []);
   const onLaneHeightChange = useCallback(
     (laneHeight: number | null) => actionsRef.current.updatePreferences({ laneHeight }),
-    [],
+    []
   );
 
-  const chordsActive = tool === "chords";
+  const chordsActive = tool === 'chords';
   const chordGhosts = useChordGhosts(
     chordsActive,
     edo,
     preferences.entryLength,
     activeNotation,
-    activeNotationRoot,
+    activeNotationRoot
   );
 
   const {
@@ -1129,7 +1129,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       (current) => addNotes(current, placed, ids, entryVelocity),
       // Chords tool: the inserted notes become the selection. Selection mode (B2): the person's selection (the anchors)
       // stays, so the next insert stacks on the same notes again.
-      chordsActive ? (next) => selectIds(next, ids) : undefined,
+      chordsActive ? (next) => selectIds(next, ids) : undefined
     );
     return true;
   }
@@ -1150,14 +1150,14 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       const shown = selectionRef.current;
       if (shown.ids.length === 0) {
         // A time selection with no notes is a range (a roll note needs a pitch): an empty list, not null.
-        return shown.kind === "time" && shown.range ? [] : null;
+        return shown.kind === 'time' && shown.range ? [] : null;
       }
       const ids = new Set(shown.ids);
       return notes.filter((note) => ids.has(note.sourceId ?? note.id));
     },
     onAnchor: (anchor: { pitchMidicents: number; onset: number }) => onChordAnchor?.(anchor),
-    revealAnchor: (range: Parameters<NonNullable<ChordTarget["revealAnchor"]>>[0]) =>
-      dataBlockSession.dispatch({ type: "reveal", target: range }),
+    revealAnchor: (range: Parameters<NonNullable<ChordTarget['revealAnchor']>>[0]) =>
+      dataBlockSession.dispatch({ type: 'reveal', target: range }),
     meter: blockMeter,
     onPickerClosed: () => setTool(toolBeforeChords.current),
   };
@@ -1188,7 +1188,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     scope: () => editorRoot.current,
     // The roll is hidden (another tab in front, a collapsed or other-workspace docker): the panel parks it
     // with `inert`, and the W-20 keys are not captured then (design 8.4).
-    visible: () => !editorRoot.current?.closest("[inert]"),
+    visible: () => !editorRoot.current?.closest('[inert]'),
     // The picker is a page panel (M6a): it is wanted while the Chords tool is on, and the page's
     // ChordPanelBridge shows the panel when that turns true.
     wantsPicker: () => chordHostRef.current.chordsActive,
@@ -1242,8 +1242,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           // A pick is waiting: the roll and the keys take the press as the pick itself, so the time
           // band (and the selection) stay; presses on the lane and ruler are swallowed rather than
           // drawing or selecting behind the pick. The palette and scrollbar work as usual.
-          const pressed = (event.target as Element).closest("[data-band-press]");
-          if (pressed && !pressed.hasAttribute("data-tool")) {
+          const pressed = (event.target as Element).closest('[data-band-press]');
+          if (pressed && !pressed.hasAttribute('data-tool')) {
             event.stopPropagation();
           }
           return;
@@ -1251,7 +1251,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         // The next press on the roll, the ruler or the lane clears a time selection before the new
         // gesture starts. Presses elsewhere (the scrollbar, the tool palette, the keys) leave it,
         // and so does a press inside the band that starts moving its content.
-        if (selection.kind !== "time") {
+        if (selection.kind !== 'time') {
           return;
         }
         const target = event.target as Element;
@@ -1259,10 +1259,10 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         if (event.button === 1) {
           return;
         }
-        const pressed = target.closest("[data-band-press]");
+        const pressed = target.closest('[data-band-press]');
         if (
           !pressed ||
-          pressed.getAttribute("data-testid") === "roll-ruler" ||
+          pressed.getAttribute('data-testid') === 'roll-ruler' ||
           startsBandMove(pressed, target, event.clientX, tool)
         ) {
           return;
@@ -1383,16 +1383,16 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
                   current,
                   ids,
                   { start: delta.start, deltaRows: delta.deltaRows },
-                  rhythm,
+                  rhythm
                 )
               : tuningRows && delta.deltaRows !== undefined
                 ? moveNotesOnRows(
                     current,
                     ids,
                     { start: delta.start, deltaRows: delta.deltaRows },
-                    tuningRows,
+                    tuningRows
                   )
-                : moveNotes(current, ids, delta),
+                : moveNotes(current, ids, delta)
           );
           if (
             result &&
@@ -1404,7 +1404,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
               | { pitches?: Pitch[]; velocity?: number }
               | undefined;
             if (movedValue?.pitches && movedValue.pitches.length > 0) {
-              liveAudition.audition("notes-editor-move", movedValue.pitches, {
+              liveAudition.audition('notes-editor-move', movedValue.pitches, {
                 velocity: movedValue.velocity ?? 0.8,
               });
             }
@@ -1436,7 +1436,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           onHoverChange={(hover) => setRadialSession((prev) => (prev ? { ...prev, hover } : null))}
           onDirectionToggle={() =>
             setRadialSession((prev) =>
-              prev ? { ...prev, baseDir: prev.baseDir === "above" ? "below" : "above" } : null,
+              prev ? { ...prev, baseDir: prev.baseDir === 'above' ? 'below' : 'above' } : null
             )
           }
           onKeepLimitToggle={() =>
@@ -1481,8 +1481,8 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
           notice ??
           (!isRhythmMode ? tuning.notice : null) ??
           (packet.items.length === 0
-            ? "Empty data-block. Enter notes on the grid with the Pencil tool."
-            : "")
+            ? 'Empty data-block. Enter notes on the grid with the Pencil tool.'
+            : '')
         }
         isRhythmMode={isRhythmMode}
         rhythmVoiceCount={rhythm?.voices.length ?? 0}

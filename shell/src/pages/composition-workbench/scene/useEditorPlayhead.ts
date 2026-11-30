@@ -1,15 +1,15 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
-import type { PlayheadSource } from "../../../components/PianoRoll";
-import { useAudioEngine } from "../audio/AudioEngineProvider";
-import { transportStore } from "../audio/transportStore";
-import { useDesk } from "../desk";
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import type { PlayheadSource } from '../../../components/PianoRoll';
+import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { transportStore } from '../audio/transportStore';
+import { useDesk } from '../desk';
 import {
   placementsForDataBlock,
   resolveEditorPlayhead,
   resolveEditorSeek,
-} from "./editorPlayheadMap";
-import { useOptionalSceneEvaluationContext } from "./SceneEvaluationContext";
-import { useSceneSession } from "./sceneSession";
+} from './editorPlayheadMap';
+import { useOptionalSceneEvaluationContext } from './SceneEvaluationContext';
+import { useSceneSession } from './sceneSession';
 
 /**
  * Anchors a data-block editor's playhead and ruler seek to the currently selected Arranger Object
@@ -17,7 +17,7 @@ import { useSceneSession } from "./sceneSession";
  */
 export function useEditorPlayhead(
   dataBlockId: string,
-  fallbackCycleLengthQ: number,
+  fallbackCycleLengthQ: number
 ): {
   playheadSource: PlayheadSource;
   isPlaying: boolean;
@@ -29,7 +29,7 @@ export function useEditorPlayhead(
   const engine = useAudioEngine();
   const transport = useSyncExternalStore(
     transportStore.subscribeCoarse,
-    transportStore.getCoarseSnapshot,
+    transportStore.getCoarseSnapshot
   );
 
   const cycleLengthByObjectId = sceneEval?.previewEvaluation?.objects;
@@ -40,7 +40,7 @@ export function useEditorPlayhead(
         sceneSession.activeSceneId,
         dataBlockId,
         cycleLengthByObjectId,
-        fallbackCycleLengthQ,
+        fallbackCycleLengthQ
       ),
     [
       allDataBlocks,
@@ -48,7 +48,7 @@ export function useEditorPlayhead(
       dataBlockId,
       cycleLengthByObjectId,
       fallbackCycleLengthQ,
-    ],
+    ]
   );
 
   const selectedId = sceneSession.selectedId;
@@ -66,7 +66,7 @@ export function useEditorPlayhead(
       },
       subscribe: transportStore.subscribePlayhead,
     }),
-    [engine, placements, selectedId],
+    [engine, placements, selectedId]
   );
 
   const onSeek = useCallback(
@@ -75,13 +75,13 @@ export function useEditorPlayhead(
         localQuarters,
         placements,
         selectedId,
-        transportStore.getSnapshot().playheadQuarters,
+        transportStore.getSnapshot().playheadQuarters
       );
       if (worldQ !== undefined) {
         transportStore.requestSeek(worldQ);
       }
     },
-    [placements, selectedId],
+    [placements, selectedId]
   );
 
   return { playheadSource, isPlaying: transport.playing, onSeek };

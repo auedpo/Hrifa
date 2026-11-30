@@ -1,4 +1,5 @@
-import type { MusicalPerformanceEvent } from '../../audio/types';
+import { pitchFromMidicents } from '../../../../lib/pitch-output/pitch';
+import type { InstrumentId, MusicalPerformanceEvent } from '../../audio/types';
 import { rhythmOperators } from '../../dataBlockTransformPacks';
 import type { DataPacket } from '../../model';
 import {
@@ -11,7 +12,8 @@ import {
   type MusicalDuration,
 } from '../../musicalTime';
 import { rhythmOrigin } from '../../rhythmFrame';
-import { realizeRhythm, type RhythmStep } from '../../rhythmRealization';
+import { readRhythmLanesMetadata } from '../../rhythmPacketEdits';
+import { DEFAULT_GATE_PERCENT, realizeRhythm, type RhythmStep } from '../../rhythmRealization';
 import { auditionLabel, musicalPlanOf } from '../auditionPlans';
 import {
   registerDataBlockType,
@@ -73,6 +75,58 @@ function buildRhythm(
   const source = block.payload.packet;
   const pulse = rhythmPulseLength(source, context.pulseUnit);
   const cyclic = source.frame?.topology === 'cyclic';
+  const lanesMeta = readRhythmLanesMetadata(source);
+
+  if (lanesMeta !== null) {
+    const extent = source.frame?.extent;
+    const maxEndPulses = lanesMeta.hits.reduce(
+      (max, hit) => Math.max(max, hit.startPulses + hit.durationPulses),
+      0
+    );
+    const cycleQuarters =
+      source.frame?.musicalExtent?.quarterNotes ??
+      (extent && extent > 0
+        ? multiplyRational(pulse.quarterNotes, rationalFromNumber(extent))
+        : multiplyRational(pulse.quarterNotes, rationalFromNumber(maxEndPulses)));
+    if (compareRational(cycleQuarters, rational(0)) <= 0) {
+      throw new Error('This rhythm has no length to play.');
+    }
+    const gateRatio = rational(Math.round(DEFAULT_GATE_PERCENT * 100), 10_000);
+    const events = lanesMeta.hits
+      .map((hit): MusicalPerformanceEvent => {
+        let at = multiplyRational(pulse.quarterNotes, rationalFromNumber(hit.startPulses));
+        while (cyclic && compareRational(at, cycleQuarters) >= 0) {
+          at = subtractRational(at, cycleQuarters);
+        }
+        const rawDur = multiplyRational(pulse.quarterNotes, rationalFromNumber(hit.durationPulses));
+        return {
+          id: `${block.id}:${hit.laneId}:hit:${hit.id}`,
+          at: { quarterNotes: at },
+          duration: { quarterNotes: multiplyRational(rawDur, gateRatio) },
+          pitch: pitchFromMidicents(context.rhythmSound.pitchMidicents),
+          velocity: hit.velocity,
+          instrumentId: context.rhythmSound.instrumentId as InstrumentId,
+          busId: 'preview',
+          provenance: [
+            ...hit.provenance,
+            {
+              sourceNodeInstance: block.id,
+              sourceItemIds: [hit.id],
+              transformation: 'realize-rhythm',
+              parameters: { layer: hit.laneId, gatePercent: DEFAULT_GATE_PERCENT },
+            },
+          ],
+        };
+      })
+      .sort((x, y) => compareRational(x.at.quarterNotes, y.at.quarterNotes));
+    const cycleLength = { quarterNotes: cycleQuarters };
+    return {
+      plan: musicalPlanOf(block, events, cycleLength, []),
+      cycleLength,
+      label: auditionLabel(block),
+    };
+  }
+
   // The existing realization (rests, ties, gate, exact fractions), never a second copy.
   const realized = realizeRhythm({
     sourceId: block.id,

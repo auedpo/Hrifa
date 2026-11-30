@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { rationalFromNumber } from "../musicalTime";
+import { describe, expect, it } from 'vitest';
+import { rationalFromNumber } from '../musicalTime';
 import {
   localToWorldQuarters,
   placementsForDataBlock,
@@ -7,23 +7,23 @@ import {
   resolveEditorSeek,
   worldToLocalQuarters,
   type PlacedObjectContext,
-} from "./editorPlayheadMap";
+} from './editorPlayheadMap';
 import {
   claveBlock,
   collectionBlock,
   objectBlock,
   sceneBlock,
   trackBlock,
-} from "./sceneTestHelpers";
+} from './sceneTestHelpers';
 
-describe("editorPlayheadMap", () => {
-  it("maps a 4-bar (16q) data-block placed at mm 32 (startQ = 124) without showing at mm 1-4", () => {
+describe('editorPlayheadMap', () => {
+  it('maps a 4-bar (16q) data-block placed at mm 32 (startQ = 124) without showing at mm 1-4', () => {
     const placement: PlacedObjectContext = {
-      objectId: "obj-mm32",
+      objectId: 'obj-mm32',
       startQ: 124,
       durationQ: 16,
       contentOffsetQ: 0,
-      mapping: "loop",
+      mapping: 'loop',
       cycleLengthQ: 16,
     };
 
@@ -38,13 +38,13 @@ describe("editorPlayheadMap", () => {
     expect(localToWorldQuarters(4, placement)).toBe(128);
   });
 
-  it("handles loop wrapping, contentOffset, and seeks within the active loop tile", () => {
+  it('handles loop wrapping, contentOffset, and seeks within the active loop tile', () => {
     const placement: PlacedObjectContext = {
-      objectId: "obj-loop",
+      objectId: 'obj-loop',
       startQ: 124,
       durationQ: 32,
       contentOffsetQ: 4,
-      mapping: "loop",
+      mapping: 'loop',
       cycleLengthQ: 16,
     };
 
@@ -62,13 +62,13 @@ describe("editorPlayheadMap", () => {
     expect(localToWorldQuarters(6, placement, 140)).toBe(142);
   });
 
-  it("handles stretch mapping in both directions", () => {
+  it('handles stretch mapping in both directions', () => {
     const placement: PlacedObjectContext = {
-      objectId: "obj-stretch",
+      objectId: 'obj-stretch',
       startQ: 32,
       durationQ: 32,
       contentOffsetQ: 0,
-      mapping: "stretch",
+      mapping: 'stretch',
       cycleLengthQ: 16,
     };
 
@@ -76,13 +76,13 @@ describe("editorPlayheadMap", () => {
     expect(localToWorldQuarters(4, placement)).toBe(40);
   });
 
-  it("handles one-shot mapping with positive and negative contentOffset", () => {
+  it('handles one-shot mapping with positive and negative contentOffset', () => {
     const trimmed: PlacedObjectContext = {
-      objectId: "obj-oneshot-trim",
+      objectId: 'obj-oneshot-trim',
       startQ: 16,
       durationQ: 8,
       contentOffsetQ: 4,
-      mapping: "one-shot",
+      mapping: 'one-shot',
       cycleLengthQ: 16,
     };
     expect(worldToLocalQuarters(16, trimmed)).toBe(4);
@@ -90,11 +90,11 @@ describe("editorPlayheadMap", () => {
     expect(localToWorldQuarters(6, trimmed)).toBe(18);
 
     const delayed: PlacedObjectContext = {
-      objectId: "obj-oneshot-delay",
+      objectId: 'obj-oneshot-delay',
       startQ: 16,
       durationQ: 12,
       contentOffsetQ: -4,
-      mapping: "one-shot",
+      mapping: 'one-shot',
       cycleLengthQ: 16,
     };
     expect(worldToLocalQuarters(18, delayed)).toBeUndefined();
@@ -103,49 +103,49 @@ describe("editorPlayheadMap", () => {
     expect(localToWorldQuarters(4, delayed)).toBe(24);
   });
 
-  it("anchors strictly to selectedId (including Aliases) and falls back to active placement from Desk", () => {
-    const data = claveBlock("blk-1");
-    const lib = objectBlock("lib-1", {
-      primaryDataRef: { id: "blk-1" },
+  it('anchors strictly to selectedId (including Aliases) and falls back to active placement from Desk', () => {
+    const data = claveBlock('blk-1');
+    const lib = objectBlock('lib-1', {
+      primaryDataRef: { id: 'blk-1' },
       trackRef: null,
       parentRef: null,
       duration: 16,
-      mapping: "loop",
+      mapping: 'loop',
     });
-    const track = trackBlock("trk-1");
-    const objMm8 = objectBlock("obj-mm8", {
-      trackRef: { id: "trk-1" },
-      primaryDataRef: { id: "blk-1" },
+    const track = trackBlock('trk-1');
+    const objMm8 = objectBlock('obj-mm8', {
+      trackRef: { id: 'trk-1' },
+      primaryDataRef: { id: 'blk-1' },
       start: 28,
       duration: 16,
-      mapping: "loop",
+      mapping: 'loop',
     });
-    const objMm32 = objectBlock("obj-mm32", {
-      trackRef: { id: "trk-1" },
-      sourceObjectRef: { id: "lib-1" },
+    const objMm32 = objectBlock('obj-mm32', {
+      trackRef: { id: 'trk-1' },
+      sourceObjectRef: { id: 'lib-1' },
       start: 124,
       duration: 16,
     });
-    const root = collectionBlock("col-root", ["trk-1"]);
-    const scene = sceneBlock("scene-1", "col-root");
+    const root = collectionBlock('col-root', ['trk-1']);
+    const scene = sceneBlock('scene-1', 'col-root');
     const blocks = [data, lib, track, objMm8, objMm32, root, scene];
 
     const placements = placementsForDataBlock(
       blocks,
-      "scene-1",
-      "blk-1",
+      'scene-1',
+      'blk-1',
       {
-        "obj-mm8": { cycleLengthQ: 16 },
-        "obj-mm32": { cycleLengthQ: 16 },
+        'obj-mm8': { cycleLengthQ: 16 },
+        'obj-mm32': { cycleLengthQ: 16 },
       },
-      4,
+      4
     );
-    expect(placements.map((p) => p.objectId)).toEqual(["obj-mm8", "obj-mm32"]);
+    expect(placements.map((p) => p.objectId)).toEqual(['obj-mm8', 'obj-mm32']);
 
     // Selected at mm 32: silent during mm 8 (worldQ = 30), active during mm 32 (worldQ = 128)
-    expect(resolveEditorPlayhead(30, placements, "obj-mm32")).toBeUndefined();
-    expect(resolveEditorPlayhead(128, placements, "obj-mm32")).toBe(4);
-    expect(resolveEditorSeek(4, placements, "obj-mm32")).toBe(128);
+    expect(resolveEditorPlayhead(30, placements, 'obj-mm32')).toBeUndefined();
+    expect(resolveEditorPlayhead(128, placements, 'obj-mm32')).toBe(4);
+    expect(resolveEditorSeek(4, placements, 'obj-mm32')).toBe(128);
 
     // Desk-opened (selectedId = null): follows whichever placement is passing under worldQ
     expect(resolveEditorPlayhead(30, placements, null)).toBe(2);
@@ -154,31 +154,31 @@ describe("editorPlayheadMap", () => {
     expect(resolveEditorSeek(4, placements, null)).toBe(32);
   });
 
-  it("accumulates parented Object starts through objectChain", () => {
-    const data = claveBlock("blk-1");
-    const track = trackBlock("trk-1");
-    const parent = objectBlock("obj-parent", {
-      trackRef: { id: "trk-1" },
+  it('accumulates parented Object starts through objectChain', () => {
+    const data = claveBlock('blk-1');
+    const track = trackBlock('trk-1');
+    const parent = objectBlock('obj-parent', {
+      trackRef: { id: 'trk-1' },
       start: 8,
       duration: 4,
     });
-    const child = objectBlock("obj-child", {
-      trackRef: { id: "trk-1" },
-      parentRef: { id: "obj-parent" },
-      primaryDataRef: { id: "blk-1" },
+    const child = objectBlock('obj-child', {
+      trackRef: { id: 'trk-1' },
+      parentRef: { id: 'obj-parent' },
+      primaryDataRef: { id: 'blk-1' },
       start: 4,
       duration: 8,
       contentOffset: rationalFromNumber(1),
     });
-    const root = collectionBlock("col-root", ["trk-1"]);
-    const scene = sceneBlock("scene-1", "col-root");
+    const root = collectionBlock('col-root', ['trk-1']);
+    const scene = sceneBlock('scene-1', 'col-root');
 
     const placements = placementsForDataBlock(
       [data, track, parent, child, root, scene],
-      "scene-1",
-      "blk-1",
+      'scene-1',
+      'blk-1',
       undefined,
-      8,
+      8
     );
     expect(placements).toHaveLength(1);
     expect(placements[0].startQ).toBe(12);

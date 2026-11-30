@@ -4,9 +4,8 @@ import { useCompositionSettings } from '../compositionSettings';
 import type { RecordBlock, StoredDataBlock } from '../dataBlocks/registry';
 import { useDesk } from '../desk';
 import { transportRhythmContext } from '../rhythmRealization';
-import { layerSound } from '../sounds';
 import { transportTimeline } from '../transport';
-import { createSceneEvaluator } from './evaluateScene';
+import { BARE_RHYTHM_SCENE_SOUND, createSceneEvaluator } from './evaluateScene';
 import { useSceneSession } from './sceneSession';
 import {
   COLLECTION_TYPE_ID,
@@ -203,11 +202,11 @@ export function SceneEvaluationProvider({ children }: { children: ReactNode }) {
         settings: { ...auditionSettings, loop: false },
         context: {
           pulseUnit: transportRhythmContext(settings.transport).pulseUnit,
-          rhythmSound: layerSound(settings.sounds.rhythm, 0),
+          rhythmSound: BARE_RHYTHM_SCENE_SOUND,
         },
         timeline: transportTimeline(settings.transport),
       }),
-    [auditionSettings, settings.transport, settings.sounds.rhythm]
+    [auditionSettings, settings.transport]
   );
 
   const evaluation = useMemo(

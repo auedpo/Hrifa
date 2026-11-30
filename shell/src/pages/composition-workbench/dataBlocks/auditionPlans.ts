@@ -12,7 +12,7 @@ import { defaultTransportSettings, transportPulse } from '../transport';
 import type { AuditionContext, AuditionPlan, AuditionSettings, StoredDataBlock } from './registry';
 
 /** Pitched auditions use the preview voice the desk already plays notes with. */
-const AUDITION_INSTRUMENT = 'preview.triangle';
+export const AUDITION_INSTRUMENT = 'preview.triangle';
 const AUDITION_BUS = 'preview';
 const AUDITION_VELOCITY = 0.8;
 

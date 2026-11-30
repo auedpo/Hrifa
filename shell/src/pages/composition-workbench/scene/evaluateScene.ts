@@ -1,7 +1,7 @@
 import { pitchAddOctaves, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformanceEvent, MusicalPerformancePlan } from '../audio/types';
 import { auditionBlock, type AuditionResult } from '../dataBlocks/audition';
-import { defaultAuditionContext } from '../dataBlocks/auditionPlans';
+import { AUDITION_INSTRUMENT, defaultAuditionContext } from '../dataBlocks/auditionPlans';
 import {
   DATA_BLOCK_SCHEMA_VERSION,
   chooseTypeId,
@@ -386,9 +386,19 @@ function placeCycle(
   return out;
 }
 
+export const BARE_RHYTHM_SCENE_SOUND = {
+  instrumentId: AUDITION_INSTRUMENT,
+  pitchMidicents: 6000,
+} as const;
+
+const defaultSceneAuditionContext: AuditionContext = {
+  ...defaultAuditionContext,
+  rhythmSound: BARE_RHYTHM_SCENE_SOUND,
+};
+
 export function createSceneEvaluator(options: EvaluateSceneOptions = {}): SceneEvaluator {
   const settings = options.settings ?? defaultAuditionSettings;
-  const context = options.context ?? defaultAuditionContext;
+  const context = options.context ?? defaultSceneAuditionContext;
   const timeline = options.timeline ?? defaultMusicalTimeline;
   const buildCycle = options.buildCycle ?? auditionBlock;
   // Stage 0: source Notes window (before modifiers, only when stored metadata.notes exists).
@@ -711,7 +721,7 @@ export function auditionObjectPlan(
     return { ok: false, reason: 'The linked data-block is missing.' };
   }
   const settings = options.settings ?? defaultAuditionSettings;
-  const context = options.context ?? defaultAuditionContext;
+  const context = options.context ?? defaultSceneAuditionContext;
   const timeline = options.timeline ?? defaultMusicalTimeline;
   const buildCycle = options.buildCycle ?? auditionBlock;
   const { block: primary, windowedEmpty } = applyNotesSourceWindow(rawPrimary);

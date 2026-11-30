@@ -11,7 +11,9 @@ import type { MusicalPerformanceEvent, MusicalPerformancePlan } from '../audio/t
 import { auditionBlock } from '../dataBlocks/audition';
 import { deleteBlockFromProject } from '../dataBlocks/dataBlockRefs';
 import { validateBlock, type StoredDataBlock } from '../dataBlocks/registry';
+import { packet } from '../model';
 import { musicalDuration, rational, rationalToNumber } from '../musicalTime';
+import { attacksToRhythmPacket } from '../rhythmPacketEdits';
 import { groupEventsByObject } from './arrangerPreview';
 import { applyRegister, createSceneEvaluator, evaluateScene } from './evaluateScene';
 import {
@@ -19,8 +21,10 @@ import {
   collectionBlock,
   emptyRhythmBlock,
   objectBlock,
+  pitchSetBlock,
   replaceBlock,
   sceneBlock,
+  trackBlock,
 } from './sceneTestHelpers';
 import { objectWorldStart } from './sceneTypes';
 
@@ -65,9 +69,7 @@ describe('row 1: a clave in a 64-quarter object', () => {
     expect(durations(plan)).toEqual(
       base.map((event) => rationalToNumber(event.duration.quarterNotes) * 16)
     );
-    expect(plan.events.map((event) => pitchToMidicents(event.pitch))).toEqual(
-      base.map((event) => pitchToMidicents(event.pitch))
-    );
+    expect(plan.events.map((event) => pitchToMidicents(event.pitch))).toEqual(base.map(() => 6000));
   });
 
   it('One-shot: 5 attacks in quarters 0 to 3, nothing after, the span stays 64', () => {
@@ -539,5 +541,150 @@ describe('U7b-1: the register step (realization only)', () => {
   it('an object that plays nothing reports nothing', () => {
     const blocks = sceneOf(objectBlock('o', { registerMapping: 'fold' }));
     expect(evaluateScene(blocks, 'scene').objects.o).toBeUndefined();
+  });
+
+  it('S3: realizes a bare multi-lane rhythm Object on the Track synth at C4 (6000 mc) with exact hit durations and velocities', () => {
+    const multiPacket = attacksToRhythmPacket(
+      packet(
+        'list',
+        'duration',
+        [],
+        [],
+        {},
+        {
+          role: 'interOnset',
+          frame: { topology: 'cyclic', unit: 'quarterNote', extent: 4 },
+        }
+      ),
+      [
+        {
+          id: 'h1',
+          rowId: 'voice:1',
+          startQuarters: 0,
+          durationQuarters: 2,
+          velocity: 0.9,
+          explicitDuration: true,
+          provenance: [],
+        },
+        {
+          id: 'h2',
+          rowId: 'voice:2',
+          startQuarters: 1,
+          durationQuarters: 1,
+          velocity: 0.5,
+          explicitDuration: true,
+          provenance: [],
+        },
+      ],
+      1
+    );
+    const blocks: StoredDataBlock[] = [
+      {
+        schemaVersion: 2,
+        id: 'multi-rhythm',
+        typeId: 'rhythm',
+        name: 'Multi',
+        createdAt: '2026-11-30T00:00:00Z',
+        payload: { kind: 'packet', packet: multiPacket },
+      },
+      trackBlock('trk-1'),
+      objectBlock('obj-r', {
+        trackRef: { id: 'trk-1' },
+        primaryDataRef: { id: 'multi-rhythm' },
+        start: 0,
+        duration: 4,
+      }),
+      collectionBlock('root', ['trk-1']),
+      sceneBlock('scene', 'root'),
+    ];
+    const result = evaluateScene(blocks, 'scene');
+    expect(result.plan.events).toHaveLength(2);
+    expect(result.plan.events.map((e) => e.busId)).toEqual(['trk-1', 'trk-1']);
+    expect(result.plan.events.map((e) => e.instrumentId)).toEqual([
+      'preview.triangle',
+      'preview.triangle',
+    ]);
+    expect(result.plan.events.map((e) => pitchToMidicents(e.pitch))).toEqual([6000, 6000]);
+    expect(result.plan.events.map((e) => e.velocity)).toEqual([0.9, 0.5]);
+    expect(durations(result.plan)).toEqual([1.9, 0.95]);
+  });
+
+  it('S4: Melodicize inherits composited per-onset max velocity across coinciding rhythm lanes', () => {
+    const multiPacket = attacksToRhythmPacket(
+      packet(
+        'list',
+        'duration',
+        [],
+        [],
+        {},
+        {
+          role: 'interOnset',
+          frame: { topology: 'cyclic', unit: 'quarterNote', extent: 2 },
+        }
+      ),
+      [
+        {
+          id: 'h1',
+          rowId: 'voice:1',
+          startQuarters: 0,
+          durationQuarters: 2,
+          velocity: 0.9,
+          explicitDuration: true,
+          provenance: [],
+        },
+        {
+          id: 'h2',
+          rowId: 'voice:2',
+          startQuarters: 0,
+          durationQuarters: 0.5,
+          velocity: 0.4,
+          explicitDuration: true,
+          provenance: [],
+        },
+        {
+          id: 'h3',
+          rowId: 'voice:2',
+          startQuarters: 1,
+          durationQuarters: 1,
+          velocity: 0.6,
+          explicitDuration: true,
+          provenance: [],
+        },
+      ],
+      1
+    );
+    const blocks: StoredDataBlock[] = [
+      {
+        schemaVersion: 2,
+        id: 'multi-rhythm',
+        typeId: 'rhythm',
+        name: 'Multi',
+        createdAt: '2026-11-30T00:00:00Z',
+        payload: { kind: 'packet', packet: multiPacket },
+      },
+      pitchSetBlock('pset', [6000, 6400]),
+      trackBlock('trk-1'),
+      objectBlock('obj-m', {
+        trackRef: { id: 'trk-1' },
+        primaryDataRef: { id: 'multi-rhythm' },
+        start: 0,
+        duration: 2,
+        modifiers: [
+          {
+            id: 'mod-1',
+            type: 'melodicize',
+            mute: false,
+            params: { allocation: 'cycle', articulationPercent: 100 },
+            refs: { pitches: { id: 'pset' } },
+          },
+        ],
+      }),
+      collectionBlock('root', ['trk-1']),
+      sceneBlock('scene', 'root'),
+    ];
+    const result = evaluateScene(blocks, 'scene');
+    expect(result.plan.events).toHaveLength(2);
+    expect(result.plan.events.map((e) => pitchToMidicents(e.pitch))).toEqual([6000, 6400]);
+    expect(result.plan.events.map((e) => e.velocity)).toEqual([0.9, 0.6]);
   });
 });

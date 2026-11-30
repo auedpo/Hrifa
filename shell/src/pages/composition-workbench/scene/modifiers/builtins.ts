@@ -11,12 +11,14 @@ import { PITCH_SET_TYPE_ID } from '../../dataBlocks/types/pitchSet';
 import { rhythmPulseLength } from '../../dataBlocks/types/rhythm';
 import { melodicize, type NoteEventValue, type PitchAllocation } from '../../melodicization';
 import { packet, type DataItem, type DataPacket } from '../../model';
+import { rationalToNumber } from '../../musicalTime';
 import {
   pitchClassGroupToArray,
   pitchGroupToArray,
   type PitchClassItemValue,
   type PitchItemValue,
 } from '../../pitch';
+import { compositedOnsetVelocities } from '../../rhythmPacketEdits';
 import { DEFAULT_PERIOD, harmonizePitch, nearestMember } from './pitchMath';
 import { registerModifier, type ModifierDef, type ModifierRunResult } from './registry';
 
@@ -164,6 +166,7 @@ const melodicizeModifier: ModifierDef = {
     if (pitches.items.length === 0) {
       return { ok: false, problem: 'Pitch set is empty' };
     }
+    const pulseUnit = rhythmPulseLength(input, context.pulseUnit);
     const result = melodicize({
       instanceId: context.instanceId,
       // A rhythm block's durations are inter-onset by definition, even when a producer left the role off.
@@ -172,12 +175,34 @@ const melodicizeModifier: ModifierDef = {
       allocation: params.allocation as PitchAllocation,
       // The rhythm's own pulse when its frame has one (as the Rhythm plays alone), else the transport's:
       // adding Melodicize never changes when the notes fall.
-      pulseUnit: rhythmPulseLength(input, context.pulseUnit),
+      pulseUnit,
       articulationPercent: params.articulationPercent as number,
     });
-    return result.errors.length > 0
-      ? { ok: false, problem: result.errors.join(' ') }
-      : { ok: true, packet: result.packet };
+    if (result.errors.length > 0) {
+      return { ok: false, problem: result.errors.join(' ') };
+    }
+    const onsetVelocities = compositedOnsetVelocities(input);
+    if (!onsetVelocities || onsetVelocities.size === 0) {
+      return { ok: true, packet: result.packet };
+    }
+    const pulseQ = Math.max(1 / 128, rationalToNumber(pulseUnit.quarterNotes));
+    const cyclePulses =
+      input.frame?.extent && input.frame.extent > 0 ? input.frame.extent : undefined;
+    const items = result.packet.items.map((item) => {
+      const value = item.value as NoteEventValue | undefined;
+      if (!value || !value.onset) {
+        return item;
+      }
+      const rawPulses = rationalToNumber(value.onset.quarterNotes) / pulseQ;
+      const exactKey = Math.round(rawPulses * 1e6) / 1e6;
+      const modKey =
+        cyclePulses !== undefined
+          ? Math.round((((rawPulses % cyclePulses) + cyclePulses) % cyclePulses) * 1e6) / 1e6
+          : exactKey;
+      const velocity = onsetVelocities.get(exactKey) ?? onsetVelocities.get(modKey);
+      return velocity === undefined ? item : { ...item, value: { ...value, velocity } };
+    });
+    return { ok: true, packet: { ...result.packet, items } };
   },
 };
 
