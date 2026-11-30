@@ -134,3 +134,6 @@ storybook-static
 
 # Large SoundFonts served by the dev server only
 local-soundfonts/
+
+# Pre-commit hook temp lint root (arcs/gates, GATES-1)
+.precommit-tmp/

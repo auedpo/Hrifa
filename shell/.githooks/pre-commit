@@ -1,0 +1,20 @@
+#!/bin/sh
+# Pre-commit hook (arcs/gates M1). Git runs it with cwd = repo top level.
+# Fast exit when nothing under shell/ is staged; otherwise run the staged-file checks.
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -q '^shell/'; then
+  exit 0
+fi
+
+# Prepend the portable Node 24 when present (Git for Windows sh gives C:\Users\... paths).
+home="$USERPROFILE"
+if [ -n "$home" ] && command -v cygpath >/dev/null 2>&1; then
+  home=$(cygpath -u "$home")
+fi
+node24="$home/tools/node-v24.18.1-win-x64"
+if [ -n "$home" ] && [ -d "$node24" ]; then
+  PATH="$node24:$PATH"
+  export PATH
+fi
+
+cd shell || exit 1
+exec node scripts/precommit.mjs

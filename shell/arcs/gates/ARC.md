@@ -42,12 +42,12 @@ Make the shell's checks block bad commits mechanically instead of relying on ses
 ### M1: Pre-commit hook
 - Scope: `shell/.githooks/pre-commit` (sh), `scripts/precommit.mjs`, `src/lib/gates/precommit.test.ts` (pure functions: staged-file filtering, which tool gets which file, message text), `hooks:install` script.
 - Acceptance:
-  - [ ] `check:gates` passes
-  - [ ] Staging a file with a format error, a lint error, a type error and a boundary violation is each rejected with the tool's message and the exact fix command (manual run recorded in PROGRESS; scratch commits on a throwaway branch, then deleted)
-  - [ ] A docs-only commit and a commit with no `shell/` files pass in under 1 s; a typical 3-file `src` commit passes in under 15 s (times recorded)
-  - [ ] A partially staged file is checked as staged
-  - [ ] A type error in an unstaged file elsewhere prints a warning and does not block the commit
-  - [ ] `GATES-1` (prefix + D1, D2) in `DECISIONS.md`
+  - [x] `check:gates` passes
+  - [x] Staging a file with a format error, a lint error, a type error and a boundary violation is each rejected with the tool's message and the exact fix command (manual run recorded in PROGRESS; scratch commits on a throwaway branch, then deleted)
+  - [x] A docs-only commit and a commit with no `shell/` files pass in under 1 s; a typical 3-file `src` commit passes in under 15 s (times recorded)
+  - [x] A partially staged file is checked as staged
+  - [x] A type error in an unstaged file elsewhere prints a warning and does not block the commit
+  - [x] `GATES-1` (prefix + D1, D2) in `DECISIONS.md`
 - Human checkpoint after: yes (try a commit; is the wait acceptable?)
 
 ### M2: Gates run every step
