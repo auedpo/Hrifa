@@ -64,15 +64,16 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Acceptance: [x] typecheck green. [x] `src/lib/audio/parity/workletCatalog.parity.test.ts` asserts the catalog keys equal the registry's worklet ids.
 
 ### M7a: Breakage tables (orchestrator, no code)
-- Per D1: for the 11 `SynthPatch` kinds and for insert FX slots, a table `field | how it is broken | expected (reject / KNOWN_UNCHECKED)`, read from `validateSynthPatch` (`audioSchema.ts:220`) and `validateInsertFxList` (`:353`, which checks finite numbers but no ranges). Stop and ask only if a row needs a storage decision.
+- DONE 2026-11-30 (commit "governance M7a"): tables in `arcs/governance/BREAKAGE.md`. No row needs a storage decision; KNOWN_UNCHECKED: sampler `baseUrl`, sampler `envelope`, a missing insert FX param key.
 
 ### M7b: SynthPatch breakage test (builder, 100k, target 40 calls; owned path)
-- `src/lib/audio/parity/synthFixtures.ts` (one valid patch per kind; none exist today) and `synthPatch.parity.test.ts` from the M7a table.
+- `src/lib/audio/parity/synthFixtures.ts` (one valid patch per kind; none exist today) and `synthPatch.parity.test.ts` from the M7a table (`arcs/governance/BREAKAGE.md`).
 - Acceptance: [ ] one generated case per table row; [ ] `KNOWN_UNCHECKED` entries each cite a `GOVERNANCE` id; [ ] check:governance passes.
 
 ### M7c: Insert FX breakage test (builder, 60k, target 25 calls; owned path)
-- `insertFx.parity.test.ts`: every `INSERT_FX_REGISTRY` entry, default params from its descriptor, each param broken per the M7a table; plus every descriptor's defaults lie within its own `min`/`max` and pass `validateInsertFxList`. (Not instantiation: `createInsertFx` needs an AudioContext, and these tests run in plain Node.)
+- `insertFx.parity.test.ts`: every `INSERT_FX_REGISTRY` entry, default params from its descriptor, each param broken per the M7a table (`BREAKAGE.md`); plus every descriptor's defaults lie within its own `min`/`max` and pass `validateInsertFxList`. (Not instantiation: `createInsertFx` needs an AudioContext, and these tests run in plain Node.)
 - Acceptance: as M7b.
+- Checkpoint decision (human, 2026-11-30): "we can batch those reviews": one reviewer pass (D17 order) over M7b and M7c together, after M7c; M7b is committed as "built, unreviewed" and stays on this branch.
 
 ### M8 (optional, human decides): DataBlock and Modifier breakage tests
 - Same pattern over `dataBlockTypes()` (`createBlank`, `validateBlock`) and `modifierDefs()` (`defaults()`, `validateParams`). Lives in `src/pages/composition-workbench/` (workbench-owned): needs the human's OK and locks. Two builder runs, 100k each.
