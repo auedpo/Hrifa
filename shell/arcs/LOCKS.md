@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| package.json | governance (Setup) | 2026-11-30 | add `check:governance`; held on branch `worktree-governance-arc` |
