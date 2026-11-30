@@ -1,0 +1,98 @@
+# ARC: Governance guards (`arcs/governance/`)
+
+## Goal
+Turn the decisions locked in the 2026-11-30 governance Q&A (`_Ideas/Locked Decisions by Branch.md`, revised here after checking every claim against the code) into guards that every agent hits, Claude or not: a self-contained `AGENTS.md`, corrected docs, ratchets in `check-boundaries.mjs`, field-by-field validator tests, `shell/` lint and format in CI, and a tracked git pre-commit hook. When done, a new agent reads one short entry file, cannot add a new raw-audio page, a reverse layer import or a stray `@dnd-kit` import without the gate failing, and cannot commit a wrong-config format blast.
+
+## Parameters
+- DECISIONS prefix: `GOVERNANCE` (registered in `GOVERNANCE-1`, M1).
+- Owned paths: `arcs/governance/`, `src/lib/audio/parity/` (new), repo-root `AGENTS.md`, `GEMINI.md` (new), `.githooks/` (new), `.github/workflows/verify.yml`, `.github/workflows/deploy-pages.yml` (the shell Node version line only).
+- Shared paths (lock per milestone): `package.json` (setup), `scripts/check-boundaries.mjs`, `scripts/check-fast.mjs`, `src/lib/core/boundaries.test.ts` (owned by `arcs/foundation`, code-closed: human OK needed), `src/lib/audio/workletFxCatalog.ts`, `src/lib/audio/insertFxRegistry.ts` (only if M6 needs `as const`), root `CLAUDE.md`, `shell/CLAUDE.md` (one sentence, M3), `.claude/agents/reviewer.md`, `.claude/settings.json`, `ARC.template.md`, `shell/ARCHITECTURE.md`, `UI-RULES.md`, `src/theme/THEMING.md`, `WORKFLOW_HANDOFF.md`, `.github/workflows/npm_test.yml` (delete).
+- Check command: `corepack yarn check:governance` = `npm run typecheck && npm run check:boundaries && oxfmt -c oxfmt.config.mjs --check --no-error-on-unmatched-pattern "src/lib/audio/parity/**/*.ts" "src/lib/core/boundaries.test.ts" && oxlint -c oxlint.config.mjs --no-error-on-unmatched-pattern src/lib/audio/parity src/lib/core/boundaries.test.ts && vitest run --passWithNoTests src/lib/core/boundaries.test.ts src/lib/audio/parity`.
+- Concurrency: as `ARC.template.md`. Built in worktree `.claude/worktrees/governance-arc` (branch `worktree-governance-arc`); coordination files (`LOCKS.md`, `DECISIONS.md`, `BACKLOG.md`) are read and written in the main checkout.
+
+## Decisions (L = locked by the human in the Q&A; R = revised by the orchestrator after verification, human may overturn)
+- D1 (L) Validators stay hand-written TypeScript, no Zod or Valibot. Each registry gets a breakage test: start from a valid fixture, break ONE field at a time, expect the validator to reject it. (R) Rules per field kind: required field: `undefined`, wrong type and `NaN` rejected; optional field (`baseUrl?`, `sampleId?`, `orc?`): only a wrong type rejected; nested object (`envelope`): recurse; a range is tested only where the validator states one. A field the validator does not check today goes into the test's `KNOWN_UNCHECKED` list with a `GOVERNANCE` id, and a BACKLOG item: this arc does NOT tighten validators (a stricter validator can refuse a saved project; that is a storage decision for the human). The list may shrink, never grow.
+- D2 (L, R) Raw Web Audio ratchet in `check-boundaries.mjs`: `\.create(Oscillator|Gain|BiquadFilter|IIRFilter|Convolver|DynamicsCompressor|BufferSource|ConstantSource|StereoPanner|Panner|Delay|WaveShaper|PeriodicWave|Analyser|ChannelMerger|ChannelSplitter|MediaElementSource)\(` and `\bnew [A-Za-z]*Node\(`, in every non-test file except `src/lib/audio/**`. Frozen counts (today's narrower grep; the builder records the counts its final regex finds): `harmonic-field-lab/audio/engine.ts` 9, `interval-placement/sonify.ts` 8, `raga-explorer/audio.ts` 7, `affine-focus/audio.ts` 3, `segment-tangent-construction/audio.ts` 2, `composition-workbench/audio/offlineBounce.ts` 1, `harmonic-field-lab/audio/fakeContext.ts` 1. Seven files, not the five the Q&A named.
+- D3 (L) The Harmonic Field Lab engine stays under `AUDITFIXES-2`; porting it is a separate decision.
+- D4 (R) Hard-zero rules, each 0 today (verified 2026-11-30): `src/ui/`, `src/components/` and `src/theme/` never import `src/pages/`; `@dnd-kit/*` is imported only inside `src/components/Sortable/`; the cross-page check also resolves the `@/` alias (configured in `tsconfig.app.json`, 0 users today). All in `check-boundaries.mjs` (one place, no `oxlint` config lock).
+- D5 (R) No shared-path lock guard in the hook. Why: the commits behind AUDITFIXES-3 were the human's own; a "human-only" env bypass can be set by any agent; the "or a `DECISIONS.md` row" escape teaches agents to write rows to pass; and the guard cannot tell whose lock a row is. No blocking file-count limit either: over the last 300 commits a 25-file cap would have fired 44 times and 40 files 17 times, all real renames (largest 184 files). The hook WARNS above 60 staged `shell/src` files. The guard against a wrong-config format blast is `oxfmt -c oxfmt.config.mjs --check` on the staged files, which fails it directly.
+- D6 (R) `core.hooksPath` is per clone, not tracked: the setup line (`git config core.hooksPath .githooks`) goes in `AGENTS.md` and `shell/CLAUDE.md` "Per-checkout files", and `check:fast` prints a warning when it is unset. `AGENTS.md` forbids `git commit --no-verify` for agents.
+- D7 (L, R) CI: `.github/workflows/verify.yml` gets a `shell` job (`node-version-file: shell/.nvmrc`, `corepack enable`, `yarn install --immutable`, `typecheck`, `check:boundaries`, `lint`, `format:test`, `build`). `deploy-pages.yml` already runs `yarn build` (typecheck, boundaries, build) on every push to `main`; it switches from Node 22 to `.nvmrc`. A step is enabled only after CI's own baseline run on this branch shows it green; a red one gets a BACKLOG item instead. vitest joins after dependency D0. Baselines run on GitHub, not the PC. `shell/.github/workflows/npm_test.yml` (never runs: GitHub reads workflows only from the repo root) is deleted.
+- D8 (L, R) Checkbox rule: an acceptance box in any `ARC.md` is ticked only when the same `PROGRESS.md` log line records the gate command and its pass/fail counts. It lives in `ARC.template.md` and `reviewer.md` (not `shell/CLAUDE.md`). `reviewer.md` gains a claim-vs-code step (every new `DECISIONS.md`/`PROGRESS.md`/`ARCHITECTURE.md` claim checked against the diff), and its step 1 stops reading `DECISIONS.md` and `shell/ARCHITECTURE.md` whole (`reviewer.md:11` today): grep by id or heading.
+- D9 (L) Root `AGENTS.md` rewritten to stand alone (30 to 40 lines): its own read order (root layout, `shell/CLAUDE.md`, the active arc's `DIGEST.md` plus milestone section; `DECISIONS.md` and every `ARCHITECTURE.md` by grep only), the safety rules inline (Node 24 not 26 with the portable path; never bulk `oxfmt`/`format:write`, fix format by hand on named files; never write files with PowerShell 5.1 `Set-Content`/`WriteAllText`; no audio without asking; no `--no-verify`), the hook setup line and the check commands. `GEMINI.md` is one line pointing to `AGENTS.md`. Root `CLAUDE.md` read order: "grep `shell/DECISIONS.md` by id" instead of reading it.
+- D10 (R) `WORKFLOW_HANDOFF.md` is a portable template for new projects (its section 9 is a bootstrap prompt), so section 5 keeps its copies, labeled "snapshot; Hrifa's live definitions are `shell/.claude/agents/*.md`". `shell/CLAUDE.md:71` ("kept in step") is corrected; nothing else in `shell/CLAUDE.md` changes.
+- D11 (L, R) `THEMING.md` §7 points to `UI-RULES.md` §6 (no icon library exists in `package.json`); `THEMING.md:136` ("not built yet") is marked as a plan. `UI-RULES.md` §6 gains the locked Extended-tier allowance (native 20×20 or 24×24 at 1:1); the Q&A only named THEMING, but the rule lives in §6.
+- D12 (L, R) A short "Recipes" list at the top of `shell/ARCHITECTURE.md` links only to sections that exist ("Where a new page plugs in", workbench "Adding a node with playback", the persistence rule D13). Missing recipes become BACKLOG items, written the next time someone follows that path; none is invented now.
+- D13 (R) Persistence rule (from workbench `ARCHITECTURE.md` "Browser persistence" and W-10): desk records go to `deskStore` (IndexedDB); other authored workbench state that travels with a project goes through `usePersistentState` under `hrifa.composition-workbench.`; per-viewer preferences on any page and state on non-workbench pages use `createPersistedStore` with a key outside that prefix. The 23-file `LEGACY_LOCALSTORAGE_ALLOWLIST` stays frozen.
+- D14 (L) Typography (Studio default, Extended opt-in on `foundation.ts` tokens), icons and the three drag-and-drop lanes are recorded as `DECISIONS.md` rows. No new mechanical check for them in this arc beyond D4.
+- D15 (L) `SYNTH_REGISTRY` is designed in the Dual-Resonator arc (with `fm` as the second consumer); the existing 11 synth kinds stay hand-coded behind the D1 tests. Synth automation is out of scope.
+
+## Dependency D0 (not this arc's paths)
+The 14 workbench test failures plus the timeouts (`BACKLOG.md` "check:workbench tests were already red at main") sit in `src/pages/composition-workbench/`, owned by `arcs/workbench`. Recommended: the workbench arc runs them as its first item before Arc C's C0: (a) builder, 100k: rewrite the 8 `ArrangerPanel.test.tsx` failures against the header transport (`TransportBar`, `transportStore`); (b) orchestrator: run each of the 6 other failing files alone and classify (stale label after the font/icon commits, or a real bug); (c) one builder run per cause; (d) the 3 to 4 tests that time out only at 6 workers are defects: split the heavy suites. M9's vitest step waits for D0.
+
+## Non-goals
+No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked rule behind them; the audit's suppression count of 5 is about 47), no `CHAINS.md`, no `DECISIONS.md` index or archive split, no validator tightening, no AuditionPlayer, `uiFonts`, `packet.metadata`/`RecordBlock` typing or `ToneAudioEngine` move (each a BACKLOG item, M1).
+
+## Milestones
+### Setup (orchestrator, after the human approves this file)
+- Lock `package.json`, add `check:governance` (Parameters), commit `arcs/governance/` + `package.json`, release. Acceptance: `corepack yarn check:governance` green (boundaries test only; parity folder empty).
+
+### C0: Context scan (orchestrator)
+- As the template; plus confirm D2 and D4 counts are unchanged at the current `main`.
+
+### M1: Decision rows and backlog (orchestrator, docs only)
+- `GOVERNANCE-1` (registers the prefix) and one row per D-item that touches shared code (D1, D2, D4 to D8, D11, D13, D14). BACKLOG items for every Non-goal follow-up, D12's missing recipes, and a D15 note on the Dual-Resonator item (`BACKLOG.md:10`).
+- Acceptance: [ ] every id later cited in `check-boundaries.mjs` exists (`node scripts/check-boundaries.mjs` reads it).
+
+### M2: Agent entry (orchestrator; lock root `CLAUDE.md`)
+- D9: `AGENTS.md`, `GEMINI.md`, root `CLAUDE.md` read order.
+- Acceptance: [ ] `AGENTS.md` at most 40 lines, no instruction to read `DECISIONS.md` whole, contains the five safety rules and the hook setup line. [ ] Human: ask Antigravity in a new session which context files it loaded (one question, no build).
+
+### M3: Shell docs (orchestrator; locks `src/theme/`, `UI-RULES.md`, `shell/ARCHITECTURE.md`, `shell/CLAUDE.md`, `WORKFLOW_HANDOFF.md`)
+- D10, D11, D12, D13 text, D6 setup line in "Per-checkout files".
+- Acceptance: [ ] `grep -n "library Mantine already uses" src/theme/THEMING.md` finds nothing. [ ] `shell/CLAUDE.md` diff is two sentences.
+
+### M4: Agent prompts (orchestrator; locks `.claude/agents/`, `ARC.template.md`)
+- D8.
+- Acceptance: [ ] `reviewer.md` step 1 names no whole-file read of `DECISIONS.md` or `shell/ARCHITECTURE.md`; the claim-vs-code step exists. [ ] `ARC.template.md` states the checkbox rule.
+
+### M5: Boundary checks (builder, 100k tokens, target 40 calls; locks `scripts/check-boundaries.mjs`, `src/lib/core/boundaries.test.ts`)
+- D2 and D4, following the existing `LEGACY_LOCALSTORAGE_ALLOWLIST` pattern (`max` + `reason` citing a `GOVERNANCE` id).
+- Acceptance: [ ] `check:boundaries` 0 violations. [ ] `boundaries.test.ts` has one test per new rule that feeds a violating source string and expects the violation (relative and `@/` forms; `create*` and `new *Node(`). [ ] check:governance passes.
+
+### M6: Exhaustive worklet catalog (builder, 60k, target 25 calls; lock `workletFxCatalog.ts`)
+- `CATALOG` typed `Record<WorkletFxTypeId, WorkletFxSpec>` with `WorkletFxTypeId` derived from the `backend: 'worklet'` entries of `INSERT_FX_REGISTRY`, so a missing entry is a `tsc` error.
+- Acceptance: [ ] typecheck green. [ ] `src/lib/audio/parity/workletCatalog.parity.test.ts` asserts the catalog keys equal the registry's worklet ids.
+
+### M7a: Breakage tables (orchestrator, no code)
+- Per D1: for the 11 `SynthPatch` kinds and for insert FX slots, a table `field | how it is broken | expected (reject / KNOWN_UNCHECKED)`, read from `validateSynthPatch` (`audioSchema.ts:220`) and `validateInsertFxList` (`:353`, which checks finite numbers but no ranges). Stop and ask only if a row needs a storage decision.
+
+### M7b: SynthPatch breakage test (builder, 100k, target 40 calls; owned path)
+- `src/lib/audio/parity/synthFixtures.ts` (one valid patch per kind; none exist today) and `synthPatch.parity.test.ts` from the M7a table.
+- Acceptance: [ ] one generated case per table row; [ ] `KNOWN_UNCHECKED` entries each cite a `GOVERNANCE` id; [ ] check:governance passes.
+
+### M7c: Insert FX breakage test (builder, 60k, target 25 calls; owned path)
+- `insertFx.parity.test.ts`: every `INSERT_FX_REGISTRY` entry, default params from its descriptor, each param broken per the M7a table; plus every descriptor's defaults lie within its own `min`/`max` and pass `validateInsertFxList`. (Not instantiation: `createInsertFx` needs an AudioContext, and these tests run in plain Node.)
+- Acceptance: as M7b.
+
+### M8 (optional, human decides): DataBlock and Modifier breakage tests
+- Same pattern over `dataBlockTypes()` (`createBlank`, `validateBlock`) and `modifierDefs()` (`defaults()`, `validateParams`). Lives in `src/pages/composition-workbench/` (workbench-owned): needs the human's OK and locks. Two builder runs, 100k each.
+
+### M9: CI (orchestrator; owned workflows, lock-free)
+- D7. Push the branch, read the `shell` job's baseline, enable the green steps, BACKLOG the red ones, switch `deploy-pages.yml` to `.nvmrc`, delete `npm_test.yml`.
+- Acceptance: [ ] the `shell` job is green on the branch push (run link in PROGRESS). [ ] vitest step present only if D0 has landed; otherwise a BACKLOG item.
+
+### M10: Pre-commit hook and formatter guard (builder, 60k, target 30 calls; locks `scripts/check-fast.mjs`, `.claude/settings.json`)
+- `.githooks/pre-commit` (POSIX `sh`, staged paths read with `-z` so `Data Files` works): runs `node shell/scripts/check-boundaries.mjs` and `oxfmt -c oxfmt.config.mjs --check` on staged `shell/**/*.{ts,tsx}`; warns above 60 staged `shell/src` files; exits 0 when nothing under `shell/` is staged. `check-fast.mjs` warns when `core.hooksPath` is not `.githooks`. `guard_formatter.py` wired in the tracked `shell/.claude/settings.json` through `$CLAUDE_PROJECT_DIR` (no hardcoded path); the orchestrator then removes the local entry from `settings.local.json`.
+- Acceptance (orchestrator runs each in the worktree, unstaging after): [ ] a staged file with double quotes is refused and named; [ ] a clean staged change passes in under 5 s; [ ] 61 staged files print the warning and pass; [ ] a Claude session started in `shell/` blocks a bare `oxfmt` call.
+
+### M11: Review and close (reviewer once over the whole diff; gate; human checkpoint)
+
+## Stop-and-ask conditions
+- A breakage row needs a validator to refuse data it accepts today (storage decision).
+- A CI baseline step is red for reasons outside this arc.
+- A shared path is locked by another arc; `src/lib/core/boundaries.test.ts` without the human's OK.
+- Any look decision (Extended-tier font weights are open, see PROGRESS).
+
+## Budget
+Max 2 builder attempts per milestone. Builder total if M8 is cut: about 380k tokens (M5 100k, M6 60k, M7b 100k, M7c 60k, M10 60k) plus one reviewer pass; M8 adds about 200k.
