@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
 import { commandRouter } from '../../../lib/commands';
 import { Terminator } from '../../../lib/core';
-import { ScrubNumber, Select, Switch, ActionIcon } from '../../../ui';
+import { ActionIcon, ChevronDownGlyph, ScrubNumber, Select, Switch } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { transportStore } from '../audio/transportStore';
 import { useCompositionSettings } from '../compositionSettings';
@@ -20,16 +20,30 @@ import { VolumeControl } from './VolumeControl';
 
 function PlayIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M7 4.5v15l13-7.5z" />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden
+      style={{ display: 'block', flex: 'none' }}
+    >
+      <path d="M3.5 1.5v13l11-6.5z" />
     </svg>
   );
 }
 
 function StopIcon() {
   return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden
+      style={{ display: 'block', flex: 'none' }}
+    >
+      <rect x="2" y="2" width="12" height="12" rx="1.5" />
     </svg>
   );
 }
@@ -37,20 +51,21 @@ function StopIcon() {
 function LoopIcon() {
   return (
     <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.9"
+      strokeWidth="1"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
+      style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M17 2l4 4-4 4" />
-      <path d="M3 11v-1a4 4 0 014-4h14" />
-      <path d="M7 22l-4-4 4-4" />
-      <path d="M21 13v1a4 4 0 01-4 4H3" />
+      <path d="M12.5 0.5l2.5 2.5-2.5 2.5" />
+      <path d="M1.5 7.5V5.5a2.5 2.5 0 0 1 2.5-2.5h11" />
+      <path d="M3.5 15.5L1 13l2.5-2.5" />
+      <path d="M14.5 8.5v2a2.5 2.5 0 0 1-2.5 2.5H1" />
     </svg>
   );
 }
@@ -58,18 +73,19 @@ function LoopIcon() {
 function UndoIcon() {
   return (
     <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
+      style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M9 14L4 9l5-5" />
-      <path d="M4 9h10a6 6 0 010 12h-3" />
+      <path d="M5 9.5l-3.5-3.5L5 2.5" />
+      <path d="M1.5 6h9a4 4 0 0 1 0 8h-3" />
     </svg>
   );
 }
@@ -77,18 +93,19 @@ function UndoIcon() {
 function RedoIcon() {
   return (
     <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
+      style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M15 14l5-5-5-5" />
-      <path d="M20 9H10a6 6 0 000 12h3" />
+      <path d="M11 9.5l3.5-3.5L11 2.5" />
+      <path d="M14.5 6h-9a4 4 0 0 0 0 8h3" />
     </svg>
   );
 }
@@ -96,18 +113,20 @@ function RedoIcon() {
 function MetronomeIcon() {
   return (
     <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1"
+      strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
+      style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M9 3h6l4 18H5z" />
-      <path d="M12 16l6-9" />
-      <path d="M7.5 14h9" />
+      <path d="M5.5 0.5h5l3.5 15H2z" />
+      <path d="M8 11.5l5-7.5" />
+      <path d="M4 9.5h8" />
     </svg>
   );
 }
@@ -371,17 +390,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       <Popover position="bottom" withArrow={false} shadow="sm" width={260}>
         <Popover.Target>
           <ActionIcon variant="subtle" size="sm" aria-label="Metronome options">
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              aria-hidden
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
+            <ChevronDownGlyph size={12} />
           </ActionIcon>
         </Popover.Target>
         <Popover.Dropdown>

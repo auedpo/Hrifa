@@ -134,9 +134,9 @@
 
 .foldChevron {
   display: inline-flex;
-  height: 0.875rem;
+  height: 1rem;
   transition: transform 0.12s;
-  width: 0.875rem;
+  width: 1rem;
 }
 
 .foldChevron[data-folded='true'] {

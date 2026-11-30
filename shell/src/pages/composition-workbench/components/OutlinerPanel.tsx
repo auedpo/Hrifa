@@ -683,12 +683,18 @@ function OutlinerRowView({
             onSelectParent(row.childOf!.id);
           }}
         >
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            aria-hidden
+            style={{ display: 'block', flex: 'none' }}
+          >
             <path
-              d="M2 1v6h7M6 4l3 3-3 3"
+              d="M2.5 0.5v7h7M6.5 4.5l3 3-3 3"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.4"
+              strokeWidth="1"
               strokeLinecap="round"
               strokeLinejoin="round"
             />

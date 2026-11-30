@@ -81,20 +81,21 @@ export function RingChevron({
   );
 }
 
-/** Small inline glyph for table rows and other HTML: a chevron pointing right, with the tooltip as its title. */
+/** Small inline glyph for table rows and other HTML: a chevron pointing right, pixel-exact 12×12 1:1. */
 export function RootGlyph() {
   return (
     <svg
       className={classes.modeGlyph}
       data-testid="mode-root"
-      viewBox="0 0 10 10"
-      width="10"
-      height="10"
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
       role="img"
       aria-label="mode root"
+      style={{ display: 'block', flex: 'none' }}
     >
       <title>{MODE_ROOT_TIP}</title>
-      <path d="M3 1.5L7 5L3 8.5" />
+      <path d="M4.5 2.5L8 6l-3.5 3.5" />
     </svg>
   );
 }

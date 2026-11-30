@@ -1,4 +1,5 @@
 export * from './ActionGlyphs';
+export * from './Icons';
 export * from './Kit';
 export * from './LetterToggle';
 export * from './settings';

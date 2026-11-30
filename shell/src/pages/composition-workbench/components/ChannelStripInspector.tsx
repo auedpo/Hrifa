@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Button,
+  ChevronDownGlyph,
   CloseIconButton,
   DragGrip,
   MuteButton,
@@ -173,18 +174,7 @@ function InsertFxItemCard({
           aria-expanded={open}
           onClick={() => setOpen((cur) => !cur)}
         >
-          <svg
-            className={classes.cardChevron}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
+          <ChevronDownGlyph size={12} className={classes.cardChevron} />
           <span className={classes.cardName} title={label}>
             {label}
           </span>

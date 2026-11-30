@@ -1359,8 +1359,8 @@
 }
 
 .pinBtn svg {
-  height: 0.875rem;
-  width: 0.875rem;
+  height: 1rem;
+  width: 1rem;
 }
 
 /* the field table under the step bars: a fixed, scrolling box that takes the room the side column has left */

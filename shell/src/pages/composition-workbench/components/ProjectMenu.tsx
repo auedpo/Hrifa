@@ -32,15 +32,18 @@ import { writeSceneSession } from '../scene/sceneSession';
 function ProjectIcon() {
   return (
     <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden
+      style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+      <path d="M13.5 15.5l-5.5-3.5-5.5 3.5V1.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1z" />
     </svg>
   );
 }

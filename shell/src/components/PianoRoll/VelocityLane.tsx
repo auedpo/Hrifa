@@ -167,12 +167,18 @@ export function VelocityLaneToggle({ collapsed, onCollapsedChange }: VelocityLan
       title={collapsed ? 'Show velocity lane (V)' : 'Hide velocity lane (V)'}
       onClick={() => onCollapsedChange?.(!collapsed)}
     >
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 12 12"
+        aria-hidden="true"
+        style={{ display: 'block', flex: 'none' }}
+      >
         <path
-          d={collapsed ? 'M3 4.5 6 8l3-3.5' : 'M3 7.5 6 4l3 3.5'}
+          d={collapsed ? 'M2.5 4.5L6 8l3.5-3.5' : 'M2.5 7.5L6 4l3.5 3.5'}
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.6"
+          strokeWidth="1.25"
           strokeLinecap="round"
           strokeLinejoin="round"
         />

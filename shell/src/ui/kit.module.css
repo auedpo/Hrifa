@@ -145,10 +145,11 @@
 
 .sectionChevron {
   color: var(--text-muted);
+  display: block;
   flex: none;
-  height: 0.7rem;
+  height: 0.75rem;
   transition: transform 80ms ease;
-  width: 0.7rem;
+  width: 0.75rem;
 }
 
 .section[data-open="false"] .sectionChevron {

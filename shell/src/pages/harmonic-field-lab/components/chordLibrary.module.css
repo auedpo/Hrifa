@@ -237,10 +237,10 @@
 .chevron {
   display: inline-flex;
   flex: none;
-  height: 0.875rem;
+  height: 1rem;
   margin-top: 0.0625rem;
   transition: transform 0.12s;
-  width: 0.875rem;
+  width: 1rem;
 }
 
 .chevron[data-open='false'] {

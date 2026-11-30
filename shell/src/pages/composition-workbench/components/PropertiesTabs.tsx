@@ -7,32 +7,62 @@ import classes from './PropertiesTabs.module.css';
  * Presentational: which tab is open and what a tab holds is `PropertiesBody`'s.
  */
 
-const ICON_PATHS: Record<PropertiesTab, ReactNode> = {
+const ICON_PATHS_16: Record<PropertiesTab, ReactNode> = {
   scene: (
     <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 10h18M9 4v16" />
+      <rect x="0.5" y="1.5" width="15" height="13" rx="1.5" />
+      <path d="M0.5 5.5h15M5.5 1.5v13" />
     </>
   ),
-  collection: <path d="M4 7h12M4 12h16M8 17h12" />,
+  collection: <path d="M1.5 3.5h9M1.5 8.5h13M5.5 13.5h9" />,
   object: (
     <>
-      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
-      <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+      <path d="M14.5 4.8a1.4 1.4 0 0 0-.7-1.2L8.7 0.7a1.4 1.4 0 0 0-1.4 0L2.2 3.6a1.4 1.4 0 0 0-.7 1.2v6.4a1.4 1.4 0 0 0 .7 1.2l5.1 2.9a1.4 1.4 0 0 0 1.4 0l5.1-2.9a1.4 1.4 0 0 0 .7-1.2z" />
+      <path d="M1.7 4.3L8 8l6.3-3.7M8 15.5V8" />
     </>
   ),
   modifiers: (
     <>
-      <path d="M7 5H4v14h3M17 5h3v14h-3" />
-      <path d="M7.5 12c1.5-3 3.2-3 4.5 0s3 3 4.5 0" />
+      <path d="M3.5 1.5h-2v13h2M12.5 1.5h2v13h-2" />
+      <path d="M4.5 8c1.1-2.5 2.3-2.5 3.5 0s2.4 2.5 3.5 0" />
     </>
   ),
   data: (
     <>
-      <rect x="4" y="4" width="16" height="16" rx="1.5" />
-      <circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none" />
+      <path d="M0.5 1.5h15M0.5 14.5h15" strokeOpacity="0.55" />
+      <circle cx="3" cy="11" r="2" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="5" r="2" fill="currentColor" stroke="none" />
+      <circle cx="13" cy="8" r="2" fill="currentColor" stroke="none" />
+    </>
+  ),
+};
+
+const ICON_PATHS_12: Record<PropertiesTab, ReactNode> = {
+  scene: (
+    <>
+      <rect x="0.5" y="1.5" width="11" height="9" rx="1" />
+      <path d="M0.5 4.5h11M4.5 1.5v9" />
+    </>
+  ),
+  collection: <path d="M1.5 2.5h7M1.5 6.5h9M3.5 10.5h7" />,
+  object: (
+    <>
+      <path d="M11 3.7a1 1 0 0 0-.5-.9L6.5 0.6a1 1 0 0 0-1 0L1.5 2.8a1 1 0 0 0-.5.9v4.6a1 1 0 0 0 .5.9l4 2.2a1 1 0 0 0 1 0l4-2.2a1 1 0 0 0 .5-.9z" />
+      <path d="M1.2 3.3L6 6l4.8-2.7M6 11.5V6" />
+    </>
+  ),
+  modifiers: (
+    <>
+      <path d="M3.5 1.5h-2v9h2M8.5 1.5h2v9h-2" />
+      <path d="M4 6c.7-1.6 1.3-1.6 2 0s1.3 1.6 2 0" />
+    </>
+  ),
+  data: (
+    <>
+      <path d="M0.5 0.5h11M0.5 11.5h11" strokeOpacity="0.55" />
+      <circle cx="2.5" cy="8.4" r="1.55" fill="currentColor" stroke="none" />
+      <circle cx="6" cy="3.6" r="1.55" fill="currentColor" stroke="none" />
+      <circle cx="9.5" cy="6" r="1.55" fill="currentColor" stroke="none" />
     </>
   ),
 };
@@ -40,27 +70,49 @@ const ICON_PATHS: Record<PropertiesTab, ReactNode> = {
 /**
  * The Track icon (old/mock-icons.html, variant B, human-approved 2026-11-26): a beam with two hollow bars of
  * different lengths beside it. A Track is not a Properties tab, so it has its own component and color
- * (the theme's teal mark) and shares the tab icons' size and stroke.
+ * (the theme's teal mark) and shares the tab icons' 1:1 pixel-exact size and stroke.
  */
 export const TRACK_COLOR = { '--tab': 'var(--mark-teal)' } as CSSProperties;
 
 /** What an icon can stand for: one of the five tabs, or a Track (which has no tab of its own). */
 export type PathKind = PropertiesTab | 'track';
 
-export function TrackIcon() {
+export function TrackIcon({ size = 16 }: { size?: 12 | 16 }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={classes.icon}>
-      <path d="M5 4v16" />
-      <rect x="9" y="4.5" width="7" height="6" rx="1" />
-      <rect x="9" y="13.5" width="11" height="6" rx="1" />
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      aria-hidden="true"
+      className={classes.icon}
+    >
+      {size === 12 ? (
+        <>
+          <path d="M1.5 1.5v9" />
+          <rect x="4.5" y="1.5" width="4" height="3" rx="0.75" />
+          <rect x="4.5" y="7.5" width="7" height="3" rx="0.75" />
+        </>
+      ) : (
+        <>
+          <path d="M1.5 1.5v13" />
+          <rect x="4.5" y="1.5" width="6" height="5" rx="1" />
+          <rect x="4.5" y="9.5" width="10" height="5" rx="1" />
+        </>
+      )}
     </svg>
   );
 }
 
-export function TabIcon({ tab }: { tab: PropertiesTab }) {
+export function TabIcon({ tab, size = 16 }: { tab: PropertiesTab; size?: 12 | 16 }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={classes.icon}>
-      {ICON_PATHS[tab]}
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      aria-hidden="true"
+      className={classes.icon}
+    >
+      {size === 12 ? ICON_PATHS_12[tab] : ICON_PATHS_16[tab]}
     </svg>
   );
 }
@@ -88,8 +140,8 @@ export const kindColor = (kind: PathKind): CSSProperties =>
   kind === 'track' ? TRACK_COLOR : tabColor(kind);
 
 /** The icon of a kind: its tab icon, or the Track icon. */
-export function KindIcon({ kind }: { kind: PathKind }) {
-  return kind === 'track' ? <TrackIcon /> : <TabIcon tab={kind} />;
+export function KindIcon({ kind, size = 16 }: { kind: PathKind; size?: 12 | 16 }) {
+  return kind === 'track' ? <TrackIcon size={size} /> : <TabIcon tab={kind} size={size} />;
 }
 
 /** The vertical icon rail: five tabs in a fixed order; those that do not apply are dimmed with the reason on hover. */
@@ -150,7 +202,7 @@ export function PathLine({ steps }: { steps: { tab: PathKind; name: string }[] }
             </span>
           )}
           <span className={classes.stepIcon} style={kindColor(step.tab)}>
-            <KindIcon kind={step.tab} />
+            <KindIcon kind={step.tab} size={12} />
           </span>
           <span className={classes.stepName}>{step.name}</span>
         </span>

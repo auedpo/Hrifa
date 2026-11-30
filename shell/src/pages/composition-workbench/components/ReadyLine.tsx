@@ -3,27 +3,49 @@ import { VisuallyHidden } from '@mantine/core';
 import type { ReadyValue } from './readyState';
 import classes from './ReadyLine.module.css';
 
-/** Waiting: a clock (fixable here, by giving the panel what it waits for). Inline SVG: no icon package is a dependency. */
+/** Waiting: a clock (fixable here, by giving the panel what it waits for), pixel-exact 12×12 1:1. */
 function WaitingIcon() {
   return (
-    <svg className={classes.icon} viewBox="0 0 16 16" aria-hidden="true" data-ready-icon="waiting">
-      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    <svg
+      className={classes.icon}
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      data-ready-icon="waiting"
+    >
+      <circle cx="6" cy="6" r="5.25" fill="none" stroke="currentColor" strokeWidth="1" />
+      <path
+        d="M6 3v3l2 1.25"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-/** No target: a circle with a bar (go somewhere else first). */
+/** No target: a circle with a bar (go somewhere else first), pixel-exact 12×12 1:1. */
 function NoTargetIcon() {
   return (
     <svg
       className={classes.icon}
-      viewBox="0 0 16 16"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
       aria-hidden="true"
       data-ready-icon="no-target"
     >
-      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M3.8 12.2 12.2 3.8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="6" cy="6" r="5.25" fill="none" stroke="currentColor" strokeWidth="1" />
+      <path
+        d="M2.5 9.5l7-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

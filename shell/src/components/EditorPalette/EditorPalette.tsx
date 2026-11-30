@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Menu, Tooltip, UnstyledButton } from '@mantine/core';
+import { TrashGlyph } from '../../ui';
 import {
   actionEnabled,
   type EditorAction,
@@ -23,90 +24,144 @@ function hint(label: string, shortcut?: string) {
 function PaletteIcon({ children }: { children: ReactNode }) {
   return (
     <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      style={{ display: 'block', flex: 'none' }}
     >
       {children}
     </svg>
   );
 }
 
+const POINTER_PATH =
+  'M1.8 2.3a.5.5 0 0 1 .65-.65l12.6 5.1a.5.5 0 0 1-.06.94l-4.8 1.24a1.6 1.6 0 0 0-1.14 1.14l-1.24 4.8a.5.5 0 0 1-.94.06z';
+
 const ICONS: Record<string, () => ReactNode> = {
   pointer: () => (
     <PaletteIcon>
-      <path d="M5 3l14 9-6.5 1.8L9 20z" />
+      <path d={POINTER_PATH} />
     </PaletteIcon>
   ),
   select: () => (
     <PaletteIcon>
-      <path d="M5 3l14 9-6.5 1.8L9 20z" />
+      <path d={POINTER_PATH} />
     </PaletteIcon>
   ),
   time: () => (
     <PaletteIcon>
-      <path d="M7 5v14M17 5v14M7 12h10" />
+      <path d="M3.5 1.5v13M12.5 1.5v13M3.5 8.5h9" />
     </PaletteIcon>
   ),
   pencil: () => (
     <PaletteIcon>
-      <path d="M4 20l1.5-5L16.5 4a2.1 2.1 0 0 1 3 3L8.5 18z" />
-      <path d="M14 6.5l3.5 3.5" />
+      <path d="M11.8 1.5a1.9 1.9 0 1 1 2.7 2.7L4.8 13.9 1 15l1.1-3.8z" />
+      <path d="M10.3 3l2.7 2.7" />
     </PaletteIcon>
   ),
   paint: () => (
     <PaletteIcon>
-      <path d="M18 4l2 2-8.5 8.5a2.5 2.5 0 0 1-3.5 0l-1.5-1.5a2.5 2.5 0 0 1 0-3.5z" />
-      <path d="M5 17c-1 1.3-1.5 2.3-1.5 3a2 2 0 0 0 4 0c0-.7-.5-1.7-1.5-3z" />
+      <path d="M6.5 0.5v2M9.5 0.5v3.5" />
+      <path d="M11.5 0.5a1 1 0 0 1 1 1v6h-9v-6a1 1 0 0 1 1-1z" />
+      <path d="M3.5 7.5a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1h2a1 1 0 0 1 1 1v2.5a1.5 1.5 0 0 0 3 0v-2.5a1 1 0 0 1 1-1h2a1 1 0 0 0 1-1v-1a1 1 0 0 0-1-1" />
     </PaletteIcon>
   ),
   knife: () => (
     <PaletteIcon>
-      <path d="M4 20L17 3l3 3-8 12z" />
-      <path d="M12 18l6-4" />
+      <circle cx="3.5" cy="3.5" r="2.25" />
+      <circle cx="3.5" cy="12.5" r="2.25" />
+      <path d="M5.1 5.1L8 8M15 1.5L5.1 10.9M10 10l5 4.5" />
     </PaletteIcon>
   ),
   eraser: () => (
     <PaletteIcon>
-      <path d="M5 15l8-8 6 6-5 5H8z" />
-      <path d="M9 11l6 6" />
-      <path d="M7 19h12" />
+      <path d="M15.5 14.5H5.5a1.5 1.5 0 0 1-1.06-.44L1.44 11.06a1.5 1.5 0 0 1 0-2.12l7.1-7.1a1.5 1.5 0 0 1 2.12 0l4.4 4.4a1.5 1.5 0 0 1 0 2.12L8.92 14.5" />
+      <path d="M3.4 7.1l6.1 6.1" />
     </PaletteIcon>
   ),
   chords: () => (
     <PaletteIcon>
-      <path d="M4 6h16M4 12h16M4 18h16" />
-      <path d="M7 5v2M11 11v2M15 17v2" />
+      <path d="M5.5 1.5v12.5M13.5 0.5v13.5" />
+      <ellipse
+        cx="3.6"
+        cy="14"
+        rx="2.1"
+        ry="1.25"
+        transform="rotate(-18 3.6 14)"
+        fill="currentColor"
+        stroke="none"
+      />
+      <ellipse
+        cx="3.6"
+        cy="10.8"
+        rx="2.1"
+        ry="1.25"
+        transform="rotate(-18 3.6 10.8)"
+        fill="currentColor"
+        stroke="none"
+      />
+      <ellipse
+        cx="3.6"
+        cy="7.6"
+        rx="2.1"
+        ry="1.25"
+        transform="rotate(-18 3.6 7.6)"
+        fill="currentColor"
+        stroke="none"
+      />
+      <ellipse
+        cx="11.6"
+        cy="14"
+        rx="2.1"
+        ry="1.25"
+        transform="rotate(-18 11.6 14)"
+        fill="currentColor"
+        stroke="none"
+      />
+      <ellipse
+        cx="11.6"
+        cy="8.6"
+        rx="2.1"
+        ry="1.25"
+        transform="rotate(-18 11.6 8.6)"
+        fill="currentColor"
+        stroke="none"
+      />
+      <ellipse
+        cx="11.6"
+        cy="5.4"
+        rx="2.1"
+        ry="1.25"
+        transform="rotate(-18 11.6 5.4)"
+        fill="currentColor"
+        stroke="none"
+      />
     </PaletteIcon>
   ),
   ratio: () => (
     <PaletteIcon>
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-      <path d="M12 4v6.5" />
+      <circle cx="8" cy="8" r="6.5" />
+      <circle cx="8" cy="8" r="1.25" fill="currentColor" stroke="none" />
+      <path d="M8 1.5v5.25" />
     </PaletteIcon>
   ),
-  delete: () => (
-    <PaletteIcon>
-      <path d="M5 7h14M9 7V4h6v3M8 7l1 13h6l1-13" />
-    </PaletteIcon>
-  ),
+  delete: () => <TrashGlyph />,
   louder: () => (
     <PaletteIcon>
-      <path d="M6 15l6-6 6 6" />
-      <path d="M6 19h12" />
+      <path d="M2.5 10.5L8 5l5.5 5.5" />
+      <path d="M2.5 13.5h11" />
     </PaletteIcon>
   ),
   softer: () => (
     <PaletteIcon>
-      <path d="M6 9l6 6 6-6" />
-      <path d="M6 5h12" />
+      <path d="M2.5 5.5L8 11l5.5-5.5" />
+      <path d="M2.5 2.5h11" />
     </PaletteIcon>
   ),
 };

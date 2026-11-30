@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hrifa · Lucide Counterpart Audit &amp; Side-by-Side Comparison</title>
+<style>
+/*
+ * Exact theme tokens copied verbatim from shell/src/theme/* & shell/src/ui/*
+ */
+:root {
+  --mantine-color-white: #fbf9f5;
+  --mantine-color-black: #1b1814;
+  --mantine-color-dark-0: #ece9e4;
+  --mantine-color-dark-1: #d2cfca;
+  --mantine-color-dark-2: #b9b5af;
+  --mantine-color-dark-3: #a4a09c;
+  --mantine-color-dark-4: #8a8682;
+  --mantine-color-dark-5: #514e49;
+  --mantine-color-dark-6: #44413c;
+  --mantine-color-dark-7: #363430;
+  --mantine-color-dark-8: #2a2825;
+  --mantine-color-dark-9: #1e1c1a;
+  --mantine-color-gray-0: #f3f0ea;
+  --mantine-color-gray-1: #ece8e0;
+  --mantine-color-gray-2: #ddd7cc;
+  --mantine-color-gray-3: #b8b0a3;
+  --mantine-color-gray-4: #8c8478;
+  --mantine-color-gray-5: #6f685e;
+  --mantine-color-gray-6: #554f47;
+  --mantine-primary-color-filled: #4772b3;
+  --mantine-primary-color-contrast: #ffffff;
+
+  --mantine-font-family: Figtree, system-ui, sans-serif;
+  --mantine-font-family-monospace: "DM Mono", ui-monospace, monospace;
+  --mantine-font-size-sm: 0.75rem;
+  --mantine-font-size-md: 0.8125rem;
+  --mantine-line-height-md: 1.3;
+  --radius-panel: 0.125rem;
+  --radius-control: 0.1875rem;
+  --radius-hairline: 2px;
+  --ui-row-height: 1.375rem;
+
+  --accent: var(--mantine-primary-color-filled);
+  --surface: var(--mantine-color-dark-8);
+  --panel: var(--mantine-color-dark-7);
+  --panel-well: var(--mantine-color-dark-9);
+  --panel-slot: var(--mantine-color-dark-6);
+  --chrome: color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5));
+  --grid: color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5));
+  --text: var(--mantine-color-dark-0);
+  --text-muted: var(--mantine-color-dark-2);
+  --text-subtle: var(--mantine-color-dark-3);
+
+  --mark-violet: #baa7ff;
+  --mark-yellow: #f5e147;
+  --mark-orange: #ffa057;
+  --mark-blue: #70b8ff;
+  --mark-green: #3dd68c;
+  --mark-red: #ff9592;
+  --mark-teal: oklch(0.74 0.12 178);
+}
+
+:root[data-theme="light"] {
+  --surface: var(--mantine-color-gray-0);
+  --panel: color-mix(in srgb, var(--mantine-color-gray-0) 40%, var(--mantine-color-white));
+  --panel-well: var(--mantine-color-gray-2);
+  --panel-slot: var(--mantine-color-gray-1);
+  --chrome: var(--mantine-color-white);
+  --grid: color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2));
+  --text: var(--mantine-color-black);
+  --text-muted: var(--mantine-color-gray-6);
+  --text-subtle: var(--mantine-color-gray-5);
+
+  --mark-violet: #6550b9;
+  --mark-yellow: #9e6c00;
+  --mark-orange: #cc4e00;
+  --mark-blue: #0d74ce;
+  --mark-green: #218358;
+  --mark-red: #ce2c31;
+  --mark-teal: oklch(0.54 0.12 178);
+}
+
+* { box-sizing: border-box; font-weight: 400; }
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-md);
+  padding: 1rem 1.25rem 3.5rem;
+}
+
+h1, h2 { margin: 0; font-size: var(--mantine-font-size-md); }
+h1 { font-size: 0.9375rem; margin-bottom: 0.25rem; }
+.lede { color: var(--text-muted); max-width: 82rem; margin: 0 0 0.75rem; }
+.lede code, code { font-family: var(--mantine-font-family-monospace); }
+.lede code { color: var(--text); }
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0.375rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  max-width: 90rem;
+}
+.toolbar-group { display: inline-flex; align-items: center; gap: 0.25rem; }
+.toolbar-label { color: var(--text-muted); font-size: var(--mantine-font-size-sm); }
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--panel-slot);
+}
+.seg button {
+  appearance: none;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  border-right: 1px solid var(--grid);
+  padding: 0 0.5rem;
+  height: var(--ui-row-height);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-md);
+  cursor: pointer;
+}
+.seg button:last-child { border-right: 0; }
+.seg button:hover { color: var(--text); background: var(--chrome); }
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--mantine-primary-color-contrast);
+}
+
+.section {
+  max-width: 90rem;
+  margin-bottom: 1.75rem;
+}
+.sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--grid);
+  margin-bottom: 0.6rem;
+}
+.sec-sub {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.tbl th {
+  text-align: left;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+  background: var(--panel-well);
+  border-bottom: 1px solid var(--grid);
+  padding: 0.35rem 0.55rem;
+  white-space: nowrap;
+}
+.tbl th.center, .tbl td.center { text-align: center; }
+.tbl td {
+  padding: 0.4rem 0.55rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--grid) 65%, transparent);
+  vertical-align: middle;
+}
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr:hover td { background: color-mix(in srgb, var(--panel-slot) 40%, transparent); }
+
+.col-lucide {
+  border-left: 1px solid var(--grid);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.tbl th.col-lucide {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel-well));
+}
+
+.ctrl-22 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-control);
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  color: var(--text);
+  vertical-align: middle;
+}
+.ctrl-18 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-hairline);
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  color: var(--text);
+  vertical-align: middle;
+}
+.ctrl-22 svg, .ctrl-18 svg { display: block; flex: none; }
+
+.zoom-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  background: var(--panel-well);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text);
+  vertical-align: middle;
+  overflow: hidden;
+}
+.zoom-box svg { display: block; flex: none; }
+body[data-grid="on"] .zoom-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text) 11%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 11%, transparent) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+.loc {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.6875rem;
+  color: var(--text-subtle);
+  margin-top: 0.1rem;
+}
+.note {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+}
+
+.slug {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-hairline);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.7rem;
+  color: var(--mark-blue);
+  border: 1px solid color-mix(in srgb, var(--mark-blue) 45%, var(--grid));
+  background: color-mix(in srgb, var(--mark-blue) 10%, transparent);
+}
+.badge-keep {
+  display: inline-flex;
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-hairline);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.6875rem;
+  color: var(--mark-green);
+  border: 1px solid color-mix(in srgb, var(--mark-green) 45%, var(--grid));
+  background: color-mix(in srgb, var(--mark-green) 10%, transparent);
+}
+
+/* Compact grid for Already-Lucide & Custom sections */
+.chip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.4rem;
+}
+.chip-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+}
+.chip-meta { min-width: 0; flex: 1; }
+.chip-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>
+</head>
+<body data-grid="on">
+
+<h1>Hrifa · Lucide Counterpart Audit &amp; Comparison</h1>
+<p class="lede">
+  Every unique UI icon across <code>shell/src/</code> sorted into three buckets:
+  <strong>(1) Hand-drawn icons that have a direct Lucide counterpart</strong> (compare Ours vs Lucide ported to <code>16×16</code> <code>1:1</code> <code>1px</code> stroke),
+  <strong>(2) Icons already from Lucide</strong> (32 glyphs), and
+  <strong>(3) Hrifa / music-domain custom icons</strong> with no Lucide equivalent (16 glyphs).
+</p>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <span class="toolbar-label">Theme</span>
+    <div class="seg" role="group">
+      <button type="button" data-action="theme" data-val="dark" aria-pressed="true">Dark</button>
+      <button type="button" data-action="theme" data-val="light" aria-pressed="false">Light</button>
+    </div>
+  </div>
+  <div class="toolbar-group">
+    <span class="toolbar-label">4× Pixel Grid</span>
+    <div class="seg" role="group">
+      <button type="button" data-action="grid" data-val="on" aria-pressed="true">On</button>
+      <button type="button" data-action="grid" data-val="off" aria-pressed="false">Off</button>
+    </div>
+  </div>
+</div>
+
+<!-- 1. DECISION PAIRS -->
+<section class="section">
+  <div class="sec-head">
+    <h2>1. Hand-drawn icons with a Lucide counterpart (12 comparisons · Ours vs. Lucide at <code>16×16</code> <code>1:1</code> <code>1px</code>)</h2>
+    <span class="sec-sub">Both sides rendered at <code>1px</code> stroke (`1.25px` on diagonal micro-glyphs) so you can compare pure shape.</span>
+  </div>
+  <table class="tbl">
+    <thead>
+      <tr>
+        <th>Hrifa Icon &amp; Location</th>
+        <th class="center">Ours (1×)</th>
+        <th class="center">Ours (4×)</th>
+        <th class="center col-lucide">Lucide 1:1 (1×)</th>
+        <th class="center col-lucide">Lucide 1:1 (4×)</th>
+        <th class="center col-lucide">Lucide orig 24px</th>
+        <th class="col-lucide">Lucide name &amp; notes</th>
+      </tr>
+    </thead>
+    <tbody id="compare-body"></tbody>
+  </table>
+</section>
+
+<!-- 2. ALREADY LUCIDE -->
+<section class="section">
+  <div class="sec-head">
+    <h2>2. Already using Lucide shapes (32 unique icons · all ported to <code>16×16</code> / <code>12×12</code> <code>1:1</code>)</h2>
+    <span class="sec-sub">Left button: our <code>1:1</code> port (`1px` stroke, bumped on diagonals). These already match Lucide's design language.</span>
+  </div>
+  <div id="already-grid" class="chip-grid"></div>
+</section>
+
+<!-- 3. CUSTOM DOMAIN -->
+<section class="section">
+  <div class="sec-head">
+    <h2>3. Custom Hrifa / Music-Domain icons (16 unique icons · no Lucide equivalent)</h2>
+    <span class="sec-sub">Includes your approved Data G, Chords 1, ShareLinkIcon, SharedDataIcon, Track, Modifiers &amp; Blender 4×2 DragGrip.</span>
+  </div>
+  <div id="custom-grid" class="chip-grid"></div>
+</section>
+
+<script>
+const S1 = 'fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"';
+const S125 = 'fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"';
+const SL24 = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+
+const COMPARISONS = [
+  {
+    name: 'pointer / select',
+    loc: 'EditorPalette.tsx:42',
+    slug: 'mouse-pointer-2',
+    note: 'Lucide has curved tip + smoother inner bend; ours is a crisp sharp polygon.',
+    size: 16,
+    ours: `<path d="M3.5 2l9.5 6-4.5 1.2L6.5 14z"/>`,
+    lucide16: `<path d="M3 3.4a.4.4 0 0 1 .5-.5l10.2 4.2a.4.4 0 0 1-.05.75L9.7 8.9a1.4 1.4 0 0 0-1 .95l-1 3.9a.4.4 0 0 1-.75.05z"/>`,
+    lucide24: `<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>`,
+  },
+  {
+    name: 'pencil',
+    loc: 'EditorPalette.tsx:57',
+    slug: 'pencil',
+    note: 'Almost identical — Lucide uses a single clean body + diagonal nib cut.',
+    size: 16,
+    ours: `<path d="M2.5 13.5l1-3.5 7.5-7.5a1.4 1.4 0 0 1 2 2l-7.5 7.5z"/><path d="M9.5 4l2.5 2.5"/>`,
+    lucide16: `<path d="M11.5 2.5a1.6 1.6 0 1 1 2.2 2.2L5.5 12.9 2 14l1.1-3.5z"/><path d="M10.2 3.8l2 2"/>`,
+    lucide24: `<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>`,
+  },
+  {
+    name: 'paint',
+    loc: 'EditorPalette.tsx:63',
+    slug: 'paint-bucket',
+    note: 'Lucide paint-bucket has a bucket handle + liquid level line + drip; ours is a simpler tilted can + drop.',
+    size: 16,
+    ours: `<path d="M12 2.5l1.5 1.5-5.5 5.5a1.8 1.8 0 0 1-2.5 0l-1-1a1.8 1.8 0 0 1 0-2.5z"/><path d="M3.5 11.2c-.8.9-1.2 1.6-1.2 2.1a1.5 1.5 0 0 0 3 0c0-.5-.4-1.2-1.2-2.1z"/>`,
+    lucide16: `<path d="M7.5 4.5l-3-3"/><path d="M12.5 8.5H2"/><path d="M6 3l1.5-1.2a.9.9 0 0 1 1.2 0l4.6 4.6a.9.9 0 0 1 0 1.2l-4.8 4.8a2.3 2.3 0 0 1-3.3 0L2.7 10a2.3 2.3 0 0 1 0-3.3z"/><path d="M13.5 11.2c.8.9 1.2 1.6 1.2 2.1a1.2 1.2 0 1 1-2.4 0c0-.5.4-1.2 1.2-2.1z"/>`,
+    lucide24: `<path d="M11 7 6 2"/><path d="M18.992 12H2.041"/><path d="M21.145 18.38A3.34 3.34 0 0 1 20 16.5a3.3 3.3 0 0 1-1.145 1.88c-.575.46-.855 1.02-.855 1.595A2 2 0 0 0 20 22a2 2 0 0 0 2-2.025c0-.58-.285-1.13-.855-1.595"/><path d="M8.5 4.5l2.148-2.148a1.205 1.205 0 0 1 1.704 0l7.296 7.296a1.205 1.205 0 0 1 0 1.704l-7.592 7.592a3.615 3.615 0 0 1-5.112 0l-3.888-3.888a3.615 3.615 0 0 1 0-5.112L5.67 7.33"/>`,
+  },
+  {
+    name: 'knife (split tool)',
+    loc: 'EditorPalette.tsx:69',
+    slug: 'slice',
+    note: 'Lucide slice is an X-Acto / scalpel blade with rounded handle; very clean at 16px.',
+    size: 16,
+    ours: `<path d="M2.5 13.5L11.5 2l2 2-5.5 8z"/><path d="M8.5 12l4-2.5"/>`,
+    lucide16: `<path d="M5.5 9.5l-4 4h6v-2"/><path d="M12.2 2.4L5.5 9.5l2 2 6.7-7.1a1.4 1.4 0 1 0-2-2z"/>`,
+    lucide24: `<path d="m8 14-6 6h9v-3"/><path d="M18.37 3.63 8 14l3 3L21.37 6.63a2.12 2.12 0 1 0-3-3Z"/>`,
+  },
+  {
+    name: 'knife (alt: scissors)',
+    loc: 'EditorPalette.tsx:69',
+    slug: 'scissors',
+    note: 'Alternative DAW convention (Bitwig/Ableton knife vs Logic/Reaper scissors).',
+    size: 16,
+    ours: `<path d="M2.5 13.5L11.5 2l2 2-5.5 8z"/><path d="M8.5 12l4-2.5"/>`,
+    lucide16: `<circle cx="4" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><path d="M5.5 5.5L8 8M13.5 2.5L5.5 10.5M9.8 9.8l3.7 3.7"/>`,
+    lucide24: `<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>`,
+  },
+  {
+    name: 'eraser',
+    loc: 'EditorPalette.tsx:75',
+    slug: 'eraser',
+    note: 'Lucide eraser has rounded block edges and clean bottom wipe line.',
+    size: 16,
+    ours: `<path d="M3 10.5l5.5-5.5 4 4-3.5 3.5H5z"/><path d="M6 7.5l4 4"/><path d="M4.5 12.5h8.5"/>`,
+    lucide16: `<path d="M14.5 13.5H5.5a1.5 1.5 0 0 1-1-.4L2 10.6a1.5 1.5 0 0 1 0-2.1l6.2-6.2a1.5 1.5 0 0 1 2.1 0l3.7 3.7a1.5 1.5 0 0 1 0 2.1L8.6 13.5"/><path d="M3.8 7.2l5.6 5.6"/>`,
+    lucide24: `<path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/>`,
+  },
+  {
+    name: 'MaximizeIcon (Stage)',
+    loc: 'Stage/icons.tsx:34',
+    slug: 'maximize',
+    note: 'Lucide rounds the 4 outer corners (`rx=1.5`); ours has sharp 90° pixel corners.',
+    size: 16,
+    ours: `<path d="M2.5 6.5v-4h4M13.5 6.5v-4h-4M2.5 9.5v4h4M13.5 9.5v4h-4"/>`,
+    lucide16: `<path d="M5.5 2.5h-2a1 1 0 0 0-1 1v2M13.5 5.5v-2a1 1 0 0 0-1-1h-2M2.5 10.5v2a1 1 0 0 0 1 1h2M10.5 13.5h2a1 1 0 0 0 1-1v-2"/>`,
+    lucide24: `<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/>`,
+  },
+  {
+    name: 'RestoreIcon (Stage)',
+    loc: 'Stage/icons.tsx:40',
+    slug: 'minimize',
+    note: 'Lucide rounds the 4 inner bends; ours has crisp 90° pixel corners.',
+    size: 16,
+    ours: `<path d="M6.5 2.5v4h-4M9.5 2.5v4h4M6.5 13.5v-4h-4M9.5 13.5v-4h4"/>`,
+    lucide16: `<path d="M5.5 2.5v2a1 1 0 0 1-1 1h-2M13.5 5.5h-2a1 1 0 0 1-1-1v-2M2.5 10.5h2a1 1 0 0 1 1 1v2M10.5 13.5v-2a1 1 0 0 1 1-1h2"/>`,
+    lucide24: `<path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3m8 0v-3a2 2 0 0 1 2-2h3"/>`,
+  },
+  {
+    name: 'Object (PropertiesTab)',
+    loc: 'PropertiesTabs.tsx:18',
+    slug: 'box',
+    color: 'var(--mark-orange)',
+    note: 'Virtually identical isometric cube — Lucide subtly rounds vertices.',
+    size: 16,
+    ours: `<path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z"/><path d="M8 8l5.5-3.3M8 8v6.5M8 8L2.5 4.7"/>`,
+    lucide16: `<path d="M13.5 5.2a1.2 1.2 0 0 0-.6-1l-4.3-2.5a1.2 1.2 0 0 0-1.2 0L3.1 4.2a1.2 1.2 0 0 0-.6 1v5.6a1.2 1.2 0 0 0 .6 1l4.3 2.5a1.2 1.2 0 0 0 1.2 0l4.3-2.5a1.2 1.2 0 0 0 .6-1z"/><path d="M2.7 4.7L8 8l5.3-3.3M8 14.5V8"/>`,
+    lucide24: `<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>`,
+  },
+  {
+    name: 'ChildOf arrow (12px)',
+    loc: 'OutlinerPanel.tsx:686',
+    slug: 'corner-down-right',
+    note: 'Lucide curves the elbow; ours is a crisp 90° L-turn at 12px.',
+    size: 12,
+    ours: `<path d="M2.5 0.5v7h7M6.5 4.5l3 3-3 3"/>`,
+    lucide16: `<path d="M2.5 0.5v5a2 2 0 0 0 2 2h5M6.5 4.5l3 3-3 3"/>`,
+    lucide24: `<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>`,
+  },
+  {
+    name: 'Play / Stop (Transport vs HFL)',
+    loc: 'TransportBar.tsx:21 · hfl/icons.tsx:115',
+    slug: 'play / square',
+    note: 'Transport uses solid filled (DAW convention); HFL uses Lucide outline.',
+    size: 16,
+    fillOurs: true,
+    ours: `<path d="M4 2.5v11l9.5-5.5z" fill="currentColor"/>`,
+    lucide16: `<path d="M4.5 2.5l9 5.5-9 5.5z"/>`,
+    lucide24: `<polygon points="6 3 20 12 6 21 6 3"/>`,
+  },
+  {
+    name: 'DragGrip (4×2 vs 3×2)',
+    loc: 'src/ui/ActionGlyphs.tsx:57',
+    slug: 'grip-horizontal',
+    note: 'Ours is Blender’s exact 4×2 grabber; Lucide grip-horizontal is 3×2.',
+    size: 16,
+    fillOurs: true,
+    fillLucide16: true,
+    ours: `<rect x="1" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="5" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="9" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="13" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="1" y="9" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="5" y="9" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="9" y="9" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="13" y="9" width="2" height="2" rx="0.75" fill="currentColor"/>`,
+    lucide16: `<circle cx="3.5" cy="5.5" r="1.1" fill="currentColor"/><circle cx="8" cy="5.5" r="1.1" fill="currentColor"/><circle cx="12.5" cy="5.5" r="1.1" fill="currentColor"/><circle cx="3.5" cy="10.5" r="1.1" fill="currentColor"/><circle cx="8" cy="10.5" r="1.1" fill="currentColor"/><circle cx="12.5" cy="10.5" r="1.1" fill="currentColor"/>`,
+    lucide24: `<circle cx="12" cy="9" r="1"/><circle cx="19" cy="9" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="12" cy="15" r="1"/><circle cx="19" cy="15" r="1"/><circle cx="5" cy="15" r="1"/>`,
+  },
+];
+
+const ALREADY_LUCIDE = [
+  { name: 'DuplicateCopy / CopyIcon', slug: 'copy-plus', size: 16, body: '<rect x="6.5" y="6.5" width="8" height="8" rx="1.5"/><path d="M4.5 9.5h-2a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M10.5 8.5v4M8.5 10.5h4"/>' },
+  { name: 'UnlinkIcon', slug: 'unlink', size: 16, body: '<path d="M11.75 8.25l1.5-1.5a3.2 3.2 0 0 0-4.5-4.5l-1.5 1.5"/><path d="M4.25 7.75l-1.5 1.5a3.2 3.2 0 0 0 4.5 4.5l1.5-1.5"/><path d="M5.5 1.5v2M1.5 5.5h2M10.5 12.5v2M12.5 10.5h2"/>' },
+  { name: 'Close (4 sites)', slug: 'x', size: 12, diag: true, body: '<path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/>' },
+  { name: 'ChevronDown (5 sites)', slug: 'chevron-down', size: 12, diag: true, body: '<path d="M2.5 4.5L6 8l3.5-3.5"/>' },
+  { name: 'Check (2 sites)', slug: 'check', size: 12, diag: true, body: '<path d="M1.5 6.5l3 3 6-6.5"/>' },
+  { name: 'SunIcon', slug: 'sun', size: 16, body: '<circle cx="8" cy="8" r="2.5"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/>' },
+  { name: 'MoonIcon', slug: 'moon', size: 16, body: '<path d="M14 9.2A6 6 0 1 1 6.8 2a4.6 4.6 0 0 0 7.2 7.2z"/>' },
+  { name: 'MenuIcon', slug: 'menu', size: 16, body: '<path d="M2.5 3.5h11M2.5 7.5h11M2.5 11.5h11"/>' },
+  { name: 'LoopIcon', slug: 'repeat', size: 16, body: '<path d="M11.5 1.5l2 2-2 2M2.5 7.5V6a2.5 2.5 0 0 1 2.5-2.5h8.5M4.5 14.5l-2-2 2-2M13.5 8.5V10a2.5 2.5 0 0 1-2.5 2.5H2.5"/>' },
+  { name: 'UndoIcon', slug: 'undo-2', size: 16, body: '<path d="M5.5 9.5l-3-3 3-3M2.5 6.5h7a3.5 3.5 0 0 1 0 7h-2"/>' },
+  { name: 'RedoIcon', slug: 'redo-2', size: 16, body: '<path d="M10.5 9.5l3-3-3-3M13.5 6.5h-7a3.5 3.5 0 0 0 0 7h2"/>' },
+  { name: 'ProjectIcon', slug: 'bookmark', size: 16, body: '<path d="M12.5 14.5l-4.5-3-4.5 3V2.5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1z"/>' },
+  { name: 'ToggleInspector', slug: 'panel-left', size: 16, body: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M5.5 2.5v11"/>' },
+  { name: 'SettingsGear / GearIcon', slug: 'settings', size: 16, body: '<path d="M6.37 2.5a1.64 1.64 0 0 1 3.26 0 1.64 1.64 0 0 0 2.32 1.34 1.64 1.64 0 0 1 1.63 2.82 1.64 1.64 0 0 0 0 2.68 1.64 1.64 0 0 1-1.63 2.82 1.64 1.64 0 0 0-2.32 1.34 1.64 1.64 0 0 1-3.26 0 1.64 1.64 0 0 0-2.32-1.34 1.64 1.64 0 0 1-1.63-2.82 1.64 1.64 0 0 0 0-2.68 1.64 1.64 0 0 1 1.63-2.82 1.64 1.64 0 0 0 2.32-1.34z"/><circle cx="8" cy="8" r="2.1"/>' },
+  { name: 'MakeSingleUserButton', slug: 'copy', size: 16, body: '<rect x="6.5" y="6.5" width="8" height="8" rx="1.5"/><path d="M9.5 4.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>' },
+  { name: 'WaitingIcon', slug: 'clock', size: 12, body: '<circle cx="6" cy="6" r="5.25"/><path d="M6 3v3l2 1.25"/>' },
+  { name: 'NoTargetIcon', slug: 'ban', size: 12, body: '<circle cx="6" cy="6" r="5.25"/><path d="M2.5 9.5l7-7"/>' },
+  { name: 'TrashIcon / delete', slug: 'trash-2', size: 16, body: '<path d="M2.5 4.5h11M5.5 4.5v-2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M3.5 4.5l.8 9a1 1 0 0 0 1 1h5.4a1 1 0 0 0 1-1l.8-9M6.5 7.5v4M9.5 7.5v4"/>' },
+  { name: 'ExpandIcon', slug: 'maximize-2', size: 16, body: '<path d="M10.5 2.5h3v3M13.5 2.5l-4 4M2.5 13.5l4-4M5.5 13.5h-3v-3"/>' },
+  { name: 'BookIcon', slug: 'book-open', size: 16, body: '<path d="M8 3.5v10.5M13.5 12.5a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H11a3 3 0 0 0-3 1.5 3 3 0 0 0-3-1.5H2.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1H5a3 3 0 0 1 3 1.5 3 3 0 0 1 3-1.5z"/>' },
+  { name: 'SearchIcon', slug: 'search', size: 16, body: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3.5 3.5"/>' },
+  { name: 'KeyboardIcon', slug: 'keyboard', size: 16, body: '<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5.5 8.5h.01M8 8.5h.01M10.5 8.5h.01M4.5 10.5h7"/>' },
+  { name: 'PlusIcon', slug: 'plus', size: 16, body: '<path d="M8 2.5v11M2.5 8h11"/>' },
+  { name: 'MinusIcon', slug: 'minus', size: 16, body: '<path d="M2.5 8h11"/>' },
+  { name: 'Arrows (Up/Down/Left/Right)', slug: 'arrow-*', size: 16, body: '<path d="M2.5 8h11M9 3.5L13.5 8 9 12.5"/>' },
+  { name: 'HomeIcon', slug: 'house', size: 16, body: '<path d="M2.5 7L8 2l5.5 5v6.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M6.5 14.5v-5h3v5"/>' },
+  { name: 'SaveIcon', slug: 'save', size: 16, body: '<path d="M10.5 1.5l4 4v8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z"/><path d="M11.5 14.5v-4a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v4M4.5 1.5v3a1 1 0 0 0 1 1h5"/>' },
+  { name: 'DownloadIcon', slug: 'download', size: 16, body: '<path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/>' },
+  { name: 'SoundIcon', slug: 'volume-2', size: 16, body: '<path d="M7.5 3.2L4.2 6H2.5a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h1.7l3.3 2.8z"/><path d="M10.5 6a3 3 0 0 1 0 4M12.5 3.8a6 6 0 0 1 0 8.4"/>' },
+  { name: 'TableIcon', slug: 'table', size: 16, body: '<rect x="1.5" y="1.5" width="13" height="13" rx="1.5"/><path d="M1.5 5.5h13M1.5 10.5h13M8 1.5v13"/>' },
+  { name: 'PinIcon', slug: 'pin', size: 16, body: '<path d="M8 11.5v3M6 7.5a1.5 1.5 0 0 1-.8 1.3l-1.2.6a1 1 0 0 0-.5.9v1.2h9v-1.2a1 1 0 0 0-.5-.9l-1.2-.6a1.5 1.5 0 0 1-.8-1.3V4.5a1 1 0 0 1 1-1 1.25 1.25 0 0 0 0-2.5H5a1.25 1.25 0 0 0 0 2.5 1 1 0 0 1 1 1z"/>' },
+  { name: 'NotepadIcon', slug: 'notebook-pen', size: 16, body: '<path d="M9.5 1.5H4a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 4 14.5h8a1.5 1.5 0 0 0 1.5-1.5V8.5"/><path d="M1.5 4.5h2M1.5 7.5h2M1.5 10.5h2M14.2 3.8a1 1 0 0 0-1.4-1.4L8.5 6.7l-.5 2 2-.5z"/>' },
+];
+
+const CUSTOM_DOMAIN = [
+  { name: 'Scene tab', color: 'var(--mark-violet)', size: 16, body: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 6.5h13M5.5 2.5v11"/>' },
+  { name: 'Collection tab', color: 'var(--mark-yellow)', size: 16, body: '<path d="M2.5 4.5h8M2.5 8.5h11M5.5 12.5h8"/>' },
+  { name: 'Track (approved)', color: 'var(--mark-teal)', size: 16, body: '<path d="M2.5 2.5v11"/><rect x="5.5" y="2.5" width="5" height="4" rx="1"/><rect x="5.5" y="9.5" width="8" height="4" rx="1"/>' },
+  { name: 'Modifiers tab', color: 'var(--mark-blue)', size: 16, body: '<path d="M4.5 2.5h-2v11h2M11.5 2.5h2v11h-2"/><path d="M5 8c1-2 2-2 3 0s2 2 3 0"/>' },
+  { name: 'Data tab (G · approved)', color: 'var(--mark-green)', size: 16, body: '<path d="M1.5 1.5h13M1.5 14.5h13" stroke-opacity="0.55"/><circle cx="3.5" cy="10.8" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="5.2" r="2" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="2" fill="currentColor" stroke="none"/>' },
+  { name: 'ShareLinkIcon (Alias)', size: 12, fill: true, body: '<rect x="0" y="4" width="8" height="8" rx="1.5" fill="currentColor"/><path d="M4.75 2.5V1.5a.75.75 0 0 1 .75-.75h5a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-.75.75H9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
+  { name: 'SharedDataIcon (3-dot)', size: 12, fill: true, body: '<circle cx="2.5" cy="9.5" r="1.9" fill="currentColor"/><circle cx="6" cy="2.5" r="1.9" fill="currentColor"/><circle cx="9.5" cy="6" r="1.9" fill="currentColor"/>' },
+  { name: 'Chords 1 (approved)', size: 16, body: '<path d="M5.5 2.5v11M13.5 1.5v12"/><ellipse cx="3.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 13.5)" fill="currentColor" stroke="none"/><ellipse cx="3.8" cy="10.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 10.5)" fill="currentColor" stroke="none"/><ellipse cx="3.8" cy="7.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 7.5)" fill="currentColor" stroke="none"/><ellipse cx="11.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 13.5)" fill="currentColor" stroke="none"/><ellipse cx="11.8" cy="8.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 8.5)" fill="currentColor" stroke="none"/><ellipse cx="11.8" cy="5.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 5.5)" fill="currentColor" stroke="none"/>' },
+  { name: 'time (span I-beam)', size: 16, body: '<path d="M4.5 2.5v11M11.5 2.5v11M4.5 8.5h7"/>' },
+  { name: 'ratio (dial)', size: 16, body: '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 2.5v4.3"/>' },
+  { name: 'louder', size: 16, body: '<path d="M3.5 10L8 5.5 12.5 10M3.5 12.5h9"/>' },
+  { name: 'softer', size: 16, body: '<path d="M3.5 6L8 10.5 12.5 6M3.5 3.5h9"/>' },
+  { name: 'MetronomeIcon', size: 16, body: '<path d="M6 1.5h4l3 13H3zM8 11l4.5-6.5M4.5 9.5h7"/>' },
+  { name: 'StackIcon (HFL)', size: 16, body: '<rect x="2.5" y="2.5" width="11" height="4" rx="1"/><rect x="2.5" y="9.5" width="11" height="4" rx="1"/>' },
+  { name: 'UnstackIcon (HFL)', size: 16, body: '<rect x="2.5" y="2.5" width="11" height="4" rx="1"/><path d="M2.5 9.5h11M2.5 13.5h11"/>' },
+  { name: 'RootGlyph (HFL)', size: 12, diag: true, body: '<path d="M4.5 2.5L8 6l-3.5 3.5"/>' },
+];
+
+document.getElementById('compare-body').innerHTML = COMPARISONS.map((c) => {
+  const s = c.size;
+  const ctrl = s === 12 ? 'ctrl-18' : 'ctrl-22';
+  const z = s * 4;
+  const color = c.color ? ` style="color:${c.color}"` : '';
+  const attrsOurs = c.fillOurs ? 'fill="none"' : S1;
+  const attrsLuc = c.fillLucide16 ? 'fill="none"' : S1;
+  return `
+    <tr>
+      <td>
+        <div>${c.name}</div>
+        <div class="loc">${c.loc}</div>
+      </td>
+      <td class="center">
+        <span class="${ctrl}"${color}><svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" ${attrsOurs}>${c.ours}</svg></span>
+      </td>
+      <td class="center">
+        <span class="zoom-box"${color}><svg width="${z}" height="${z}" viewBox="0 0 ${s} ${s}" ${attrsOurs}>${c.ours}</svg></span>
+      </td>
+      <td class="center col-lucide">
+        <span class="${ctrl}"${color}><svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" ${attrsLuc}>${c.lucide16}</svg></span>
+      </td>
+      <td class="center col-lucide">
+        <span class="zoom-box"${color}><svg width="${z}" height="${z}" viewBox="0 0 ${s} ${s}" ${attrsLuc}>${c.lucide16}</svg></span>
+      </td>
+      <td class="center col-lucide">
+        <span${color} style="display:inline-flex;align-items:center;justify-content:center;${c.color ? `color:${c.color};` : ''}"><svg width="24" height="24" viewBox="0 0 24 24" ${SL24}>${c.lucide24}</svg></span>
+      </td>
+      <td class="col-lucide">
+        <div><span class="slug">${c.slug}</span></div>
+        <div class="note" style="margin-top:0.2rem">${c.note}</div>
+      </td>
+    </tr>
+  `;
+}).join('');
+
+document.getElementById('already-grid').innerHTML = ALREADY_LUCIDE.map((item) => {
+  const s = item.size;
+  const ctrl = s === 12 ? 'ctrl-18' : 'ctrl-22';
+  const attrs = item.diag ? S125 : S1;
+  return `
+    <div class="chip-card">
+      <span class="${ctrl}"><svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" ${attrs}>${item.body}</svg></span>
+      <div class="chip-meta">
+        <div class="chip-title">${item.name}</div>
+        <div><span class="slug">${item.slug}</span></div>
+      </div>
+    </div>
+  `;
+}).join('');
+
+document.getElementById('custom-grid').innerHTML = CUSTOM_DOMAIN.map((item) => {
+  const s = item.size;
+  const ctrl = s === 12 ? 'ctrl-18' : 'ctrl-22';
+  const color = item.color ? ` style="color:${item.color}"` : '';
+  const attrs = item.fill ? 'fill="none"' : (item.diag ? S125 : S1);
+  return `
+    <div class="chip-card">
+      <span class="${ctrl}"${color}><svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" ${attrs}>${item.body}</svg></span>
+      <div class="chip-meta">
+        <div class="chip-title">${item.name}</div>
+        <div><span class="badge-keep">${s}×${s} custom</span></div>
+      </div>
+    </div>
+  `;
+}).join('');
+
+document.querySelectorAll('.seg button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const action = btn.dataset.action;
+    const val = btn.dataset.val;
+    btn.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    if (action === 'theme') document.documentElement.dataset.theme = val === 'light' ? 'light' : '';
+    if (action === 'grid') document.body.dataset.grid = val;
+  });
+});
+</script>
+</body>
+</html>

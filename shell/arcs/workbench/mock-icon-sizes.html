@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hrifa · UI Icon Size Mock (16 px vs. 18 px)</title>
+<style>
+/*
+ * Exact theme tokens & widget grammar copied verbatim from:
+ * - shell/src/theme/tokens.ts, semantic.ts, radix.ts, foundation.ts, global.css
+ * - shell/src/ui/kit.module.css, letterToggle.module.css, actionGlyphs.module.css
+ * - shell/src/pages/composition-workbench/components/PropertiesTabs.module.css, ScenePanels.module.css
+ * - shell/arcs/workbench/mock-inspector-blender.html
+ */
+:root {
+  --mantine-color-white: #fbf9f5;
+  --mantine-color-black: #1b1814;
+  --mantine-color-dark-0: #ece9e4;
+  --mantine-color-dark-1: #d2cfca;
+  --mantine-color-dark-2: #b9b5af;
+  --mantine-color-dark-3: #a4a09c;
+  --mantine-color-dark-4: #8a8682;
+  --mantine-color-dark-5: #514e49;
+  --mantine-color-dark-6: #44413c;
+  --mantine-color-dark-7: #363430;
+  --mantine-color-dark-8: #2a2825;
+  --mantine-color-dark-9: #1e1c1a;
+  --mantine-color-gray-0: #f3f0ea;
+  --mantine-color-gray-1: #ece8e0;
+  --mantine-color-gray-2: #ddd7cc;
+  --mantine-color-gray-3: #b8b0a3;
+  --mantine-color-gray-4: #8c8478;
+  --mantine-color-gray-5: #6f685e;
+  --mantine-color-gray-6: #554f47;
+  --mantine-primary-color-filled: #4772b3;
+  --mantine-primary-color-contrast: #ffffff;
+
+  --mantine-font-family: Figtree, system-ui, sans-serif;
+  --mantine-font-family-monospace: "DM Mono", ui-monospace, monospace;
+  --mantine-font-size-sm: 0.75rem;   /* 12px */
+  --mantine-font-size-md: 0.8125rem; /* 13px */
+  --mantine-line-height-md: 1.3;
+  --radius-panel: 0.125rem;
+  --radius-control: 0.1875rem;
+  --radius-hairline: 2px;
+  --ui-row-height: 1.375rem;         /* 22px */
+  --kit-strip-height: 1.625rem;      /* 26px */
+
+  --accent: var(--mantine-primary-color-filled);
+  --focus-ring: var(--mantine-primary-color-filled);
+  --surface: var(--mantine-color-dark-8);
+  --panel: var(--mantine-color-dark-7);
+  --panel-well: var(--mantine-color-dark-9);
+  --panel-slot: var(--mantine-color-dark-6);
+  --panel-body: var(--mantine-color-dark-5);
+  --panel-header: color-mix(in srgb, var(--mantine-color-dark-4) 10%, var(--mantine-color-dark-5));
+  --grid: color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5));
+  --chrome: color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5));
+  --border: var(--mantine-color-dark-5);
+  --control-border: var(--mantine-color-dark-4);
+  --input-bg: var(--surface);
+  --text: var(--mantine-color-dark-0);
+  --text-muted: var(--mantine-color-dark-2);
+  --text-subtle: var(--mantine-color-dark-3);
+
+  --mark-violet: #baa7ff;
+  --mark-yellow: #f5e147;
+  --mark-orange: #ffa057;
+  --mark-blue: #70b8ff;
+  --mark-green: #3dd68c;
+  --mark-red: #ff9592;
+  --mark-teal: oklch(0.74 0.12 178);
+
+  --sw: 1.25;
+}
+
+:root[data-theme="light"] {
+  --surface: var(--mantine-color-gray-0);
+  --panel: color-mix(in srgb, var(--mantine-color-gray-0) 40%, var(--mantine-color-white));
+  --panel-well: var(--mantine-color-gray-2);
+  --panel-slot: var(--mantine-color-gray-1);
+  --panel-body: var(--mantine-color-white);
+  --panel-header: var(--mantine-color-gray-1);
+  --grid: color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2));
+  --chrome: var(--mantine-color-white);
+  --border: var(--mantine-color-gray-2);
+  --control-border: var(--mantine-color-gray-4);
+  --input-bg: var(--surface);
+  --text: var(--mantine-color-black);
+  --text-muted: var(--mantine-color-gray-6);
+  --text-subtle: var(--mantine-color-gray-5);
+
+  --mark-violet: #6550b9;
+  --mark-yellow: #9e6c00;
+  --mark-orange: #cc4e00;
+  --mark-blue: #0d74ce;
+  --mark-green: #218358;
+  --mark-red: #ce2c31;
+  --mark-teal: oklch(0.54 0.12 178);
+}
+
+* { box-sizing: border-box; font-weight: 400; }
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-md);
+  padding: 1rem 1.25rem 3rem;
+}
+
+h1, h2, h3 { margin: 0; font-size: var(--mantine-font-size-md); }
+h1 { font-size: 0.9375rem; margin-bottom: 0.25rem; }
+
+.lede {
+  color: var(--text-muted);
+  max-width: 82rem;
+  margin: 0 0 0.75rem;
+}
+.lede code { font-family: var(--mantine-font-family-monospace); color: var(--text); }
+
+/* Toolbar */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0.375rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  max-width: 82rem;
+}
+.toolbar-group { display: inline-flex; align-items: center; gap: 0.25rem; }
+.toolbar-label { color: var(--text-muted); font-size: var(--mantine-font-size-sm); }
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--panel-slot);
+}
+.seg button {
+  appearance: none;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  border-right: 1px solid var(--grid);
+  padding: 0 0.5rem;
+  height: var(--ui-row-height);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-md);
+  cursor: pointer;
+}
+.seg button:last-child { border-right: 0; }
+.seg button:hover { color: var(--text); background: var(--chrome); }
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--mantine-primary-color-contrast);
+}
+
+/* Two side-by-side workbench mock columns */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(24rem, 39rem));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.col-shell {
+  --ic-std: 16px;
+  --ic-sm: 12px;
+  --btn-h: 22px;
+  --micro-h: 18px;
+  --rail-w: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.col-shell[data-scale="18"] {
+  --ic-std: 18px;
+  --ic-sm: 14px;
+}
+
+body[data-fit="roomy"] .col-shell[data-scale="18"] {
+  --btn-h: 24px;
+  --micro-h: 20px;
+  --rail-w: 34px;
+}
+
+.col-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--grid);
+}
+.col-header h2 { color: var(--text); }
+.col-header .meta {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+}
+
+/* Icon sizing classes */
+svg.ic {
+  display: block;
+  flex: none;
+  width: var(--ic-std);
+  height: var(--ic-std);
+}
+svg.ic-sm {
+  display: block;
+  flex: none;
+  width: var(--ic-sm);
+  height: var(--ic-sm);
+}
+svg[data-stroked="1"] {
+  stroke-width: var(--sw);
+}
+
+/* 1. Transport Bar mock */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  padding: 0.3rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+}
+.bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--btn-h);
+  height: var(--btn-h);
+  padding: 0;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  cursor: pointer;
+}
+.act-btn:hover { background: var(--chrome); }
+.act-btn[data-active="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--mantine-primary-color-contrast);
+}
+.act-btn[data-subtle="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+.act-btn[data-subtle="true"]:hover {
+  background: var(--panel-slot);
+  color: var(--text);
+}
+
+.bpm-scrub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--btn-h);
+  padding: 0 0.5rem;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* Split body: Palette + Outliner + Inspector */
+.workspace-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+/* 2. Editor Palette strip */
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  flex: none;
+}
+.palette-sep {
+  height: 1px;
+  background: var(--grid);
+  margin: 0.15rem 0;
+}
+
+/* Dock container */
+.dock {
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.strip {
+  align-items: center;
+  background: var(--panel-header);
+  display: flex;
+  flex: none;
+  height: var(--kit-strip-height);
+  justify-content: space-between;
+  padding: 0 0.375rem;
+  border-bottom: 1px solid var(--grid);
+}
+.strip-tools { display: inline-flex; align-items: center; gap: 0.15rem; }
+
+/* 3. Outliner rows (directly comparable to Blender's Outliner!) */
+.outliner-body {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  padding: 0.25rem 0;
+}
+.out-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: var(--btn-h);
+  padding: 0 0.4rem;
+  font-size: var(--mantine-font-size-md);
+  color: var(--text);
+}
+.out-row:nth-child(even) {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+.out-row[data-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 26%, var(--panel));
+}
+.out-row.indent-1 { padding-left: 1.25rem; }
+.out-row.indent-2 { padding-left: 2.2rem; }
+.out-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.out-data {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-sm);
+  margin-right: 0.2rem;
+}
+
+.micro-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--micro-h);
+  height: var(--micro-h);
+  padding: 0;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1;
+  flex: none;
+}
+.micro-btn[data-kind="mute"] { color: var(--text-subtle); }
+.micro-btn[data-kind="mute"][aria-pressed="true"] {
+  background: var(--mark-orange);
+  border-color: var(--mark-orange);
+  color: var(--mantine-color-dark-9);
+}
+.micro-btn[data-kind="solo"][aria-pressed="true"] {
+  background: var(--mark-yellow);
+  border-color: var(--mark-yellow);
+  color: var(--mantine-color-dark-9);
+}
+.micro-btn[data-bare="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+/* 4. Properties Inspector */
+.props-tabs {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.rail {
+  background: var(--panel-well);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.25rem 0;
+  width: var(--rail-w);
+}
+.tab {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--tab);
+  display: grid;
+  height: var(--rail-w);
+  padding: 0;
+  place-items: center;
+}
+.tab[aria-selected="true"] {
+  background: var(--panel-body);
+  box-shadow: inset 2px 0 0 var(--tab);
+}
+.props-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  min-width: 0;
+}
+
+.path {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  gap: 0.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.step { align-items: center; display: inline-flex; gap: 0.25rem; }
+
+.idrow {
+  display: flex;
+  gap: 2px;
+  height: var(--btn-h);
+}
+.idpick {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  color: var(--tab);
+  display: inline-flex;
+  padding: 0 0.4rem;
+}
+.ui-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--btn-h);
+  background: var(--input-bg);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font: inherit;
+  padding: 0 0.45rem;
+}
+
+.kit-sec {
+  border-top: 1px solid var(--grid);
+  padding-top: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.kit-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: var(--btn-h);
+  color: var(--text);
+}
+
+.mod-card {
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+.mod-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.35rem;
+  background: var(--panel-slot);
+  border-bottom: 1px solid var(--grid);
+}
+.mod-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-body {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 0.25rem 0.45rem;
+  align-items: center;
+  padding: 0.35rem 0.45rem;
+}
+.mod-lbl { text-align: right; color: var(--text-muted); }
+.ui-scrub {
+  height: var(--btn-h);
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  display: flex;
+  align-items: center;
+  padding: 0 0.45rem;
+  position: relative;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.ui-scrub-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.ui-scrub span { position: relative; z-index: 1; }
+
+.grip-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-subtle);
+  height: var(--micro-h);
+}
+
+/* Status bar */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.2rem 0.4rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+}
+</style>
+</head>
+<body data-fit="current">
+
+<h1>Hrifa · Real UI Icon Size Comparison · <code>16 px</code> vs. <code>18 px</code></h1>
+<p class="lede">
+  Exact shell theme, typography, rows, and controls from <code>mock-inspector-blender.html</code> &amp; <code>src/theme/*</code>.
+  Compare <strong>Left: <code>16 px</code> standard / <code>12 px</code> small</strong> against
+  <strong>Right: <code>18 px</code> standard / <code>14 px</code> small</strong> across Transport, Editor Palette, Outliner, Properties Inspector, and Status Bar.
+  Try the <strong>Stroke</strong> toggle too — Blender's icons read heavy at 16 px mostly because they use filled / bold strokes rather than 1 px wireframes.
+</p>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <span class="toolbar-label">Theme</span>
+    <div class="seg" role="group">
+      <button type="button" data-action="theme" data-val="dark" aria-pressed="true">Dark</button>
+      <button type="button" data-action="theme" data-val="light" aria-pressed="false">Light</button>
+    </div>
+  </div>
+
+  <div class="toolbar-group">
+    <span class="toolbar-label">Stroke weight</span>
+    <div class="seg" role="group">
+      <button type="button" data-action="sw" data-val="1" aria-pressed="false">1px hairline</button>
+      <button type="button" data-action="sw" data-val="1.25" aria-pressed="true">1.25px</button>
+      <button type="button" data-action="sw" data-val="1.5" aria-pressed="false">1.5px bold</button>
+      <button type="button" data-action="sw" data-val="1.75" aria-pressed="false">1.75px</button>
+    </div>
+  </div>
+
+  <div class="toolbar-group">
+    <span class="toolbar-label">18 px container height</span>
+    <div class="seg" role="group">
+      <button type="button" data-action="fit" data-val="current" aria-pressed="true">Keep 22px / 18px (1px pad)</button>
+      <button type="button" data-action="fit" data-val="roomy" aria-pressed="false">Bump to 24px / 20px (2px pad)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Data-block & Chords icon chooser (click any option to preview live across both UI columns) -->
+<section style="max-width:82rem;margin-bottom:1rem;padding:0.5rem 0.625rem;background:var(--panel);border:1px solid var(--grid);border-radius:var(--radius-panel)">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.75rem;border-bottom:1px solid var(--grid);padding-bottom:0.3rem;margin-bottom:0.5rem">
+    <h2>Data-block icon (G selected) &amp; Chords icon (stacked 3rds + 1–4–6 voicing)</h2>
+    <span style="font-size:var(--mantine-font-size-sm);color:var(--text-muted)">Click any chip to swap live in the Properties Rail, PathLine, IdRow &amp; Editor Palette below.</span>
+  </div>
+  <div id="data-lab" style="display:flex;flex-wrap:wrap;gap:0.45rem"></div>
+  <div id="chords-lab" style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.45rem;padding-top:0.45rem;border-top:1px solid color-mix(in srgb, var(--grid) 55%, transparent)"></div>
+</section>
+
+<div class="compare-grid" id="compare"></div>
+
+<script>
+const DATA_STYLES = [
+  {
+    id: 'bigger',
+    label: 'A · Full 14×14 frame + bigger dots (r=1.5)',
+    s16: `<rect x="1.5" y="1.5" width="13" height="13" rx="1.5"/><circle cx="5" cy="11" r="1.5" fill="currentColor" stroke="none"/><circle cx="8" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="11" cy="8" r="1.5" fill="currentColor" stroke="none"/>`,
+    s12: `<rect x="0.5" y="0.5" width="11" height="11" rx="1"/><circle cx="3.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="6" cy="3.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.5" cy="6" r="1.15" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: 'dim',
+    label: 'B · Dimmed frame (0.45) + bold dots (r=1.6)',
+    s16: `<rect x="1.5" y="1.5" width="13" height="13" rx="1.5" stroke-opacity="0.45"/><circle cx="5" cy="11" r="1.6" fill="currentColor" stroke="none"/><circle cx="8" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="11" cy="8" r="1.6" fill="currentColor" stroke="none"/>`,
+    s12: `<rect x="0.5" y="0.5" width="11" height="11" rx="1" stroke-opacity="0.45"/><circle cx="3.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="6" cy="3.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.5" cy="6" r="1.2" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: 'brackets',
+    label: 'C · Corner brackets + big dots (r=1.65)',
+    s16: `<path d="M1.5 4.5v-2a1 1 0 0 1 1-1h2M11.5 1.5h2a1 1 0 0 1 1 1v2M14.5 11.5v2a1 1 0 0 1-1 1h-2M4.5 14.5h-2a1 1 0 0 1-1-1v-2" stroke-opacity="0.65"/><circle cx="4.8" cy="11.2" r="1.65" fill="currentColor" stroke="none"/><circle cx="8" cy="4.8" r="1.65" fill="currentColor" stroke="none"/><circle cx="11.2" cy="8" r="1.65" fill="currentColor" stroke="none"/>`,
+    s12: `<path d="M0.5 3.5v-2a1 1 0 0 1 1-1h2M8.5 0.5h2a1 1 0 0 1 1 1v2M11.5 8.5v2a1 1 0 0 1-1 1h-2M3.5 11.5h-2a1 1 0 0 1-1-1v-2" stroke-opacity="0.65"/><circle cx="3.5" cy="8.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="6" cy="3.5" r="1.25" fill="currentColor" stroke="none"/><circle cx="8.5" cy="6" r="1.25" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: 'connected',
+    label: 'D · Connected contour + subtle frame',
+    s16: `<rect x="1.5" y="1.5" width="13" height="13" rx="1.5" stroke-opacity="0.45"/><path d="M5 11L8 5l3 3" stroke-opacity="0.65"/><circle cx="5" cy="11" r="1.55" fill="currentColor" stroke="none"/><circle cx="8" cy="5" r="1.55" fill="currentColor" stroke="none"/><circle cx="11" cy="8" r="1.55" fill="currentColor" stroke="none"/>`,
+    s12: `<rect x="0.5" y="0.5" width="11" height="11" rx="1" stroke-opacity="0.45"/><path d="M3.5 8.5L6 3.5 8.5 6" stroke-opacity="0.65"/><circle cx="3.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="6" cy="3.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.5" cy="6" r="1.2" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: 'solid',
+    label: 'E · Solid Blender card + knockout dots',
+    s16: `<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3 1h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zm2 8.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm3-6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm3 3a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>`,
+    s12: `<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1.5 0h9A1.5 1.5 0 0 1 12 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 0 10.5v-9A1.5 1.5 0 0 1 1.5 0zM3.5 7.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zM6 2.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zM8.5 4.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/>`,
+  },
+  {
+    id: 'rails',
+    label: 'F · Top & bottom lines + big dots (r=1.85)',
+    s16: `<path d="M1.5 1.5h13M1.5 14.5h13"/><circle cx="3.5" cy="11" r="1.85" fill="currentColor" stroke="none"/><circle cx="8" cy="5" r="1.85" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.85" fill="currentColor" stroke="none"/>`,
+    s12: `<path d="M0.5 0.5h11M0.5 11.5h11"/><circle cx="2.5" cy="8.5" r="1.45" fill="currentColor" stroke="none"/><circle cx="6" cy="3.5" r="1.45" fill="currentColor" stroke="none"/><circle cx="9.5" cy="6" r="1.45" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: 'rails-dim',
+    label: 'G · Top & bottom lines (0.55) + bold dots (r=2)',
+    s16: `<path d="M1.5 1.5h13M1.5 14.5h13" stroke-opacity="0.55"/><circle cx="3.5" cy="10.8" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="5.2" r="2" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="2" fill="currentColor" stroke="none"/>`,
+    s12: `<path d="M0.5 0.5h11M0.5 11.5h11" stroke-opacity="0.55"/><circle cx="2.5" cy="8.4" r="1.55" fill="currentColor" stroke="none"/><circle cx="6" cy="3.6" r="1.55" fill="currentColor" stroke="none"/><circle cx="9.5" cy="6" r="1.55" fill="currentColor" stroke="none"/>`,
+  },
+];
+
+let currentDataStyle = 'rails-dim';
+
+const CHORDS_STYLES = [
+  {
+    id: 'tilted',
+    label: 'Chords 1 · Separate stems, tilted noteheads (1-3-5 + 1-4-6)',
+    s16:
+      `<path d="M5.5 2.5v11M13.5 1.5v12"/>` +
+      `<ellipse cx="3.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 13.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="3.8" cy="10.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 10.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="3.8" cy="7.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 7.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 13.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="8.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 8.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="5.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 5.5)" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: 'flat',
+    label: 'Chords 2 · Separate stems, horizontal ovals (1-3-5 + 1-4-6)',
+    s16:
+      `<path d="M5.5 2.5v11M13.5 1.5v12"/>` +
+      `<ellipse cx="3.8" cy="13.5" rx="1.9" ry="1.15" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="3.8" cy="10.5" rx="1.9" ry="1.15" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="3.8" cy="7.5" rx="1.9" ry="1.15" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="13.5" rx="1.9" ry="1.15" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="8.5" rx="1.9" ry="1.15" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="5.5" rx="1.9" ry="1.15" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: 'beamed',
+    label: 'Chords 3 · Beamed pair, tilted noteheads (1-3-5 + 1-4-6)',
+    s16:
+      `<path d="M5.5 13.5v-11l8-1v12"/>` +
+      `<path d="M5.5 2.5l8-1" stroke-width="1.75"/>` +
+      `<ellipse cx="3.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 13.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="3.8" cy="10.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 10.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="3.8" cy="7.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 7.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 13.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="8.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 8.5)" fill="currentColor" stroke="none"/>` +
+      `<ellipse cx="11.8" cy="5.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 5.5)" fill="currentColor" stroke="none"/>`,
+  },
+];
+
+let currentChordsStyle = 'tilted';
+
+function renderChordsIcon(styleId) {
+  const st = CHORDS_STYLES.find((c) => c.id === styleId) ?? CHORDS_STYLES[0];
+  return `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1">${st.s16}</svg>`;
+}
+
+function renderDataIcon(styleId, sm) {
+  const st = DATA_STYLES.find((d) => d.id === styleId) ?? DATA_STYLES[0];
+  return sm
+    ? `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1">${st.s12}</svg>`
+    : `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1">${st.s16}</svg>`;
+}
+
+// Pixel-snapped SVG helper: renders crisp 16x16 or 12x12 SVGs scaled via CSS class .ic / .ic-sm
+const I = {
+  project: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M12.5 14.5l-4.5-3-4.5 3V2.5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1z"/></svg>`,
+  play: () => `<svg class="ic" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5z"/></svg>`,
+  stop: () => `<svg class="ic" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1"/></svg>`,
+  loop: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M11.5 1.5l2 2-2 2M2.5 7.5V6a2.5 2.5 0 0 1 2.5-2.5h8.5M4.5 14.5l-2-2 2-2M13.5 8.5V10a2.5 2.5 0 0 1-2.5 2.5H2.5"/></svg>`,
+  undo: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M5.5 9.5l-3-3 3-3M2.5 6.5h7a3.5 3.5 0 0 1 0 7h-2"/></svg>`,
+  redo: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M10.5 9.5l3-3-3-3M13.5 6.5h-7a3.5 3.5 0 0 0 0 7h2"/></svg>`,
+  metro: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M6 1.5h4l3 13H3zM8 11l4.5-6.5M4.5 9.5h7"/></svg>`,
+  moon: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M14 9.2A6 6 0 1 1 6.8 2a4.6 4.6 0 0 0 7.2 7.2z"/></svg>`,
+  sidebar: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M5.5 2.5v11"/></svg>`,
+  gear: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M6.37 2.5a1.64 1.64 0 0 1 3.26 0 1.64 1.64 0 0 0 2.32 1.34 1.64 1.64 0 0 1 1.63 2.82 1.64 1.64 0 0 0 0 2.68 1.64 1.64 0 0 1-1.63 2.82 1.64 1.64 0 0 0-2.32 1.34 1.64 1.64 0 0 1-3.26 0 1.64 1.64 0 0 0-2.32-1.34 1.64 1.64 0 0 1-1.63-2.82 1.64 1.64 0 0 0 0-2.68 1.64 1.64 0 0 1 1.63-2.82 1.64 1.64 0 0 0 2.32-1.34z"/><circle cx="8" cy="8" r="2.1"/></svg>`,
+  menu: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 3.5h11M2.5 7.5h11M2.5 11.5h11"/></svg>`,
+  max: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 6.5v-4h4M13.5 6.5v-4h-4M2.5 9.5v4h4M13.5 9.5v4h-4"/></svg>`,
+  copyPlus: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><rect x="6.5" y="6.5" width="8" height="8" rx="1.5"/><path d="M4.5 9.5h-2a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M10.5 8.5v4M8.5 10.5h4"/></svg>`,
+  unlink: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M11.75 8.25l1.5-1.5a3.2 3.2 0 0 0-4.5-4.5l-1.5 1.5"/><path d="M4.25 7.75l-1.5 1.5a3.2 3.2 0 0 0 4.5 4.5l1.5-1.5"/><path d="M5.5 1.5v2M1.5 5.5h2M10.5 12.5v2M12.5 10.5h2"/></svg>`,
+  scene: (sm) => sm
+    ? `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><rect x="0.5" y="1.5" width="11" height="9" rx="1"/><path d="M0.5 4.5h11M4.5 1.5v9"/></svg>`
+    : `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 6.5h13M5.5 2.5v11"/></svg>`,
+  collection: (sm) => sm
+    ? `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M1.5 2.5h7M1.5 6.5h9M3.5 10.5h7"/></svg>`
+    : `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 4.5h8M2.5 8.5h11M5.5 12.5h8"/></svg>`,
+  track: (sm) => sm
+    ? `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M1.5 1.5v9"/><rect x="4.5" y="1.5" width="4" height="3" rx="0.75"/><rect x="4.5" y="7.5" width="7" height="3" rx="0.75"/></svg>`
+    : `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 2.5v11"/><rect x="5.5" y="2.5" width="5" height="4" rx="1"/><rect x="5.5" y="9.5" width="8" height="4" rx="1"/></svg>`,
+  object: (sm) => sm
+    ? `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M6 1l4.5 2.5v5L6 11 1.5 8.5v-5z"/><path d="M6 6l4.5-2.5M6 6v5M6 6L1.5 3.5"/></svg>`
+    : `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z"/><path d="M8 8l5.5-3.3M8 8v6.5M8 8L2.5 4.7"/></svg>`,
+  modifiers: (sm) => sm
+    ? `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M3.5 1.5h-2v9h2M8.5 1.5h2v9h-2"/><path d="M4 6c.7-1.6 1.3-1.6 2 0s1.3 1.6 2 0"/></svg>`
+    : `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M4.5 2.5h-2v11h2M11.5 2.5h2v11h-2"/><path d="M5 8c1-2 2-2 3 0s2 2 3 0"/></svg>`,
+  data: (sm) => renderDataIcon(currentDataStyle, sm),
+  chevSm: () => `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>`,
+  closeSm: () => `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>`,
+  shareLink: () => `<svg class="ic-sm" viewBox="0 0 12 12" fill="none"><rect x="0" y="4" width="8" height="8" rx="1.5" fill="currentColor"/><path d="M4.75 2.5V1.5a.75.75 0 0 1 .75-.75h5a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-.75.75H9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  sharedData: () => `<svg class="ic-sm" viewBox="0 0 12 12" fill="none"><circle cx="2.5" cy="9.5" r="1.9" fill="currentColor"/><circle cx="6" cy="2.5" r="1.9" fill="currentColor"/><circle cx="9.5" cy="6" r="1.9" fill="currentColor"/></svg>`,
+  childOf: () => `<svg class="ic-sm" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 0.5v7h7M6.5 4.5l3 3-3 3"/></svg>`,
+  grip: () => `<svg class="ic" viewBox="0 0 16 16" fill="none"><rect x="1" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="5" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="9" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="13" y="5" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="1" y="9" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="5" y="9" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="9" y="9" width="2" height="2" rx="0.75" fill="currentColor"/><rect x="13" y="9" width="2" height="2" rx="0.75" fill="currentColor"/></svg>`,
+  pointer: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M3.5 2l9.5 6-4.5 1.2L6.5 14z"/></svg>`,
+  time: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M4.5 2.5v11M11.5 2.5v11M4.5 8.5h7"/></svg>`,
+  pencil: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 13.5l1-3.5 7.5-7.5a1.4 1.4 0 0 1 2 2l-7.5 7.5z"/><path d="M9.5 4l2.5 2.5"/></svg>`,
+  paint: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M12 2.5l1.5 1.5-5.5 5.5a1.8 1.8 0 0 1-2.5 0l-1-1a1.8 1.8 0 0 1 0-2.5z"/><path d="M3.5 11.2c-.8.9-1.2 1.6-1.2 2.1a1.5 1.5 0 0 0 3 0c0-.5-.4-1.2-1.2-2.1z"/></svg>`,
+  knife: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 13.5L11.5 2l2 2-5.5 8z"/><path d="M8.5 12l4-2.5"/></svg>`,
+  eraser: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M3 10.5l5.5-5.5 4 4-3.5 3.5H5z"/><path d="M6 7.5l4 4"/><path d="M4.5 12.5h8.5"/></svg>`,
+  chords: () => renderChordsIcon(currentChordsStyle),
+  trash: () => `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-stroked="1"><path d="M2.5 4.5h11M5.5 4.5v-2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M3.5 4.5l.8 9a1 1 0 0 0 1 1h5.4a1 1 0 0 0 1-1l.8-9M6.5 7.5v4M9.5 7.5v4"/></svg>`,
+};
+
+function buildColumn(scale, title, meta) {
+  return `
+    <section class="col-shell" data-scale="${scale}">
+      <div class="col-header">
+        <h2>${title}</h2>
+        <span class="meta">${meta}</span>
+      </div>
+
+      <!-- Transport Bar -->
+      <div class="bar">
+        <div class="bar-group">
+          <button class="act-btn" title="Projects">${I.project()}</button>
+          <button class="act-btn" data-active="true" title="Play">${I.play()}</button>
+          <button class="act-btn" title="Stop">${I.stop()}</button>
+          <button class="act-btn" title="Loop">${I.loop()}</button>
+        </div>
+        <div class="bar-group">
+          <span class="bpm-scrub">120 BPM</span>
+          <button class="act-btn" title="Metronome">${I.metro()}</button>
+          <button class="act-btn" data-subtle="true" title="Metronome options">${I.chevSm()}</button>
+        </div>
+        <div class="bar-group">
+          <button class="act-btn" title="Undo">${I.undo()}</button>
+          <button class="act-btn" title="Redo">${I.redo()}</button>
+          <button class="act-btn" title="Color scheme">${I.moon()}</button>
+        </div>
+      </div>
+
+      <!-- Outliner + Inspector + Palette -->
+      <div class="workspace-row">
+        <!-- Editor Palette -->
+        <div class="palette" aria-label="Editor palette">
+          <button class="act-btn" data-active="true" title="Select">${I.pointer()}</button>
+          <button class="act-btn" data-subtle="true" title="Time">${I.time()}</button>
+          <button class="act-btn" data-subtle="true" title="Pencil">${I.pencil()}</button>
+          <button class="act-btn" data-subtle="true" title="Paint">${I.paint()}</button>
+          <button class="act-btn" data-subtle="true" title="Knife">${I.knife()}</button>
+          <button class="act-btn" data-subtle="true" title="Eraser">${I.eraser()}</button>
+          <div class="palette-sep"></div>
+          <button class="act-btn" data-subtle="true" title="Chords">${I.chords()}</button>
+          <button class="act-btn" data-subtle="true" title="Delete">${I.trash()}</button>
+        </div>
+
+        <!-- Stacked Outliner + Properties -->
+        <div style="display:flex;flex-direction:column;gap:0.5rem;flex:1 1 0;min-width:0">
+          <!-- Outliner -->
+          <div class="dock">
+            <div class="strip">
+              <span>Outliner</span>
+              <span class="strip-tools">
+                <button class="act-btn" data-subtle="true">${I.max()}</button>
+                <button class="act-btn" data-subtle="true">${I.menu()}</button>
+              </span>
+            </div>
+            <div class="outliner-body">
+              <div class="out-row">
+                ${I.chevSm()}
+                <span style="color:var(--mark-yellow)">${I.collection()}</span>
+                <span class="out-name">Verse</span>
+                <span class="micro-btn" data-kind="solo">S</span>
+                <span class="micro-btn" data-kind="mute">M</span>
+              </div>
+              <div class="out-row indent-1">
+                ${I.chevSm()}
+                <span style="color:var(--mark-teal)">${I.track()}</span>
+                <span class="out-name">Keys</span>
+                <span class="micro-btn" data-kind="solo" aria-pressed="true">S</span>
+                <span class="micro-btn" data-kind="mute">M</span>
+              </div>
+              <div class="out-row indent-2" data-selected="true">
+                <span style="color:var(--mark-orange)">${I.object()}</span>
+                <span class="out-name">Chords A</span>
+                <span class="micro-btn" data-bare="true" title="Alias">${I.shareLink()}</span>
+                <span class="out-data">Phrase 1</span>
+                <span class="micro-btn" data-kind="mute">M</span>
+              </div>
+              <div class="out-row indent-2">
+                <span style="color:var(--mark-orange)">${I.object()}</span>
+                <span class="out-name">Counterline</span>
+                <span class="micro-btn" data-bare="true" title="Child of">${I.childOf()}</span>
+                <span class="micro-btn" data-bare="true" title="Shared data">${I.sharedData()}</span>
+                <span class="out-data">Phrase 1</span>
+                <span class="micro-btn" data-kind="mute" aria-pressed="true">M</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Properties Inspector -->
+          <div class="dock">
+            <div class="strip">
+              <span>Properties</span>
+              <span class="strip-tools">
+                <button class="act-btn" data-subtle="true">${I.max()}</button>
+                <button class="act-btn" data-subtle="true">${I.menu()}</button>
+              </span>
+            </div>
+            <div class="props-tabs">
+              <div class="rail">
+                <button class="tab" style="--tab:var(--mark-violet)">${I.scene()}</button>
+                <button class="tab" style="--tab:var(--mark-teal)">${I.track()}</button>
+                <button class="tab" style="--tab:var(--mark-orange)">${I.object()}</button>
+                <button class="tab" style="--tab:var(--mark-blue)">${I.modifiers()}</button>
+                <button class="tab" style="--tab:var(--mark-green)" aria-selected="true">${I.data()}</button>
+              </div>
+              <div class="props-body">
+                <div class="path">
+                  <span class="step"><span style="color:var(--mark-teal)">${I.track(true)}</span> Keys</span>
+                  <span>›</span>
+                  <span class="step"><span style="color:var(--mark-orange)">${I.object(true)}</span> Chords A</span>
+                  <span>›</span>
+                  <span class="step"><span style="color:var(--mark-green)">${I.data(true)}</span> Phrase 1</span>
+                </div>
+
+                <!-- Data-block IdRow -->
+                <div class="idrow" style="--tab:var(--mark-green)">
+                  <span class="idpick">${I.data()}</span>
+                  <input class="ui-input" value="Phrase 1" readonly>
+                  <button class="act-btn" style="width:auto;padding:0 0.4rem" title="Users">3</button>
+                  <button class="act-btn" title="Duplicate and use copy">${I.copyPlus()}</button>
+                  <button class="act-btn" title="Unlink data-block">${I.unlink()}</button>
+                </div>
+
+                <!-- Collapsible Modifiers Section & Card -->
+                <div class="kit-sec">
+                  <div class="kit-sec-head">
+                    ${I.chevSm()}
+                    <span>Modifiers</span>
+                  </div>
+                  <div class="mod-card">
+                    <div class="mod-head">
+                      ${I.chevSm()}
+                      <span class="mod-name">Transpose</span>
+                      <span class="micro-btn" data-kind="mute">M</span>
+                      <span class="micro-btn" title="Remove">${I.closeSm()}</span>
+                      <span class="grip-wrap" title="Reorder">${I.grip()}</span>
+                    </div>
+                    <div class="mod-body">
+                      <span class="mod-lbl">Semitones</span>
+                      <div class="ui-scrub">
+                        <div class="ui-scrub-fill" style="width:58%"></div>
+                        <span>+7</span>
+                      </div>
+                      <span class="mod-lbl">Octaves</span>
+                      <div class="ui-scrub">
+                        <div class="ui-scrub-fill" style="width:35%"></div>
+                        <span>0</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Status Bar -->
+          <div class="status-bar">
+            <div class="bar-group">
+              <button class="act-btn" data-subtle="true" title="Toggle inspector">${I.sidebar()}</button>
+              <span>Ready · Chords A selected</span>
+            </div>
+            <div class="bar-group">
+              <span>48 kHz · Ready</span>
+              <button class="act-btn" data-subtle="true" title="Settings">${I.gear()}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderAll() {
+  document.getElementById('data-lab').innerHTML = DATA_STYLES.map((st) => {
+    const active = st.id === currentDataStyle;
+    return `
+      <button type="button" data-data-style="${st.id}" style="
+        display:inline-flex;align-items:center;gap:0.45rem;
+        padding:0.3rem 0.5rem;
+        background:${active ? 'color-mix(in srgb, var(--accent) 22%, var(--panel-slot))' : 'var(--surface)'};
+        border:1px solid ${active ? 'var(--accent)' : 'var(--grid)'};
+        border-radius:var(--radius-control);
+        color:var(--text);font:inherit;font-size:var(--mantine-font-size-sm);cursor:pointer;
+      ">
+        <span style="display:inline-flex;align-items:center;gap:0.25rem;color:var(--mark-green);--ic-std:16px;--ic-sm:12px">
+          ${renderDataIcon(st.id, false)}
+          ${renderDataIcon(st.id, true)}
+        </span>
+        <span>${st.label}</span>
+      </button>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-data-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentDataStyle = btn.dataset.dataStyle;
+      renderAll();
+    });
+  });
+
+  document.getElementById('chords-lab').innerHTML = CHORDS_STYLES.map((st) => {
+    const active = st.id === currentChordsStyle;
+    return `
+      <button type="button" data-chords-style="${st.id}" style="
+        display:inline-flex;align-items:center;gap:0.45rem;
+        padding:0.3rem 0.5rem;
+        background:${active ? 'color-mix(in srgb, var(--accent) 22%, var(--panel-slot))' : 'var(--surface)'};
+        border:1px solid ${active ? 'var(--accent)' : 'var(--grid)'};
+        border-radius:var(--radius-control);
+        color:var(--text);font:inherit;font-size:var(--mantine-font-size-sm);cursor:pointer;
+      ">
+        <span style="display:inline-flex;align-items:center;--ic-std:16px">
+          ${renderChordsIcon(st.id)}
+        </span>
+        <span>${st.label}</span>
+      </button>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-chords-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentChordsStyle = btn.dataset.chordsStyle;
+      renderAll();
+    });
+  });
+
+  document.getElementById('compare').innerHTML =
+    buildColumn('16', 'Option A · 16 px standard / 12 px small', 'Blender 1.0× (22px btn · 18px micro)') +
+    buildColumn('18', 'Option B · 18 px standard / 14 px small', '+2px larger (toggle 22px vs 24px btn)');
+}
+
+renderAll();
+
+document.querySelectorAll('.seg button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const action = btn.dataset.action;
+    const val = btn.dataset.val;
+    btn.parentElement.querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    if (action === 'theme') {
+      document.documentElement.dataset.theme = val === 'light' ? 'light' : '';
+    } else if (action === 'sw') {
+      document.documentElement.style.setProperty('--sw', val);
+    } else if (action === 'fit') {
+      document.body.dataset.fit = val;
+    }
+  });
+});
+</script>
+</body>
+</html>

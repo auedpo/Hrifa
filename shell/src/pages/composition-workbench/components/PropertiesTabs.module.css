@@ -56,12 +56,14 @@
 }
 
 .icon {
+  display: block;
   fill: none;
+  flex: none;
   height: 1rem;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.75;
+  stroke-width: 1;
   width: 1rem;
 }
 
@@ -89,8 +91,8 @@
 
 .path .icon {
   flex: none;
-  height: 0.85rem;
-  width: 0.85rem;
+  height: 0.75rem;
+  width: 0.75rem;
 }
 
 .step {

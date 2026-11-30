@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text } from '@mantine/core';
 import { sharedAudioContextHost } from '../../../lib/audio';
-import { ActionIcon } from '../../../ui';
+import { ActionIcon, GearGlyph } from '../../../ui';
 import { audioTelemetryStore, resetAudioUnderruns } from '../audio/audioTelemetryStore';
 import { audioSyncFaultStore } from '../scene/useSceneAudioSync';
 import { AudioTelemetryModal } from './AudioTelemetryModal';
@@ -106,16 +106,19 @@ export function WorkbenchStatusBar({
           onClick={onToggleInspector}
         >
           <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.75"
+            strokeWidth="1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             aria-hidden
+            style={{ display: 'block', flex: 'none' }}
           >
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16" />
+            <rect x="0.5" y="1.5" width="15" height="13" rx="1.5" />
+            <path d="M5.5 1.5v13" />
           </svg>
         </ActionIcon>
         {panelsMenu}
@@ -188,18 +191,7 @@ export function WorkbenchStatusBar({
           }
           onClick={onToggleSettings}
         >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            aria-hidden
-          >
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
+          <GearGlyph />
         </ActionIcon>
       </div>
       <AudioTelemetryModal opened={diagnosticsOpen} onClose={() => setDiagnosticsOpen(false)} />

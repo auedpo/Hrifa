@@ -6,6 +6,7 @@ import {
   type NotationRoot,
 } from '../../../lib/pitch-output/notation';
 import {
+  CloseGlyph,
   KitScope,
   NumberField,
   Panel,
@@ -104,17 +105,7 @@ export function CompositionSettingsPanel({ onClose }: { onClose(): void }) {
         title="Workbench settings"
         tools={
           <StripTool label="Close settings" onClick={onClose}>
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <CloseGlyph size={12} />
           </StripTool>
         }
       >

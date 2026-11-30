@@ -1,4 +1,4 @@
-import { ActionIcon } from '../../../ui';
+import { ActionIcon, CopyGlyph } from '../../../ui';
 
 interface MakeSingleUserButtonProps {
   /** How many users the data-block has; below 2 it is already single user and the button is disabled. */
@@ -28,19 +28,7 @@ export function MakeSingleUserButton({ users, who, disabled, onClick }: MakeSing
       }
       onClick={onClick}
     >
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <rect x="5.5" y="5.5" width="8" height="8" rx="1" />
-        <path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6.5a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5" />
-      </svg>
+      <CopyGlyph />
     </ActionIcon>
   );
 }

@@ -1,0 +1,1740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hrifa · Complete UI Icon Audit · Current vs. Pixel-Snapped 1:1 (16 px &amp; 12 px)</title>
+<style>
+/*
+ * Exact theme tokens copied verbatim from:
+ * - shell/src/theme/tokens.ts
+ * - shell/src/theme/semantic.ts
+ * - shell/src/theme/radix.ts (step 11 -> --mark-<hue>)
+ * - shell/src/theme/foundation.ts & global.css
+ * - shell/src/ui/tokens.ts, kit.module.css, actionGlyphs.module.css
+ */
+:root {
+  --mantine-color-white: #fbf9f5;
+  --mantine-color-black: #1b1814;
+  --mantine-color-dark-0: #ece9e4;
+  --mantine-color-dark-1: #d2cfca;
+  --mantine-color-dark-2: #b9b5af;
+  --mantine-color-dark-3: #a4a09c;
+  --mantine-color-dark-4: #8a8682;
+  --mantine-color-dark-5: #514e49;
+  --mantine-color-dark-6: #44413c;
+  --mantine-color-dark-7: #363430;
+  --mantine-color-dark-8: #2a2825;
+  --mantine-color-dark-9: #1e1c1a;
+  --mantine-color-gray-0: #f3f0ea;
+  --mantine-color-gray-1: #ece8e0;
+  --mantine-color-gray-2: #ddd7cc;
+  --mantine-color-gray-3: #b8b0a3;
+  --mantine-color-gray-4: #8c8478;
+  --mantine-color-gray-5: #6f685e;
+  --mantine-color-gray-6: #554f47;
+  --mantine-primary-color-filled: #4772b3;
+  --mantine-primary-color-contrast: #ffffff;
+
+  --mantine-font-family: Figtree, system-ui, sans-serif;
+  --mantine-font-family-monospace: "DM Mono", ui-monospace, monospace;
+  --mantine-font-size-sm: 0.75rem;   /* 12px */
+  --mantine-font-size-md: 0.8125rem; /* 13px */
+  --mantine-line-height-md: 1.3;
+  --radius-panel: 0.125rem;
+  --radius-control: 0.1875rem;
+  --radius-hairline: 2px;
+  --ui-row-height: 1.375rem;         /* 22px */
+
+  --accent: var(--mantine-primary-color-filled);
+  --focus-ring: var(--mantine-primary-color-filled);
+  --surface: var(--mantine-color-dark-8);
+  --panel: var(--mantine-color-dark-7);
+  --panel-well: var(--mantine-color-dark-9);
+  --panel-slot: var(--mantine-color-dark-6);
+  --panel-body: var(--mantine-color-dark-5);
+  --panel-header: color-mix(in srgb, var(--mantine-color-dark-4) 10%, var(--mantine-color-dark-5));
+  --grid: color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5));
+  --chrome: color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5));
+  --border: var(--mantine-color-dark-5);
+  --control-border: var(--mantine-color-dark-4);
+  --input-bg: var(--surface);
+  --text: var(--mantine-color-dark-0);
+  --text-muted: var(--mantine-color-dark-2);
+  --text-subtle: var(--mantine-color-dark-3);
+  --text-danger: #ffd1d9;
+
+  --mark-violet: #baa7ff;
+  --mark-yellow: #f5e147;
+  --mark-orange: #ffa057;
+  --mark-blue: #70b8ff;
+  --mark-green: #3dd68c;
+  --mark-red: #ff9592;
+  --mark-teal: oklch(0.74 0.12 178);
+
+  --preview-sw: 1;
+}
+
+:root[data-theme="light"] {
+  --surface: var(--mantine-color-gray-0);
+  --panel: color-mix(in srgb, var(--mantine-color-gray-0) 40%, var(--mantine-color-white));
+  --panel-well: var(--mantine-color-gray-2);
+  --panel-slot: var(--mantine-color-gray-1);
+  --panel-body: var(--mantine-color-white);
+  --panel-header: var(--mantine-color-gray-1);
+  --grid: color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2));
+  --chrome: var(--mantine-color-white);
+  --border: var(--mantine-color-gray-2);
+  --control-border: var(--mantine-color-gray-4);
+  --input-bg: var(--surface);
+  --text: var(--mantine-color-black);
+  --text-muted: var(--mantine-color-gray-6);
+  --text-subtle: var(--mantine-color-gray-5);
+  --text-danger: color-mix(in srgb, var(--mark-red) 85%, var(--text));
+
+  --mark-violet: #6550b9;
+  --mark-yellow: #9e6c00;
+  --mark-orange: #cc4e00;
+  --mark-blue: #0d74ce;
+  --mark-green: #218358;
+  --mark-red: #ce2c31;
+  --mark-teal: oklch(0.54 0.12 178);
+}
+
+* { box-sizing: border-box; font-weight: 400; }
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-md);
+  padding: 1rem 1.25rem 3.5rem;
+}
+
+h1, h2, h3 { margin: 0; font-size: var(--mantine-font-size-md); }
+h1 { font-size: 0.9375rem; margin-bottom: 0.25rem; }
+
+.lede {
+  color: var(--text-muted);
+  max-width: 82rem;
+  margin: 0 0 0.75rem;
+}
+.lede code, .mono { font-family: var(--mantine-font-family-monospace); }
+.lede code { color: var(--text); }
+
+/* Sticky audit toolbar */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  align-items: center;
+  margin-bottom: 0.875rem;
+  padding: 0.375rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  max-width: 98rem;
+}
+.toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.toolbar-label {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-sm);
+  margin-right: 0.1rem;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--panel-slot);
+}
+.seg button {
+  appearance: none;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  border-right: 1px solid var(--grid);
+  padding: 0 0.45rem;
+  height: var(--ui-row-height);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-md);
+  cursor: pointer;
+}
+.seg button:last-child { border-right: 0; }
+.seg button:hover { color: var(--text); background: var(--chrome); }
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--mantine-primary-color-contrast);
+}
+
+.search-input {
+  height: var(--ui-row-height);
+  background: var(--input-bg);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  padding: 0 0.5rem;
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  width: 12.5rem;
+}
+.search-input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* Summary stats strip */
+.stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+  max-width: 98rem;
+}
+.stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+}
+.stat-pill strong {
+  color: var(--text);
+  font-family: var(--mantine-font-family-monospace);
+}
+
+/* Quick contact sheet (all 1:1 icons at actual 1x size in a compact grid) */
+.contact-sheet {
+  max-width: 98rem;
+  margin-bottom: 1.25rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  padding: 0.5rem 0.625rem 0.625rem;
+}
+.contact-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--grid);
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+.contact-head .hint {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+}
+.contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+.contact-row + .contact-row {
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid color-mix(in srgb, var(--grid) 55%, transparent);
+}
+.contact-label {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+  width: 8.5rem;
+  flex: none;
+}
+
+/* Group sections */
+.group {
+  max-width: 98rem;
+  margin-bottom: 1.5rem;
+}
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0.125rem;
+  border-bottom: 1px solid var(--grid);
+  margin-bottom: 0.5rem;
+}
+.group-title {
+  font-size: var(--mantine-font-size-md);
+  color: var(--text);
+}
+.group-meta {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+  font-family: var(--mantine-font-family-monospace);
+}
+
+/* Side-by-side table */
+.icon-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.icon-table th {
+  text-align: left;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+  background: var(--panel-well);
+  border-bottom: 1px solid var(--grid);
+  padding: 0.35rem 0.5rem;
+  white-space: nowrap;
+}
+.icon-table th.center, .icon-table td.center { text-align: center; }
+.icon-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--grid) 65%, transparent);
+  vertical-align: middle;
+}
+.icon-table tr:last-child td { border-bottom: 0; }
+.icon-table tr:hover td {
+  background: color-mix(in srgb, var(--panel-slot) 40%, transparent);
+}
+.icon-table tr[hidden] { display: none; }
+
+/* Highlight column divider between Current and Redrawn 1:1 */
+.col-new {
+  border-left: 1px solid var(--grid);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.icon-table th.col-new {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel-well));
+}
+
+.name-cell { min-width: 12.5rem; }
+.icon-name {
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.icon-loc {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.6875rem;
+  color: var(--text-subtle);
+  margin-top: 0.1rem;
+}
+.icon-note {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+}
+
+/* Real app control wrappers */
+.ctrl-22 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-control);
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  color: var(--text);
+  vertical-align: middle;
+}
+.ctrl-18 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-hairline);
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  color: var(--text);
+  vertical-align: middle;
+}
+.ctrl-22 svg, .ctrl-18 svg {
+  display: block;
+  flex: none;
+}
+
+body[data-surface="flat"] .ctrl-22,
+body[data-surface="flat"] .ctrl-18 {
+  background: var(--panel);
+  border-color: transparent;
+}
+body[data-surface="bare"] .ctrl-22,
+body[data-surface="bare"] .ctrl-18 {
+  background: transparent;
+  border-color: transparent;
+}
+
+.sample-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.bare-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--text);
+}
+.bare-slot-18 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--text);
+}
+.bare-slot svg, .bare-slot-18 svg { display: block; flex: none; }
+
+/* Dynamic stroke-width control for redrawn 1:1 stroked icons */
+svg[data-snapped="stroke"] {
+  stroke-width: var(--preview-sw);
+}
+
+/* 4x zoomed pixel-grid boxes */
+.zoom-box, .zoom-box-12 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-well);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-hairline);
+  color: var(--text);
+  vertical-align: middle;
+  overflow: hidden;
+}
+.zoom-box { width: 64px; height: 64px; }
+.zoom-box-12 { width: 48px; height: 48px; }
+.zoom-box svg, .zoom-box-12 svg { display: block; flex: none; }
+
+body[data-guides="grid"] .zoom-box::after,
+body[data-guides="live"] .zoom-box::after,
+body[data-guides="grid"] .zoom-box-12::after,
+body[data-guides="live"] .zoom-box-12::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text) 11%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 11%, transparent) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+/* 14x14 live-area safe box inside 16x16 (1px border = 4px at 4x zoom) */
+body[data-guides="live"] .zoom-box[data-live="14"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed color-mix(in srgb, var(--mark-blue) 65%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+body[data-guides="live"] .zoom-box-12[data-live="12"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px dashed color-mix(in srgb, var(--mark-green) 55%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.na-dash {
+  color: var(--text-subtle);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.32rem;
+  border-radius: var(--radius-hairline);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.6875rem;
+  border: 1px solid var(--grid);
+  white-space: nowrap;
+}
+.badge-16 {
+  color: var(--mark-blue);
+  border-color: color-mix(in srgb, var(--mark-blue) 45%, var(--grid));
+  background: color-mix(in srgb, var(--mark-blue) 10%, transparent);
+}
+.badge-12 {
+  color: var(--mark-green);
+  border-color: color-mix(in srgb, var(--mark-green) 45%, var(--grid));
+  background: color-mix(in srgb, var(--mark-green) 10%, transparent);
+}
+.badge-both {
+  color: var(--mark-teal);
+  border-color: color-mix(in srgb, var(--mark-teal) 45%, var(--grid));
+  background: color-mix(in srgb, var(--mark-teal) 10%, transparent);
+}
+.badge-dup {
+  color: var(--mark-violet);
+  border-color: color-mix(in srgb, var(--mark-violet) 45%, var(--grid));
+  background: color-mix(in srgb, var(--mark-violet) 10%, transparent);
+}
+.badge-odd {
+  color: var(--mark-red);
+  border-color: color-mix(in srgb, var(--mark-red) 45%, var(--grid));
+  background: color-mix(in srgb, var(--mark-red) 10%, transparent);
+}
+
+.footer-note {
+  max-width: 98rem;
+  margin-top: 1.5rem;
+  padding: 0.625rem 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-panel);
+  font-size: var(--mantine-font-size-sm);
+  color: var(--text-muted);
+}
+.footer-note code {
+  font-family: var(--mantine-font-family-monospace);
+  color: var(--text);
+}
+</style>
+</head>
+<body data-guides="live" data-surface="button">
+
+<h1>Hrifa · Complete UI Icon Audit · Current vs. Pixel-Snapped <code>1:1</code></h1>
+<p class="lede">
+  Every UI icon across <code>shell/src/</code> compared side-by-side against its redrawn <code>1:1</code> pixel-snapped replacement per <code>shell/UI-RULES.md</code> §6:
+  <strong>Standard <code>16×16</code></strong> (<code>14×14</code> live area, <code>1..15</code>, Blender <code>ICON_DEFAULT_HEIGHT</code>) and
+  <strong>Small <code>12×12</code></strong> (full <code>12×12</code> live area, optical <code>8–9px</code> inset for <code>[×]</code> &amp; disclosure chevrons).
+  Dashed blue frame on 4× zoom = <code>14×14</code> safe area; toggle stroke weight to compare <code>1px exact</code> vs <code>1.25px</code>.
+</p>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <span class="toolbar-label">Theme</span>
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-action="theme" data-val="dark" aria-pressed="true">Dark</button>
+      <button type="button" data-action="theme" data-val="light" aria-pressed="false">Light</button>
+    </div>
+  </div>
+
+  <div class="toolbar-group">
+    <span class="toolbar-label">1:1 Stroke</span>
+    <div class="seg" role="group" aria-label="Stroke width">
+      <button type="button" data-action="sw" data-val="1" aria-pressed="true">1px exact</button>
+      <button type="button" data-action="sw" data-val="1.25" aria-pressed="false">1.25px</button>
+      <button type="button" data-action="sw" data-val="1.5" aria-pressed="false">1.5px</button>
+    </div>
+  </div>
+
+  <div class="toolbar-group">
+    <span class="toolbar-label">4× Guides</span>
+    <div class="seg" role="group" aria-label="4x guides">
+      <button type="button" data-action="guides" data-val="live" aria-pressed="true">Grid + Live</button>
+      <button type="button" data-action="guides" data-val="grid" aria-pressed="false">Grid only</button>
+      <button type="button" data-action="guides" data-val="off" aria-pressed="false">Off</button>
+    </div>
+  </div>
+
+  <div class="toolbar-group">
+    <span class="toolbar-label">Surface</span>
+    <div class="seg" role="group" aria-label="Surface">
+      <button type="button" data-action="surface" data-val="button" aria-pressed="true">Button</button>
+      <button type="button" data-action="surface" data-val="flat" aria-pressed="false">Panel</button>
+      <button type="button" data-action="surface" data-val="bare" aria-pressed="false">Bare</button>
+    </div>
+  </div>
+
+  <div class="toolbar-group">
+    <span class="toolbar-label">Filter</span>
+    <div class="seg" role="group" aria-label="Filter">
+      <button type="button" data-action="filter" data-val="all" aria-pressed="true">All</button>
+      <button type="button" data-action="filter" data-val="s16" aria-pressed="false">16px</button>
+      <button type="button" data-action="filter" data-val="s12" aria-pressed="false">12px</button>
+      <button type="button" data-action="filter" data-val="both" aria-pressed="false">16 &amp; 12</button>
+      <button type="button" data-action="filter" data-val="dup" aria-pressed="false">Deduplicated</button>
+    </div>
+  </div>
+
+  <div class="toolbar-group">
+    <input id="search" class="search-input" type="search" placeholder="Filter by name or file…">
+  </div>
+</div>
+
+<div id="stats" class="stats-strip"></div>
+
+<section class="contact-sheet" aria-label="At-a-glance 1x contact sheet">
+  <div class="contact-head">
+    <h2>At-a-Glance Contact Sheet · Every Unique Redrawn <code>1:1</code> Icon at Actual <code>1×</code> Size</h2>
+    <span class="hint">Hover any button for the icon name · switches live with Theme, Surface, and 1:1 Stroke controls above.</span>
+  </div>
+  <div id="contact-16" class="contact-row"></div>
+  <div id="contact-12" class="contact-row"></div>
+</section>
+
+<main id="catalog"></main>
+
+<div class="footer-note">
+  <strong>Inventory completeness:</strong> Exhaustive scan of all <code>&lt;svg</code> elements and <code>data:image/svg+xml</code> URIs in <code>shell/src/</code> (excluding tests).
+  Non-icon data visualizations &amp; drawings intentionally excluded:
+  pitch rings &amp; harmonic charts (<code>CompositeRing</code>, <code>DissonanceView</code>, <code>EdoFitView</code>, <code>IsoView</code>, <code>KeysPanel</code> key rings &amp; 14 px chart legend ticks, <code>LatticePanel</code>, <code>LibraryRing</code>, <code>MonzoPanel</code> sparkline, <code>NoteMark</code>, <code>ProductDialog</code>, <code>RelativeMenu</code>, <code>RingStats</code>, <code>RoughnessView</code>, <code>ShelfPanel</code>),
+  workbench plots &amp; previews (<code>ArrangerLoopOverlay</code>, <code>ArrangerTrackHeader</code> relation wires, <code>CurveEditor</code>, <code>DataBlockPreview</code>, <code>ForteCatalogBrowser</code> pitch-class clock, <code>MistSnapshot</code>/<code>MistStage</code>, <code>PitchListNode</code> plot, <code>RadialRatioMenu</code>, <code>RhythmDiff</code>, <code>SwirlingMistsNode</code> mini-curve, <code>VelocityLane</code> ramp overlay),
+  other applets' diagrams (<code>affine-focus</code>, <code>raga-explorer</code>, <code>scale-explorer</code>, <code>segment-tangent-construction</code>), OS pointer cursors (<code>PianoRoll/toolCursors.ts</code>, <code>theme/semantic.ts</code> scrub cursor), and <code>favicon.svg</code>.
+</div>
+
+<script>
+const STROKE_ATTRS = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" data-snapped="stroke"';
+const FILL_ATTRS = 'fill="none"';
+
+/*
+ * Canonical pixel-snapped 1:1 icon definitions.
+ * - s16: viewBox="0 0 16 16", 14x14 live area (1..15), rectilinear 1px strokes at .5 coords.
+ * - s12: viewBox="0 0 12 12", full 12x12 live area (0..12 fills, 0.5..11.5 strokes),
+ *        with [×] and disclosure chevrons optically inset (~8-9px) so they sit calmly beside text.
+ */
+const SNAPPED = {
+  close: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/>' },
+  },
+  dragGrip: {
+    s16: {
+      attrs: FILL_ATTRS,
+      body:
+        '<rect x="1" y="5" width="2" height="2" rx="0.75" fill="currentColor"/>' +
+        '<rect x="5" y="5" width="2" height="2" rx="0.75" fill="currentColor"/>' +
+        '<rect x="9" y="5" width="2" height="2" rx="0.75" fill="currentColor"/>' +
+        '<rect x="13" y="5" width="2" height="2" rx="0.75" fill="currentColor"/>' +
+        '<rect x="1" y="9" width="2" height="2" rx="0.75" fill="currentColor"/>' +
+        '<rect x="5" y="9" width="2" height="2" rx="0.75" fill="currentColor"/>' +
+        '<rect x="9" y="9" width="2" height="2" rx="0.75" fill="currentColor"/>' +
+        '<rect x="13" y="9" width="2" height="2" rx="0.75" fill="currentColor"/>',
+    },
+  },
+  copyPlus: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body:
+        '<rect x="6.5" y="6.5" width="8" height="8" rx="1.5"/>' +
+        '<path d="M4.5 9.5h-2a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>' +
+        '<path d="M10.5 8.5v4M8.5 10.5h4"/>',
+    },
+  },
+  unlink: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body:
+        '<path d="M11.75 8.25l1.5-1.5a3.2 3.2 0 0 0-4.5-4.5l-1.5 1.5"/>' +
+        '<path d="M4.25 7.75l-1.5 1.5a3.2 3.2 0 0 0 4.5 4.5l1.5-1.5"/>' +
+        '<path d="M5.5 1.5v2M1.5 5.5h2M10.5 12.5v2M12.5 10.5h2"/>',
+    },
+  },
+  chevronDown: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M3.5 6l4.5 4.5L12.5 6"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M2.5 4.5L6 8l3.5-3.5"/>' },
+  },
+  chevronUp: {
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M2.5 7.5L6 4l3.5 3.5"/>' },
+  },
+  check: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 8.5l3.5 3.5 7.5-7.5"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M1.5 6.5l3 3 6-6.5"/>' },
+  },
+  sun: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body:
+        '<circle cx="8" cy="8" r="2.5"/>' +
+        '<path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/>',
+    },
+  },
+  moon: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M14 9.2A6 6 0 1 1 6.8 2a4.6 4.6 0 0 0 7.2 7.2z"/>' },
+  },
+  menu: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 3.5h11M2.5 7.5h11M2.5 11.5h11"/>' },
+  },
+  maximize: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 6.5v-4h4M13.5 6.5v-4h-4M2.5 9.5v4h4M13.5 9.5v4h-4"/>' },
+  },
+  restore: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M6.5 2.5v4h-4M9.5 2.5v4h4M6.5 13.5v-4h-4M9.5 13.5v-4h4"/>' },
+  },
+  pointer: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M3.5 2l9.5 6-4.5 1.2L6.5 14z"/>' },
+  },
+  time: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M4.5 2.5v11M11.5 2.5v11M4.5 8.5h7"/>' },
+  },
+  pencil: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 13.5l1-3.5 7.5-7.5a1.4 1.4 0 0 1 2 2l-7.5 7.5z"/><path d="M9.5 4l2.5 2.5"/>' },
+  },
+  paint: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M12 2.5l1.5 1.5-5.5 5.5a1.8 1.8 0 0 1-2.5 0l-1-1a1.8 1.8 0 0 1 0-2.5z"/><path d="M3.5 11.2c-.8.9-1.2 1.6-1.2 2.1a1.5 1.5 0 0 0 3 0c0-.5-.4-1.2-1.2-2.1z"/>' },
+  },
+  knife: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 13.5L11.5 2l2 2-5.5 8z"/><path d="M8.5 12l4-2.5"/>' },
+  },
+  eraser: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M3 10.5l5.5-5.5 4 4-3.5 3.5H5z"/><path d="M6 7.5l4 4"/><path d="M4.5 12.5h8.5"/>' },
+  },
+  chords: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body:
+        '<path d="M5.5 2.5v11M13.5 1.5v12"/>' +
+        '<ellipse cx="3.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 13.5)" fill="currentColor" stroke="none"/>' +
+        '<ellipse cx="3.8" cy="10.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 10.5)" fill="currentColor" stroke="none"/>' +
+        '<ellipse cx="3.8" cy="7.5" rx="1.9" ry="1.15" transform="rotate(-18 3.8 7.5)" fill="currentColor" stroke="none"/>' +
+        '<ellipse cx="11.8" cy="13.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 13.5)" fill="currentColor" stroke="none"/>' +
+        '<ellipse cx="11.8" cy="8.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 8.5)" fill="currentColor" stroke="none"/>' +
+        '<ellipse cx="11.8" cy="5.5" rx="1.9" ry="1.15" transform="rotate(-18 11.8 5.5)" fill="currentColor" stroke="none"/>',
+    },
+  },
+  ratio: {
+    s16: { attrs: STROKE_ATTRS, body: '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 2.5v4.3"/>' },
+  },
+  trash: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M2.5 4.5h11M5.5 4.5v-2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M3.5 4.5l.8 9a1 1 0 0 0 1 1h5.4a1 1 0 0 0 1-1l.8-9M6.5 7.5v4M9.5 7.5v4"/>',
+    },
+  },
+  louder: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M3.5 10L8 5.5 12.5 10M3.5 12.5h9"/>' },
+  },
+  softer: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M3.5 6L8 10.5 12.5 6M3.5 3.5h9"/>' },
+  },
+  scene: {
+    s16: { attrs: STROKE_ATTRS, body: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 6.5h13M5.5 2.5v11"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<rect x="0.5" y="1.5" width="11" height="9" rx="1"/><path d="M0.5 4.5h11M4.5 1.5v9"/>' },
+  },
+  collection: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 4.5h8M2.5 8.5h11M5.5 12.5h8"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M1.5 2.5h7M1.5 6.5h9M3.5 10.5h7"/>' },
+  },
+  track: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 2.5v11"/><rect x="5.5" y="2.5" width="5" height="4" rx="1"/><rect x="5.5" y="9.5" width="8" height="4" rx="1"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M1.5 1.5v9"/><rect x="4.5" y="1.5" width="4" height="3" rx="0.75"/><rect x="4.5" y="7.5" width="7" height="3" rx="0.75"/>' },
+  },
+  object: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z"/><path d="M8 8l5.5-3.3M8 8v6.5M8 8L2.5 4.7"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M6 1l4.5 2.5v5L6 11 1.5 8.5v-5z"/><path d="M6 6l4.5-2.5M6 6v5M6 6L1.5 3.5"/>' },
+  },
+  modifiers: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M4.5 2.5h-2v11h2M11.5 2.5h2v11h-2"/><path d="M5 8c1-2 2-2 3 0s2 2 3 0"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M3.5 1.5h-2v9h2M8.5 1.5h2v9h-2"/><path d="M4 6c.7-1.6 1.3-1.6 2 0s1.3 1.6 2 0"/>' },
+  },
+  data: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M1.5 1.5h13M1.5 14.5h13" stroke-opacity="0.55"/><circle cx="3.5" cy="10.8" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="5.2" r="2" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="2" fill="currentColor" stroke="none"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M0.5 0.5h11M0.5 11.5h11" stroke-opacity="0.55"/><circle cx="2.5" cy="8.4" r="1.55" fill="currentColor" stroke="none"/><circle cx="6" cy="3.6" r="1.55" fill="currentColor" stroke="none"/><circle cx="9.5" cy="6" r="1.55" fill="currentColor" stroke="none"/>' },
+  },
+  shareLink: {
+    s12: {
+      attrs: FILL_ATTRS,
+      body: '<rect x="0" y="4" width="8" height="8" rx="1.5" fill="currentColor"/><path d="M4.75 2.5V1.5a.75.75 0 0 1 .75-.75h5a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-.75.75H9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    },
+    s16: {
+      attrs: FILL_ATTRS,
+      body: '<rect x="1" y="5" width="10" height="10" rx="1.5" fill="currentColor"/><path d="M6 3.5V2.5a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-.5.5H12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    },
+  },
+  sharedData: {
+    s12: {
+      attrs: FILL_ATTRS,
+      body: '<circle cx="2.5" cy="9.5" r="1.9" fill="currentColor"/><circle cx="6" cy="2.5" r="1.9" fill="currentColor"/><circle cx="9.5" cy="6" r="1.9" fill="currentColor"/>',
+    },
+    s16: {
+      attrs: FILL_ATTRS,
+      body: '<circle cx="3.5" cy="12.5" r="2.25" fill="currentColor"/><circle cx="8" cy="3.5" r="2.25" fill="currentColor"/><circle cx="12.5" cy="8" r="2.25" fill="currentColor"/>',
+    },
+  },
+  childOf: {
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M2.5 0.5v7h7M6.5 4.5l3 3-3 3"/>' },
+  },
+  makeSingleUser: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<rect x="6.5" y="6.5" width="8" height="8" rx="1.5"/><path d="M9.5 4.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
+    },
+    s12: {
+      attrs: STROKE_ATTRS,
+      body: '<rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M7.5 2.5v-1a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h1"/>',
+    },
+  },
+  waiting: {
+    s16: { attrs: STROKE_ATTRS, body: '<circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<circle cx="6" cy="6" r="5.25"/><path d="M6 3v3l2 1.25"/>' },
+  },
+  noTarget: {
+    s16: { attrs: STROKE_ATTRS, body: '<circle cx="8" cy="8" r="6.5"/><path d="M3.5 12.5l9-9"/>' },
+    s12: { attrs: STROKE_ATTRS, body: '<circle cx="6" cy="6" r="5.25"/><path d="M2.5 9.5l7-7"/>' },
+  },
+  playFill: {
+    s16: { attrs: FILL_ATTRS, body: '<path d="M4 2.5v11l9.5-5.5z" fill="currentColor"/>' },
+    s12: { attrs: FILL_ATTRS, body: '<path d="M2.5 1.5v9l8-4.5z" fill="currentColor"/>' },
+  },
+  stopFill: {
+    s16: { attrs: FILL_ATTRS, body: '<rect x="3" y="3" width="10" height="10" rx="1" fill="currentColor"/>' },
+    s12: { attrs: FILL_ATTRS, body: '<rect x="2" y="2" width="8" height="8" rx="1" fill="currentColor"/>' },
+  },
+  loop: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M11.5 1.5l2 2-2 2M2.5 7.5V6a2.5 2.5 0 0 1 2.5-2.5h8.5M4.5 14.5l-2-2 2-2M13.5 8.5V10a2.5 2.5 0 0 1-2.5 2.5H2.5"/>',
+    },
+  },
+  undo: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M5.5 9.5l-3-3 3-3M2.5 6.5h7a3.5 3.5 0 0 1 0 7h-2"/>' },
+  },
+  redo: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M10.5 9.5l3-3-3-3M13.5 6.5h-7a3.5 3.5 0 0 0 0 7h2"/>' },
+  },
+  metronome: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M6 1.5h4l3 13H3zM8 11l4.5-6.5M4.5 9.5h7"/>' },
+  },
+  project: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M12.5 14.5l-4.5-3-4.5 3V2.5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1z"/>' },
+  },
+  sidebar: {
+    s16: { attrs: STROKE_ATTRS, body: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M5.5 2.5v11"/>' },
+  },
+  gear: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body:
+        '<path d="M6.37 2.5a1.64 1.64 0 0 1 3.26 0 1.64 1.64 0 0 0 2.32 1.34 1.64 1.64 0 0 1 1.63 2.82 1.64 1.64 0 0 0 0 2.68 1.64 1.64 0 0 1-1.63 2.82 1.64 1.64 0 0 0-2.32 1.34 1.64 1.64 0 0 1-3.26 0 1.64 1.64 0 0 0-2.32-1.34 1.64 1.64 0 0 1-1.63-2.82 1.64 1.64 0 0 0 0-2.68 1.64 1.64 0 0 1 1.63-2.82 1.64 1.64 0 0 0 2.32-1.34z"/>' +
+        '<circle cx="8" cy="8" r="2.1"/>',
+    },
+  },
+  expand: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M10.5 2.5h3v3M13.5 2.5l-4 4M2.5 13.5l4-4M5.5 13.5h-3v-3"/>' },
+  },
+  book: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M8 3.5v10.5M13.5 12.5a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H11a3 3 0 0 0-3 1.5 3 3 0 0 0-3-1.5H2.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1H5a3 3 0 0 1 3 1.5 3 3 0 0 1 3-1.5z"/>',
+    },
+  },
+  search: {
+    s16: { attrs: STROKE_ATTRS, body: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3.5 3.5"/>' },
+  },
+  keyboard: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5.5 8.5h.01M8 8.5h.01M10.5 8.5h.01M4.5 10.5h7"/>',
+    },
+  },
+  plus: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M8 2.5v11M2.5 8h11"/>' },
+  },
+  arrowUp: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M8 13.5v-11M3.5 7L8 2.5 12.5 7"/>' },
+  },
+  arrowDown: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M8 2.5v11M12.5 9L8 13.5 3.5 9"/>' },
+  },
+  arrowLeft: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M13.5 8h-11M7 3.5L2.5 8 7 12.5"/>' },
+  },
+  arrowRight: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 8h11M9 3.5L13.5 8 9 12.5"/>' },
+  },
+  home: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 7L8 2l5.5 5v6.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M6.5 14.5v-5h3v5"/>' },
+  },
+  playOutline: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M4.5 2.5l9 5.5-9 5.5z"/>' },
+  },
+  stopOutline: {
+    s16: { attrs: STROKE_ATTRS, body: '<rect x="3.5" y="3.5" width="9" height="9" rx="1"/>' },
+  },
+  save: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M10.5 1.5l4 4v8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z"/><path d="M11.5 14.5v-4a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v4M4.5 1.5v3a1 1 0 0 0 1 1h5"/>',
+    },
+  },
+  download: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/>' },
+  },
+  minus: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M2.5 8h11"/>' },
+  },
+  sound: {
+    s16: { attrs: STROKE_ATTRS, body: '<path d="M7.5 3.2L4.2 6H2.5a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h1.7l3.3 2.8z"/><path d="M10.5 6a3 3 0 0 1 0 4M12.5 3.8a6 6 0 0 1 0 8.4"/>' },
+  },
+  table: {
+    s16: { attrs: STROKE_ATTRS, body: '<rect x="1.5" y="1.5" width="13" height="13" rx="1.5"/><path d="M1.5 5.5h13M1.5 10.5h13M8 1.5v13"/>' },
+  },
+  pin: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M8 11.5v3M6 7.5a1.5 1.5 0 0 1-.8 1.3l-1.2.6a1 1 0 0 0-.5.9v1.2h9v-1.2a1 1 0 0 0-.5-.9l-1.2-.6a1.5 1.5 0 0 1-.8-1.3V4.5a1 1 0 0 1 1-1 1.25 1.25 0 0 0 0-2.5H5a1.25 1.25 0 0 0 0 2.5 1 1 0 0 1 1 1z"/>',
+    },
+  },
+  stack: {
+    s16: { attrs: STROKE_ATTRS, body: '<rect x="2.5" y="2.5" width="11" height="4" rx="1"/><rect x="2.5" y="9.5" width="11" height="4" rx="1"/>' },
+  },
+  unstack: {
+    s16: { attrs: STROKE_ATTRS, body: '<rect x="2.5" y="2.5" width="11" height="4" rx="1"/><path d="M2.5 9.5h11M2.5 13.5h11"/>' },
+  },
+  notepad: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path d="M9.5 1.5H4a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 4 14.5h8a1.5 1.5 0 0 0 1.5-1.5V8.5"/><path d="M1.5 4.5h2M1.5 7.5h2M1.5 10.5h2M14.2 3.8a1 1 0 0 0-1.4-1.4L8.5 6.7l-.5 2 2-.5z"/>',
+    },
+  },
+  notepadFilled: {
+    s16: {
+      attrs: STROKE_ATTRS,
+      body: '<path fill="currentColor" fill-opacity="0.25" d="M9.5 1.5H4a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 4 14.5h8a1.5 1.5 0 0 0 1.5-1.5V8.5"/><path d="M1.5 4.5h2M1.5 7.5h2M1.5 10.5h2M14.2 3.8a1 1 0 0 0-1.4-1.4L8.5 6.7l-.5 2 2-.5z"/>',
+    },
+  },
+  rootGlyph: {
+    s12: { attrs: STROKE_ATTRS, body: '<path d="M4.5 2.5L8 6l-3.5 3.5"/>' },
+  },
+};
+
+const GROUPS = [
+  {
+    id: 'ui',
+    title: '1. Shared UI Kit (shell/src/ui/)',
+    items: [
+      {
+        name: 'CloseIconButton',
+        loc: 'src/ui/ActionGlyphs.tsx:24',
+        note: '18px boxed [×] · optical 8×8 centered in 12×12',
+        target: '12',
+        snap: 'close',
+        dup: 'close',
+        vb: '0 0 16 16', now: 11,
+        attrs: 'fill="none"',
+        body: '<path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+      },
+      {
+        name: 'DragGrip (4×2 dots)',
+        loc: 'src/ui/ActionGlyphs.tsx:57',
+        note: 'Exact 2×2 integer dots centered in 16×16 (rotates 90° for horizontal)',
+        target: '16',
+        snap: 'dragGrip',
+        vb: '0 0 17 10', nowW: 17, nowH: 10,
+        attrs: 'fill="none"',
+        body: '<circle cx="2.5" cy="2.5" r="1.2" fill="currentColor"/><circle cx="6.5" cy="2.5" r="1.2" fill="currentColor"/><circle cx="10.5" cy="2.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="2.5" r="1.2" fill="currentColor"/><circle cx="2.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="6.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1.2" fill="currentColor"/>',
+      },
+      {
+        name: 'DuplicateCopyIcon',
+        loc: 'src/ui/ActionGlyphs.tsx:74',
+        note: 'Lucide CopyPlus · two 8×8 cards + centered plus, ALL edges on .5',
+        target: '16',
+        snap: 'copyPlus',
+        dup: 'copy-plus',
+        vb: '0 0 24 24', now: 13,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+      },
+      {
+        name: 'UnlinkIcon',
+        loc: 'src/ui/ActionGlyphs.tsx:96',
+        note: 'Lucide Unlink · broken link + 4 ticks on exact .5 coords',
+        target: '16',
+        snap: 'unlink',
+        vb: '0 0 24 24', now: 13,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" x2="8" y1="2" y2="5"/><line x1="2" x2="5" y1="8" y2="8"/><line x1="16" x2="16" y1="19" y2="22"/><line x1="19" x2="22" y1="16" y2="16"/>',
+      },
+      {
+        name: 'Section / Card Chevron',
+        loc: 'src/ui/Kit.tsx:228 (+ ChannelStripInspector:176, PropertiesModifiersSection:292)',
+        note: 'Was 0.7rem (11.2px!) on vb 24 -> optical 7×4 in 12×12',
+        target: '12',
+        snap: 'chevronDown',
+        dup: 'chevron-down',
+        vb: '0 0 24 24', now: 11.2,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M6 9l6 6 6-6"/>',
+      },
+    ],
+  },
+  {
+    id: 'components',
+    title: '2. Stage, Chrome & Piano Roll (shell/src/components/)',
+    items: [
+      {
+        name: 'SunIcon',
+        loc: 'src/components/ColorSchemeToggle/ColorSchemeToggle.tsx:7',
+        target: '16', snap: 'sun',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75"',
+        body: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+      },
+      {
+        name: 'MoonIcon',
+        loc: 'src/components/ColorSchemeToggle/ColorSchemeToggle.tsx:23',
+        target: '16', snap: 'moon',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75"',
+        body: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+      },
+      {
+        name: 'DownIcon (Stage)',
+        loc: 'src/components/Stage/icons.tsx:22',
+        target: 'both', snap: 'chevronDown', dup: 'chevron-down',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 9l7 7 7-7"/>',
+      },
+      {
+        name: 'MenuIcon (Stage)',
+        loc: 'src/components/Stage/icons.tsx:28',
+        target: '16', snap: 'menu',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+      },
+      {
+        name: 'MaximizeIcon (Stage)',
+        loc: 'src/components/Stage/icons.tsx:34',
+        target: '16', snap: 'maximize',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+      },
+      {
+        name: 'RestoreIcon (Stage)',
+        loc: 'src/components/Stage/icons.tsx:40',
+        target: '16', snap: 'restore',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+      },
+      {
+        name: 'CloseIcon (Stage)',
+        loc: 'src/components/Stage/icons.tsx:45',
+        target: 'both', snap: 'close', dup: 'close',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M6 6l12 12M18 6L6 18"/>',
+      },
+      {
+        name: 'PanelsMenu Check',
+        loc: 'src/components/Stage/dock/PanelsMenu.tsx:30',
+        target: '12', snap: 'check', dup: 'check',
+        vb: '0 0 24 24', now: 12,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 12l5 5 9-10"/>',
+      },
+      {
+        name: 'VelocityLaneToggle (show / down)',
+        loc: 'src/components/PianoRoll/VelocityLane.tsx:170',
+        target: '12', snap: 'chevronDown', dup: 'chevron-down',
+        vb: '0 0 12 12', now: 12,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M3 4.5 6 8l3-3.5"/>',
+      },
+      {
+        name: 'VelocityLaneToggle (hide / up)',
+        loc: 'src/components/PianoRoll/VelocityLane.tsx:170',
+        target: '12', snap: 'chevronUp',
+        vb: '0 0 12 12', now: 12,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M3 7.5 6 4l3 3.5"/>',
+      },
+    ],
+  },
+  {
+    id: 'palette',
+    title: '3. Editor Palette (shell/src/components/EditorPalette/EditorPalette.tsx)',
+    items: [
+      {
+        name: 'pointer / select', loc: 'EditorPalette.tsx:42', target: '16', snap: 'pointer',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 3l14 9-6.5 1.8L9 20z"/>',
+      },
+      {
+        name: 'time', loc: 'EditorPalette.tsx:52', target: '16', snap: 'time',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M7 5v14M17 5v14M7 12h10"/>',
+      },
+      {
+        name: 'pencil', loc: 'EditorPalette.tsx:57', target: '16', snap: 'pencil',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M4 20l1.5-5L16.5 4a2.1 2.1 0 0 1 3 3L8.5 18z"/><path d="M14 6.5l3.5 3.5"/>',
+      },
+      {
+        name: 'paint', loc: 'EditorPalette.tsx:63', target: '16', snap: 'paint',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M18 4l2 2-8.5 8.5a2.5 2.5 0 0 1-3.5 0l-1.5-1.5a2.5 2.5 0 0 1 0-3.5z"/><path d="M5 17c-1 1.3-1.5 2.3-1.5 3a2 2 0 0 0 4 0c0-.7-.5-1.7-1.5-3z"/>',
+      },
+      {
+        name: 'knife', loc: 'EditorPalette.tsx:69', target: '16', snap: 'knife',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M4 20L17 3l3 3-8 12z"/><path d="M12 18l6-4"/>',
+      },
+      {
+        name: 'eraser', loc: 'EditorPalette.tsx:75', target: '16', snap: 'eraser',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 15l8-8 6 6-5 5H8z"/><path d="M9 11l6 6"/><path d="M7 19h12"/>',
+      },
+      {
+        name: 'chords', loc: 'EditorPalette.tsx:82', target: '16', snap: 'chords',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 5v2M11 11v2M15 17v2"/>',
+      },
+      {
+        name: 'ratio', loc: 'EditorPalette.tsx:88', target: '16', snap: 'ratio',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 4v6.5"/>',
+      },
+      {
+        name: 'delete', loc: 'EditorPalette.tsx:95', target: '16', snap: 'trash', dup: 'trash',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 7h14M9 7V4h6v3M8 7l1 13h6l1-13"/>',
+      },
+      {
+        name: 'louder', loc: 'EditorPalette.tsx:100', target: '16', snap: 'louder',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M6 15l6-6 6 6"/><path d="M6 19h12"/>',
+      },
+      {
+        name: 'softer', loc: 'EditorPalette.tsx:106', target: '16', snap: 'softer',
+        vb: '0 0 24 24', now: 15,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M6 9l6 6 6-6"/><path d="M6 5h12"/>',
+      },
+    ],
+  },
+  {
+    id: 'wb-scene',
+    title: '4. Workbench · Properties, Scene & Arranger (composition-workbench/)',
+    items: [
+      {
+        name: 'Scene (PropertiesTab)',
+        loc: 'PropertiesTabs.tsx:11',
+        note: '16px in rail/idrow + dedicated 12px for PathLine (was 13.6px)',
+        color: 'var(--mark-violet)', target: 'both', snap: 'scene',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+      },
+      {
+        name: 'Collection (PropertiesTab)',
+        loc: 'PropertiesTabs.tsx:17',
+        note: '16px in rail/idrow + dedicated 12px for PathLine',
+        color: 'var(--mark-yellow)', target: 'both', snap: 'collection',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M4 7h12M4 12h16M8 17h12"/>',
+      },
+      {
+        name: 'Track (TrackIcon)',
+        loc: 'PropertiesTabs.tsx:50',
+        note: '16px in rail/idrow + dedicated 12px for PathLine',
+        color: 'var(--mark-teal)', target: 'both', snap: 'track',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 4v16"/><rect x="9" y="4.5" width="7" height="6" rx="1"/><rect x="9" y="13.5" width="11" height="6" rx="1"/>',
+      },
+      {
+        name: 'Object (PropertiesTab)',
+        loc: 'PropertiesTabs.tsx:18',
+        note: '16px in rail/idrow + dedicated 12px for PathLine',
+        color: 'var(--mark-orange)', target: 'both', snap: 'object',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+      },
+      {
+        name: 'Modifiers (PropertiesTab)',
+        loc: 'PropertiesTabs.tsx:24',
+        note: '16px in rail/idrow + dedicated 12px for PathLine',
+        color: 'var(--mark-blue)', target: 'both', snap: 'modifiers',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M7 5H4v14h3M17 5h3v14h-3"/><path d="M7.5 12c1.5-3 3.2-3 4.5 0s3 3 4.5 0"/>',
+      },
+      {
+        name: 'Data (PropertiesTab)',
+        loc: 'PropertiesTabs.tsx:30',
+        note: '16px in rail/idrow + dedicated 12px for PathLine',
+        color: 'var(--mark-green)', target: 'both', snap: 'data',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
+      },
+      {
+        name: 'ShareLinkIcon (Linked Alias)',
+        loc: 'ArrangerTrackHeader.tsx:429',
+        note: 'Full 12×12 live in clip headers/Outliner + 16×16 if needed',
+        target: 'both', snap: 'shareLink',
+        vb: '0 0 16 16', now: 12,
+        attrs: 'fill="none"',
+        body: '<rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor"/><path d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
+      },
+      {
+        name: 'SharedDataIcon (3-dot cluster)',
+        loc: 'ArrangerTrackHeader.tsx:444',
+        note: 'Was 11px on vb 16 -> full 12×12 live (r=2 dots)',
+        target: 'both', snap: 'sharedData',
+        vb: '0 0 16 16', now: 11,
+        attrs: 'fill="none"',
+        body: '<circle cx="4.2" cy="10.5" r="2.1" fill="currentColor"/><circle cx="8.2" cy="5.2" r="2.1" fill="currentColor"/><circle cx="12" cy="9.2" r="2.1" fill="currentColor"/>',
+      },
+      {
+        name: 'ChildOf arrow (Outliner)',
+        loc: 'OutlinerPanel.tsx:686',
+        note: 'Already 12×12; snapped stem & arm to exact .5 coords',
+        target: '12', snap: 'childOf',
+        vb: '0 0 12 12', now: 12,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M2 1v6h7M6 4l3 3-3 3"/>',
+      },
+      {
+        name: 'MakeSingleUserButton',
+        loc: 'MakeSingleUserButton.tsx:31',
+        note: '22px ActionIcon -> 16×16 (12×12 also shown)',
+        target: 'both', snap: 'makeSingleUser',
+        vb: '0 0 16 16', now: 12,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"',
+        body: '<rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6.5a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5"/>',
+      },
+      {
+        name: 'WaitingIcon (ReadyLine)',
+        loc: 'ReadyLine.tsx:7',
+        note: 'Was 14px on vb 16 -> 12×12 inline in ReadyLine (16×16 also shown)',
+        target: 'both', snap: 'waiting',
+        vb: '0 0 16 16', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.5"',
+        body: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+      },
+      {
+        name: 'NoTargetIcon (ReadyLine)',
+        loc: 'ReadyLine.tsx:17',
+        note: 'Was 14px on vb 16 -> 12×12 inline in ReadyLine (16×16 also shown)',
+        target: 'both', snap: 'noTarget',
+        vb: '0 0 16 16', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.5"',
+        body: '<circle cx="8" cy="8" r="6"/><path d="M3.8 12.2 12.2 3.8"/>',
+      },
+      {
+        name: 'CloseSettings',
+        loc: 'CompositionSettingsPanel.tsx:107',
+        note: 'Consolidate with shared Close (12px in StripTool)',
+        target: '12', snap: 'close', dup: 'close',
+        vb: '0 0 24 24', now: 12,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2"',
+        body: '<path d="M6 6l12 12M18 6L6 18"/>',
+      },
+    ],
+  },
+  {
+    id: 'wb-transport',
+    title: '5. Workbench · Transport, Project & Status Bar (composition-workbench/)',
+    items: [
+      {
+        name: 'PlayIcon (Transport · filled)',
+        loc: 'TransportBar.tsx:21',
+        target: 'both', snap: 'playFill', dup: 'play',
+        vb: '0 0 24 24', now: 12,
+        attrs: 'fill="currentColor"',
+        body: '<path d="M7 4.5v15l13-7.5z"/>',
+      },
+      {
+        name: 'StopIcon (Transport · filled)',
+        loc: 'TransportBar.tsx:29',
+        note: 'Was 11px odd -> integer 10×10 in 16×16 (or 8×8 in 12×12)',
+        target: 'both', snap: 'stopFill', dup: 'stop',
+        vb: '0 0 24 24', now: 11,
+        attrs: 'fill="currentColor"',
+        body: '<rect x="4" y="4" width="16" height="16" rx="1.5"/>',
+      },
+      {
+        name: 'LoopIcon',
+        loc: 'TransportBar.tsx:37',
+        target: '16', snap: 'loop',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 01-4 4H3"/>',
+      },
+      {
+        name: 'UndoIcon',
+        loc: 'TransportBar.tsx:58',
+        target: '16', snap: 'undo',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
+      },
+      {
+        name: 'RedoIcon',
+        loc: 'TransportBar.tsx:77',
+        target: '16', snap: 'redo',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>',
+      },
+      {
+        name: 'MetronomeIcon',
+        loc: 'TransportBar.tsx:96',
+        target: '16', snap: 'metronome',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"',
+        body: '<path d="M9 3h6l4 18H5z"/><path d="M12 16l6-9"/><path d="M7.5 14h9"/>',
+      },
+      {
+        name: 'MetronomeOptions Chevron',
+        loc: 'TransportBar.tsx:374',
+        target: '12', snap: 'chevronDown', dup: 'chevron-down',
+        vb: '0 0 24 24', now: 12,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75"',
+        body: '<path d="M6 9l6 6 6-6"/>',
+      },
+      {
+        name: 'ProjectIcon (Bookmark)',
+        loc: 'ProjectMenu.tsx:32',
+        target: '16', snap: 'project',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75"',
+        body: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+      },
+      {
+        name: 'ToggleInspector (Sidebar)',
+        loc: 'WorkbenchStatusBar.tsx:108',
+        target: '16', snap: 'sidebar',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75"',
+        body: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+      },
+      {
+        name: 'SettingsGear (StatusBar)',
+        loc: 'WorkbenchStatusBar.tsx:191',
+        note: 'Unified with HFL Lucide Gear on 16×16 (old 8-tooth gear was cluttered at 14px)',
+        target: '16', snap: 'gear', dup: 'gear',
+        vb: '0 0 24 24', now: 14,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.75"',
+        body: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+      },
+    ],
+  },
+  {
+    id: 'hfl',
+    title: '6. Harmonic Field Lab (harmonic-field-lab/components/icons.tsx & ModeRoot.tsx)',
+    items: [
+      {
+        name: 'CheckIcon', loc: 'hfl/icons.tsx:31', target: 'both', snap: 'check', dup: 'check',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M20 6 9 17l-5-5"/>',
+      },
+      {
+        name: 'ChevronDownIcon', loc: 'hfl/icons.tsx:37', target: 'both', snap: 'chevronDown', dup: 'chevron-down',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M6 9l6 6 6-6"/>',
+      },
+      {
+        name: 'ExpandIcon', loc: 'hfl/icons.tsx:43', target: '16', snap: 'expand',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
+      },
+      {
+        name: 'BookIcon', loc: 'hfl/icons.tsx:52', target: '16', snap: 'book',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/>',
+      },
+      {
+        name: 'SearchIcon', loc: 'hfl/icons.tsx:59', target: '16', snap: 'search',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+      },
+      {
+        name: 'KeyboardIcon', loc: 'hfl/icons.tsx:66', target: '16', snap: 'keyboard',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+      },
+      {
+        name: 'PlusIcon', loc: 'hfl/icons.tsx:80', target: '16', snap: 'plus',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 5v14M5 12h14"/>',
+      },
+      {
+        name: 'ArrowUpIcon', loc: 'hfl/icons.tsx:86', target: '16', snap: 'arrowUp',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+      },
+      {
+        name: 'ArrowDownIcon', loc: 'hfl/icons.tsx:92', target: '16', snap: 'arrowDown',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+      },
+      {
+        name: 'TrashIcon', loc: 'hfl/icons.tsx:98', target: '16', snap: 'trash', dup: 'trash',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+      },
+      {
+        name: 'HomeIcon', loc: 'hfl/icons.tsx:108', target: '16', snap: 'home',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+      },
+      {
+        name: 'PlayIcon (outline)', loc: 'hfl/icons.tsx:115', target: '16', snap: 'playOutline', dup: 'play',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M7 4l13 8-13 8z"/>',
+      },
+      {
+        name: 'StopIcon (outline)', loc: 'hfl/icons.tsx:121', target: '16', snap: 'stopOutline', dup: 'stop',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<rect x="5" y="5" width="14" height="14" rx="1"/>',
+      },
+      {
+        name: 'GearIcon (Lucide)', loc: 'hfl/icons.tsx:127', target: '16', snap: 'gear', dup: 'gear',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+      },
+      {
+        name: 'SaveIcon', loc: 'hfl/icons.tsx:134', target: '16', snap: 'save',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+      },
+      {
+        name: 'DownloadIcon', loc: 'hfl/icons.tsx:142', target: '16', snap: 'download',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+      },
+      {
+        name: 'MinusIcon', loc: 'hfl/icons.tsx:150', target: '16', snap: 'minus',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 12h14"/>',
+      },
+      {
+        name: 'SoundIcon', loc: 'hfl/icons.tsx:156', target: '16', snap: 'sound',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+      },
+      {
+        name: 'TableIcon', loc: 'hfl/icons.tsx:164', target: '16', snap: 'table',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>',
+      },
+      {
+        name: 'PinIcon', loc: 'hfl/icons.tsx:173', target: '16', snap: 'pin',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+      },
+      {
+        name: 'ArrowLeftIcon', loc: 'hfl/icons.tsx:180', target: '16', snap: 'arrowLeft',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M19 12H5M12 5l-7 7 7 7"/>',
+      },
+      {
+        name: 'ArrowRightIcon', loc: 'hfl/icons.tsx:186', target: '16', snap: 'arrowRight',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+      },
+      {
+        name: 'CloseIcon (HFL)', loc: 'hfl/icons.tsx:192', target: 'both', snap: 'close', dup: 'close',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M6 6l12 12M18 6L6 18"/>',
+      },
+      {
+        name: 'StackIcon', loc: 'hfl/icons.tsx:198', target: '16', snap: 'stack',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<rect x="4" y="3" width="16" height="7" rx="1"/><rect x="4" y="14" width="16" height="7" rx="1"/>',
+      },
+      {
+        name: 'UnstackIcon', loc: 'hfl/icons.tsx:205', target: '16', snap: 'unstack',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<rect x="4" y="3" width="16" height="7" rx="1"/><path d="M4 14h16M4 21h16"/>',
+      },
+      {
+        name: 'NotepadIcon', loc: 'hfl/icons.tsx:213', target: '16', snap: 'notepad',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
+      },
+      {
+        name: 'NotepadIcon (filled)', loc: 'hfl/icons.tsx:213', target: '16', snap: 'notepadFilled',
+        note: 'filled={true} tints sheet at 0.25 opacity',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path fill="currentColor" fill-opacity="0.25" d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
+      },
+      {
+        name: 'CopyIcon (Lucide CopyPlus)', loc: 'hfl/icons.tsx:228', target: '16', snap: 'copyPlus', dup: 'copy-plus',
+        note: 'Consolidate with ActionGlyphs DuplicateCopyIcon',
+        vb: '0 0 24 24', now: 16,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+      },
+      {
+        name: 'RootGlyph (mode root)', loc: 'hfl/ModeRoot.tsx:85', target: '12', snap: 'rootGlyph',
+        note: 'Was 10×10 -> optical 6×8 right chevron centered in 12×12',
+        vb: '0 0 10 10', now: 10,
+        attrs: 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"',
+        body: '<path d="M3 1.5L7 5L3 8.5"/>',
+      },
+    ],
+  },
+];
+
+function svgOld(item, w, h) {
+  return `<svg width="${w}" height="${h}" viewBox="${item.vb}" ${item.attrs} aria-hidden="true">${item.body}</svg>`;
+}
+
+function svgNew(spec, size, zoom = 1) {
+  const px = size * zoom;
+  return `<svg width="${px}" height="${px}" viewBox="0 0 ${size} ${size}" ${spec.attrs} aria-hidden="true">${spec.body}</svg>`;
+}
+
+function renderContactSheet() {
+  const seen16 = new Set();
+  const seen12 = new Set();
+  const list16 = [];
+  const list12 = [];
+
+  GROUPS.forEach((g) => {
+    g.items.forEach((item) => {
+      const def = SNAPPED[item.snap];
+      const colorStyle = item.color ? ` style="color:${item.color}"` : '';
+      if (def.s16 && !seen16.has(item.snap)) {
+        seen16.add(item.snap);
+        list16.push(`<span class="ctrl-22"${colorStyle} title="${item.name} (16×16 · 14×14 live)">${svgNew(def.s16, 16)}</span>`);
+      }
+      if (def.s12 && !seen12.has(item.snap)) {
+        seen12.add(item.snap);
+        list12.push(`<span class="ctrl-18"${colorStyle} title="${item.name} (12×12 · 12×12 live)">${svgNew(def.s12, 12)}</span>`);
+      }
+    });
+  });
+
+  document.getElementById('contact-16').innerHTML =
+    `<span class="contact-label">16×16 (${list16.length} unique)</span>` + list16.join('');
+  document.getElementById('contact-12').innerHTML =
+    `<span class="contact-label">12×12 (${list12.length} unique)</span>` + list12.join('');
+}
+
+function renderCatalog() {
+  const root = document.getElementById('catalog');
+  let total = 0, c16 = 0, c12 = 0, cBoth = 0, cDup = 0;
+
+  const html = GROUPS.map((group) => {
+    const rows = group.items.map((item) => {
+      total++;
+      const def = SNAPPED[item.snap];
+      if (item.target === '16') c16++;
+      else if (item.target === '12') c12++;
+      else cBoth++;
+      if (item.dup) cDup++;
+
+      const colorStyle = item.color ? ` style="color:${item.color}"` : '';
+      const nowW = item.nowW ?? item.now;
+      const nowH = item.nowH ?? item.now;
+      const nowLabel = item.nowW ? `${nowW}×${nowH}` : `${nowW}px`;
+      const isOdd = !Number.isInteger(nowW) || (nowW % 2 === 1 && !item.nowW);
+      const oldZoomW = Math.round(nowW * 4);
+      const oldZoomH = Math.round(nowH * 4);
+
+      const cell16 = def.s16
+        ? `<div class="sample-pair">
+             <span class="ctrl-22"${colorStyle} title="Redrawn 16×16 in 22px button">${svgNew(def.s16, 16)}</span>
+             <span class="bare-slot"${colorStyle} title="Redrawn 16×16 bare">${svgNew(def.s16, 16)}</span>
+           </div>`
+        : '<span class="na-dash">—</span>';
+
+      const cell12 = def.s12
+        ? `<div class="sample-pair">
+             <span class="ctrl-18"${colorStyle} title="Redrawn 12×12 in 18px button">${svgNew(def.s12, 12)}</span>
+             <span class="bare-slot-18"${colorStyle} title="Redrawn 12×12 bare">${svgNew(def.s12, 12)}</span>
+           </div>`
+        : '<span class="na-dash">—</span>';
+
+      const zoomNew = def.s16
+        ? `<span class="zoom-box" data-live="14"${colorStyle} title="Redrawn 16×16 at 4× zoom (dashed = 14×14 live)">${svgNew(def.s16, 16, 4)}</span>`
+        : `<span class="zoom-box-12" data-live="12"${colorStyle} title="Redrawn 12×12 at 4× zoom (dashed = 12×12 live)">${svgNew(def.s12, 12, 4)}</span>`;
+
+      const zoom12Extra = (def.s16 && def.s12)
+        ? `<span class="zoom-box-12" data-live="12"${colorStyle} title="Redrawn 12×12 at 4× zoom (dashed = 12×12 live)" style="margin-left:0.35rem">${svgNew(def.s12, 12, 4)}</span>`
+        : '';
+
+      const badges = [];
+      if (item.target === '16') badges.push('<span class="badge badge-16">16px · 14×14 live</span>');
+      else if (item.target === '12') badges.push('<span class="badge badge-12">12px · 12×12 live</span>');
+      else badges.push('<span class="badge badge-both">16px + 12px</span>');
+      if (isOdd) badges.push(`<span class="badge badge-odd">was ${nowLabel}</span>`);
+      if (item.dup) badges.push(`<span class="badge badge-dup">shared: ${item.dup}</span>`);
+
+      const tags = [
+        item.target === '16' || item.target === 'both' ? 's16' : '',
+        item.target === '12' || item.target === 'both' ? 's12' : '',
+        item.target === 'both' ? 'both' : '',
+        item.dup ? 'dup' : '',
+      ].filter(Boolean).join(' ');
+
+      const searchHay = `${item.name} ${item.loc} ${item.note ?? ''} ${item.dup ?? ''}`.toLowerCase();
+
+      return `
+        <tr data-tags="${tags}" data-search="${searchHay.replace(/"/g, '&quot;')}">
+          <td class="name-cell">
+            <div class="icon-name"><span>${item.name}</span></div>
+            <div class="icon-loc">${item.loc}</div>
+            ${item.note ? `<div class="icon-note">${item.note}</div>` : ''}
+          </td>
+          <td class="center">
+            <span class="ctrl-22"${colorStyle} title="Current shipped: ${nowLabel} (vb ${item.vb})">${svgOld(item, nowW, nowH)}</span>
+            <div class="icon-loc">${nowLabel} · vb ${item.vb.split(' ')[2]}</div>
+          </td>
+          <td class="center">
+            <span class="zoom-box"${colorStyle} title="Current shipped at 4× zoom">${svgOld(item, oldZoomW, oldZoomH)}</span>
+          </td>
+          <td class="center col-new">${cell16}</td>
+          <td class="center col-new">${cell12}</td>
+          <td class="center col-new" style="white-space:nowrap">${zoomNew}${zoom12Extra}</td>
+          <td class="col-new">
+            <div style="display:flex;flex-wrap:wrap;gap:0.25rem">${badges.join('')}</div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    return `
+      <section class="group" data-group="${group.id}">
+        <div class="group-head">
+          <h2 class="group-title">${group.title}</h2>
+          <span class="group-meta">${group.items.length} icons</span>
+        </div>
+        <table class="icon-table">
+          <thead>
+            <tr>
+              <th>Icon &amp; Source</th>
+              <th class="center">Current (1×)</th>
+              <th class="center">Current (4×)</th>
+              <th class="center col-new">1:1 · 16 px (22 btn · bare)</th>
+              <th class="center col-new">1:1 · 12 px (18 btn · bare)</th>
+              <th class="center col-new">1:1 · 4× Zoom</th>
+              <th class="col-new">Target</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </section>
+    `;
+  }).join('');
+
+  root.innerHTML = html;
+
+  document.getElementById('stats').innerHTML = `
+    <span class="stat-pill">Total icon call sites <strong>${total}</strong></span>
+    <span class="stat-pill">Unique 1:1 glyphs <strong>${Object.keys(SNAPPED).length}</strong></span>
+    <span class="stat-pill">16 px only <strong>${c16}</strong></span>
+    <span class="stat-pill">12 px only <strong>${c12}</strong></span>
+    <span class="stat-pill">Both 16 &amp; 12 px <strong>${cBoth}</strong></span>
+    <span class="stat-pill">Consolidated duplicates <strong>${cDup}</strong></span>
+  `;
+}
+
+renderContactSheet();
+renderCatalog();
+
+let activeFilter = 'all';
+let searchTerm = '';
+
+function applyFilters() {
+  const rows = document.querySelectorAll('.icon-table tbody tr');
+  rows.forEach((tr) => {
+    const tags = tr.dataset.tags.split(' ');
+    const matchFilter = activeFilter === 'all' || tags.includes(activeFilter);
+    const matchSearch = !searchTerm || tr.dataset.search.includes(searchTerm);
+    tr.hidden = !(matchFilter && matchSearch);
+  });
+  document.querySelectorAll('.group').forEach((sec) => {
+    const visible = sec.querySelectorAll('tbody tr:not([hidden])').length;
+    sec.hidden = visible === 0;
+    const meta = sec.querySelector('.group-meta');
+    const total = sec.querySelectorAll('tbody tr').length;
+    meta.textContent = visible === total ? `${total} icons` : `${visible} / ${total} icons`;
+  });
+}
+
+document.querySelectorAll('.seg button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const action = btn.dataset.action;
+    const val = btn.dataset.val;
+    btn.parentElement.querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    if (action === 'theme') {
+      document.documentElement.dataset.theme = val === 'light' ? 'light' : '';
+    } else if (action === 'sw') {
+      document.documentElement.style.setProperty('--preview-sw', val);
+    } else if (action === 'surface') {
+      document.body.dataset.surface = val;
+    } else if (action === 'guides') {
+      document.body.dataset.guides = val;
+    } else if (action === 'filter') {
+      activeFilter = val;
+      applyFilters();
+    }
+  });
+});
+
+document.getElementById('search').addEventListener('input', (e) => {
+  searchTerm = e.target.value.trim().toLowerCase();
+  applyFilters();
+});
+</script>
+</body>
+</html>

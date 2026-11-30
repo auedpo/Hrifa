@@ -10,7 +10,7 @@
 import { Fragment, useRef } from 'react';
 import { Menu } from '@mantine/core';
 import { openPanels, treeDockers, type ModuleRegistry, type Workspace } from '../../../lib/stage';
-import { Button } from '../../../ui';
+import { Button, CheckGlyph } from '../../../ui';
 import { isReservedPanelId } from './instances';
 import { dockerCommandFor, keyLabel } from './keyMap';
 import type { StageApi } from './stageApi';
@@ -26,22 +26,7 @@ export interface PanelsMenuProps {
   label?: string;
 }
 
-const Check = () => (
-  <svg
-    width="12"
-    height="12"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="3"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    data-check
-  >
-    <path d="M5 12l5 5 9-10" />
-  </svg>
-);
+const Check = () => <CheckGlyph size={12} data-check="" />;
 
 export function PanelsMenu({
   registry,

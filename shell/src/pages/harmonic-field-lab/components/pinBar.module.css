@@ -123,9 +123,9 @@
 /* the collapse chevron: down = fold into the corner; turned up when the bar is only peeking */
 .chev {
   display: inline-flex;
-  height: 0.875rem;
+  height: 1rem;
   transition: transform 0.12s;
-  width: 0.875rem;
+  width: 1rem;
 }
 
 .chev[data-collapsed] {
@@ -161,9 +161,9 @@
 }
 
 .tab svg {
-  height: 0.875rem;
+  height: 1rem;
   transform: rotate(180deg);
-  width: 0.875rem;
+  width: 1rem;
 }
 
 /* an interval pinned again: the existing card flashes (a thicker outline as the second channel) */

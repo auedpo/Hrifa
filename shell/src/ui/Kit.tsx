@@ -30,6 +30,7 @@ import {
 } from '@mantine/core';
 import { Data } from '../components/Data/Data';
 import { normalizeWheelDelta, wheelDeltaToSteps } from '../lib/core';
+import { ChevronDownGlyph } from './Icons';
 import { useTipDelay } from './settings';
 import { DEFAULT_DENSITY, TIP_WIDTH, tokenStyle, type Density } from './tokens';
 import classes from './kit.module.css';
@@ -225,18 +226,7 @@ export function Section({
               setOpen(!isOpen);
             }}
           >
-            <svg
-              className={classes.sectionChevron}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
+            <ChevronDownGlyph size={12} className={classes.sectionChevron} />
             <h3 className={classes.sectionTitle} id={id}>
               {heading}
             </h3>

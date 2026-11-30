@@ -425,28 +425,42 @@ export function ArrangerRelationLines({
   );
 }
 
-/** Solid stacked-cards icon for linked Alias Objects (W-121). */
+/** Solid stacked-cards icon for linked Alias Objects (W-121), pixel-exact 12×12 1:1. */
 export function ShareLinkIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <rect x="1.5" y="5.2" width="9.3" height="9.3" rx="1.6" fill="currentColor" />
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden
+      style={{ display: 'block', flex: 'none' }}
+    >
+      <rect x="0" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
       <path
-        d="M5.5 3.6V2.6a1.1 1.1 0 0 1 1.1-1.1h6.8a1.1 1.1 0 0 1 1.1 1.1v6.8a1.1 1.1 0 0 1-1.1 1.1h-1"
+        d="M4.75 2.5V1.5a.75.75 0 0 1 .75-.75h5a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-.75.75H9.5"
         stroke="currentColor"
-        strokeWidth="2.1"
+        strokeWidth="1.5"
         strokeLinecap="round"
       />
     </svg>
   );
 }
 
-/** Open 3-dot data cluster (no box) for non-alias W-79 shared data-blocks. */
+/** Open 3-dot data cluster (no box) for non-alias W-79 shared data-blocks, pixel-exact 12×12 1:1. */
 export function SharedDataIcon() {
   return (
-    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <circle cx="4.2" cy="10.5" r="2.1" fill="currentColor" />
-      <circle cx="8.2" cy="5.2" r="2.1" fill="currentColor" />
-      <circle cx="12" cy="9.2" r="2.1" fill="currentColor" />
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden
+      style={{ display: 'block', flex: 'none' }}
+    >
+      <circle cx="2.5" cy="9.5" r="1.9" fill="currentColor" />
+      <circle cx="6" cy="2.5" r="1.9" fill="currentColor" />
+      <circle cx="9.5" cy="6" r="1.9" fill="currentColor" />
     </svg>
   );
 }
