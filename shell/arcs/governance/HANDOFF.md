@@ -1,6 +1,6 @@
 # HANDOFF: governance arc (written at the start of M1, 2026-11-30)
 
-**M1 is DONE (commit "governance M1").** M2 is built too (its human Antigravity check is open). Resume from `PROGRESS.md` "Next action"; the M1 steps below are history. The "Where the work is" and "Rules that bite here" sections still hold.
+**M1 is DONE (commit "governance M1").** M2 is DONE too. Resume from `PROGRESS.md` "Next action"; the M1 steps below are history. The "Where the work is" and "Rules that bite here" sections still hold.
 
 For a fresh session. Read this, then `ARC.md` ("Decisions", "Non-goals", the next milestone) and `PROGRESS.md`. Nothing else up front.
 

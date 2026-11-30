@@ -46,8 +46,8 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 
 ### M1: DONE 2026-11-30 (commit "governance M1"). Ids: GOVERNANCE-1 registers the prefix; D1 = GOVERNANCE-2, D2 = 3, D4 = 4, D5 = 5, D6 = 6, D7 = 7, D8 = 8, D11 = 9, D13 = 10, D14 = 11, D16 = 12, D17 = 13. BACKLOG: section "Governance: follow-ups left out of the arc" plus the D15 note on the Dual-Resonator item.
 
-### M2: BUILT 2026-11-30 (commit "governance M2"): `AGENTS.md` (32 lines), `GEMINI.md` (imports it with `@./AGENTS.md`), root `CLAUDE.md` greps `DECISIONS.md` by id.
-- Acceptance: [x] `AGENTS.md` at most 40 lines, no instruction to read `DECISIONS.md` whole, contains the five safety rules and the hook setup line. [ ] Human: ask Antigravity in a new session which context files it loaded (one question, no build).
+### M2: DONE 2026-11-30 (commit "governance M2"): `AGENTS.md` (32 lines), `GEMINI.md` (imports it with `@./AGENTS.md`), root `CLAUDE.md` greps `DECISIONS.md` by id.
+- Acceptance: [x] `AGENTS.md` at most 40 lines, no instruction to read `DECISIONS.md` whole, contains the five safety rules and the hook setup line. [x] Human asked Antigravity (2026-11-30): it auto-loads only `AGENTS.md`, "as a workspace rule", and reads none of the files it points to. It ran in the main checkout (old 12-line `AGENTS.md`, no `GEMINI.md`), so this confirms the loading mechanism, not the new text; `GEMINI.md` is untested in Antigravity (harmless). Optional after the merge: ask again.
 
 ### M3: Shell docs (orchestrator; locks `src/theme/`, `UI-RULES.md`, `shell/ARCHITECTURE.md`, `shell/CLAUDE.md`, `WORKFLOW_HANDOFF.md`)
 - D10, D11, D12, D13 text, D6 setup line in "Per-checkout files".
