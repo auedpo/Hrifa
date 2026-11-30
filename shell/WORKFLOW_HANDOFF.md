@@ -67,7 +67,7 @@ When a task is driven by an `ARC.md` (template: `ARC.template.md`):
 
 ## 5. Agent definitions
 
-Copies of the current `.claude/agents/*.md` of Hrifa `shell/` (verbatim; keep them in step when those files change). Adapt names and paths when copying to another project.
+Snapshot of Hrifa `shell/`'s agent definitions, for bootstrapping another project; it may lag behind them. Hrifa's live definitions are `shell/.claude/agents/*.md`. Adapt names and paths when copying to another project.
 
 ### `.claude/agents/builder.md`
 

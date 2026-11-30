@@ -2,6 +2,14 @@
 
 A map of `shell/` for anyone starting an arc: what exists, what is shared, and which assumptions are load-bearing. It describes the code as of 2026-11-14 and points at files; it is not a changelog. Page-level detail lives in each page's own `ARCHITECTURE.md` (today only `src/pages/composition-workbench/ARCHITECTURE.md`). Decisions behind the contracts below are in `DECISIONS.md`.
 
+## Recipes
+
+Step-by-step paths for common tasks. A builder brief cites one recipe heading; the builder greps that heading instead of reading this file whole. Paths with no recipe yet are listed in `BACKLOG.md` ("Recipes not yet written"); write one from what you actually did the next time you follow such a path, and link it here.
+
+- **A new page**: "Where a new page plugs in" (below).
+- **A workbench node with playback**: `src/pages/composition-workbench/ARCHITECTURE.md`, "Adding a node with playback".
+- **Storing anything in the browser**: "Persistence boundaries" (below), first bullet (GOVERNANCE-10).
+
 ## What shell/ is
 
 `shell/` is a React + Vite + Mantine app (TypeScript, Yarn Berry), the foundation new features are built on. The repo's `legacy/` folder holds a second, unrelated system, archived: the old portal and standalone vanilla-JS applets, catalogued in `legacy/applets.js` and styled by `legacy/design-tokens/`. The two share no code and no conventions (see the repo-root `CLAUDE.md`). The only link is `shell/src/data/applets.ts`: it lists shell pages with an absolute route `href` such as `/composition-workbench`, and also lists legacy applets with relative `href`s such as `color-checker/` or `hrifa-edel/` (the real link to the legacy portal: the Pages deploy copies `legacy/` to the site root), and `src/pages/Home.page.tsx` renders that list. Legacy applets are ported into `shell/` one at a time (the `port-applet` skill); until then they are untouched.
@@ -66,6 +74,7 @@ A `DataPacket` has `kind` (structure: `value`, `list`, `tree`, `bank`, `events`,
 
 ### Persistence boundaries
 
+- **Which store (GOVERNANCE-10):** desk records go to `deskStore` (IndexedDB); other authored workbench state that travels with a project goes through `usePersistentState` under `hrifa.composition-workbench.`; per-viewer preferences on any page, and state on non-workbench pages, use `createPersistedStore` (`src/lib/core/store.ts`) with a key outside that prefix. No new file may touch `localStorage` directly: the 23 files in `LEGACY_LOCALSTORAGE_ALLOWLIST` (`scripts/check-boundaries.mjs`, FOUNDATION-1) are frozen.
 - Everything the workbench persists to localStorage sits under the prefix `workbenchStoragePrefix = 'hrifa.composition-workbench.'` (`projects.ts`); a saved project captures exactly those keys plus the desk, and opening a project replaces them. The desk (data-blocks and lineage) lives in IndexedDB (`deskStore.ts`), not localStorage.
 - Per-viewer preferences live OUTSIDE that prefix so projects and undo never capture them: `hrifa.note-editor.v1` (`noteEditorPreferences.ts`, holding `entryLength`, `entryVelocity`, `grid`, `velocityLaneCollapsed`, `laneHeight`, `actionSections`, `invertZoomDrag`, `tuningRowSource`, `tuningFolded`, `tuningDeskBlockId`, `unfoldedRatioLabels`, `ratioGrid`, `ratioGridScope`, `radialKeepLimit`, `radialAnchorAsUnison`), `hrifa.data-block-defaults.v1` (`dataBlockPreferences.ts`), `hrifa.developer-options.v1` (`developerOptions.ts`), `hrifa.workbench-current-project.v1` (`projects.ts`). The project pitch set (the chord "key") is the opposite case: part of `compositionSettings`, so it is project state. New per-viewer settings follow this rule; new project state goes under the prefix via `usePersistentState`.
 - Another page keeps its own keys (see `src/pages/scale-explorer/settings.ts`); the workbench reads `hrifa.harmonic-field-lab.chordshelf.v1` **read-only** via `labHandoff.ts` (`Import from Lab...` on the Desk) and reads `hrifa.harmonic-field-lab.tabs.v1` **read-only** via `tuningRows.ts` (`Lab Active Field` row source in `NotesEditor`, deliberate exception `W-92`) without writing to Lab storage.

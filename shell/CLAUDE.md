@@ -68,7 +68,7 @@ Several arcs can run at the same time. When a task is driven by an arc (template
 
 ## Per-checkout files
 
-The root `CLAUDE.md` and `.claude/agents/` (the `builder`, `reviewer` and `scout` definitions in `shell/.claude/agents/`) are tracked, so a fresh clone, a new worktree or a Claude Code on the web session has them. The rest of `.claude/` (`settings.local.json`, `launch.json`, local skills and worktrees) stays gitignored and per checkout; copy those into a new worktree if you need them. Auto-memory (`~/.claude/projects/.../memory`) is also local and is not in the repo. `WORKFLOW_HANDOFF.md` section 5 holds copies of the agent definitions (kept in step with `.claude/agents/*.md`).
+The root `CLAUDE.md` and `.claude/agents/` (the `builder`, `reviewer` and `scout` definitions in `shell/.claude/agents/`) are tracked, so a fresh clone, a new worktree or a Claude Code on the web session has them. The rest of `.claude/` (`settings.local.json`, `launch.json`, local skills and worktrees) stays gitignored and per checkout; copy those into a new worktree if you need them. Auto-memory (`~/.claude/projects/.../memory`) is also local and is not in the repo. `WORKFLOW_HANDOFF.md` section 5 holds a snapshot of the agent definitions for bootstrapping other projects; the live definitions are `.claude/agents/*.md`. Each checkout or worktree runs `git config core.hooksPath .githooks` once from the repo root, because git does not carry hook settings with a clone (GOVERNANCE-6).
 
 ## Checks
 

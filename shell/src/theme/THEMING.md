@@ -133,8 +133,8 @@ approach follows cirrhoz's "Bitwig Studio Refurbished" (consistency, complexity,
 adapted to our roles and accessibility targets.
 
 Status: the rules below are the standard going forward. `--panel-screen`, the state primitives and
-the stylelint rule are not built yet; until they are, follow the rule by hand and do not invent a
-local substitute.
+the stylelint rule are a plan, not built and not scheduled in any arc; until they are, follow the rule
+by hand and do not invent a local substitute.
 
 ### 1. Separate by tier, not by line (divider budget)
 
@@ -208,8 +208,9 @@ from the canonical token ramp (`xs = 11px`, `sm = 12px`, `md = 13px`, `lg = 15px
 
 ### 7. One icon family
 
-Icons come from the library Mantine already uses, at one size per context and the library's default
-stroke width. A custom SVG matches that weight and grid before it ships. Never mix filled and outline
+Icons follow `UI-RULES.md` §6 ("Pixel-exact SVG icons", GOVERNANCE-9): hand-authored SVGs in
+`src/ui/Icons.tsx`, 1:1 on their `viewBox` (16×16 or 12×12; 20×20 or 24×24 only on a page that
+declares the Extended tier). There is no icon library in `package.json`. Never mix filled and outline
 icons in one cluster.
 
 ### Where controls may lose their outline

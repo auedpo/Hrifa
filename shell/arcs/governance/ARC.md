@@ -49,9 +49,8 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 ### M2: DONE 2026-11-30 (commit "governance M2"): `AGENTS.md` (32 lines), `GEMINI.md` (imports it with `@./AGENTS.md`), root `CLAUDE.md` greps `DECISIONS.md` by id.
 - Acceptance: [x] `AGENTS.md` at most 40 lines, no instruction to read `DECISIONS.md` whole, contains the five safety rules and the hook setup line. [x] Human asked Antigravity (2026-11-30): it auto-loads only `AGENTS.md`, "as a workspace rule", and reads none of the files it points to. That ran in the main checkout (old `AGENTS.md`). Re-asked on the worktree folder: it loaded `AGENTS.md` and `GEMINI.md` and quoted the new first safety rule (Node 24) word for word.
 
-### M3: Shell docs (orchestrator; locks `src/theme/`, `UI-RULES.md`, `shell/ARCHITECTURE.md`, `shell/CLAUDE.md`, `WORKFLOW_HANDOFF.md`)
-- D10, D11, D12, D13 text, D6 setup line in "Per-checkout files".
-- Acceptance: [ ] `grep -n "library Mantine already uses" src/theme/THEMING.md` finds nothing. [ ] `shell/CLAUDE.md` diff is two sentences.
+### M3: DONE 2026-11-30 (commit "governance M3"): THEMING §7 points to UI-RULES §6 and its status is a plan; UI-RULES §6 Extended-tier icons; `shell/ARCHITECTURE.md` "Recipes" (3 links) and the GOVERNANCE-10 persistence bullet; `shell/CLAUDE.md` two sentences (D10, D6); `WORKFLOW_HANDOFF.md` §5 a snapshot.
+- Acceptance: [x] `grep -n "library Mantine already uses" src/theme/THEMING.md` finds nothing. [x] `shell/CLAUDE.md` diff is two sentences.
 
 ### M4: Agent prompts (orchestrator; locks `.claude/agents/`, `ARC.template.md`)
 - D8.

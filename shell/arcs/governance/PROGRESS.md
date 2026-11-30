@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: governance (`arcs/governance`)
-- Current milestone: M3 (M2 done 2026-11-30)
-- State: D0, Setup, C0, M1, M2 closed; next is M3 (ARC.md approved 2026-11-30; M8 in)
+- Current milestone: M4 (M3 done 2026-11-30)
+- State: D0, Setup, C0, M1, M2, M3 closed; next is M4 (ARC.md approved 2026-11-30; M8 in)
 - Source: `_Ideas/Locked Decisions by Branch.md` (Gemini Q&A, 2026-11-30) is superseded by `ARC.md` "Decisions"; every R item there corrects a claim that did not match the code.
 
 ## Log
@@ -17,6 +17,7 @@
 | Setup | `check:governance` added to `package.json` exactly as ARC.md Parameters (lock taken and released; main checkout had no locks) | `check:governance`: typecheck ok, boundaries 1280 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | - |
 | M1 | `DECISIONS.md`: GOVERNANCE-1 to 13 (prefix registered in the registry table too; D-item to id map in ARC.md M1); `BACKLOG.md`: 12 governance follow-ups + D15 note on the Dual-Resonator item | `collectDecisionIds` finds all 13 ids (232 total); `check:governance`: typecheck ok, boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Docs only, no builder; reviewed by: none (docs, batch review at M11). Every row claim checked against the code first; suppression count is 53 with the wider pattern (ARC.md's 47 used a narrower one), recorded with its pattern. `AUDITFIXES` is missing from the prefix registry table (not this arc's row; left for audit-fixes or the human) |
 | M2 | Root `AGENTS.md` rewritten to stand alone (32 lines: read order, reading/counting rules, five safety rules, hook setup line, `Agent:` trailer, checks, D17 review order); `GEMINI.md` one line importing it; root `CLAUDE.md` item 3 greps `DECISIONS.md` by id (lock on root `CLAUDE.md` taken and released) | Scripted acceptance: 32 lines, both `DECISIONS.md` mentions say grep, 5/5 safety rules, hook line present, every named path exists. `check:governance`: boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Reviewed by: none (docs, batch review at M11). `.githooks/` does not exist until M10 (the setup line is harmless before). Human check (Antigravity, main checkout): auto-loads only `AGENTS.md` as a workspace rule and follows none of its pointers, which is why the rules are inline. Re-asked on the worktree folder: loaded `AGENTS.md` and `GEMINI.md`, quoted the new Node 24 rule. Merge to `main` held (D17: unreviewed work stays on the branch; human chose the worktree re-test) |
+| M3 | THEMING §7 → UI-RULES §6 (no icon library), THEMING status "a plan"; UI-RULES §6 Extended-tier 20/24 icons; `shell/ARCHITECTURE.md` "Recipes" (new page, node with playback, persistence) + GOVERNANCE-10 bullet; `shell/CLAUDE.md` 2 sentences (snapshot, `core.hooksPath`); `WORKFLOW_HANDOFF.md` §5 snapshot (5 locks taken and released) | Acceptance: phrase gone from THEMING (left only as a quote in GOVERNANCE-9 and ARC.md); `shell/CLAUDE.md` 1 sentence replaced + 1 added. `check:governance`: boundaries 1283 files / 0 violations, format ok, vitest 1 file 11 passed, exit 0 | Reviewed by: none (docs, batch review at M11) |
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
@@ -26,4 +27,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-M3 (orchestrator, docs; locks `src/theme/`, `UI-RULES.md`, `shell/ARCHITECTURE.md`, `shell/CLAUDE.md`, `WORKFLOW_HANDOFF.md`): D10, D11, D12, D13 text and the D6 setup line, per ARC.md M3.
+M4 (orchestrator, docs; locks `.claude/agents/`, `ARC.template.md`): D8 (GOVERNANCE-8). `reviewer.md` step 1 (line 11) greps `DECISIONS.md` and `shell/ARCHITECTURE.md` by id or heading instead of reading them whole, a claim-vs-code step, and the checkbox rule; `ARC.template.md` states the checkbox rule. The `WORKFLOW_HANDOFF.md` §5 snapshot is not updated (D10: it may lag).
