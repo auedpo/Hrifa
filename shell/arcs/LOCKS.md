@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| package.json | workbench | 2026-12-01 | drag-snap setup: widen check:workbench |

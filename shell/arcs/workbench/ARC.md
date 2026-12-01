@@ -30,13 +30,13 @@ A note dragged in the Notes roll or the Rhythm roll (right edge, left edge or th
 ## Milestones
 Approved by the human 2026-12-01 ("arc is approved"), including the `check:workbench` widening.
 
-### Setup (orchestrator)
+### Setup (orchestrator): done 2026-12-01
 - Lock `package.json`; append ` src/components/PianoRoll` to the vitest, oxfmt and oxlint parts of `check:workbench`; run it once green; commit with `arcs/workbench/`; release the lock.
 
 ### C0: Context scan (orchestrator)
 - Done in the drafting session (2026-12-01), notes in `PROGRESS.md`. Ticked with the setup commit (a tick needs a gate receipt).
 - Acceptance:
-  - [ ] `PROGRESS.md` notes the scan result (other arcs, locks, relevant decisions and backlog)
+  - [x] `PROGRESS.md` notes the scan result (other arcs, locks, relevant decisions and backlog)
 - Human checkpoint after: no
 
 ### M1: Hybrid snap in the controller (builder)

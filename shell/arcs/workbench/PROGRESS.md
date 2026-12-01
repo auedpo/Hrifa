@@ -2,7 +2,7 @@
 
 ## Status
 - Arc: workbench, topic `drag-snap` (`arcs/workbench`)
-- Current milestone: Setup (not started)
+- Current milestone: M1 (Setup and C0 done)
 - State: `ARC.md` approved by the human 2026-12-01 ("arc is approved"); handed off for a fresh session (`HANDOFF.md`)
 
 ## C0 scan (2026-12-01, drafting session)
@@ -16,12 +16,13 @@
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | Draft (2026-12-01) | `ARC.md` drafted and approved | - | W-124 `268e875` |
+| Setup + C0 (2026-12-01) | `check:workbench` now also covers `src/components/PianoRoll` | gate green: 215 files, 2744 passed, 1 skipped (receipt `2c8a3610`) | PianoRoll format/lint clean, no exposed debt |
 
 ## Shared touches (locks taken)
-- none yet
+- `package.json` (setup, released after the setup commit)
 
 ## Open questions for human
 - none
 
 ## Next action
-Fresh session started in `shell/`, read `shell/WORKFLOW.md`, then `arcs/workbench/HANDOFF.md` and do its steps in order: Setup, then launch the M1 builder with the brief there.
+M1: take the lock rows in `HANDOFF.md` step 2, launch the `builder` with that brief, then step 3.
