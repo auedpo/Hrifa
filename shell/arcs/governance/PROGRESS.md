@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: governance (`arcs/governance`)
-- Current milestone: M9 (M8 skipped by the human 2026-11-30)
-- State: D0, Setup, C0, M1 to M7c closed, M8 skipped; next is M9, then M10, M10b, M11 (ARC.md approved 2026-11-30)
+- Current milestone: M10 (M8 skipped by the human 2026-11-30)
+- State: D0, Setup, C0, M1 to M7c and M9 closed, M8 skipped; next is M10, then M10b, M11 (ARC.md approved 2026-11-30)
 - Source: `_Ideas/Locked Decisions by Branch.md` (Gemini Q&A, 2026-11-30) is superseded by `ARC.md` "Decisions"; every R item there corrects a claim that did not match the code.
 
 ## Log
@@ -25,6 +25,7 @@
 | M7b | `parity/synthFixtures.ts` (`SYNTH_FIXTURES`, one per kind, typed so a missing kind is a `tsc` error; values from `defaultPatchForKind` plus filled optional fields) and `parity/synthPatch.parity.test.ts` (249 generated cases from BREAKAGE.md: 247 reject, 2 accepted = `KNOWN_UNCHECKED` `sampler.baseUrl`, `sampler.envelope`; + fixtures-valid, `'x'`, accepted-set-equals-list) | `check:governance`: typecheck ok, boundaries 1286 files / 0 violations, format ok, vitest 3 files 271 passed, exit 0 | Built, unreviewed (review batched with M7c). No disagreement with BREAKAGE.md. Builder (sonnet, fresh): about 86k tokens, 17 calls (cap 70k, over; calls under target) |
 | M7c + review | `parity/insertFx.parity.test.ts`: 567 generated cases over 18 types (489 reject, 78 accepted = missing param key), 18 descriptor checks (all defaults in range). Batched review M7b + M7c: claude-code (opus), PASS both; review fixes: new test "FIELDS lists every field of every fixture", fixture comment corrected | `check:governance`: typecheck ok, boundaries 1287 files / 0 violations, format ok, vitest 4 files 860 passed, exit 0 | Builder (sonnet, fresh): about 77k tokens, 14 calls (cap 100k, human: "a 100k floor is to be expected"). Reviewer about 85k, 8 calls. Not fixed (low): field names in `FIELDS` are strings, not typed per kind (the new test covers fields present in fixtures); a zero-param descriptor would pass the min/max loop vacuously; accepted paths normalized to `params.<missing key>` |
 | M8 | Skipped (human 2026-11-30: "skip m8, onto m9"): models, modifiers and the node/data-block system are about to change; what it would protect (saved-desk backward compatibility) is BACKLOG "Saved-desk compatibility tests, after the node / data-block revamp" | - | Checkpoint decision in ARC.md M8 |
+| M9 | `verify.yml` `shell` job (Node from `.nvmrc`, corepack, `yarn install --immutable`, typecheck, check:boundaries, build); `deploy-pages.yml` second `setup-node` on `.nvmrc` before the shell build; `shell/.github/workflows/npm_test.yml` deleted (`d343efb`, `91ff4cc`) | Baseline run 46542670235 (every step forced to run): install, typecheck, boundaries, build green; lint red (330 oxlint errors: 240 `arcs/interval-placement` scripts, 84 point-construction, 6 other; stylelint unmeasured), format:test red (15 files, same owners), vitest red (2 of 475 files). Final run green: https://github.com/aueibu/Hrifa/actions/runs/46544945072 | Orchestrator, no builder, no gate (workflow and docs only). The 2 vitest failures (`PianoRoll.resize`, `CompositionWorkbench.page`) also fail on the PC and with `main`'s D0 files, so not this branch; outside every `check:<arc>` scope. All three red steps BACKLOG "CI: ..." per the M9 acceptance, not a stop: none is caused by this arc |
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
@@ -34,4 +35,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-Fresh session: read `HANDOFF.md`, then do M9 (orchestrator, no builder, owned workflows, lock-free) per ARC.md M9 and its "Facts" bullet: add a `shell` job to `.github/workflows/verify.yml`, push, read CI's baseline with `gh run list` / `gh run view --log-failed`, keep only the green steps, BACKLOG the red ones; second `setup-node` (`node-version-file: shell/.nvmrc`) before the shell build in `deploy-pages.yml`; delete `shell/.github/workflows/npm_test.yml`.
+M10 (builder, cap 100k, target 30 calls) per ARC.md M10: first read the main checkout's `shell/arcs/LOCKS.md`, take the locks on `scripts/check-fast.mjs` and `.claude/settings.json`, then brief a fresh general-purpose agent told to follow `shell/.claude/agents/builder.md` (the agent types are not loaded in a worktree-root session) with the exact files: `.githooks/pre-commit`, `.githooks/commit-msg`, `shell/scripts/check-fast.mjs`, `shell/.claude/settings.json` (tracked; the script `shell/.claude/hooks/guard_formatter.py` is tracked too), copying the hook entry from the main checkout's gitignored `shell/.claude/settings.local.json` (the only place it is wired today). Then run the five acceptance checks yourself in the worktree (unstage after each).

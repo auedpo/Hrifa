@@ -1,5 +1,7 @@
 # HANDOFF: governance arc, start of M9 (2026-11-30)
 
+**M9 is done (see `PROGRESS.md` log); resume from `PROGRESS.md` "Next action" (M10). The "Where the work is" and "Rules that bite here" sections below still apply; "M9 in short" is history.**
+
 For a fresh session. Read this, then `ARC.md` ("Decisions" D7, D16, D17; "### M9"; "Stop-and-ask conditions") and `PROGRESS.md` "Next action". Nothing else up front; grep `shell/DECISIONS.md` by id only (about 270 KB).
 
 ## Where the work is
