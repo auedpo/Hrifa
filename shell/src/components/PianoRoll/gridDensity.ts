@@ -86,23 +86,35 @@ export function gridLevel(
   pixelsPerQuarter: number
 ): GridLevel {
   const { beat, bar } = meterLengths(meter);
+  const unit = gridUnit !== undefined && gridUnit > 0 ? gridUnit : undefined;
   if (gridUnit === undefined) {
     const auto = adaptiveSubdivision(pixelsPerQuarter, beat);
     if (auto < beat - EPSILON) {
       return { kind: 'subdivision', spacing: auto, barStride: 1 };
     }
-  } else if (
-    gridUnit > 0 &&
-    gridUnit < beat - EPSILON &&
-    gridUnit * pixelsPerQuarter >= MIN_LINE_GAP
-  ) {
-    return { kind: 'subdivision', spacing: gridUnit, barStride: 1 };
+  } else if (unit !== undefined && unit * pixelsPerQuarter >= MIN_LINE_GAP) {
+    // W-125: a chosen grid draws its own lines, finer or coarser than a beat (1/4 triplet, 1/2, 1/1).
+    if (unit < beat - EPSILON) {
+      return { kind: 'subdivision', spacing: unit, barStride: 1 };
+    }
+    // Anything but exactly one bar draws its own lines; `gridDensity` adds every bar line.
+    if (wholeMultiple(unit, bar) !== 1) {
+      return { kind: 'beat', spacing: unit, barStride: 1 };
+    }
   }
-  if (beat < bar - EPSILON && beat * pixelsPerQuarter >= MIN_LINE_GAP) {
+  // Too dense (or exactly a bar): beat lines only where they are also lines of the grid.
+  const beatsOnGrid = unit === undefined || wholeMultiple(beat, unit) > 0;
+  if (beatsOnGrid && beat < bar - EPSILON && beat * pixelsPerQuarter >= MIN_LINE_GAP) {
     return { kind: 'beat', spacing: beat, barStride: 1 };
   }
   const barStride = powerOfTwoStep(bar * pixelsPerQuarter, MIN_LINE_GAP);
   return { kind: 'bar', spacing: bar * barStride, barStride };
+}
+
+/** How many `b` fit in `a` when `a` is a whole multiple of `b`, otherwise 0. */
+function wholeMultiple(a: number, b: number) {
+  const ratio = Math.round(a / b);
+  return ratio >= 1 && Math.abs(a / b - ratio) < 1e-6 ? ratio : 0;
 }
 
 /** How many digits the widest bar number of a timeline of `extent` quarter notes has. */
@@ -270,11 +282,14 @@ export function gridDensity(input: GridDensityInput): PianoRollDrawnGridLine[] {
     }
   }
 
-  if (level.kind === 'subdivision') {
-    multiples(level.spacing);
-    multiples(beat);
-  } else {
-    multiples(level.spacing);
+  multiples(level.spacing);
+  if (input.gridUnit === undefined) {
+    if (level.kind === 'subdivision') {
+      multiples(beat);
+    }
+  } else if (level.kind !== 'bar' && bar * pixelsPerQuarter >= MIN_LINE_GAP) {
+    // W-125: a chosen grid adds bar lines only; beats show where they land on a grid line.
+    multiples(bar);
   }
   return [...lines.values()].sort((left, right) => left.at - right.at);
 }

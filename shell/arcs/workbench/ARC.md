@@ -24,7 +24,7 @@ A note dragged in the Notes roll or the Rhythm roll (right edge, left edge or th
 - Check command: `corepack yarn check:workbench`. Setup widens it to also format-check, lint and test `src/components/PianoRoll` (today it covers only `src/pages/composition-workbench`, so a PianoRoll change would pass the gate untested).
 
 ## Non-goals
-- No change to draw (paint) snapping, the grid lines shown, the Auto grid choice, or Shift.
+- No change to draw (paint) snapping, the Auto grid choice, or Shift. (Grid lines: only M2's menu-grid rule, W-125.)
 - No change to the Arranger's clip snapping.
 
 ## Milestones
@@ -41,6 +41,9 @@ Approved by the human 2026-12-01 ("arc is approved"), including the `check:workb
 
 ### M1: Hybrid snap in the controller: DONE 2026-12-01 (W-124; human: "looks and works great")
 - Six cases, 3:2 and Shift tests in `pianoRollController.test.ts`; review fix: editors pass the SHOWN grid step as `snapSteps`.
+
+### M2: Grid lines follow the chosen grid: DONE 2026-12-01 (W-125; human: "looks great")
+- Menu grid draws its own lines plus every bar line, beats only where they land on one; corner label `1/2 3t` for triplets. Review fix: a grid of several bars (1/1 in 2/4) keeps every bar line. Also fixed the `history.page.test.tsx` burst-window flake (frozen `Date`).
 
 ## Stop-and-ask conditions
 - A case in the table cannot hold together with another (two targets equally near: ask, do not pick).

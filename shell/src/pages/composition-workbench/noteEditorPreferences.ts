@@ -28,20 +28,24 @@ export const MIN_ENTRY_VELOCITY = 0.01;
 export interface GridOption {
   id: string;
   label: string;
+  /** The roll's corner label for this grid (W-125): `1/2`, or `1/2 3t` for a triplet. */
+  guide: string;
   quarters: number | null;
 }
 
 /** Whole-note fractions 1/1 to 1/32, then the triplets (three in the time of two). */
 export const GRID_OPTIONS: GridOption[] = [
-  { id: 'auto', label: 'Auto', quarters: null },
+  { id: 'auto', label: 'Auto', guide: 'Auto', quarters: null },
   ...[1, 2, 4, 8, 16, 32].map((division) => ({
     id: `1/${division}`,
     label: `1/${division}`,
+    guide: `1/${division}`,
     quarters: 4 / division,
   })),
   ...[2, 4, 8, 16, 32].map((division) => ({
     id: `1/${division}T`,
     label: `1/${division} triplet`,
+    guide: `1/${division} 3t`,
     quarters: ((4 / division) * 2) / 3,
   })),
 ];

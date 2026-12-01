@@ -1,5 +1,5 @@
 import { render, screen, userEvent, within } from '@test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompositionWorkbenchPage } from '../CompositionWorkbench.page';
 import { canUndo, resetHistory } from './history';
 import { compositionInstanceStateKey, compositionStateKeys } from './usePersistentState';
@@ -11,19 +11,26 @@ describe('workbench page history', () => {
   });
 
   it('undoes and redoes a generator edit, typed as one burst', async () => {
-    const user = userEvent.setup();
-    render(<CompositionWorkbenchPage />);
-    const pattern = screen.getByRole('textbox', { name: 'Generator 1 pattern' });
-    const original = (pattern as HTMLInputElement).value;
-    await user.click(pattern);
-    await user.clear(pattern);
-    await user.keyboard('7'); // not type(): it clicks first, and a click ends the burst
-    expect(pattern).toHaveValue('7');
+    // Frozen clock: on a loaded machine the clear and the "7" can land more than
+    // COALESCE_WINDOW_MS apart in real time and split into two steps (a gate flake).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const user = userEvent.setup();
+      render(<CompositionWorkbenchPage />);
+      const pattern = screen.getByRole('textbox', { name: 'Generator 1 pattern' });
+      const original = (pattern as HTMLInputElement).value;
+      await user.click(pattern);
+      await user.clear(pattern);
+      await user.keyboard('7'); // not type(): it clicks first, and a click ends the burst
+      expect(pattern).toHaveValue('7');
 
-    await user.keyboard('{Control>}z{/Control}');
-    expect(pattern).toHaveValue(original);
-    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
-    expect(pattern).toHaveValue('7');
+      await user.keyboard('{Control>}z{/Control}');
+      expect(pattern).toHaveValue(original);
+      await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+      expect(pattern).toHaveValue('7');
+    } finally {
+      vi.useRealTimers();
+    }
   }, 15_000);
 
   it('records a node add as one step and undoes it', async () => {

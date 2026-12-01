@@ -547,10 +547,10 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     () =>
       activeRatioGrid
         ? `Ratio ${activeRatioGrid.label}`
-        : formatGridLevel(
-            gridLevel(parsedMeter, gridOption.quarters ?? undefined, view.pixelsPerQuarter)
-          ),
-    [activeRatioGrid, parsedMeter, gridOption.quarters, view.pixelsPerQuarter]
+        : gridOption.quarters !== null
+          ? gridOption.guide
+          : formatGridLevel(gridLevel(parsedMeter, undefined, view.pixelsPerQuarter)),
+    [activeRatioGrid, parsedMeter, gridOption, view.pixelsPerQuarter]
   );
   const fluidNavigationOption = useMemo(
     () => ({ invertZoomDrag: preferences.invertZoomDrag }),

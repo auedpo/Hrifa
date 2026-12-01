@@ -65,11 +65,20 @@ describe('gridLevel', () => {
     expect(stride(0.25)).toBe(16);
   });
 
-  it('keeps the selected unit while it has room, and the beat when the unit is not finer', () => {
+  it('keeps the selected unit while it has room, finer or coarser than a beat (W-125)', () => {
     const meter = { numerator: 4, denominator: 4 };
     expect(gridLevel(meter, 0.25, 64)).toMatchObject({ kind: 'subdivision', spacing: 0.25 });
     expect(gridLevel(meter, 0.125, 64).kind).toBe('beat');
-    expect(gridLevel(meter, 4, 64).kind).toBe('beat');
+    expect(gridLevel(meter, 2, 64)).toMatchObject({ kind: 'beat', spacing: 2 });
+    expect(gridLevel(meter, 4, 64)).toMatchObject({ kind: 'bar', spacing: 4 });
+  });
+
+  it('too dense: falls back to beats only for a unit that divides the beat, else to bars (W-125)', () => {
+    const meter = { numerator: 4, denominator: 4 };
+    // 12 px per quarter: a 1/16 or a 1/4 triplet is under 10 px, a beat is not.
+    expect(gridLevel(meter, 0.25, 12)).toMatchObject({ kind: 'beat', spacing: 1 });
+    expect(gridLevel(meter, 2 / 3, 12)).toMatchObject({ kind: 'bar', spacing: 4 });
+    expect(gridLevel(meter, 4 / 3, 6)).toMatchObject({ kind: 'bar', spacing: 4 });
   });
 
   it('adaptiveSubdivision follows the same gap as the automatic level', () => {
@@ -335,5 +344,74 @@ describe('deep Bitwig adaptive grid & alternating bands', () => {
     expect(lines.find((line) => line.at === 0)?.label).toBe('1');
     expect(lines.find((line) => line.at === 1)?.label).toBe('1.2');
     expect(lines.find((line) => line.at === 0.25)).toMatchObject({ subdivision: true });
+  });
+});
+
+describe('gridDensity with a chosen grid (W-125, 4/4, one bar at 64 px per quarter)', () => {
+  const meter = { numerator: 4, denominator: 4 };
+  const bar = (gridUnit: number | undefined) =>
+    gridDensity({ meter, gridUnit, pixelsPerQuarter: 64, from: 0, to: 4, extent: 64 }).map(
+      (line) => [
+        Math.round(line.at * 1000) / 1000,
+        line.kind === 'bar' ? 'bar' : line.subdivision ? 'sub' : 'beat',
+      ]
+    );
+
+  it('1/4 triplet: triplet lines and bars, a beat only where it lands on a triplet line', () => {
+    expect(bar(2 / 3)).toEqual([
+      [0, 'bar'],
+      [0.667, 'sub'],
+      [1.333, 'sub'],
+      [2, 'beat'],
+      [2.667, 'sub'],
+      [3.333, 'sub'],
+      [4, 'bar'],
+    ]);
+  });
+
+  it('1/2 triplet: its own lines, no beat lines', () => {
+    expect(bar(4 / 3)).toEqual([
+      [0, 'bar'],
+      [1.333, 'sub'],
+      [2.667, 'sub'],
+      [4, 'bar'],
+    ]);
+  });
+
+  it('1/2: a line every half bar, the middle one at beat weight', () => {
+    expect(bar(2)).toEqual([
+      [0, 'bar'],
+      [2, 'beat'],
+      [4, 'bar'],
+    ]);
+  });
+
+  it('1/1: bar lines only', () => {
+    expect(bar(4)).toEqual([
+      [0, 'bar'],
+      [4, 'bar'],
+    ]);
+  });
+
+  it('1/1 in 2/4 (two bars long) keeps every bar line and its number', () => {
+    const lines = gridDensity({
+      meter: { numerator: 2, denominator: 4 },
+      gridUnit: 4,
+      pixelsPerQuarter: 64,
+      from: 0,
+      to: 8,
+      extent: 64,
+    });
+    expect(lines.map((line) => [line.at, line.kind, line.label])).toEqual([
+      [0, 'bar', '1'],
+      [2, 'bar', '2'],
+      [4, 'bar', '3'],
+      [6, 'bar', '4'],
+      [8, 'bar', '5'],
+    ]);
+  });
+
+  it('Auto is unchanged: binary subdivisions plus every beat', () => {
+    expect(bar(undefined).map(([at]) => at)).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]);
   });
 });

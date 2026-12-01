@@ -1025,10 +1025,10 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     () =>
       activeRatioGrid
         ? `Ratio ${activeRatioGrid.label}`
-        : formatGridLevel(
-            gridLevel(parsedSettingsMeter, gridOption.quarters ?? undefined, view.pixelsPerQuarter)
-          ),
-    [activeRatioGrid, parsedSettingsMeter, gridOption.quarters, view.pixelsPerQuarter]
+        : gridOption.quarters !== null
+          ? gridOption.guide
+          : formatGridLevel(gridLevel(parsedSettingsMeter, undefined, view.pixelsPerQuarter)),
+    [activeRatioGrid, parsedSettingsMeter, gridOption, view.pixelsPerQuarter]
   );
 
   const onLaneCollapsedChange = useCallback(
