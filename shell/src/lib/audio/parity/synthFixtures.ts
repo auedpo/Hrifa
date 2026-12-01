@@ -1,4 +1,4 @@
-// One valid SynthPatch per kind (GOVERNANCE-2, arcs/governance/BREAKAGE.md "Valid fixtures").
+// One valid SynthPatch per kind (GOVERNANCE-2, arcs/governance/old/BREAKAGE.governance.md "Valid fixtures").
 // Values are based on defaultPatchForKind in SynthPatchControls.tsx (src/lib may not import
 // pages); modal ratios, sampler URLs and csound values are plain literals. Every optional field
 // is filled so the breakage test can break it: add a new optional field here too. A new

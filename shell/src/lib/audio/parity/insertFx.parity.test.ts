@@ -1,4 +1,4 @@
-// GOVERNANCE-2 breakage test: one case per (field, break) in arcs/governance/BREAKAGE.md ("Insert FX slots").
+// GOVERNANCE-2 breakage test: one case per (field, break) in arcs/governance/old/BREAKAGE.governance.md ("Insert FX slots").
 import { describe, expect, it } from 'vitest';
 import { createInsertFxSlot, validateInsertFxList } from '../audioSchema';
 import {

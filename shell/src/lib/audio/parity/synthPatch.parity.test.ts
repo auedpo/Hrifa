@@ -1,4 +1,4 @@
-// GOVERNANCE-2 breakage test: one case per (field, break) in arcs/governance/BREAKAGE.md.
+// GOVERNANCE-2 breakage test: one case per (field, break) in arcs/governance/old/BREAKAGE.governance.md.
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { validateSynthPatch } from '../audioSchema';
