@@ -17,5 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| scripts/ | governance | 2026-11-30 | M11 review fixes in gate-receipt.mjs |
-| .claude/settings.json | governance | 2026-11-30 | M11 review fix: guard picks python3 or python |
