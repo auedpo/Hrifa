@@ -1,7 +1,7 @@
 # PROGRESS: CI green
 
 ## Status
-`ARC.md` approved by the human 2026-11-30 ("great, lets do it"). C0, M1 and M2 done; M3 next.
+`ARC.md` approved by the human 2026-11-30 ("great, lets do it"). C0, M1 and M2 done; M3 committed, waiting for the human's push and the first all-green GitHub run.
 
 ## C0 scan (2026-11-30)
 - No arc is active on M1/M2 paths: workbench has no active arc (Arc C closed, `49fad6c`), so `src/pages/composition-workbench/` and `CompositionWorkbench.page.test.tsx` are unowned (human OK via the approved ARC.md); nothing owns PianoRoll or Point Construction. Interval Placement is at M3 (layout question); its scratch scripts under `arcs/interval-placement/` are what M1 stops linting.
@@ -15,8 +15,10 @@
 - M1: `oxlint.config.mjs`, `oxfmt.config.mjs`, the 5 app files, `scripts/check-boundaries.mjs`; released after the M1 commit `03a7377`.
 - M2: `src/components/PianoRoll/`, `src/pages/CompositionWorkbench.page.test.tsx`; released after the M2 commit.
 
+- M3: `../.github/workflows/verify.yml`; released after the M3 commit.
+
 ## Next action
-M3 (orchestrator): Lint, Format and Vitest steps in `../.github/workflows/verify.yml` (lock it), remove the three BACKLOG "CI: ..." items, `CIGREEN-2`; then the human pushes and the GitHub run id goes here.
+Human checkpoint: the human pushes `main`. Then read the `Shell checks` run (`gh run list --workflow verify.yml -L 1`); all six steps green: log the run id, tick M3 (gate receipt first), archive the arc into `arcs/ci-green/old/`. A red step: fix it, never drop the step (CIGREEN-2).
 
 ## Log
 - Setup: `check:ci-green` added (`d835f83`); red by design until M1 (lint 330 errors, format 15 files).

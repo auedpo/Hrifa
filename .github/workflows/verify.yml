@@ -86,14 +86,21 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      # Only the checks that are green on CI (governance M9 baseline).
-      # lint, format:test and vitest are red from debt outside the governance
-      # arc; see shell/BACKLOG.md "CI: ..." items before adding them back.
+      # All six shell checks (CIGREEN-2). A red step is fixed, never removed.
       - name: Typecheck
         run: yarn typecheck
 
       - name: Import boundaries
         run: yarn check:boundaries
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Format
+        run: yarn format:test
+
+      - name: Vitest
+        run: yarn vitest
 
       - name: Build
         run: yarn build
