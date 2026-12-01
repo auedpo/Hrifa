@@ -1,4 +1,4 @@
-# HANDOFF: governance arc, start of M9 (2026-11-30)
+# HANDOFF: governance arc (written at the start of M9, 2026-11-30; superseded by PROGRESS.md)
 
 **M9 is done (see `PROGRESS.md` log); resume from `PROGRESS.md` "Next action" (M10). The "Where the work is" and "Rules that bite here" sections below still apply; "M9 in short" is history.**
 

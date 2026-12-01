@@ -4,7 +4,8 @@
  *
  * Record mode, from shell/:
  *   node scripts/gate-receipt.mjs <check-script> --arc <name>
- * Hashes the staged diff outside shell/arcs/, runs `corepack yarn <check-script>`
+ * Stage the milestone's code (only it), then run this. It hashes the staged code (outside
+ * shell/arcs/, no Markdown; see stagedHash), runs `corepack yarn <check-script>`
  * (output streamed and captured) and appends one row
  *   | date | staged hash | command | exit code | pass/fail counts |
  * to shell/arcs/<name>/RECEIPTS.md. Exits with the gate's exit code (2 when the
@@ -48,37 +49,52 @@ export function repoRoot() {
   return r.stdout.trim();
 }
 
-/** sha256 (16 hex chars) of the staged diff outside shell/arcs. */
+/**
+ * sha256 (16 hex chars) of the staged code: the staged diff outside shell/arcs/ and without
+ * Markdown files, so the tick, RECEIPTS.md and doc edits made after the gate (DECISIONS.md,
+ * BACKLOG.md, docs/) do not change it. During `git commit -- <paths>` git runs the hook on a
+ * temporary index (HEAD plus those paths), so record with only the code you will commit staged.
+ */
 export function stagedHash(root) {
   const diff = git(root, [
     'diff',
     '--cached',
     '--binary',
     '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
     '--',
     '.',
     ':(exclude)shell/arcs',
+    ':(exclude,glob)**/*.md',
   ]);
   return createHash('sha256').update(diff).digest('hex').slice(0, 16);
 }
 
-export function countTicks(diffText) {
-  let added = 0;
-  let removed = 0;
-  for (const line of diffText.split('\n')) {
-    const n = (line.match(/\[[xX]\]/g) || []).length;
-    if (line.startsWith('+') && !line.startsWith('+++')) {
-      added += n;
-    } else if (line.startsWith('-') && !line.startsWith('---')) {
-      removed += n;
-    }
-  }
-  return { added, removed };
+// `[x]` inside backticks is prose (e.g. the checkbox rule in ARC.template.md), not a box.
+const withoutCode = (line) => line.replace(/`[^`]*`/g, '').trim();
+const TICK_RE = /\[[xX]\]/;
+
+/**
+ * Added diff lines that carry a ticked box, minus lines that were only moved (an identical
+ * line was removed). No net counting: a commit that collapses old ticked lines AND ticks a
+ * new box still reports the new tick.
+ */
+export function tickedLines(diffText) {
+  const lines = diffText.split('\n');
+  const removed = new Set(
+    lines
+      .filter((l) => l.startsWith('-') && !l.startsWith('---'))
+      .map((l) => withoutCode(l.slice(1)))
+  );
+  return lines
+    .filter((l) => l.startsWith('+') && !l.startsWith('+++'))
+    .map((l) => withoutCode(l.slice(1)))
+    .filter((l) => TICK_RE.test(l) && !removed.has(l));
 }
 
 export function addsTick(diffText) {
-  const { added, removed } = countTicks(diffText);
-  return added > removed;
+  return tickedLines(diffText).length > 0;
 }
 
 /** The last table row of a RECEIPTS.md as { hash, exit }, or null. */

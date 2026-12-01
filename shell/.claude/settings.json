@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_formatter.py\"",
+            "command": "if python3 -c '' 2>/dev/null; then py=python3; else py=python; fi; \"$py\" -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_formatter.py\"",
             "timeout": 10,
             "statusMessage": "Checking for bulk format or auto-fix..."
           }

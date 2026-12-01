@@ -7,7 +7,7 @@ const SCRIPT = path.resolve(THIS_DIR, '../../../scripts/gate-receipt.mjs');
 
 interface Script {
   addsTick(diff: string): boolean;
-  countTicks(diff: string): { added: number; removed: number };
+  tickedLines(diff: string): string[];
   parseLastReceipt(md: string): { hash: string; exit: number } | null;
   summarizeCounts(output: string): string;
   formatReceiptRow(r: {
@@ -43,11 +43,26 @@ describe('addsTick', () => {
     expect(script.addsTick('- [x] a\n+ [ ] a\n')).toBe(false);
   });
 
-  it('counts ticks in a newly added file', () => {
-    expect(script.countTicks('+++ b/ARC.md\n+- [X] a\n+- [x] b\n')).toEqual({
-      added: 2,
-      removed: 0,
-    });
+  it('lists ticks in a newly added file', () => {
+    expect(script.tickedLines('+++ b/ARC.md\n+- [X] a\n+- [x] b\n')).toEqual([
+      '- [X] a',
+      '- [x] b',
+    ]);
+  });
+
+  it('ignores [x] inside backticks (a new ARC.md copied from the template)', () => {
+    const diff =
+      '+++ b/ARC.md\n+Checkbox rule: a box is ticked `[x]` only with a receipt.\n+- [ ] a\n';
+    expect(script.addsTick(diff)).toBe(false);
+  });
+
+  it('still sees a new tick when the same commit collapses old ticked lines', () => {
+    const diff =
+      '- Acceptance: [x] one; [x] two; [x] three\n' +
+      '+### M1: DONE\n' +
+      '- Acceptance: [ ] four\n' +
+      '+- Acceptance: [x] four\n';
+    expect(script.addsTick(diff)).toBe(true);
   });
 });
 

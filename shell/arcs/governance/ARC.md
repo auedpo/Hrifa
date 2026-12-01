@@ -84,7 +84,7 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 
 ### M10b: DONE 2026-11-30 (GOVERNANCE-13; commit "governance M10b"): `scripts/gate-receipt.mjs` (record mode writes `arcs/<name>/RECEIPTS.md`; `--check-staged` called by `.githooks/pre-commit`), `src/lib/core/gateReceipt.test.ts` (9 unit tests, in `check:governance` now), command named in `ARC.template.md` and `AGENTS.md`. All four acceptance checks met by direct runs on the real index; first real receipt in `arcs/governance/RECEIPTS.md`.
 
-### M11: Review and close (reviewer once over the whole diff, by D17 order; gate; human checkpoint)
+### M11: review DONE 2026-11-30 (claude-code opus, PASS WITH FIXES, fixes in commit "governance M11"); human checkpoint OPEN: the merge into `main`.
 
 ## Stop-and-ask conditions
 - A breakage row needs a validator to refuse data it accepts today (storage decision).
@@ -93,4 +93,4 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Any look decision (Extended-tier font weights are open, see PROGRESS).
 
 ## Budget
-Max 2 builder attempts per milestone. Builder runs are capped at 100k (human 2026-11-30: "a 100k floor is to be expected"); log measured usage from the task notification, not the agent's own estimate. Spent so far (measured): builders M5 110k, M6 82k, M7b 86k, M7c 77k, M10 78k, M10b 89k; reviewers M5 86k, M6 73k, M7b+M7c 85k. Left: M10 and M10b (one builder each, about 100k) and the M11 review. Any builder run may happen in another tool; its review then follows D17.
+Max 2 builder attempts per milestone. Builder runs are capped at 100k (human 2026-11-30: "a 100k floor is to be expected"); log measured usage from the task notification, not the agent's own estimate. Spent so far (measured): builders M5 110k, M6 82k, M7b 86k, M7c 77k, M10 78k, M10b 89k; reviewers M5 86k, M6 73k, M7b+M7c 85k, M11 169k (cap 100k, over: whole-branch docs). Left: nothing but the human merge. Any builder run may happen in another tool; its review then follows D17.

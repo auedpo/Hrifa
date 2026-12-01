@@ -39,17 +39,27 @@ EOF
 
 status=0
 
+# Concluding a merge (after resolving conflicts) stages the other branch's whole diff: its
+# formatting debt and its arcs' ticks are not this commit's, so only boundaries run then.
+in_merge=0
+if git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+  in_merge=1
+fi
+
 if ! node shell/scripts/check-boundaries.mjs; then
   echo "pre-commit: refused, boundary check failed (output above)." >&2
   status=1
 fi
 
-if ! node shell/scripts/gate-receipt.mjs --check-staged; then
+if [ "$in_merge" -eq 0 ] && ! node shell/scripts/gate-receipt.mjs --check-staged; then
   echo "pre-commit: refused, an ARC.md box is ticked without a passing gate receipt for the staged code (detail above)." >&2
   status=1
 fi
 
-if [ "$fmt_count" -gt 0 ]; then
+if [ "$fmt_count" -gt 0 ] && [ "$in_merge" -eq 0 ] && [ ! -f shell/node_modules/.bin/oxfmt ]; then
+  echo "pre-commit: refused, shell/node_modules/.bin/oxfmt is missing; run 'corepack yarn install' in shell/ first." >&2
+  status=1
+elif [ "$fmt_count" -gt 0 ] && [ "$in_merge" -eq 0 ]; then
   cd shell || exit 1
   # Rebuild the argument list as positional parameters, safe for spaces.
   set --
