@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: governance (`arcs/governance`)
-- Current milestone: M8 (M7c done 2026-11-30; M7b and M7c reviewed together)
-- State: D0, Setup, C0, M1 to M7c closed; next is M8 (optional; the human said "go for it" at the ARC checkpoint) (ARC.md approved 2026-11-30; M8 in)
+- Current milestone: M9 (M8 skipped by the human 2026-11-30)
+- State: D0, Setup, C0, M1 to M7c closed, M8 skipped; next is M9, then M10, M10b, M11 (ARC.md approved 2026-11-30)
 - Source: `_Ideas/Locked Decisions by Branch.md` (Gemini Q&A, 2026-11-30) is superseded by `ARC.md` "Decisions"; every R item there corrects a claim that did not match the code.
 
 ## Log
@@ -24,6 +24,7 @@
 | M7a | `BREAKAGE.md`: break values, SynthPatch table (11 kinds, envelope recursion), insert FX slot table; fixtures from `defaultPatchForKind` (`SynthPatchControls.tsx:92-187`, copied, not imported) and `createInsertFxSlot` | No code changed (gate unchanged since M6: 19 passed) | No storage decision needed. KNOWN_UNCHECKED: sampler `baseUrl`, sampler `envelope`, missing insert FX param key; plus the `filterType` `String()` quirk, all in BACKLOG "Validator tightening". Human 2026-11-30: "we can batch those reviews" (M7b + M7c) |
 | M7b | `parity/synthFixtures.ts` (`SYNTH_FIXTURES`, one per kind, typed so a missing kind is a `tsc` error; values from `defaultPatchForKind` plus filled optional fields) and `parity/synthPatch.parity.test.ts` (249 generated cases from BREAKAGE.md: 247 reject, 2 accepted = `KNOWN_UNCHECKED` `sampler.baseUrl`, `sampler.envelope`; + fixtures-valid, `'x'`, accepted-set-equals-list) | `check:governance`: typecheck ok, boundaries 1286 files / 0 violations, format ok, vitest 3 files 271 passed, exit 0 | Built, unreviewed (review batched with M7c). No disagreement with BREAKAGE.md. Builder (sonnet, fresh): about 86k tokens, 17 calls (cap 70k, over; calls under target) |
 | M7c + review | `parity/insertFx.parity.test.ts`: 567 generated cases over 18 types (489 reject, 78 accepted = missing param key), 18 descriptor checks (all defaults in range). Batched review M7b + M7c: claude-code (opus), PASS both; review fixes: new test "FIELDS lists every field of every fixture", fixture comment corrected | `check:governance`: typecheck ok, boundaries 1287 files / 0 violations, format ok, vitest 4 files 860 passed, exit 0 | Builder (sonnet, fresh): about 77k tokens, 14 calls (cap 100k, human: "a 100k floor is to be expected"). Reviewer about 85k, 8 calls. Not fixed (low): field names in `FIELDS` are strings, not typed per kind (the new test covers fields present in fixtures); a zero-param descriptor would pass the min/max loop vacuously; accepted paths normalized to `params.<missing key>` |
+| M8 | Skipped (human 2026-11-30: "skip m8, onto m9"): models, modifiers and the node/data-block system are about to change; what it would protect (saved-desk backward compatibility) is BACKLOG "Saved-desk compatibility tests, after the node / data-block revamp" | - | Checkpoint decision in ARC.md M8 |
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
@@ -33,4 +34,4 @@
 2. `uiFonts` picker: keep or remove? Not needed for this arc; it stays a follow-up until you say.
 
 ## Next action
-M8 (optional; two builder runs, 100k each, in workbench-owned `src/pages/composition-workbench/`: needs locks and a short confirm from the human first): DataBlock breakage over `dataBlockTypes()` (`createBlank`, `validateBlock`) and Modifier breakage over `modifierDefs()` (`defaults()`, `validateParams`), same pattern as M7. Orchestrator first writes their tables (like M7a). Alternative order: M9 (CI) first, lock-free and no builder.
+Fresh session: read `HANDOFF.md`, then do M9 (orchestrator, no builder, owned workflows, lock-free) per ARC.md M9 and its "Facts" bullet: add a `shell` job to `.github/workflows/verify.yml`, push, read CI's baseline with `gh run list` / `gh run view --log-failed`, keep only the green steps, BACKLOG the red ones; second `setup-node` (`node-version-file: shell/.nvmrc`) before the shell build in `deploy-pages.yml`; delete `shell/.github/workflows/npm_test.yml`.

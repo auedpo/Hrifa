@@ -75,11 +75,12 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Acceptance: [x] one generated case per table row; [x] `KNOWN_UNCHECKED` entries each cite a `GOVERNANCE` id; [x] check:governance passes.
 - Checkpoint decision (human, 2026-11-30): "we can batch those reviews": one reviewer pass (D17 order) over M7b and M7c together, after M7c; M7b is committed as "built, unreviewed" and stays on this branch.
 
-### M8 (optional, human decides): DataBlock and Modifier breakage tests
-- Same pattern over `dataBlockTypes()` (`createBlank`, `validateBlock`) and `modifierDefs()` (`defaults()`, `validateParams`). Lives in `src/pages/composition-workbench/` (workbench-owned): needs the human's OK and locks. Two builder runs, 100k each.
+### M8: SKIPPED 2026-11-30 (DataBlock and Modifier breakage tests)
+- Checkpoint decision (human, 2026-11-30): "skip m8, onto m9". Why: the workflow and models are still settling, modifiers have not been touched, and a revamp of the node system for data blocks is planned, so tests pinning today's shapes would fail on every intentional change. What it would protect (backward compatibility of saved desks: `acceptsDataBlocks` is all-or-nothing, and no test holds a block saved by an earlier version) is a BACKLOG item to do after that revamp. Existing cover: `types.test.ts:136` (type list), `:287` (every type's blank passes `validateBlock`), `contract.test.tsx:182` (W-95), and the consumer-check rule for stored-record changes.
 
 ### M9: CI (orchestrator; owned workflows, lock-free)
 - D7. Push the branch, read the `shell` job's baseline, enable the green steps, BACKLOG the red ones, switch `deploy-pages.yml` to `.nvmrc`, delete `npm_test.yml`.
+- Facts (2026-11-30): `verify.yml` runs on every push and PR (job `baseline`, Node 22). `deploy-pages.yml` has ONE `setup-node` (line 35-39, Node 22, npm cache on `legacy/custom-reader/package-lock.json`) shared by the legacy custom-reader steps and the `shell` build (line 76): to change "the shell Node version line only", add a second `setup-node` with `node-version-file: shell/.nvmrc` right before the shell build instead of editing line 37. `lint` (oxlint + stylelint) and `format:test` (`**/*.{ts,tsx}` only, so not the `.mjs` scripts) may be red repo-wide from legacy debt (not measured on this branch; the M5 builder saw oxlint warnings in other files): CI's run decides; BACKLOG a red one, do not fix it here. D0 has landed, so a vitest step is allowed only if CI's own run of it is green.
 - Acceptance: [ ] the `shell` job is green on the branch push (run link in PROGRESS). [ ] vitest step present only if D0 has landed; otherwise a BACKLOG item.
 
 ### M10: Pre-commit hook and formatter guard (builder, 60k, target 30 calls; locks `scripts/check-fast.mjs`, `.claude/settings.json`)
@@ -100,4 +101,4 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Any look decision (Extended-tier font weights are open, see PROGRESS).
 
 ## Budget
-Max 2 builder attempts per milestone. Builder total if M8 is cut: about 440k tokens (M5 100k, M6 60k, M7b 100k, M7c 60k, M10 60k, M10b 60k) plus one review pass (D17 order); M8 adds about 200k. Any builder run may happen in another tool; its review then follows D17.
+Max 2 builder attempts per milestone. Builder runs are capped at 100k (human 2026-11-30: "a 100k floor is to be expected"); log measured usage from the task notification, not the agent's own estimate. Spent so far (measured): builders M5 110k, M6 82k, M7b 86k, M7c 77k; reviewers M5 86k, M6 73k, M7b+M7c 85k. Left: M10 and M10b (one builder each, about 100k) and the M11 review. Any builder run may happen in another tool; its review then follows D17.

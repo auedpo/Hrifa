@@ -1,33 +1,31 @@
-# HANDOFF: governance arc (written at the start of M1, 2026-11-30)
+# HANDOFF: governance arc, start of M9 (2026-11-30)
 
-**M1 is DONE (commit "governance M1").** M2 is DONE too. Resume from `PROGRESS.md` "Next action"; the M1 steps below are history. The "Where the work is" and "Rules that bite here" sections still hold.
-
-For a fresh session. Read this, then `ARC.md` ("Decisions", "Non-goals", the next milestone) and `PROGRESS.md`. Nothing else up front.
+For a fresh session. Read this, then `ARC.md` ("Decisions" D7, D16, D17; "### M9"; "Stop-and-ask conditions") and `PROGRESS.md` "Next action". Nothing else up front; grep `shell/DECISIONS.md` by id only (about 270 KB).
 
 ## Where the work is
-- Worktree: `C:\Data Files\Projects\Hrifa\.claude\worktrees\governance-arc`, branch `worktree-governance-arc`, pushed, in sync with origin. Work and run from `shell/` inside it.
-- Done: D0 (14 red workbench tests fixed; header Stop now cancels a pending start), Setup (`check:governance`), C0 (scan), merge of `main` `49fad6c` (Arc C) into the branch (`1df7df3`). The branch merges into `main` with no conflict (checked with `git merge-tree`). The human merges it (`git merge worktree-governance-arc` from the main checkout); never merge into `main` yourself.
-- Locks: none held. Main checkout `arcs/LOCKS.md` had none at C0.
-- Dependencies are installed in this worktree (`shell/node_modules`, Node 24.18.1). Before any run: `export PATH="/c/Users/apoor/tools/node-v24.18.1-win-x64:$PATH"` (bash) and check `node -v`.
-- Last full gate (`check:workbench`, 6 workers, merged tree): 1 failed (`notesEdits.test.ts`, fixed after, 45/45 alone) / 2407 passed / 1 skipped. Not re-run after that one-line fix; the next gate covers it.
+- Worktree: `C:\Data Files\Projects\Hrifa\.claude\worktrees\governance-arc`, branch `worktree-governance-arc`, pushed and in sync with origin. Work from `shell/` inside it. The human merges into `main` (`git merge worktree-governance-arc` from the main checkout); never merge yourself. Unreviewed work stays off `main` (D17); D0's Stop fix and M1 to M4 (docs) are still "built, unreviewed" and go to the M11 review.
+- Done: D0, Setup, C0, M1 to M7c (M5, M6, M7b+M7c reviewed by claude-code opus, PASS). M8 skipped by the human (see ARC.md M8 and BACKLOG "Saved-desk compatibility tests"). Left: M9 (CI), M10 (pre-commit + commit-msg hooks, builder), M10b (gate receipts, builder), M11 (one review over the whole branch, gate, human checkpoint).
+- Locks: none held; the main checkout's `shell/arcs/LOCKS.md` had none at the last check. M9's paths (`.github/workflows/verify.yml`, `deploy-pages.yml` shell line, `shell/.github/workflows/npm_test.yml`) are owned or lock-free.
+- Gate: `corepack yarn check:governance` (about 1 min): last run exit 0, boundaries 1287 files / 0 violations, vitest 4 files / 860 passed.
+- Dependencies installed in this worktree (Node 24.18.1). Before any run (bash): `export PATH="/c/Users/apoor/tools/node-v24.18.1-win-x64:$PATH"`, check `node -v`.
 
-## M1 steps (done; kept for reference)
-1. `DECISIONS.md` (columns: `| id | date | arc | decision | why | affects | status | source |`). It is about 270 KB: NEVER read it whole; grep by id (`grep -n "^| W-122 " DECISIONS.md`), append rows at the end with the Edit tool. No `GOVERNANCE` row exists yet.
-   - `GOVERNANCE-1` registers the prefix (first row).
-   - One row per D-item that touches shared code: D1, D2, D4, D5, D6, D7, D8, D11, D13, D14, D16, D17 (wording from ARC.md "Decisions"; source: the Q&A, ARC.md approval 2026-11-30). Pick the ids now: M5 cites them in `scripts/check-boundaries.mjs` `reason` fields (the script checks that a cited id exists, e.g. `FOUNDATION-2`).
-2. `BACKLOG.md` items (tag `[governance]` or `[shared]` / `[workbench]` as fits): every Non-goal follow-up in ARC.md (lock-guard hook, `Slider`, suppression-count and SVG-size checks, `CHAINS.md`, DECISIONS index/archive split, validator tightening, AuditionPlayer, `uiFonts`, `packet.metadata`/`RecordBlock` typing, `ToneAudioEngine` move), D12's missing recipes, and a D15 note on the Dual-Resonator item (`BACKLOG.md:10`).
-3. Acceptance: every id that `check-boundaries.mjs` will cite exists; `node scripts/check-boundaries.mjs` still ok. Then `corepack yarn check:governance` once (about 1 min), log one PROGRESS line, collapse M1 in ARC.md to one line, commit path-scoped (`git add -- <paths>`, `git commit -F <msg file> -- <paths>`), push.
-4. Then M2 (agent entry: `AGENTS.md`, `GEMINI.md`, root `CLAUDE.md` read order, lock root `CLAUDE.md`).
+## M9 in short (details in ARC.md M9 "Facts")
+1. Add a `shell` job to the root `.github/workflows/verify.yml`: `actions/checkout`, `actions/setup-node` with `node-version-file: shell/.nvmrc`, `corepack enable`, then in `shell/`: `yarn install --immutable`, `yarn typecheck`, `yarn check:boundaries`, `yarn lint`, `yarn format:test`, `yarn build`. Push; read the run with `gh run list --branch worktree-governance-arc` and `gh run view <id> --log-failed`. Baselines run on GitHub, never on the PC.
+2. Keep only the steps that are green on CI; each red step becomes a BACKLOG item (`lint` and `format:test` may be red from legacy debt; not measured on this branch, CI decides). Do not fix legacy debt here. A red step for reasons outside this arc is a stop-and-ask.
+3. `deploy-pages.yml`: its single `setup-node` (Node 22) also serves the legacy custom-reader, so add a second `setup-node` (`node-version-file: shell/.nvmrc`) right before the shell build step instead of editing line 37.
+4. Delete `shell/.github/workflows/npm_test.yml` (GitHub only reads root workflows; it never ran).
+5. Acceptance: the `shell` job is green on the branch push (run link in PROGRESS); vitest step only if CI's own run of it is green, otherwise BACKLOG.
 
-## Human decisions this session (all in ARC.md / PROGRESS.md)
-- "Stop cancels" a pending scene start (done, `c3501c8`). "Backlog it": scene playback messages are shown nowhere (BACKLOG item; one `ArrangerPanel` test skipped for it).
-- Merge `main` into the branch: yes, keep Arc C's `NotesEditor.rhythmRoll.test.tsx` plus the "opens on Pointer" check (done).
-- Still open (not blocking M1): Extended typography tier font weights; keep or remove the `uiFonts` picker.
+## Human decisions this session (recorded in ARC.md / PROGRESS.md / memory)
+- Batch the M7b and M7c reviews (done). Builder runs: "a 100k floor is to be expected": cap builders at 100k and log measured usage from the task notification (agents under-report).
+- Skip M8 while the models and the node/data-block system are being reworked; do it after the revamp (BACKLOG).
+- Usual development happens in the main checkout; worktrees only for isolated work like this arc (memory). Antigravity loads only `AGENTS.md` automatically and follows none of its pointers (it reads the new one when opened on this worktree).
+- Still open, not blocking: Extended typography tier font weights; keep or remove the `uiFonts` picker.
 
 ## Rules that bite here
-- Every commit message ends with `Agent: claude-code` and the co-author line (D16). Commit messages via a file in the job tmp folder (`git commit -F`); this session's worktree guard refuses compound git commands, so run plain, separate git commands.
-- `corepack yarn vitest <file>` only (the script is already `vitest run`; adding `run` pulls in unrelated files). One test file at a time; the full gate once per milestone, in the background.
-- Never bulk `oxfmt`/`format:write`/`--fix`; check with `oxfmt -c oxfmt.config.mjs --check <file>`.
+- Every commit message ends with `Agent: claude-code` and the co-author line (D16). Write the message to a file in the job tmp folder and use `git commit -F <file> -- <paths>` after `git add -- <paths>`. The worktree guard refuses git in compound commands (and in the same command as a `PATH` export): run plain, separate git commands.
+- `corepack yarn vitest <file>` only (never add `run`). One test file at a time; the gate once per milestone.
+- Never bulk `oxfmt`/`format:write`/`--fix`. To see wanted formatting without writing: `node_modules/.bin/oxfmt -c oxfmt.config.mjs --stdin-filepath <file> < <file>`; fix by hand.
 - No PowerShell `Set-Content`/`WriteAllText`; use the Read/Write/Edit tools.
-- Coordination files (`LOCKS.md`, `DECISIONS.md`, `BACKLOG.md`): ARC.md says read and write them in the main checkout, but this session's isolation blocks edits there, so they are edited on this branch and reach `main` with the merge. Read the main checkout's `arcs/LOCKS.md` before taking a lock.
-- Review order (D17): Claude reviewer, else a fresh session in another tool with `shell/.claude/agents/reviewer.md`, else "built, unreviewed". D0's Stop fix is built, unreviewed (batch review later).
+- Coordination files (`LOCKS.md`, `DECISIONS.md`, `BACKLOG.md`) are edited on this branch (the session's isolation blocks the main checkout) and reach `main` with the merge. Read the main checkout's `shell/arcs/LOCKS.md` before taking a lock.
+- Review order (D17): Claude reviewer (opus, `shell/.claude/agents/reviewer.md`; the `builder`/`reviewer` agent types are not loaded in a worktree-root session, so use a general-purpose agent told to follow those files), else a fresh session in another tool, else "built, unreviewed".
