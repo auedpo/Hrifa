@@ -72,6 +72,13 @@ jobs:
             --output feed-data.json
           test -s feed-data.json
 
+      # The Node 22 setup above also serves the legacy custom-reader; the
+      # shell builds on the Node version pinned in shell/.nvmrc.
+      - name: Set up Node.js for the shell
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: shell/.nvmrc
+
       - name: Build Mantine shell
         working-directory: shell
         run: |

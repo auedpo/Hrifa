@@ -64,3 +64,50 @@ jobs:
         run: |
           npm ci --prefix legacy/design-tokens
           npm run build --prefix legacy/design-tokens
+
+  shell:
+    name: Shell checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: shell/.nvmrc
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      # Baseline run: every check runs even if an earlier one fails, so one
+      # push measures all of them. Red steps are removed after this run.
+      - name: Typecheck
+        if: ${{ !cancelled() }}
+        run: yarn typecheck
+
+      - name: Import boundaries
+        if: ${{ !cancelled() }}
+        run: yarn check:boundaries
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: yarn lint
+
+      - name: Format
+        if: ${{ !cancelled() }}
+        run: yarn format:test
+
+      - name: Vitest
+        if: ${{ !cancelled() }}
+        run: yarn vitest
+
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: yarn build
