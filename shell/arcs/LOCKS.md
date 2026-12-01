@@ -17,13 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| CLAUDE.md | context-split | 2026-11-30 | M1: move orchestrator rules to WORKFLOW.md |
-| ../CLAUDE.md | context-split | 2026-11-30 | M1: read order gains WORKFLOW.md |
-| ../AGENTS.md | context-split | 2026-11-30 | M1: read order gains WORKFLOW.md |
-| ARC.template.md | context-split | 2026-11-30 | M1: rule references to WORKFLOW.md |
-| ARCHITECTURE.md | context-split | 2026-11-30 | M1: one rule reference (line 153) |
-| arcs/pitch-output/ | context-split | 2026-11-30 | M1: rule references only (paused arc) |
-| arcs/interval-placement/crystal/HANDOFF.md | context-split | 2026-11-30 | M1: one rule reference |
-| arcs/workbench/PROPOSAL.derivation-graph.md | context-split | 2026-11-30 | M1: rule references only |
-| arcs/ci-green/ARC.md | context-split | 2026-11-30 | M1: one rule reference (line 3) |
-| BACKLOG.md (line 231, Workflow cost proposals) | context-split | 2026-11-30 | M1: rule references in another item |
