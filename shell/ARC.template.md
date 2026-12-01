@@ -22,7 +22,7 @@ Copy to `arcs/<name>/ARC.md` and fill in (with `PROGRESS.template.md` as `arcs/<
 ## Milestones
 Each milestone is small enough for one builder run and has criteria a command or test can check.
 
-Checkbox rule (GOVERNANCE-8): an acceptance box is ticked `[x]` only when the same `PROGRESS.md` log line records the gate command and its pass/fail counts (from governance M10b, also a passing gate receipt for the staged code, GOVERNANCE-13). A box that only a person can check is ticked with the human's answer quoted in that log line.
+Checkbox rule (GOVERNANCE-8): an acceptance box is ticked `[x]` only when the same `PROGRESS.md` log line records the gate command and its pass/fail counts (from governance M10b, also a passing gate receipt for the staged code, GOVERNANCE-13: from `shell/` run `node scripts/gate-receipt.mjs check:<arc> --arc <name>`, then stage `arcs/<name>/RECEIPTS.md` with the tick). A box that only a person can check is ticked with the human's answer quoted in that log line.
 
 ### C0: Context scan
 - Read `shell/ARCHITECTURE.md` (by heading: "Recipes" and the sections your paths touch), `DECISIONS.md` (by grep only, about 270 KB: the rows naming your paths and the newest rows), `BACKLOG.md`, the Status of every other arc under `arcs/`, and `arcs/LOCKS.md`. Also note which other pages import from your paths (e.g. scale-explorer imports composition-workbench): changing exported APIs there is a cross-arc change. Record in PROGRESS.md what other arcs own, what is locked, and any decision or backlog item that affects this arc.

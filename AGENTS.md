@@ -27,6 +27,7 @@ All active work happens in `shell/` (React + Vite + Mantine, TypeScript, Yarn Be
 ## Checks (from `shell/`)
 - One test file: `corepack yarn vitest <file>` (the script already runs `vitest run`; never add `run`). Fast loop: `corepack yarn check:fast <changed files>`.
 - The arc's gate (`corepack yarn check:<arc>`, in its `ARC.md`) once per milestone, before the commit. `check:boundaries` runs inside every gate.
+- Before ticking an `ARC.md` acceptance box, from `shell/` run `node scripts/gate-receipt.mjs check:<arc> --arc <name>` and stage `arcs/<name>/RECEIPTS.md` with the tick; the pre-commit hook refuses the tick without a passing receipt for the staged code (GOVERNANCE-13).
 
 ## Review (GOVERNANCE-13)
 Highest available wins: (1) the Claude `reviewer` agent; (2) a fresh session in another tool with `shell/.claude/agents/reviewer.md` as its prompt, given only the diff and the milestone's criteria, never the builder's report; (3) none: log "built, unreviewed" in `PROGRESS.md`, keep the work off `main`, batch-review later. A session never reviews its own work. Log `reviewed by: <tool>`.

@@ -2,7 +2,8 @@
 # pre-commit: runs only when a staged file is under shell/.
 #   1. node shell/scripts/check-boundaries.mjs (architecture boundaries)
 #   2. oxfmt --check on staged shell/**/*.ts and *.tsx files (never write mode)
-#   3. warns (does not refuse) when more than 60 files under shell/src are staged
+#   3. node shell/scripts/gate-receipt.mjs --check-staged (a ticked ARC.md box needs a gate receipt, GOVERNANCE-13)
+#   4. warns (does not refuse) when more than 60 files under shell/src are staged
 # Setup, once per checkout, from the repo root: git config core.hooksPath .githooks
 # (GOVERNANCE-6). Agents never use --no-verify.
 # Note: oxfmt checks the working-tree copy of each file, not the staged blob.
@@ -40,6 +41,11 @@ status=0
 
 if ! node shell/scripts/check-boundaries.mjs; then
   echo "pre-commit: refused, boundary check failed (output above)." >&2
+  status=1
+fi
+
+if ! node shell/scripts/gate-receipt.mjs --check-staged; then
+  echo "pre-commit: refused, an ARC.md box is ticked without a passing gate receipt for the staged code (detail above)." >&2
   status=1
 fi
 

@@ -17,3 +17,7 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| scripts/ | governance | 2026-11-30 | M10b: new gate-receipt.mjs (GOVERNANCE-13) |
+| ARC.template.md | governance | 2026-11-30 | M10b: name the gate-receipt command |
+| ../AGENTS.md | governance | 2026-11-30 | M10b: name the gate-receipt command |
+| package.json | governance | 2026-11-30 | M10b: add the gate-receipt test to check:governance |
