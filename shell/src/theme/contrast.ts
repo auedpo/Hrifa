@@ -29,9 +29,17 @@ export function formatApcaContrast(value: number): string {
 
 export function apcaAssessment(value: number): string {
   const magnitude = Math.abs(value);
-  if (magnitude >= 75) return 'strong';
-  if (magnitude >= 60) return 'body text';
-  if (magnitude >= 45) return 'large text';
-  if (magnitude >= 30) return 'spot text';
+  if (magnitude >= 75) {
+    return 'strong';
+  }
+  if (magnitude >= 60) {
+    return 'body text';
+  }
+  if (magnitude >= 45) {
+    return 'large text';
+  }
+  if (magnitude >= 30) {
+    return 'spot text';
+  }
   return 'low contrast';
 }

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Anchor,
@@ -69,10 +68,13 @@ const defaultPointConstructionSettings: SavedPointConstructionSettings = {
 function loadPointConstructionSettings(): SavedPointConstructionSettings {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(pointConstructionSettingsKey) ?? 'null');
-    if (typeof saved !== 'object' || saved === null) return defaultPointConstructionSettings;
-    const candidate = saved as Partial<SavedPointConstructionSettings>;
-    if (!candidate.weights || typeof candidate.weights !== 'object')
+    if (typeof saved !== 'object' || saved === null) {
       return defaultPointConstructionSettings;
+    }
+    const candidate = saved as Partial<SavedPointConstructionSettings>;
+    if (!candidate.weights || typeof candidate.weights !== 'object') {
+      return defaultPointConstructionSettings;
+    }
     return {
       ...defaultPointConstructionSettings,
       ...candidate,
@@ -205,7 +207,9 @@ export function PointConstructionPage() {
     engineRef.current?.reexecute();
   }, [apexMode, nthClosest]);
   useEffect(() => {
-    if (weightRevision) engineRef.current?.reprocess();
+    if (weightRevision) {
+      engineRef.current?.reprocess();
+    }
   }, [weightRevision]);
 
   const engine = () => engineRef.current;
@@ -310,7 +314,9 @@ export function PointConstructionPage() {
                     label="Arc apex placement"
                     value={apexMode}
                     onChange={(value) => {
-                      if (value) setApexMode(value as 'ratio' | 'coincide');
+                      if (value) {
+                        setApexMode(value as 'ratio' | 'coincide');
+                      }
                     }}
                     data={[
                       { value: 'ratio', label: 'Pull from l toward m; ratio JM:KM' },
@@ -321,7 +327,9 @@ export function PointConstructionPage() {
                     label="Arc curve style"
                     value={curveStyle}
                     onChange={(value) => {
-                      if (value) setCurveStyle(value);
+                      if (value) {
+                        setCurveStyle(value);
+                      }
                     }}
                     data={[
                       { value: 'circular', label: 'True circular arc' },

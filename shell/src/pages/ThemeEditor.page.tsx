@@ -643,7 +643,9 @@ export function ThemeEditorPage() {
   }
 
   async function importJson(file: File | null) {
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     try {
       const tokens = parseThemeJson(await file.text());
       setDraft(tokens);

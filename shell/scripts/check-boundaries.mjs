@@ -353,8 +353,8 @@ const LEGACY_FILE_SIZE_CEILINGS = {
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/ThemeEditor.page.tsx': {
-    maxBytes: 48378,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
+    maxBytes: 48392,
+    reason: 'FOUNDATION-7: legacy file-size ratchet; CIGREEN-1: +14 B of required curly braces',
   },
   'src/components/Stage/dock/DockStage.tsx': {
     maxBytes: 47375,
