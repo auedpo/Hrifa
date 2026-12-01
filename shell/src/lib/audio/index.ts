@@ -160,7 +160,13 @@ export {
   type CsoundVoiceHandle,
   type CsoundVoiceParams,
 } from './csoundHost';
-export { encodeWavPcm, type EncodeWavOptions, type WavBitDepth } from './wavEncoder';
+export {
+  encodeWavPcm,
+  encodeWavPcmReport,
+  type EncodeWavOptions,
+  type EncodeWavReport,
+  type WavBitDepth,
+} from './wavEncoder';
 export {
   renderSoundfont,
   type RenderSoundfontOptions,

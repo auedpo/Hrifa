@@ -158,7 +158,7 @@ describe('offlineBounce (bounceSceneToWav)', () => {
     expect(result.sampleRate).toBe(48000);
     expect(result.bitDepth).toBe(24);
     expect(result.frameCount).toBe(1024);
-    expect(result.wavBuffer.byteLength).toBe(44 + 1024 * 2 * 3);
+    expect(result.wavBuffer.byteLength).toBe(68 + 1024 * 2 * 3); // 24-bit uses the 68-byte EXTENSIBLE header
     expect(progressCalls[progressCalls.length - 1]).toBe(1);
   });
 
