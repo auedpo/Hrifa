@@ -1,4 +1,6 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useStoreSelector } from '../../../lib/core/react';
+import type { ReadonlyStore } from '../../../lib/core/store';
+import { useGatedStore } from '../PanelParkGate';
 import { PIXELS_PER_QUARTER, clampArrangerZoom } from './arrangerGeometry';
 
 /**
@@ -42,7 +44,10 @@ export function liveTabs(kind: PropertiesKind): readonly PropertiesTab[] {
  * The tab to show: the open one when it applies, else the last one used for this kind of selection
  * when that applies, else the kind's own tab (Collection, Object) or Scene for nothing.
  */
-export function resolvePropertiesTab(session: SceneSession, kind: PropertiesKind): PropertiesTab {
+export function resolvePropertiesTab(
+  session: Pick<SceneSession, 'propertiesTab' | 'lastObjectTab' | 'lastCollectionTab'>,
+  kind: PropertiesKind
+): PropertiesTab {
   const live = liveTabs(kind);
   if (live.includes(session.propertiesTab)) {
     return session.propertiesTab;
@@ -74,7 +79,7 @@ const EMPTY: SceneSession = {
 };
 
 /** A row's height in rem: the remembered one (kept within the limits) or the default. */
-export function rowHeightRem(session: SceneSession, rowId: string): number {
+export function rowHeightRem(session: Pick<SceneSession, 'rowHeights'>, rowId: string): number {
   const value = session.rowHeights[rowId];
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.min(ROW_HEIGHT_MAX_REM, Math.max(ROW_HEIGHT_MIN_REM, value))
@@ -151,9 +156,39 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** The viewer's scene session, shared live by the Outliner and Properties panels. */
-export function useSceneSession() {
-  const value = useSyncExternalStore(subscribe, readSceneSession, () => EMPTY);
-  const update = useCallback((patch: Partial<SceneSession>) => writeSceneSession(patch), []);
-  return [value, update] as const;
+/** The session as a read-only store, so `useStoreSelector` can read slices of it. */
+export const sceneSessionStore: ReadonlyStore<SceneSession> = {
+  get: readSceneSession,
+  subscribe(listener) {
+    return { terminate: subscribe(listener) };
+  },
+  subscribeReact: subscribe,
+};
+
+/**
+ * One slice of the viewer's session. The reader redraws only when the slice changes (`isEqual`,
+ * default `Object.is`), so a zoom or row-height change does not redraw a panel that does not show it.
+ */
+export function useSceneSessionSelector<S>(
+  selector: (session: SceneSession) => S,
+  isEqual: (prev: S, next: S) => boolean = Object.is
+): S {
+  return useStoreSelector(useGatedStore(sceneSessionStore), selector, isEqual);
+}
+
+/** Only the session fields the Arranger shows: a Properties tab change does not redraw it. */
+export function useArrangerSession() {
+  return useSceneSessionSelector(
+    (current) => ({
+      selectedId: current.selectedId,
+      arrangerZoom: current.arrangerZoom,
+      rowHeights: current.rowHeights,
+      collapsedBands: current.collapsedBands,
+    }),
+    (a, b) =>
+      a.selectedId === b.selectedId &&
+      a.arrangerZoom === b.arrangerZoom &&
+      a.rowHeights === b.rowHeights &&
+      a.collapsedBands === b.collapsedBands
+  );
 }

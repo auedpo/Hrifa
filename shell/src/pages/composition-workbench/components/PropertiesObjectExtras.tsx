@@ -1,7 +1,7 @@
 import { Button, Section } from '../../../ui';
 import { duplicateObject, duplicateObjectLinked } from '../scene/sceneOps';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
-import { newSceneEnv, useSceneEditor } from './SceneEditorContext';
+import { newSceneEnv, useSceneActions } from './SceneEditorContext';
 import classes from './ScenePanels.module.css';
 
 /** Top banner shown in Properties when the selected Object is a linked Alias (W-121). */
@@ -43,7 +43,7 @@ function DuplicateButtons({
   objectId: string;
   deskReason: string | null;
 }) {
-  const editor = useSceneEditor();
+  const editor = useSceneActions();
   const { updateSession } = editor;
   const duplicate = (linked: boolean) => {
     const result = editor.commit((list) =>

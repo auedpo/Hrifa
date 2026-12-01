@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Alert, Badge, Text } from '@mantine/core';
 import { Button } from '../../../ui';
-import { EnsureDataBlockOps, useDataBlockOps } from '../dataBlockOps';
+import { EnsureDataBlockOps, useDataBlockOpsActions } from '../dataBlockOps';
 import { makeSourceInputSpec } from '../dataBlocks/dataBlockMenuModel';
 import { makeSourceRefusal } from '../dataBlocks/registry';
-import { useDesk } from '../desk';
+import { useDeskBlock } from '../desk';
 import { useNodeEvaluationResult } from '../runtime/evaluationStore';
 import { DataBlockMenu } from './DataBlockMenu';
 import { DataBlockPreview } from './DataBlockPreview';
@@ -39,14 +39,11 @@ function DataBlockSourceNodeBody({
   instanceLabel,
   dataBlockId,
 }: DataBlockSourceNodeProps) {
-  const { dataBlocks } = useDesk();
-  const ops = useDataBlockOps();
+  const ops = useDataBlockOpsActions();
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ id: string; name: string } | null>(null);
   const chosen = dataBlockId !== undefined && dataBlockId !== '';
-  const dataBlock = chosen
-    ? dataBlocks.find((candidate) => candidate.id === dataBlockId)
-    : undefined;
+  const dataBlock = useDeskBlock(chosen ? dataBlockId : null);
   const state = !chosen ? 'blank' : dataBlock ? 'present' : 'missing';
   const spec = makeSourceInputSpec();
 

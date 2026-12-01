@@ -192,3 +192,32 @@ describe('composition settings', () => {
     expect(historyChangeCount()).toBeGreaterThan(before);
   });
 });
+
+describe('settings keep the identity of what did not change (M4d)', () => {
+  it('a non-transport write keeps the transport, sounds and pitch set objects', () => {
+    const { result } = renderHook(() => useCompositionSettings(), { wrapper });
+    const before = result.current.settings;
+    act(() => result.current.updateSettings({ soloInFront: true, colorByScaleDegree: true }));
+    const after = result.current.settings;
+    expect(after.soloInFront).toBe(true);
+    expect(after.transport).toBe(before.transport);
+    expect(after.sounds).toBe(before.sounds);
+    expect(after.pitchSet).toBe(before.pitchSet);
+  });
+
+  it('a tempo write makes a new transport and keeps the others', () => {
+    const { result } = renderHook(() => useCompositionSettings(), { wrapper });
+    const before = result.current.settings;
+    act(() => result.current.updateTransport({ tempo: 90 }));
+    expect(result.current.settings.transport).not.toBe(before.transport);
+    expect(result.current.settings.sounds).toBe(before.sounds);
+    expect(result.current.settings.pitchSet).toBe(before.pitchSet);
+  });
+
+  it('a write that changes nothing keeps the whole settings object', () => {
+    const { result } = renderHook(() => useCompositionSettings(), { wrapper });
+    const before = result.current.settings;
+    act(() => result.current.updateSettings({ soloInFront: false }));
+    expect(result.current.settings).toBe(before);
+  });
+});

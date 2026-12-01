@@ -1,17 +1,20 @@
-# HANDOFF: workbench fixes arc (2026-12-01, after M4c)
+# HANDOFF: workbench fixes arc, M4d (2026-12-01, evening)
 
-For the orchestrator of a fresh session started in `shell/` (so `builder`, `reviewer` and `scout` exist; if one is "not found", stop and tell the human). Read `shell/WORKFLOW.md`, then `ARC.md` and `PROGRESS.md` here. Delete this file at the next milestone commit.
+For the orchestrator of a fresh session started in `shell/`. Read `shell/WORKFLOW.md`, then `ARC.md` section "### M4d" and `PROGRESS.md` here. Delete this file at the M4d close commit.
 
 ## State
-- Done and committed: M1 WAV encoder (e231231), M4a Space always plays/stops (91eef9a, human: "works now"), M4c release lag (7c6061f). Nothing pushed: `main` is ahead of `origin/main`.
-- Waiting on the human: M1's Bitwig import test (a 16-bit and a 24-bit export).
-- Next: **M4d** (panels redraw only for their own data). The human agreed to the plan on 2026-12-01 ("ok"). Start with step 1, the consumer table, and get it confirmed before any builder run.
-- After M4d, the remaining order is M4b (Ctrl+click opens number fields), M1b, M2, M3, M4, M5.
-- `arcs/LOCKS.md`: empty after the M4c commit. Take M4d's locks per step.
+- M4d (panels redraw only for their own data) is BUILT and committed as a checkpoint (see `PROGRESS.md` Log). Gates passed before the checkpoint: `check:workbench` 227 files, 2809 passed, 1 skipped; `check:foundation` 25 files, 971 passed.
+- Enforcement in place (W-131): `src/pages/composition-workbench/redrawGuard.page.test.tsx` (real page, a counter on every panel and node kind, tables of allowed redraws), `workbenchPanel()` brand type, `.githooks/pre-commit` runs the guard, `scripts/check-boundaries.mjs` `[whole-read]` rule.
+- Measuring tool: in the dev build console, `hrifaRedrawTimings(true)` logs each action's panel redraws with M/u per commit and ms (`layout/redrawTimings.ts`, `layout/panelProbe.ts`).
+- NEXT: the human's "Fix both" decision (ARC.md M4d, last checkpoint decision): Properties redraws 25x on selecting a return strip (217 ms) and rebuilds whole (109 ms) on adding an FX. Order: (1) YOU write the guard rows first (a click on a return strip in the Mixer: Properties exactly 1 commit; FX menu open: Properties 0; add FX: Properties 1), save a copy of the guard, diff it after any builder; (2) trace the 2 extra heavy + 22 tiny commits with the timing tool (nested Profilers inside Properties, temporarily, or a jsdom test with user-event clicking the Mixer strip); jsdom has no layout/animation, so the tiny trailing commits may only show in the browser: ask the human to run the tool; (3) one builder, fixed target: memoized Properties sections (channel strip, sends, insert list, each insert card). Then ask the human to measure the same 3 steps.
+- Locks held (`arcs/LOCKS.md`): the workbench folder, the entry file, `src/lib/core/react.ts`, `src/components/PianoRoll/`, `.githooks/pre-commit` + `scripts/check-boundaries.mjs`. Release at the M4d close commit.
+- After M4d: M4b, M1b, M2, M3, M4, M5 (ARC.md). M1's Bitwig import test is still pending from the human.
 
-## Lessons from this session (the human was angry at each)
-- A red gate is mine until a rerun with my change in place proves otherwise. Never cite "not my files" first. Never name a cause before reading the failing test (memory `red-gate-is-mine`).
-- Gates stay LOCAL, never on the VM ("okay bucko run them locally again"). Under load (Bitwig or Reaper open), page tests time out. Rerun the failing files with `VITEST_MAX_WORKERS=3` and report the numbers.
-- Hold every gate until the human has tried the fix in their real project. One M4a gate was wasted by starting it early.
-- Measure before fixing performance. The debug build is about 5x slower than the real one; compare before and after in the same build. To measure the real build: `npx vite build --outDir <scratch>`, stop the dev server on 5174, `npx vite preview --outDir <scratch> --host 127.0.0.1 --port 5174 --strictPort`, then restore the dev server (Node 24, detached). Ask the human first.
-- Temporary timing lines must never be committed. The boundary check fails on raw `requestAnimationFrame` and raw `keydown`. Use `listen` from `src/lib/core`.
+## Hard rules from this session (the human was furious at each)
+- NO node work: "all of the nodes need to be reworked ... stop messing with them"; edits already made stay ("Keep, but no more"). The Mixer node has no role (the Arranger replaced it); never work on it.
+- Guards, not docs: enforce with failing tests/types/hooks. YOU write guard expectations from the confirmed table; a builder may never widen them (STOP and report the displayed value instead). Diff the guard after every builder.
+- Every builder brief requires the page tests (`*.page.test.tsx`), and never forbids the file where the fix lives.
+- Sound and look decisions go to the human, never to a builder or reviewer.
+- Measure with the tool; never say "should feel faster".
+- Cost: M4d used about 2.2M agent tokens (about 20% of the weekly limit), mostly rework from my briefs. Builders run on Sonnet (`.claude/agents/builder.md`). Keep runs few and targeted.
+- Still to record in `shell/ARCHITECTURE.md` "Who consumes what" (shared doc): the workbench reads the dock's `data-parked` mark (`panelParking.ts`, `PanelParkGate.tsx`).

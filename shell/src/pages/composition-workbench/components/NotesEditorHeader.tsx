@@ -7,12 +7,51 @@ import {
   type NotationRoot,
 } from '../../../lib/pitch-output/notation';
 import { Button } from '../../../ui';
-import { useDesk } from '../desk';
+import { PITCH_SET_TYPE_ID } from '../dataBlocks/types/pitchSet';
+import { useDeskSelector, type DeskSnapshot } from '../desk';
 import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import { MAX_RHYTHM_VOICE_COUNT, RATIO_GRID_PRESETS, parseRatioGrid } from '../rhythmRollModel';
 import type { LabActiveFieldSnapshot } from '../tuningRows';
 import { baseTools, pitchTools } from './notesEditorController';
 import classes from './NotesEditor.module.css';
+
+type DeskBlocks = DeskSnapshot['dataBlocks'];
+
+const sameBlocks = (a: DeskBlocks, b: DeskBlocks) =>
+  a.length === b.length && a.every((block, index) => block === b[index]);
+
+/**
+ * The "Desk Pitch sets" rows. Mounted only while the tuning menu is open, so the desk list is read
+ * (and this redraws) only then: a closed header never follows a desk change.
+ */
+function DeskPitchSetItems({
+  checkedId,
+  onPick,
+}: {
+  checkedId: string | null;
+  onPick(id: string): void;
+}) {
+  const pitchSetBlocks = useDeskSelector(
+    (snapshot) => snapshot.dataBlocks.filter((block) => block.typeId === PITCH_SET_TYPE_ID),
+    sameBlocks
+  );
+  if (pitchSetBlocks.length === 0) {
+    return <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>;
+  }
+  return (
+    <>
+      {pitchSetBlocks.map((block) => (
+        <Menu.Item
+          key={block.id}
+          leftSection={checkedId === block.id ? '✓' : undefined}
+          onClick={() => onPick(block.id)}
+        >
+          {block.name}
+        </Menu.Item>
+      ))}
+    </>
+  );
+}
 
 export interface NotesEditorHeaderProps {
   name: string;
@@ -29,7 +68,6 @@ export interface NotesEditorHeaderProps {
   projectNotationRoot: NotationRoot;
   preferences: ReturnType<typeof useNoteEditorPreferences>[0];
   labField: LabActiveFieldSnapshot | null;
-  pitchSetBlocks: ReturnType<typeof useDesk>['dataBlocks'];
   selectedDeskPitchSetId: string | null;
   activeRatioGridLabel: string | null;
   gridOption: (typeof GRID_OPTIONS)[number];
@@ -58,7 +96,6 @@ export const NotesEditorHeader = memo(function NotesEditorHeader({
   projectNotationRoot,
   preferences,
   labField,
-  pitchSetBlocks,
   selectedDeskPitchSetId,
   activeRatioGridLabel,
   gridOption,
@@ -143,29 +180,17 @@ export const NotesEditorHeader = memo(function NotesEditorHeader({
                 </Menu.Item>
                 <Menu.Divider />
                 <Menu.Label>Desk Pitch sets</Menu.Label>
-                {pitchSetBlocks.length === 0 ? (
-                  <Menu.Item disabled>No Pitch set blocks on desk</Menu.Item>
-                ) : (
-                  pitchSetBlocks.map((block) => (
-                    <Menu.Item
-                      key={block.id}
-                      leftSection={
-                        preferences.tuningRowSource === 'desk-pitch-set' &&
-                        selectedDeskPitchSetId === block.id
-                          ? '✓'
-                          : undefined
-                      }
-                      onClick={() =>
-                        onUpdatePreferences({
-                          tuningRowSource: 'desk-pitch-set',
-                          tuningDeskBlockId: block.id,
-                        })
-                      }
-                    >
-                      {block.name}
-                    </Menu.Item>
-                  ))
-                )}
+                <DeskPitchSetItems
+                  checkedId={
+                    preferences.tuningRowSource === 'desk-pitch-set' ? selectedDeskPitchSetId : null
+                  }
+                  onPick={(id) =>
+                    onUpdatePreferences({
+                      tuningRowSource: 'desk-pitch-set',
+                      tuningDeskBlockId: id,
+                    })
+                  }
+                />
               </Menu.Dropdown>
             </Menu>
             {hasTuningRows && (

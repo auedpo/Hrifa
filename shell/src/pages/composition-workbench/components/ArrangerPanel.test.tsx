@@ -7,6 +7,7 @@ import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { historyChangeCount, resetHistory, undo } from '../history';
 import { PIXELS_PER_QUARTER } from '../scene/arrangerGeometry';
+import { ScenePlaybackHost } from '../scene/ScenePlaybackHost';
 import { writeSceneSession } from '../scene/sceneSession';
 import {
   claveBlock,
@@ -53,6 +54,7 @@ async function renderArranger() {
     <CompositionSettingsProvider>
       <DeskProvider>
         <OutlinerPanel />
+        <ScenePlaybackHost />
         <ArrangerPanel />
         <PropertiesPanel />
         <TransportBar selectedInstanceId={null} />
@@ -210,13 +212,14 @@ describe('the playhead and the header transport', () => {
     render(
       <CompositionSettingsProvider>
         <DeskProvider>
+          <ScenePlaybackHost />
           <ArrangerPanel />
           <TransportBar selectedInstanceId={null} />
         </DeskProvider>
       </CompositionSettingsProvider>
     );
     // The desk loads asynchronously: until the scene is read the reason is "Create or choose a scene",
-    // so wait for the settled reason instead of reading it once. The Arranger owns the scene playback
+    // so wait for the settled reason instead of reading it once. The playback host owns the scene playback
     // and publishes the reason; the header Play shows it.
     await waitFor(() =>
       expect(playButton().getAttribute('data-info')).toMatch(/Add an object with data/)
@@ -367,6 +370,7 @@ describe('Play while the engine is still starting', () => {
       <CompositionSettingsProvider>
         <DeskProvider>
           <OutlinerPanel />
+          <ScenePlaybackHost />
           <ArrangerPanel />
           <TransportBar selectedInstanceId={null} />
         </DeskProvider>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Badge, Group, Slider, Text } from '@mantine/core';
 import { Button, ScrubNumber, Select, Switch, TextInput } from '../../../ui';
 import { createPitchPreviewPlan } from '../audio/performancePlans';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import { formatPitchClassGroup, type ForteSetSelection } from '../forteCatalog';
 import type { DataPacket } from '../model';
 import {
@@ -47,8 +47,10 @@ export interface PitchListNodeProps {
 }
 
 export function PitchListNode({ instanceId, instanceLabel, upstream }: PitchListNodeProps) {
-  const { settings } = useCompositionSettings();
-  const edo = settings.edo;
+  // Only the fields the labels use: no other setting (tempo, colors) redraws this view.
+  const edo = useCompositionSettingsSelector((settings) => settings.edo);
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
   const stateKey = (key: string) => compositionInstanceStateKey(key, instanceId);
   const [{ format, inlineValues }, state] = useNodeState(pitchListState, instanceId);
   const {
@@ -103,7 +105,7 @@ export function PitchListNode({ instanceId, instanceLabel, upstream }: PitchList
             label: item.label ?? '',
             pitches: pitchClasses.map((pitchClass, pitchIndex) => ({
               id: `${item.id}:pitch:${pitchIndex}`,
-              label: pitchClassName(pitchClass, edo, settings.notation, settings.notationRoot),
+              label: pitchClassName(pitchClass, edo, notation, notationRoot),
               midicents: (Number(previewOctave) + 1) * 1200 + pitchClass * centsPerStep,
             })),
             provenance: item.provenance,
@@ -116,7 +118,7 @@ export function PitchListNode({ instanceId, instanceLabel, upstream }: PitchList
             label: item.label ?? '',
             pitches: pitches.map((midicents, pitchIndex) => ({
               id: `${item.id}:pitch:${pitchIndex}`,
-              label: formatMidicents(midicents, settings.notation, settings.notationRoot),
+              label: formatMidicents(midicents, notation, notationRoot),
               midicents,
             })),
             provenance: item.provenance,

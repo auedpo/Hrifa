@@ -25,7 +25,11 @@ import {
 } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
 import type { AudioEngine } from '../audio/types';
-import { useOptionalCompositionSettings } from '../compositionSettings';
+import {
+  useSoloInFrontNow,
+  useSoloInFrontWhen,
+  useOptionalCompositionSettingsActions,
+} from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { newDataBlockId } from '../desk';
 import { DEFAULT_SEND_BUSES } from '../scene/mixerModel';
@@ -244,8 +248,9 @@ export function ChannelStripInspector({
   engine?: AudioEngine | null;
   apply: ChannelApplyOp;
 }) {
-  const settingsCtx = useOptionalCompositionSettings();
-  const soloInFront = settingsCtx?.settings.soloInFront ?? false;
+  const settingsCtx = useOptionalCompositionSettingsActions();
+  const soloInFrontNow = useSoloInFrontNow();
+  const soloInFront = useSoloInFrontWhen(Boolean((track ?? collection)?.solo));
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<{ index: number; side: 'before' | 'after' } | null>(
     null
@@ -342,7 +347,7 @@ export function ChannelStripInspector({
               disabled={disabled}
               onToggle={(_next, event) => {
                 if (event.altKey) {
-                  const nextSif = !soloInFront;
+                  const nextSif = !soloInFrontNow();
                   settingsCtx?.updateSettings({ soloInFront: nextSif });
                   if (nextSif && !bus.solo) {
                     apply((list) => toggleSceneSolo(list, sceneId, busId, { additive: false }));

@@ -120,7 +120,7 @@ export function DurationStrip({
    */
   boundaries?: number[];
   /** Draws the playback position while this strip sounds. */
-  playhead?: { sourceId: string; unitSeconds: number; visible?: boolean };
+  playhead?: { sourceId: string; unitSeconds: number | (() => number); visible?: boolean };
   /** Under the strip instead of above it, so a diagram can run right up to the strip's top edge. */
   labelPlacement?: 'above' | 'below';
   /** The share of the available width this strip spans (0 to 1), to draw strips on one scale. */

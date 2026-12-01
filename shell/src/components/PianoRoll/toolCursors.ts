@@ -67,14 +67,18 @@ const none: ModifierKeys = { alt: false, copy: false, shift: false };
  */
 export function useModifierKeys(active: boolean, onKey?: (event: KeyboardEvent) => void) {
   const [keys, setKeys] = useState<ModifierKeys>(none);
+  // Written by `set` itself (not on render), so a modifier pressed between a render and the effect is
+  // known to the reset check below.
+  const keysRef = useRef(keys);
   const keyHandler = useRef(onKey);
   keyHandler.current = onKey;
   const set = useCallback((next: ModifierKeys) => {
-    setKeys((previous) =>
-      previous.alt === next.alt && previous.copy === next.copy && previous.shift === next.shift
-        ? previous
-        : next
-    );
+    const previous = keysRef.current;
+    if (previous.alt === next.alt && previous.copy === next.copy && previous.shift === next.shift) {
+      return;
+    }
+    keysRef.current = next;
+    setKeys(next);
   }, []);
   const sync = useCallback(
     (event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean }) =>
@@ -87,7 +91,10 @@ export function useModifierKeys(active: boolean, onKey?: (event: KeyboardEvent) 
   );
   useEffect(() => {
     if (!active) {
-      set(none);
+      // Nothing held yet (the mount case): a no-op update would still cost the roll a second render pass.
+      if (keysRef.current !== none) {
+        set(none);
+      }
       return undefined;
     }
     const onChange = (event: KeyboardEvent) => {

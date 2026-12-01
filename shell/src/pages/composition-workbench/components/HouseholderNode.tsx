@@ -16,7 +16,10 @@ import {
   type CompositionOutputRef,
   type PublishedCompositionOutput,
 } from '../compositionRouting';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import type { NodeRouteState } from '../compositionWorkspace';
 import {
   metricAxisLabels,
@@ -43,7 +46,6 @@ import {
 import { useNodeState } from '../runtime/nodeState';
 import { householderState } from '../runtime/nodeState/householder';
 import { isSoundOverride, layerSound, type SoundOverride } from '../sounds';
-import { pulseSeconds } from '../transport';
 import { useNodePreview } from '../useNodePreview';
 import {
   acceptsFiniteNumber,
@@ -56,6 +58,7 @@ import { NodeDevice } from './NodeDevice';
 import { InspectorSection, NodeInspectorContent, NodeOutputsSection } from './NodeHost';
 import { SoundOverrideControl } from './SoundControls';
 import { SourceMenu } from './SourceMenu';
+import { usePulseSecondsNow } from './usePulseSecondsNow';
 import { VolumeControl } from './VolumeControl';
 import classes from '../CompositionWorkbench.module.css';
 
@@ -163,7 +166,9 @@ export function HouseholderNode({
   routeState,
   onBind,
 }: HouseholderNodeProps) {
-  const { settings: compositionSettings } = useCompositionSettings();
+  const settingsStore = useCompositionSettingsStore();
+  const rhythmVoices = useCompositionSettingsSelector((settings) => settings.sounds.rhythm);
+  const pulseSecondsNow = usePulseSecondsNow();
   const stateKey = (key: string) => compositionInstanceStateKey(key, instanceId);
   const [{ settings }, { settings: setSettings, selectedIndex: setSelectedIndex }] = useNodeState(
     householderState,
@@ -216,7 +221,6 @@ export function HouseholderNode({
     onEnd: () => setPlayingLayers([]),
   });
 
-  const rhythmVoices = compositionSettings.sounds.rhythm;
   const inputLayer = (): RhythmPreviewLayer => ({
     layerId: 'input',
     steps: inputDurations.map((duration) => ({ duration })),
@@ -237,7 +241,7 @@ export function HouseholderNode({
     }
     const plan = createRhythmPreviewPlan({
       sourceId: instanceId,
-      ...transportRhythmContext(compositionSettings.transport),
+      ...transportRhythmContext(settingsStore.get().transport),
       layers,
     });
     void preview.play(plan, `Playing ${what} for ${musicalPlanSeconds(plan).toFixed(1)} seconds.`);
@@ -272,7 +276,7 @@ export function HouseholderNode({
         cyclic={cyclic}
         playhead={{
           sourceId: instanceId,
-          unitSeconds: pulseSeconds(compositionSettings.transport),
+          unitSeconds: pulseSecondsNow,
           visible: playingLayers.includes('input'),
         }}
       />
@@ -284,7 +288,7 @@ export function HouseholderNode({
           cyclic={cyclic}
           playhead={{
             sourceId: instanceId,
-            unitSeconds: pulseSeconds(compositionSettings.transport),
+            unitSeconds: pulseSecondsNow,
             visible: playingLayers.includes('candidate'),
           }}
         />

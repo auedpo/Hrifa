@@ -25,7 +25,7 @@ import {
 } from '../compositionWorkspace';
 import { dataBlockPropertiesFor } from '../dataBlockEditors';
 import { dataBlockTypeOf } from '../dataBlocks/registry';
-import { useOptionalDesk } from '../desk';
+import { useDeskBlock } from '../desk';
 import { signalTypeRegistry } from '../signalTypes';
 import { DataBlockOperatorsPanel } from './DataBlockOperatorsPanel';
 import { NumericTreatmentEditor } from './NumericTreatmentEditor';
@@ -173,9 +173,7 @@ function NodePart({
   CompositionInspectorProps,
   'activeInstanceId' | 'dataBlockId' | 'instances' | 'onRemoveNode' | 'onNodeSlot'
 >) {
-  const dataBlocks = useOptionalDesk()?.dataBlocks ?? [];
-  const dataBlock =
-    dataBlockId === null ? undefined : dataBlocks.find((entry) => entry.id === dataBlockId);
+  const dataBlock = useDeskBlock(dataBlockId);
   if (dataBlockId !== null) {
     // The data-block inspector: which data-block is open, then its properties and actions.
     if (!dataBlock) {

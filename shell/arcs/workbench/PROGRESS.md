@@ -2,24 +2,25 @@
 
 ## Status
 - Arc: workbench, topic `fixes` (`arcs/workbench`)
-- Current milestone: M4d (panels redraw only for their own data), step 1 (consumer table) not started
-- State: M1, M4a, M4c committed. Handoff for a context clear in `HANDOFF.md`. M1's Bitwig import test still pending from the human
+- Current milestone: M4d (panels redraw only for their own data): built and committed as a checkpoint; Properties follow-up ("Fix both") next
+- State: M1, M4a, M4c committed. M1's Bitwig import test still pending from the human. Handoff for a context clear in `HANDOFF.md`
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | Draft (2026-12-01) | `ARC.md` drafted | - | human picked backlog items 1-3 (WAV "especially important"), Shift+Space stays (W-126), stylized labels OK |
-| C0 (2026-12-01) | scan done | - | no other active arc in these paths; LOCKS empty; `wavEncoder` reaches `offlineBounce.ts` through the `src/lib/audio/index.ts` barrel; `rhythmPacketEdits` used by `RhythmRollEditor.tsx`, `dataBlocks/types/rhythm.ts`, `scene/modifiers/builtins.ts`. DIGEST.md to be written before M2 |
-| M1 (2026-12-01, e231231) | WAV encoder: pad byte, EXTENSIBLE 24-bit, 4 GB guard, `encodeWavPcmReport` clip count; 16-bit stereo bytes pinned unchanged | foundation 25 / 970 passed; workbench 215 / 2760 passed, 1 skipped | builder 82k tokens, 18 calls; reviewer 42k (found `offlineBounce.test.ts` 24-bit size, fixed by orchestrator). Awaiting the Bitwig import test |
-| M4a (2026-12-01, 91eef9a) | Space always plays/stops (W-127), Space and Play Arranger-only (W-128), clicks never take focus + Space at window capture (W-129) | workbench 217 / 2766 passed, 1 skipped; hfl gate red with 20-26 timeouts only (machine loaded: Bitwig, Reaper); all 13 failing hfl files rerun with the change in place: 147/147 passed | builder 102k tokens, 44 calls (over 100k); reviewer 50k; scouts 89k (over 50k) and 81k. Wasted: one gate stopped mid-run, one boundary failure (raw keydown). Human: "works now" |
-| M4c (2026-12-01, 7c6061f) | Desk cards memoized, closed data-block menus build no rows (W-130); ships the approved menu icon work | workbench 218 / 2767 passed, 1 skipped (gate before the review fix); review fix (open popover gets the project as a prop) verified with 4 Desk/menu files, 20/20 | measured first with temporary timing (removed): Desk 158-165 → 5-27 ms dev; production release-to-frame 51-75 ms. builder 94k, 26 calls; reviewer 53k; scouts 81k and 56k. Human: "better - but there is still fat to trim" → M4d |
+| C0 (2026-12-01) | scan done | - | no other active arc in these paths; `wavEncoder` reaches `offlineBounce.ts` through the audio barrel; `rhythmPacketEdits` used by `RhythmRollEditor.tsx`, `dataBlocks/types/rhythm.ts`, `scene/modifiers/builtins.ts`. DIGEST.md to be written before M2 |
+| M1 (2026-12-01, e231231) | WAV encoder: pad byte, EXTENSIBLE 24-bit, 4 GB guard, clip count; 16-bit stereo bytes unchanged | foundation 25 / 970; workbench 215 / 2760, 1 skipped | builder 82k, reviewer 42k. Awaiting the Bitwig import test |
+| M4a (2026-12-01, 91eef9a) | Space always plays/stops (W-127..W-129) | workbench 217 / 2766, 1 skipped | builder 102k; reviewer 50k; scouts 89k + 81k. Human: "works now" |
+| M4c (2026-12-01, 7c6061f) | Desk cards memoized, closed menus build no rows (W-130) | workbench 218 / 2767, 1 skipped | builder 94k; reviewer 53k; scouts 81k + 56k. Human: "still fat to trim" → M4d |
+| M4d checkpoint (2026-12-01, see git log "M4d checkpoint") | desk/settings/session/evaluation/playback stores written synchronously or derived on read; panels select only what they draw; parked panels skip redraws; audio sync and playback hosts; Properties reads mix fields whole; redraw guard + `[whole-read]` rule + hook (W-131); dev timing tool `hrifaRedrawTimings` | workbench 227 / 2809, 1 skipped; foundation 25 / 971; guard 3/3 | 7 builder runs (214k, 284k, 263k, 241k, 270k, 314k, 206k+) and 2 reviewers (194k, 191k), about 2.2M, mostly rework from orchestrator briefs. Human decisions: Play/Space work with the Arranger closed; no node work ("Keep, but no more"); Mixer node not needed |
 
 ## Shared touches (locks taken)
-- M1, M4a, M4c: committed, released. M4d: none yet
+- M4d: workbench folder, entry file, `src/lib/core/react.ts`, `src/components/PianoRoll/`, `.githooks/pre-commit`, `scripts/check-boundaries.mjs` (see `arcs/LOCKS.md`); held until the M4d close commit
 
 ## Open questions for human
 - M1: Bitwig import test of a 16-bit and a 24-bit export.
 - Backlog: the menu `time` icon's 1px strokes sit on whole pixels (blurred); a look change for the human to judge.
 
 ## Next action
-M4d step 1: write the consumer table (`Panel or op | Reads | Shows or does`) for every `useDesk()` and session/selection reader in `src/pages/composition-workbench` and every importing page (a scout can list the call sites; the orchestrator writes the table), and get the human's confirmation before any builder run. See `ARC.md` M4d and `HANDOFF.md`.
+M4d Properties follow-up ("Fix both", ARC.md M4d last checkpoint decision): read `HANDOFF.md` first. Write the guard rows from the human's 3 steps yourself, trace the extra Properties commits, then one builder for memoized Properties sections; the human measures the same 3 steps with `hrifaRedrawTimings`.

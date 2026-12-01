@@ -6,7 +6,10 @@ import { ActionIcon, ChevronDownGlyph, ScrubNumber, Select, Switch } from '../..
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { transportStore } from '../audio/transportStore';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsActions,
+  useCompositionSettingsSelector,
+} from '../compositionSettings';
 import { useHistory } from '../history';
 import { installNoPointerFocus, shouldYieldSpaceToControl } from '../inputScope';
 import { useRegisteredPreview } from '../previewRegistry';
@@ -177,8 +180,8 @@ function MeterAndPulse({
  * and the metronome. Also keeps the audio engine's copy of the transport settings current.
  */
 export function TransportBar({ selectedInstanceId }: { selectedInstanceId: string | null }) {
-  const { settings, updateTransport } = useCompositionSettings();
-  const transport = settings.transport;
+  const { updateTransport } = useCompositionSettingsActions();
+  const transport = useCompositionSettingsSelector((settings) => settings.transport);
   const engine = useAudioEngine();
   const runtime = usePlaybackRuntimeFor(engine);
   const enginePlaying = useSyncExternalStore(
@@ -195,7 +198,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
   const playSelected = useRegisteredPreview(selectedInstanceId);
   const { undo, redo, canUndo, canRedo } = useHistory();
 
-  const metronomeSounds = settings.sounds.metronome;
+  const metronomeSounds = useCompositionSettingsSelector((settings) => settings.sounds.metronome);
   useEffect(() => {
     engine.setTransport(transport, metronomeSounds);
   }, [engine, transport, metronomeSounds]);

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Text } from '@mantine/core';
 import { dataBlockEditorFor } from '../dataBlockEditors';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskBlock, useDeskStatus } from '../desk';
 import classes from './DataBlockEditorSlot.module.css';
 
 interface DataBlockEditorSlotProps {
@@ -16,9 +16,9 @@ interface DataBlockEditorSlotProps {
  * even when the data-block editor panel is closed. Renders nothing.
  */
 export function EditorTargetGuard({ dataBlockId, onMissing }: DataBlockEditorSlotProps) {
-  const { dataBlocks, loading } = useDesk();
-  const missing =
-    dataBlockId !== null && !loading && !dataBlocks.some((entry) => entry.id === dataBlockId);
+  const { loading } = useDeskStatus();
+  const present = useDeskBlock(dataBlockId);
+  const missing = dataBlockId !== null && !loading && present === undefined;
   useEffect(() => {
     if (missing) {
       onMissing();
@@ -38,9 +38,9 @@ export function BlankFloor() {
  * target that no longer exists. A data-block type without an editor shows an empty state.
  */
 export function DataBlockEditorSlot({ dataBlockId, onMissing }: DataBlockEditorSlotProps) {
-  const { dataBlocks, loading, endEditSession } = useDesk();
-  const dataBlock =
-    dataBlockId === null ? undefined : dataBlocks.find((entry) => entry.id === dataBlockId);
+  const { loading } = useDeskStatus();
+  const { endEditSession } = useDeskActions();
+  const dataBlock = useDeskBlock(dataBlockId);
 
   useEffect(() => {
     if (dataBlockId === null) {

@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Popover } from '@mantine/core';
 import { Button, CheckGlyph, ChevronDownGlyph, TextInput } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { PacketBlock } from '../dataBlock';
-import { useDataBlockOps } from '../dataBlockOps';
+import { useDataBlockProject } from '../dataBlockOps';
 import { useDataBlockDefaults } from '../dataBlockPreferences';
 import type { InputSpec } from '../dataBlocks/acceptance';
 import {
@@ -15,11 +15,9 @@ import {
 import { dataBlockUserCount } from '../dataBlocks/dataBlockRefs';
 import { isPacketBlock, type DataBlockFamily, type StoredDataBlock } from '../dataBlocks/registry';
 import { barsLength, creatableDataBlockTypes } from '../dataBlockTypes';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskSelector, useDeskStatus } from '../desk';
 import { DataBlockPreview } from './DataBlockPreview';
 import classes from './DataBlockMenu.module.css';
-
-const CLOSED_MENU: MenuModel = { exact: [], reinterpret: [] };
 
 const FAMILY_ICON_PATHS: Record<DataBlockFamily, ReactNode> = {
   time: (
@@ -123,26 +121,90 @@ export function DataBlockMenu({
 }: DataBlockMenuProps) {
   const [opened, setOpened] = useState(false);
   const [query, setQuery] = useState('');
-  const { dataBlocks } = useDesk();
-  const { project } = useDataBlockOps();
-  // The rows are built only while the menu is open: a closed menu shows just its button, and building
-  // them (a project scan per row for the user count) in every closed menu on every desk change cost
-  // about 100 ms per release on a 60-block desk (fixes arc M4c, measured 2026-12-01).
-  const model: MenuModel = opened
-    ? dataBlockMenuModel({
-        spec,
-        blocks: dataBlocks,
-        query,
-        usersOf: (id) => dataBlockUserCount(project, id),
-        refuse,
-        exclude,
-      })
-    : CLOSED_MENU;
 
   function close() {
     setOpened(false);
     setQuery('');
   }
+
+  return (
+    <Popover
+      opened={opened}
+      onChange={(next) => (next ? setOpened(true) : close())}
+      position="bottom-start"
+      withinPortal={false}
+      transitionProps={{ duration: 0 }}
+      trapFocus
+      returnFocus
+    >
+      <Popover.Target>
+        <Button
+          size={size}
+          variant="default"
+          aria-label={ariaLabel}
+          disabled={disabledReason != null}
+          data-info={disabledReason ?? info}
+          rightSection={<ChevronDownGlyph size={12} />}
+          onClick={() => (opened ? close() : setOpened(true))}
+        >
+          {label}
+        </Button>
+      </Popover.Target>
+      <Popover.Dropdown p={0} aria-label={ariaLabel}>
+        <MenuPanel
+          spec={spec}
+          selectedId={selectedId}
+          exclude={exclude}
+          refuse={refuse}
+          query={query}
+          setQuery={setQuery}
+          onPick={onPick}
+          onNew={onNew}
+          close={close}
+        />
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
+interface MenuPanelProps {
+  spec: DataBlockMenuProps['spec'];
+  selectedId: string | null | undefined;
+  exclude: DataBlockMenuProps['exclude'];
+  refuse: DataBlockMenuProps['refuse'];
+  query: string;
+  setQuery(query: string): void;
+  onPick: DataBlockMenuProps['onPick'];
+  onNew: DataBlockMenuProps['onNew'];
+  close(): void;
+}
+
+/**
+ * The open menu's list. It is its own component, mounted only while the popover is open, so the desk
+ * list and the project (a scan per row for the user count) are read, and redraw it, only while open:
+ * a closed menu shows just its button and never follows a desk change (fixes arc M4c and M4d).
+ */
+function MenuPanel({
+  spec,
+  selectedId,
+  exclude,
+  refuse,
+  query,
+  setQuery,
+  onPick,
+  onNew,
+  close,
+}: MenuPanelProps) {
+  const dataBlocks = useDeskSelector((snapshot) => snapshot.dataBlocks);
+  const project = useDataBlockProject();
+  const model: MenuModel = dataBlockMenuModel({
+    spec,
+    blocks: dataBlocks,
+    query,
+    usersOf: (id) => dataBlockUserCount(project, id),
+    refuse,
+    exclude,
+  });
 
   function renderRow(row: MenuRow) {
     const mark = FAMILY_MARK[row.family];
@@ -183,64 +245,39 @@ export function DataBlockMenu({
 
   const nothing = model.exact.length === 0 && model.reinterpret.length === 0;
   return (
-    <Popover
-      opened={opened}
-      onChange={(next) => (next ? setOpened(true) : close())}
-      position="bottom-start"
-      withinPortal={false}
-      transitionProps={{ duration: 0 }}
-      trapFocus
-      returnFocus
-    >
-      <Popover.Target>
-        <Button
-          size={size}
-          variant="default"
-          aria-label={ariaLabel}
-          disabled={disabledReason != null}
-          data-info={disabledReason ?? info}
-          rightSection={<ChevronDownGlyph size={12} />}
-          onClick={() => (opened ? close() : setOpened(true))}
-        >
-          {label}
-        </Button>
-      </Popover.Target>
-      <Popover.Dropdown p={0} aria-label={ariaLabel}>
-        <div className={classes.dropdown}>
-          <TextInput
-            aria-label="Search data-blocks"
-            placeholder="Search"
-            value={query}
-            data-autofocus
-            onChange={(event) => setQuery(event.currentTarget.value)}
+    <div className={classes.dropdown}>
+      <TextInput
+        aria-label="Search data-blocks"
+        placeholder="Search"
+        value={query}
+        data-autofocus
+        onChange={(event) => setQuery(event.currentTarget.value)}
+      />
+      <div className={classes.list}>
+        {model.exact.map(renderRow)}
+        {model.reinterpret.length > 0 && (
+          <>
+            <div className={classes.heading}>Reinterpret as ...</div>
+            {model.reinterpret.map(renderRow)}
+          </>
+        )}
+        {nothing && (
+          <div className={classes.empty}>
+            {query.trim() === '' ? 'Nothing on the desk fits.' : 'No data-block matches.'}
+          </div>
+        )}
+      </div>
+      <div className={classes.footer}>
+        {onNew && (
+          <NewBlankButton
+            onCreated={(created) => {
+              close();
+              onNew(created);
+            }}
           />
-          <div className={classes.list}>
-            {model.exact.map(renderRow)}
-            {model.reinterpret.length > 0 && (
-              <>
-                <div className={classes.heading}>Reinterpret as ...</div>
-                {model.reinterpret.map(renderRow)}
-              </>
-            )}
-            {nothing && (
-              <div className={classes.empty}>
-                {query.trim() === '' ? 'Nothing on the desk fits.' : 'No data-block matches.'}
-              </div>
-            )}
-          </div>
-          <div className={classes.footer}>
-            {onNew && (
-              <NewBlankButton
-                onCreated={(created) => {
-                  close();
-                  onNew(created);
-                }}
-              />
-            )}
-          </div>
-        </div>
-      </Popover.Dropdown>
-    </Popover>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -249,8 +286,9 @@ export function DataBlockMenu({
  * component so the settings it reads are only needed while the menu is open.
  */
 function NewBlankButton({ onCreated }: { onCreated(dataBlock: PacketBlock): void }) {
-  const { addBlankDataBlock, loading, locked } = useDesk();
-  const { settings } = useCompositionSettings();
+  const { addBlankDataBlock } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
   const [defaults] = useDataBlockDefaults();
   // Only types with an editor start blank: a data-block nobody can edit is not a start.
   const types = creatableDataBlockTypes();
@@ -263,11 +301,9 @@ function NewBlankButton({ onCreated }: { onCreated(dataBlock: PacketBlock): void
       variant="default"
       data-info="Add an empty data-block of the default type and length to the desk and use it."
       onClick={() => {
-        const created = addBlankDataBlock(
-          typeId,
-          barsLength(settings.transport.meter, defaults.bars),
-          { timeSignature: settings.transport.meter }
-        );
+        const created = addBlankDataBlock(typeId, barsLength(meter, defaults.bars), {
+          timeSignature: meter,
+        });
         if (created) {
           onCreated(created);
         }

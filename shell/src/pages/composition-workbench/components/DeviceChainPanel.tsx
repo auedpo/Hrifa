@@ -8,13 +8,12 @@ import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
 import { effectiveReturnBuses } from '../scene/sceneOps';
 import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
-import { useSceneAudioSync } from '../scene/useSceneAudioSync';
 import {
   updateBusInsertsInList,
   updateReturnInsertsInList,
   updateTrackSynthPatchInList,
 } from './busCommitHelpers';
-import { useSceneEditor } from './ScenePanels';
+import { useSceneActions, useSceneWritable, useSelectionBlocks } from './ScenePanels';
 import { defaultPatchForKind, SynthPatchControls } from './SynthPatchControls';
 import classes from './DeviceChainPanel.module.css';
 
@@ -35,9 +34,9 @@ export function DeviceChainPanel() {
 }
 
 function DeviceChainBody() {
-  const editor = useSceneEditor();
-  const { blocks, scene, writable, session, commit } = editor;
-  useSceneAudioSync(blocks, scene?.id ?? null);
+  const { scene, block: selectedBlock, selectedId } = useSelectionBlocks();
+  const writable = useSceneWritable();
+  const { commit } = useSceneActions();
   const engine = useAudioEngine();
 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -46,7 +45,7 @@ function DeviceChainBody() {
   );
 
   const target = useMemo(() => {
-    const sel = session.selectedId;
+    const sel = selectedId;
     if (!scene || !sel) {
       return null;
     }
@@ -63,7 +62,7 @@ function DeviceChainBody() {
         inserts: rb.inserts ?? [],
       };
     }
-    const block = blocks.find((b) => b.id === sel);
+    const block = selectedBlock;
     if (!block) {
       return null;
     }
@@ -87,7 +86,7 @@ function DeviceChainBody() {
       };
     }
     return null;
-  }, [blocks, scene, session.selectedId]);
+  }, [scene, selectedBlock, selectedId]);
 
   if (!scene) {
     return <p className={classes.empty}>Create or choose a scene first.</p>;

@@ -45,4 +45,17 @@ describe('core react hooks', () => {
     expect(screen.getByTestId('a')).toHaveTextContent('2');
     expect(renders).toBe(afterMount + 1);
   });
+
+  it('useStoreSelector returns the new slice when only the selector changes', () => {
+    const store = createStore({ items: { a: 'first', b: 'second' } as Record<string, string> });
+    function Pick({ id }: { id: string }) {
+      const value = useStoreSelector(store, (state) => state.items[id]);
+      return <span data-testid="value">{value}</span>;
+    }
+
+    const { rerender } = render(<Pick id="a" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('first');
+    rerender(<Pick id="b" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('second');
+  });
 });

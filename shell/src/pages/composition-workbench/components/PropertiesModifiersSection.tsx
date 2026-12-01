@@ -11,7 +11,7 @@ import {
   Select,
   Switch,
 } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { AuditionContext, StoredDataBlock } from '../dataBlocks/registry';
 import { transportRhythmContext } from '../rhythmRealization';
 import { modifierProblems } from '../scene/evaluateScene';
@@ -28,6 +28,7 @@ import {
   type SceneOpResult,
 } from '../scene/sceneOps';
 import type { ModifierInstance } from '../scene/sceneTypes';
+import { deepEqualData } from '../scene/sceneViews';
 import { layerSound } from '../sounds';
 import { DataBlockMenu } from './DataBlockMenu';
 import { newSceneEnv } from './SceneEditorContext';
@@ -85,13 +86,16 @@ export function ModifiersSection({
     coalesceKey?: string
   ): string | null;
 }) {
-  const { settings } = useCompositionSettings();
+  // The pulse length is the only transport field the stack's checks read (the tempo is not).
+  const pulseUnit = useCompositionSettingsSelector(
+    (settings) => transportRhythmContext(settings.transport).pulseUnit,
+    deepEqualData
+  );
+  const rhythm = useCompositionSettingsSelector((settings) => settings.sounds.rhythm);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<{ index: number; side: 'before' | 'after' } | null>(
     null
   );
-  const pulseUnit = transportRhythmContext(settings.transport).pulseUnit;
-  const rhythm = settings.sounds.rhythm;
   const context = useMemo(
     () => ({ pulseUnit, rhythmSound: layerSound(rhythm, 0) }),
     [pulseUnit, rhythm]

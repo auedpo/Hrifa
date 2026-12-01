@@ -3,7 +3,7 @@ import { Stack, Text } from '@mantine/core';
 import { TextInput, Button } from '../../../ui';
 import type { PacketBlock } from '../dataBlock';
 import { registerDataBlockProperties } from '../dataBlockTypes';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskStatus } from '../desk';
 import { addRational, compareRational, subtractRational, type Rational } from '../musicalTime';
 import {
   editNotesProperties,
@@ -84,7 +84,8 @@ function PropertyField({ label, value, description, disabled, onCommit, ariaLabe
  * undo step. The inputs never touch the editor's selection (it lives in the editor).
  */
 export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) {
-  const { commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
+  const { commitDataBlockEditById, latestDataBlockById } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
   const [notice, setNotice] = useState<string | null>(null);
   const applies = hasNotesProperties(dataBlock.payload.packet);
   const properties = readNotesProperties(dataBlock.payload.packet);

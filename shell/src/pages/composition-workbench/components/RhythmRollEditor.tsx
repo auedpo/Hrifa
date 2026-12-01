@@ -14,7 +14,7 @@ import {
   type VelocityRamp,
 } from '../../../components/PianoRoll';
 import { Button } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import { DATA_BLOCK_SLOT } from '../dataBlockEditorSession';
 import {
   DataBlockEditorSessionProvider,
@@ -24,7 +24,7 @@ import {
   useOptionalDataBlockEditorSession,
 } from '../DataBlockEditorSessionProvider';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskStatus } from '../desk';
 import { publishEditorChannel, withdrawEditorChannel } from '../noteEditorChannel';
 import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import { newNoteItemId } from '../notesEdits';
@@ -68,8 +68,10 @@ type CommitTransform = (
 ) => { entries: RhythmAttackEntry[]; lanes?: RhythmLaneDef[] } | RhythmAttackEntry[];
 
 function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
-  const { addDataBlock, commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
-  const { settings } = useCompositionSettings();
+  const { addDataBlock, commitDataBlockEditById, latestDataBlockById } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
+  const settingsMeter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const settingsPulse = useCompositionSettingsSelector((settings) => settings.transport.pulse);
   const { packet } = dataBlock.payload;
   const session = useDataBlockEditorSession();
   useDataBlockAttachment(session, dataBlock.id);
@@ -108,7 +110,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   const setSelectedRef = useRef(setSelectedIds);
   setSelectedRef.current = setSelectedIds;
   const autoGridSpacing = gridLevel(
-    parseMeter(settings.transport.meter),
+    parseMeter(settingsMeter),
     undefined,
     view.pixelsPerQuarter
   ).spacing;
@@ -136,8 +138,8 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   useEffect(() => () => withdrawEditorChannel(dataBlock.id), [dataBlock.id]);
 
   const fallbackPulse = useMemo(
-    () => transportPulse(settings.transport).duration,
-    [settings.transport]
+    () => transportPulse({ pulse: settingsPulse }).duration,
+    [settingsPulse]
   );
   const rolled = useMemo(
     () => rhythmPacketToRoll(packet, fallbackPulse, { minLanes: 1 }),
@@ -151,9 +153,9 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   const ratioGrid = useMemo(
     () =>
       activeRatioGrid
-        ? ratioGridSourceFor(settings.transport.meter, activeRatioGrid, preferences.ratioGridScope)
+        ? ratioGridSourceFor(settingsMeter, activeRatioGrid, preferences.ratioGridScope)
         : null,
-    [settings.transport.meter, activeRatioGrid, preferences.ratioGridScope]
+    [settingsMeter, activeRatioGrid, preferences.ratioGridScope]
   );
   const gridUnit = ratioGrid ? ratioGrid.gridUnit : (gridOption.quarters ?? undefined);
   const effectiveSnapQuarters = useMemo(() => {
@@ -172,8 +174,8 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     () =>
       ratioGrid
         ? ratioGrid.gridLines
-        : gridSourceFor(settings.transport.meter, gridOption.quarters ?? undefined),
-    [ratioGrid, settings.transport.meter, gridOption.quarters]
+        : gridSourceFor(settingsMeter, gridOption.quarters ?? undefined),
+    [ratioGrid, settingsMeter, gridOption.quarters]
   );
 
   function commitEntries(transform: CommitTransform) {
@@ -521,7 +523,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
 
   function handleConvertToNotes() {
     const createdName = `${dataBlock.name} (Notes)`;
-    const notesBlock = rhythmBlockToNotesBlock(dataBlock, fallbackPulse, settings.transport.meter, {
+    const notesBlock = rhythmBlockToNotesBlock(dataBlock, fallbackPulse, settingsMeter, {
       id: `${dataBlock.id}:notes:${Date.now().toString(36)}`,
       name: createdName,
       createdAt: new Date().toISOString(),
@@ -539,10 +541,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     [updatePreferences]
   );
 
-  const parsedMeter = useMemo(
-    () => parseMeter(settings.transport.meter),
-    [settings.transport.meter]
-  );
+  const parsedMeter = useMemo(() => parseMeter(settingsMeter), [settingsMeter]);
   const gridGuide = useMemo(
     () =>
       activeRatioGrid

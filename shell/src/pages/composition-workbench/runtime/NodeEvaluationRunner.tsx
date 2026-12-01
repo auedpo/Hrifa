@@ -1,12 +1,12 @@
 import { memo, useEffect, useMemo } from 'react';
 import type { PublishedCompositionOutput } from '../compositionRouting';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import {
   createDefaultNodeRouteState,
   type CompositionNodeId,
   type NodeRouteState,
 } from '../compositionWorkspace';
-import { useDesk } from '../desk';
+import { useDeskBlock } from '../desk';
 import { transportPulse } from '../transport';
 import type { EvaluationStore } from './evaluationStore';
 import { pickArithmeticInputs } from './evaluators/arithmetic';
@@ -56,7 +56,7 @@ function bind<S>(spec: NodeStateSpec<S>, useRun: RunnerBinding['useRun']): Runne
 const noInputs = {};
 
 function useEdo() {
-  return useCompositionSettings().settings.edo;
+  return useCompositionSettingsSelector((settings) => settings.edo);
 }
 
 /**
@@ -118,14 +118,15 @@ const runnerBindings: Record<EvaluatedNodeId, RunnerBinding> = {
   melodicization: bind(
     melodicizationState,
     ({ instanceId, instanceLabel, outputs, routeState }) => {
-      const { settings } = useCompositionSettings();
+      const edo = useEdo();
+      const pulse = useCompositionSettingsSelector((settings) => settings.transport.pulse);
       return {
         inputs: pickMelodicizationInputs(outputs, routeState, instanceId),
         ctx: {
           instanceId,
           instanceLabel,
-          edo: settings.edo,
-          pulseUnit: transportPulse(settings.transport).duration,
+          edo,
+          pulseUnit: transportPulse({ pulse }).duration,
         },
       };
     }
@@ -134,9 +135,9 @@ const runnerBindings: Record<EvaluatedNodeId, RunnerBinding> = {
   'data-block-source': bind(
     defineNodeState<object>('data-block-source', {}),
     ({ instanceId, instanceLabel, dataBlockId }) => {
-      const { dataBlocks } = useDesk();
+      const dataBlock = useDeskBlock(dataBlockId);
       return {
-        inputs: { dataBlock: dataBlocks.find((candidate) => candidate.id === dataBlockId) },
+        inputs: { dataBlock },
         ctx: { instanceId, instanceLabel },
       };
     }

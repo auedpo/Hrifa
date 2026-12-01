@@ -1,12 +1,15 @@
-import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
-import { useAuditionSettings } from '../auditionPreferences';
-import { useCompositionSettings } from '../compositionSettings';
-import type { RecordBlock, StoredDataBlock } from '../dataBlocks/registry';
-import { useDesk } from '../desk';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useStoreSelector } from '../../../lib/core/react';
+import { createStore, type ReadonlyStore } from '../../../lib/core/store';
+import { auditionSettingsStore } from '../auditionPreferences';
+import { useCompositionSettingsStore } from '../compositionSettings';
+import type { AuditionSettings, RecordBlock, StoredDataBlock } from '../dataBlocks/registry';
+import { useDeskStore } from '../desk';
+import { useGatedStore } from '../PanelParkGate';
 import { transportRhythmContext } from '../rhythmRealization';
-import { transportTimeline } from '../transport';
+import { transportTimeline, type TransportSettings } from '../transport';
 import { BARE_RHYTHM_SCENE_SOUND, createSceneEvaluator } from './evaluateScene';
-import { useSceneSession } from './sceneSession';
+import { sceneSessionStore } from './sceneSession';
 import {
   COLLECTION_TYPE_ID,
   SCENE_TYPE_ID,
@@ -15,18 +18,28 @@ import {
   type SceneData,
   type TrackData,
 } from './sceneTypes';
+import { sceneViewBlocks } from './sceneViews';
 
 export type SceneEvaluationResult = ReturnType<ReturnType<typeof createSceneEvaluator>['evaluate']>;
 
 export interface SceneEvaluationContextValue {
   activeSceneId: string | null;
-  sourceBlocks: readonly StoredDataBlock[];
   structuralBlocks: readonly StoredDataBlock[];
   evaluation: SceneEvaluationResult | null;
   previewEvaluation: SceneEvaluationResult | null;
 }
 
-const SceneEvaluationContext = createContext<SceneEvaluationContextValue | null>(null);
+/**
+ * The page evaluation lives in a store (like the desk and the session), so a panel reads it through the
+ * same park-gated selector path: a parked panel does not redraw on a musical edit. The evaluation itself
+ * is computed and published ungated by the provider, because playback and outputs need it.
+ */
+type SceneEvaluationStore = ReadonlyStore<SceneEvaluationContextValue | null>;
+const SceneEvaluationContext = createContext<SceneEvaluationStore | null>(null);
+const emptyEvaluationStore: SceneEvaluationStore = createStore<SceneEvaluationContextValue | null>(
+  null
+);
+const identity = (value: SceneEvaluationContextValue | null) => value;
 
 function isRecordBlock(block: StoredDataBlock): block is RecordBlock {
   return block.payload.kind === 'record';
@@ -182,63 +195,135 @@ export function createStructuralProjector() {
   };
 }
 
-/** Evaluates the active scene once per structural change and shares the result across all panels. */
-export function SceneEvaluationProvider({ children }: { children: ReactNode }) {
-  const { allDataBlocks } = useDesk();
-  const [session] = useSceneSession();
-  const { settings } = useCompositionSettings();
-  const [auditionSettings] = useAuditionSettings();
+/** The transport fields the evaluator reads (`transportTimeline`, `transportRhythmContext`). */
+function sameEvaluatorTransport(a: TransportSettings, b: TransportSettings): boolean {
+  return a === b || (a.tempo === b.tempo && a.meter === b.meter && a.pulse === b.pulse);
+}
 
-  const projectorRef = useRef<ReturnType<typeof createStructuralProjector> | null>(null);
-  if (!projectorRef.current) {
-    projectorRef.current = createStructuralProjector();
-  }
-  const structuralBlocks = projectorRef.current(allDataBlocks);
-  const activeSceneId = session.activeSceneId;
+/**
+ * The scene evaluation as a DERIVED store. `get()` reads its inputs from their stores (the desk list,
+ * the active scene id, the transport settings, the audition settings), compares them with the last ones
+ * and recomputes, cached, when one changed, so it can never be older than any of them in any commit,
+ * effects included. The KEY is the `structure` view of the desk (`sceneViewBlocks`): the scene, collection,
+ * track and object records with their audio mix fields cut, and only the data-blocks those objects use,
+ * directly or through other blocks' references, each with its identity kept while unchanged. An edit to a
+ * block nothing plays (a new block, a rename, a note edit) or a mix-only edit leaves the key, so nothing is
+ * re-evaluated and the value keeps its identity; an edit to a block the scene plays re-evaluates. The
+ * evaluator is rebuilt only when the tempo, meter, pulse or audition settings change, not on any other
+ * settings write. Subscribers hear every notice
+ * of the four stores and re-read; an unchanged value redraws nobody.
+ */
+export function createSceneEvaluationStore(inputs: {
+  desk: ReadonlyStore<{ allDataBlocks: StoredDataBlock[] }>;
+  session: ReadonlyStore<{ activeSceneId: string | null }>;
+  settings: ReadonlyStore<{ transport: TransportSettings }>;
+  audition: ReadonlyStore<AuditionSettings>;
+}): ReadonlyStore<SceneEvaluationContextValue | null> {
+  let evaluator: ReturnType<typeof createSceneEvaluator> | null = null;
+  let evaluatorTransport: TransportSettings | null = null;
+  let evaluatorAudition: AuditionSettings | null = null;
+  let lastBlocks: readonly StoredDataBlock[] | null = null;
+  let lastSceneId: string | null = null;
+  let lastEvaluator: ReturnType<typeof createSceneEvaluator> | null = null;
+  let last: SceneEvaluationContextValue | null = null;
+  let primed = false;
 
-  const evaluator = useMemo(
-    () =>
-      createSceneEvaluator({
-        settings: { ...auditionSettings, loop: false },
+  const get = (): SceneEvaluationContextValue | null => {
+    const transport = inputs.settings.get().transport;
+    const audition = inputs.audition.get();
+    if (
+      !evaluator ||
+      evaluatorTransport === null ||
+      evaluatorAudition === null ||
+      !sameEvaluatorTransport(evaluatorTransport, transport) ||
+      !shallowRecordEqual(
+        evaluatorAudition as unknown as Record<string, unknown>,
+        audition as unknown as Record<string, unknown>
+      )
+    ) {
+      evaluatorTransport = transport;
+      evaluatorAudition = audition;
+      evaluator = createSceneEvaluator({
+        settings: { ...audition, loop: false },
         context: {
-          pulseUnit: transportRhythmContext(settings.transport).pulseUnit,
+          pulseUnit: transportRhythmContext(transport).pulseUnit,
           rhythmSound: BARE_RHYTHM_SCENE_SOUND,
         },
-        timeline: transportTimeline(settings.transport),
-      }),
-    [auditionSettings, settings.transport]
-  );
-
-  const evaluation = useMemo(
-    () => (activeSceneId ? evaluator.evaluate(structuralBlocks, activeSceneId) : null),
-    [evaluator, structuralBlocks, activeSceneId]
-  );
-
-  const previewEvaluation = useMemo(
-    () =>
-      activeSceneId
-        ? evaluator.evaluate(structuralBlocks, activeSceneId, { includeMuted: true })
+        timeline: transportTimeline(transport),
+      });
+    }
+    const blocks = sceneViewBlocks('structure', inputs.desk.get().allDataBlocks);
+    const sceneId = inputs.session.get().activeSceneId;
+    if (primed && blocks === lastBlocks && sceneId === lastSceneId && evaluator === lastEvaluator) {
+      return last;
+    }
+    primed = true;
+    lastBlocks = blocks;
+    lastSceneId = sceneId;
+    lastEvaluator = evaluator;
+    last = {
+      activeSceneId: sceneId,
+      structuralBlocks: blocks,
+      evaluation: sceneId ? evaluator.evaluate(blocks, sceneId) : null,
+      previewEvaluation: sceneId
+        ? evaluator.evaluate(blocks, sceneId, { includeMuted: true })
         : null,
-    [evaluator, structuralBlocks, activeSceneId]
-  );
+    };
+    return last;
+  };
 
-  const value = useMemo<SceneEvaluationContextValue>(
-    () => ({
-      activeSceneId,
-      sourceBlocks: allDataBlocks,
-      structuralBlocks,
-      evaluation,
-      previewEvaluation,
-    }),
-    [activeSceneId, allDataBlocks, structuralBlocks, evaluation, previewEvaluation]
-  );
+  const subscribeReact = (listener: () => void) => {
+    const stops = [inputs.desk, inputs.session, inputs.settings, inputs.audition].map((store) =>
+      store.subscribeReact(listener)
+    );
+    return () => stops.forEach((stop) => stop());
+  };
+  return {
+    get,
+    subscribe: (listener) => ({ terminate: subscribeReact(listener) }),
+    subscribeReact,
+  };
+}
 
+/** Creates the derived evaluation store once and publishes it to every panel. Nothing is published in an effect or written in a render. */
+export function SceneEvaluationProvider({ children }: { children: ReactNode }) {
+  const desk = useDeskStore();
+  const settings = useCompositionSettingsStore();
+  const [store] = useState(() =>
+    createSceneEvaluationStore({
+      desk,
+      session: sceneSessionStore,
+      settings,
+      audition: auditionSettingsStore,
+    })
+  );
   return (
-    <SceneEvaluationContext.Provider value={value}>{children}</SceneEvaluationContext.Provider>
+    <SceneEvaluationContext.Provider value={store}>{children}</SceneEvaluationContext.Provider>
   );
 }
 
-/** Returns the shared page scene evaluation when inside `SceneEvaluationProvider`, or null otherwise. */
+/**
+ * One slice of the shared page scene evaluation (null outside `SceneEvaluationProvider`), through the park gate: the
+ * reader redraws only when the slice changes (`Object.is` unless `isEqual` is given). A tempo change builds a new
+ * evaluation, so a panel that draws only part of it (quarter-note lengths, warnings) selects that part here.
+ */
+export function useOptionalSceneEvaluationSelector<S>(
+  select: (value: SceneEvaluationContextValue | null) => S,
+  isEqual?: (prev: S, next: S) => boolean
+): S {
+  const store = useGatedStore(useContext(SceneEvaluationContext) ?? emptyEvaluationStore);
+  return useStoreSelector(store, select, isEqual);
+}
+
+const selectStructuralBlocks = (value: SceneEvaluationContextValue | null) =>
+  value?.structuralBlocks ?? null;
+
+/** The shared structural blocks (null outside the provider); the same array across a tempo change. */
+export function useSharedStructuralBlocks(): readonly StoredDataBlock[] | null {
+  return useOptionalSceneEvaluationSelector(selectStructuralBlocks);
+}
+
+/** Returns the shared page scene evaluation when inside `SceneEvaluationProvider`, or null otherwise. Redraws on every new evaluation: prefer a slice. */
 export function useOptionalSceneEvaluationContext(): SceneEvaluationContextValue | null {
-  return useContext(SceneEvaluationContext);
+  return useOptionalSceneEvaluationSelector(identity);
 }

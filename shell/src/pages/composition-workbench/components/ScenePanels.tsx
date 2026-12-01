@@ -1,3 +1,9 @@
 export { OutlinerPanel } from './OutlinerPanel';
 export { PropertiesPanel } from './PropertiesPanel';
-export { useSceneEditor } from './SceneEditorContext';
+export {
+  useMixerView,
+  useSceneActions,
+  useSceneView,
+  useSceneWritable,
+  useSelectionBlocks,
+} from './SceneEditorContext';

@@ -3,7 +3,10 @@ import { Alert, Badge, Stack, Text } from '@mantine/core';
 import { Button, Select, Switch, TextInput, ActionIcon } from '../../../ui';
 import { volumePercentToGain } from '../audio';
 import { createInterferencePreviewPlan, GROUPING_BUS } from '../audio/performancePlans';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import { foldIntoHistory } from '../history';
 import {
   generatorAttackCount,
@@ -34,6 +37,7 @@ import { NodeDevice } from './NodeDevice';
 import { InspectorSection, NodeInspectorContent, NodeOutputsSection } from './NodeHost';
 import { Playhead } from './Playhead';
 import { SoundOverrideControl } from './SoundControls';
+import { usePulseSecondsNow } from './usePulseSecondsNow';
 import { VolumeControl } from './VolumeControl';
 import classes from '../CompositionWorkbench.module.css';
 
@@ -72,8 +76,15 @@ export function InterferenceNode({ instanceId, instanceLabel }: InterferenceNode
     false,
     acceptsBoolean
   );
-  const { settings } = useCompositionSettings();
-  const groupingGain = groupingClick ? volumePercentToGain(settings.transport.metronomeVolume) : 0;
+  // The view draws the rhythm voices and follows the click volume live; the rest of the settings (tempo, pulse,
+  // metronome sound) are read when the preview starts, and the playhead reads the tempo when its clock starts.
+  const settingsStore = useCompositionSettingsStore();
+  const metronomeVolume = useCompositionSettingsSelector(
+    (settings) => settings.transport.metronomeVolume
+  );
+  const rhythmVoices = useCompositionSettingsSelector((settings) => settings.sounds.rhythm);
+  const pulseSecondsNow = usePulseSecondsNow();
+  const groupingGain = groupingClick ? volumePercentToGain(metronomeVolume) : 0;
 
   const {
     authored,
@@ -136,6 +147,7 @@ export function InterferenceNode({ instanceId, instanceLabel }: InterferenceNode
       );
       return;
     }
+    const settings = settingsStore.get();
     const totalSeconds = generated.result.recurrence * pulseSeconds(settings.transport);
     const plan = createInterferencePreviewPlan({
       ...transportRhythmContext(settings.transport),
@@ -194,7 +206,7 @@ export function InterferenceNode({ instanceId, instanceLabel }: InterferenceNode
               )
             )
           }
-          playhead={{ sourceId: instanceId, unitSeconds: pulseSeconds(settings.transport) }}
+          playhead={{ sourceId: instanceId, unitSeconds: pulseSecondsNow }}
         />
 
         <div>
@@ -217,7 +229,7 @@ export function InterferenceNode({ instanceId, instanceLabel }: InterferenceNode
                       ))}
                       <Playhead
                         sourceId={instanceId}
-                        unitSeconds={pulseSeconds(settings.transport)}
+                        unitSeconds={pulseSecondsNow}
                         length={generated.result.recurrence}
                         cyclic={false}
                       />
@@ -294,7 +306,7 @@ export function InterferenceNode({ instanceId, instanceLabel }: InterferenceNode
                     </Text>
                     <SoundOverrideControl
                       label={draft.label}
-                      set={settings.sounds.rhythm}
+                      set={rhythmVoices}
                       voiceIndex={index}
                       value={generatorOverride(draft)}
                       onChange={(sound) => updateDraft(draft.id, { sound })}

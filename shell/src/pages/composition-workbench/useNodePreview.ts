@@ -40,6 +40,7 @@ export function useNodePreview({
   const [playing, setPlaying] = useState(false);
   const session = useRef<PlaybackSession | null>(null);
   const requestVersion = useRef(0);
+  const swapping = useRef(false);
   const latestOnEnd = useRef(onEnd);
   latestOnEnd.current = onEnd;
 
@@ -101,13 +102,53 @@ export function useNodePreview({
     }
   }
 
+  /**
+   * Swaps the playing plan for another one with no React state change (so no redraw): a live tempo change while
+   * playing. Does nothing when this node is not playing. The new plan starts from its beginning.
+   */
+  async function replan(plan: PerformancePlan, options: { loop?: boolean } = {}) {
+    if (!session.current) {
+      return false;
+    }
+    swapping.current = true;
+    requestVersion.current += 1;
+    const version = requestVersion.current;
+    session.current.stop();
+    try {
+      const latest: { current?: PlaybackSession } = {};
+      const started = await engine.play({
+        plan,
+        busGains: { preview: volumePercentToGain(volume), ...busGains },
+        followTransport,
+        loop: options.loop,
+        onComplete: () => {
+          if (latest.current !== undefined && session.current === latest.current) {
+            end('complete', 'Preview complete.');
+          }
+        },
+      });
+      latest.current = started;
+      if (version !== requestVersion.current) {
+        started.stop();
+        return false;
+      }
+      session.current = started;
+      return true;
+    } catch (error) {
+      end('stopped', error instanceof Error ? error.message : 'Audio preview could not restart.');
+      return false;
+    } finally {
+      swapping.current = false;
+    }
+  }
+
   useTransportPreview(instanceId, transportPlay);
 
   // A global Stop (header button or space bar) ends sessions without onComplete.
   useEffect(
     () =>
       engine.subscribe(() => {
-        if (session.current && !session.current.active) {
+        if (!swapping.current && session.current && !session.current.active) {
           end('stopped', 'Preview stopped.');
         }
       }),
@@ -138,5 +179,5 @@ export function useNodePreview({
     []
   );
 
-  return { play, stop, status, setStatus, playing };
+  return { play, replan, stop, status, setStatus, playing };
 }

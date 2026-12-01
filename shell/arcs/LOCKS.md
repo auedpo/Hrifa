@@ -17,3 +17,8 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/ (desk, dataBlockOps, scene/, runtime/, components/ readers and scene panels, their tests) | workbench | 2026-12-01 | M4d: panels redraw only for their own data (whole milestone, one cohesive change) |
+| src/lib/core/react.ts (+ react.test.tsx) | workbench | 2026-12-01 | M4d: useStoreSelector returns a stale slice when the selector changes but the store does not |
+| ../.githooks/pre-commit, scripts/check-boundaries.mjs | workbench | 2026-12-01 | M4d: enforce the redraw guard (hook runs redrawGuard.page.test; boundary rule bans whole-desk/whole-session reads in panels) |
+| src/pages/CompositionWorkbench.page.tsx | workbench | 2026-12-01 | M4d: page-fed panels (canvas, desk, node detail, editor, inspector) must not redraw on every page render |
+| src/components/PianoRoll/ | workbench | 2026-12-01 | M4d part 4: PianoRoll renders a second time with identical props (only the workbench uses it) |

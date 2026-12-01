@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Accordion, Alert, Badge, Stack, Text } from '@mantine/core';
 import { Select, TextInput } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import { pitchClassName } from '../pitch';
 import { useNodeEvaluationResult } from '../runtime/evaluationStore';
 import { useNodeState } from '../runtime/nodeState';
@@ -124,8 +124,9 @@ interface ScaleConstructionNodeProps {
 }
 
 export function ScaleConstructionNode({ instanceId, instanceLabel }: ScaleConstructionNodeProps) {
-  const { settings } = useCompositionSettings();
-  const edo = settings.edo;
+  const edo = useCompositionSettingsSelector((settings) => settings.edo);
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
   const stateKey = (key: string) => compositionInstanceStateKey(key, instanceId);
   const [
     { intervals, root, permutationMode },
@@ -173,18 +174,12 @@ export function ScaleConstructionNode({ instanceId, instanceLabel }: ScaleConstr
       <>
         <div>
           <Text mb={4}>
-            Scale (from root{' '}
-            {pitchClassName(rootValue, edo, settings.notation, settings.notationRoot)})
+            Scale (from root {pitchClassName(rootValue, edo, notation, notationRoot)})
           </Text>
           <Text ff="monospace" size="sm" className={classes.pitchValues}>
             {offsets
               .map((offset) =>
-                pitchClassName(
-                  ((offset % edo) + edo) % edo,
-                  edo,
-                  settings.notation,
-                  settings.notationRoot
-                )
+                pitchClassName(((offset % edo) + edo) % edo, edo, notation, notationRoot)
               )
               .join(' - ')}
           </Text>
@@ -240,7 +235,7 @@ export function ScaleConstructionNode({ instanceId, instanceLabel }: ScaleConstr
               aria-label="Root pitch class"
               data={Array.from({ length: edo }, (_, value) => ({
                 value: String(value),
-                label: pitchClassName(value, edo, settings.notation, settings.notationRoot),
+                label: pitchClassName(value, edo, notation, notationRoot),
               }))}
               value={String(rootValue)}
               onChange={(value) => value !== null && setRoot(Number(value))}

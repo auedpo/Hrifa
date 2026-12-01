@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Popover, Stack, Text } from '@mantine/core';
 import { Button, SegmentedControl, Select } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { PacketBlock } from '../dataBlock';
+import { isPacketBlock } from '../dataBlocks/registry';
 import { barsLength } from '../dataBlockTypes';
-import { newDataBlockId, useDesk } from '../desk';
+import { newDataBlockId, useDeskActions, useDeskStatus } from '../desk';
 import {
   buildNotesBlockFromLabChord,
   readLabChordShelf,
@@ -22,8 +23,9 @@ export function ImportLabChordPopover({
 }: {
   onImported?(dataBlock: PacketBlock): void;
 }) {
-  const { addDataBlock, dataBlocks, loading, locked } = useDesk();
-  const { settings } = useCompositionSettings();
+  const { addDataBlock, latestDataBlockList } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
   const [opened, setOpened] = useState(false);
   const [chords, setChords] = useState<LabShelfChord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -68,9 +70,11 @@ export function ImportLabChordPopover({
     const block = buildNotesBlockFromLabChord(selectedChord, {
       id: newDataBlockId(),
       frame,
-      timeSignature: settings.transport.meter,
-      durationQuarters: barsLength(settings.transport.meter, 1),
-      existingNames: dataBlocks.map((entry) => entry.name),
+      timeSignature: meter,
+      durationQuarters: barsLength(meter, 1),
+      existingNames: latestDataBlockList()
+        .filter(isPacketBlock)
+        .map((entry) => entry.name),
     });
     addDataBlock(block);
     setOpened(false);

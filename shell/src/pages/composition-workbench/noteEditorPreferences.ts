@@ -8,6 +8,7 @@ import {
   type NotationId,
   type NotationRoot,
 } from '../../lib/pitch-output/notation';
+import { useGatedStore } from './PanelParkGate';
 import { parseRatioGrid, type RhythmGridScope } from './rhythmRollModel';
 import { TUNING_ROW_SOURCES, type TuningRowSource } from './tuningRows';
 
@@ -239,7 +240,7 @@ export function writeNoteEditorPreferences(patch: Partial<NoteEditorPreferences>
 
 /** The note editor's per-viewer settings, shared live between every editor that uses them. */
 export function useNoteEditorPreferences() {
-  const value = useStore(noteEditorPreferencesStore);
+  const value = useStore(useGatedStore(noteEditorPreferencesStore));
   const update = useCallback(
     (patch: Partial<NoteEditorPreferences>) => writeNoteEditorPreferences(patch),
     []

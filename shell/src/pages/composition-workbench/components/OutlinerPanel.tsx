@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Popover, Text } from '@mantine/core';
 import { Button, MuteButton, Select, SoloButton } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsActions,
+  useCompositionSettingsSelector,
+  useSoloInFrontNow,
+  useSoloInFrontWhen,
+} from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { NOTES_TYPE_ID } from '../dataBlocks/types/notes';
@@ -9,6 +14,7 @@ import { RHYTHM_TYPE_ID } from '../dataBlocks/types/rhythm';
 import { barQuarters } from '../meterTime';
 import { addPopulatedObject, type QuickDataBlockTypeId } from '../scene/objectCreationOps';
 import type { OutlinerRow } from '../scene/outlinerRows';
+import type { SceneEvaluationResult } from '../scene/SceneEvaluationContext';
 import {
   addChildEmpty,
   addCollection,
@@ -28,11 +34,17 @@ import {
   reorderMemberInScene,
   reorderObjectInScene,
 } from '../scene/trackOps';
-import { useSceneEvaluation } from '../scene/useScenePlayback';
+import { useSceneEvaluationSlice } from '../scene/useScenePlayback';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
 import { useOpenDataBlock } from './OpenDataBlockContext';
 import { TRACK_COLOR, TabIcon, TrackIcon, tabColor } from './PropertiesTabs';
-import { NO_DESK, newSceneEnv, useSceneEditor } from './SceneEditorContext';
+import {
+  NO_DESK,
+  newSceneEnv,
+  useSceneActions,
+  useSceneView,
+  useSceneWritable,
+} from './SceneEditorContext';
 import classes from './ScenePanels.module.css';
 
 export function OutlinerPanel() {
@@ -43,11 +55,19 @@ export function OutlinerPanel() {
   );
 }
 
+const selectWarnings = (evaluation: SceneEvaluationResult | null) =>
+  evaluation?.warnings.join(' ') ?? '';
+
 function OutlinerBody() {
-  const editor = useSceneEditor();
-  const { blocks, scenes, scene, rows, selectedRow, writable, session, updateSession } = editor;
+  const { blocks, scenes, scene, rows, selectedRow, selectedId } = useSceneView('structure');
+  const writable = useSceneWritable();
+  const editor = useSceneActions();
+  const { updateSession } = editor;
   const openDataBlock = useOpenDataBlock();
-  const { settings, updateSettings } = useCompositionSettings();
+  const { updateSettings } = useCompositionSettingsActions();
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const soloInFrontNow = useSoloInFrontNow();
+  const soloInFront = useSoloInFrontWhen(rows.some((row) => row.solo));
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -62,7 +82,8 @@ function OutlinerBody() {
 
   // The evaluation is shared with the Arranger (scene/useScenePlayback.ts). The only Play is the
   // header transport (AUDITFIXES-6); the Outliner has none.
-  const evaluation = useSceneEvaluation(blocks, scene?.id ?? null);
+  // Only its warnings are drawn: a tempo change builds a new evaluation with the same warnings and redraws nothing.
+  const warnings = useSceneEvaluationSlice(blocks, scene?.id ?? null, selectWarnings);
 
   function report(result: SceneOpResult) {
     setMessage(result.ok ? '' : result.error);
@@ -98,7 +119,6 @@ function OutlinerBody() {
     if (!scene) {
       return;
     }
-    const meter = settings.transport.meter;
     addAndSelect(
       editor.commit((list) =>
         addPopulatedObject(list, newSceneEnv(), scene.id, selectedRow?.id ?? null, typeId, {
@@ -154,7 +174,7 @@ function OutlinerBody() {
     if (renamingId !== null) {
       return;
     }
-    const index = visible.findIndex((row) => row.id === session.selectedId);
+    const index = visible.findIndex((row) => row.id === selectedId);
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
@@ -326,8 +346,8 @@ function OutlinerBody() {
           </Popover.Dropdown>
         </Popover>
       </div>
-      <div className={classes.line} title={message || evaluation?.warnings.join(' ')} role="status">
-        {message || evaluation?.warnings.join(' ')}
+      <div className={classes.line} title={message || warnings} role="status">
+        {message || warnings}
       </div>
       <div
         ref={treeRef}
@@ -348,7 +368,7 @@ function OutlinerBody() {
             <OutlinerRowView
               key={row.id}
               row={row}
-              selected={row.id === session.selectedId}
+              selected={row.id === selectedId}
               collapsed={collapsed.has(row.id)}
               renaming={renamingId === row.id}
               writable={writable}
@@ -419,13 +439,13 @@ function OutlinerBody() {
                 treeRef.current?.focus();
               }}
               onMute={() => report(editor.commit((list) => setMute(list, row.id, !row.mute)))}
-              soloInFront={settings.soloInFront}
+              soloInFront={soloInFront}
               onSolo={(modifiers) => {
                 if (!scene) {
                   return;
                 }
                 if (modifiers.soloInFront) {
-                  const nextSif = !settings.soloInFront;
+                  const nextSif = !soloInFrontNow();
                   updateSettings({ soloInFront: nextSif });
                   if (nextSif && !row.solo) {
                     report(

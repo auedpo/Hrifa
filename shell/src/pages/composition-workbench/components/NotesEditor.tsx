@@ -30,7 +30,7 @@ import {
 } from '../chordInput/ChordSessionProvider';
 import { mergeChordInserts } from '../chordInput/placeChords';
 import { useChordGhosts, useSelectionGhosts } from '../chordInput/useChordGhosts';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import { jsonEqual } from '../dataBlock';
 import { DATA_BLOCK_SLOT, nextReveal, type RevealRequest } from '../dataBlockEditorSession';
 import {
@@ -43,7 +43,7 @@ import {
 } from '../DataBlockEditorSessionProvider';
 import { PITCH_SET_TYPE_ID } from '../dataBlocks/types/pitchSet';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskSelector, useDeskStatus } from '../desk';
 import { inInputScope, isTyping } from '../inputScope';
 import { useInputScope } from '../InputScopeProvider';
 import type { DataPacket } from '../model';
@@ -172,8 +172,14 @@ function startsBandMove(pressed: Element, target: Element, clientX: number, tool
 }
 
 function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
-  const { dataBlocks, commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
-  const { settings } = useCompositionSettings();
+  const { commitDataBlockEditById, latestDataBlockById } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
+  const colorByScaleDegree = useCompositionSettingsSelector((c) => c.colorByScaleDegree);
+  const edo = useCompositionSettingsSelector((c) => c.edo);
+  const projectNotation = useCompositionSettingsSelector((c) => c.notation);
+  const projectNotationRoot = useCompositionSettingsSelector((c) => c.notationRoot);
+  const pitchSet = useCompositionSettingsSelector((c) => c.pitchSet);
+  const settingsMeter = useCompositionSettingsSelector((c) => c.transport.meter);
   const { packet } = dataBlock.payload;
   // Transient view state: tool, selection (events and the time they occupy), zoom and scroll live in
   // this component only. They are never recorded in the history and never written to the packet.
@@ -432,12 +438,6 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   const editorTools = isRhythmMode ? baseTools : pitchTools;
 
   // Optionally coloured by scale degree (a setting); otherwise the roll's single note color.
-  const {
-    colorByScaleDegree,
-    edo,
-    notation: projectNotation,
-    notationRoot: projectNotationRoot,
-  } = settings;
   const activeNotation: NotationId = preferences.notationOverride ?? projectNotation;
   const activeNotationRoot: NotationRoot = preferences.notationRootOverride ?? projectNotationRoot;
   const [labField, setLabField] = useState<LabActiveFieldSnapshot | null>(() =>
@@ -453,17 +453,13 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     });
     return () => sub.terminate();
   }, [preferences.tuningRowSource]);
-  const pitchSetBlocks = useMemo(
-    () => dataBlocks.filter((block) => block.typeId === PITCH_SET_TYPE_ID),
-    [dataBlocks]
-  );
-  const selectedDeskPitchSet = useMemo(
-    () =>
-      pitchSetBlocks.find((block) => block.id === preferences.tuningDeskBlockId) ??
-      pitchSetBlocks[0] ??
-      null,
-    [pitchSetBlocks, preferences.tuningDeskBlockId]
-  );
+  // The linked pitch set only (the one picked, else the first on the desk): this editor redraws when
+  // that block changes, not for any other desk edit. The header's picker reads the list while open.
+  const tuningDeskBlockId = preferences.tuningDeskBlockId;
+  const selectedDeskPitchSet = useDeskSelector((snapshot) => {
+    const pitchSets = snapshot.dataBlocks.filter((block) => block.typeId === PITCH_SET_TYPE_ID);
+    return pitchSets.find((block) => block.id === tuningDeskBlockId) ?? pitchSets[0] ?? null;
+  });
   const tuning = useMemo(
     () =>
       buildTuningRollRows({
@@ -473,7 +469,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         notation: activeNotation,
         notationRoot: activeNotationRoot,
         projectEdo: edo,
-        projectPitchSetPcs: settings.pitchSet.pcs,
+        projectPitchSetPcs: pitchSet.pcs,
         labField,
         deskPitchSetBlock: selectedDeskPitchSet
           ? {
@@ -490,7 +486,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
       activeNotation,
       activeNotationRoot,
       edo,
-      settings.pitchSet.pcs,
+      pitchSet.pcs,
       labField,
       selectedDeskPitchSet,
     ]
@@ -1017,10 +1013,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     [preferences.invertZoomDrag]
   );
 
-  const parsedSettingsMeter = useMemo(
-    () => parseMeter(settings.transport.meter),
-    [settings.transport.meter]
-  );
+  const parsedSettingsMeter = useMemo(() => parseMeter(settingsMeter), [settingsMeter]);
   const gridGuide = useMemo(
     () =>
       activeRatioGrid
@@ -1136,7 +1129,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
   // What this host gives the chord session (the ChordTarget below reads it through a ref, so the
   // claim is one stable object for as long as the data-block is open).
   const chordHost = {
-    pitchSet: settings.pitchSet,
+    pitchSet,
     edo,
     entryLength: preferences.entryLength,
     entryVelocity: preferences.entryVelocity,
@@ -1215,7 +1208,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
     // The selection is part of what the panel shows in selection mode (its ready line and the notes Insert acts on).
   }, [
     chordsActive,
-    settings.pitchSet,
+    pitchSet,
     edo,
     preferences.entryLength,
     preferences.entryVelocity,
@@ -1494,7 +1487,6 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         projectNotationRoot={projectNotationRoot}
         preferences={preferences}
         labField={labField}
-        pitchSetBlocks={pitchSetBlocks}
         selectedDeskPitchSetId={selectedDeskPitchSet?.id ?? null}
         activeRatioGridLabel={activeRatioGrid?.label ?? null}
         gridOption={gridOption}

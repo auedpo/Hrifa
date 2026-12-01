@@ -3,7 +3,7 @@ import { FileButton, Group, Modal, Popover, ScrollArea, Stack, Text, Tooltip } f
 import { Button, Checkbox, TextInput, ActionIcon } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { DEMO_PROJECTS, type DemoProjectMeta } from '../demoProjects';
-import { useOptionalDesk } from '../desk';
+import { useOptionalDeskLoading, useOptionalDeskNow } from '../desk';
 import {
   deleteProject,
   getProject,
@@ -77,7 +77,9 @@ const UNTITLED: CurrentProject = { id: '', name: '', dirty: false };
  */
 export function ProjectMenu({ reload = () => window.location.reload() }: { reload?(): void }) {
   const engine = useAudioEngine();
-  const desk = useOptionalDesk();
+  // The desk is read when Save or Open runs, never subscribed to: a desk edit does not redraw this menu.
+  const deskNow = useOptionalDeskNow();
+  const deskLoading = useOptionalDeskLoading();
   const [developerOptions, updateDeveloperOptions] = useDeveloperOptions();
   const [projects, setProjects] = useState<StoredProject[] | null>(null);
   const [current, setCurrentState] = useState<CurrentProject>(
@@ -102,7 +104,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
   }
   const [status, setStatus] = useState('');
   // Saving or opening while the desk is still loading would capture or touch an empty desk.
-  const deskBusy = Boolean(desk?.loading);
+  const deskBusy = deskLoading;
 
   function setCurrent(next: CurrentProject) {
     // An open is under way: the marker already names the opened project and must stay as written.
@@ -159,6 +161,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     // so it must still count as unsaved.
     const changesAtCapture = historyChangeCount();
     // Never capture a desk that has not loaded or could not be read: it would look empty.
+    const desk = deskNow?.();
     const deskReady = desk && !desk.loading && !desk.locked;
     const existing = currentRef.current.id ? currentRef.current : null;
     const result = await saveProject({
@@ -193,7 +196,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       try {
         result = await openProject({
           id: project.id,
-          desk,
+          desk: deskNow?.(),
           // Read when opening, so the Developer menu's current choice always applies.
           includeSettings: readDeveloperOptions().openIncludesSettings,
           includeLayout: readDeveloperOptions().openIncludesLayout,
@@ -249,7 +252,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       try {
         result = await openProjectRecord({
           project: demo.build(),
-          desk,
+          desk: deskNow?.(),
           includeSettings: true,
           includeLayout: false,
         });

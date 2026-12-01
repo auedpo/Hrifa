@@ -120,3 +120,8 @@ export function handleSceneSoloClick(opts: {
     toggleSceneSolo(list, opts.sceneId, opts.busId, { additive: opts.modifiers.additive })
   );
 }
+
+/** Whether any Track or Collection in the list has its Solo pressed (the only time Solo in front is drawn). */
+export function anySoloPressed(blocks: readonly StoredDataBlock[]): boolean {
+  return blocks.some((block) => Boolean(trackDataOf(block)?.solo ?? collectionDataOf(block)?.solo));
+}

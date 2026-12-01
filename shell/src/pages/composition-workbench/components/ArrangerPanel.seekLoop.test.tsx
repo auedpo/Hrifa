@@ -6,6 +6,7 @@ import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { resetHistory } from '../history';
 import { PIXELS_PER_QUARTER } from '../scene/arrangerGeometry';
+import { ScenePlaybackHost } from '../scene/ScenePlaybackHost';
 import { writeSceneSession } from '../scene/sceneSession';
 import {
   claveBlock,
@@ -40,6 +41,7 @@ async function renderArrangerOnly() {
     <CompositionSettingsProvider>
       <DeskProvider>
         <TransportBar selectedInstanceId={null} />
+        <ScenePlaybackHost />
         <ArrangerPanel />
       </DeskProvider>
     </CompositionSettingsProvider>
@@ -196,6 +198,7 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     render(
       <CompositionSettingsProvider>
         <DeskProvider>
+          <ScenePlaybackHost />
           <ArrangerPanel />
         </DeskProvider>
       </CompositionSettingsProvider>
@@ -239,6 +242,7 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     render(
       <CompositionSettingsProvider>
         <DeskProvider>
+          <ScenePlaybackHost />
           <ArrangerPanel />
         </DeskProvider>
       </CompositionSettingsProvider>

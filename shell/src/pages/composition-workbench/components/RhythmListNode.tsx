@@ -1,6 +1,9 @@
 import { Badge, Text } from '@mantine/core';
 import { Button, Switch, TextInput } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import { formatPulses } from '../rhythmNotation';
 import {
   createRhythmPreviewPlan,
@@ -11,7 +14,6 @@ import { useNodeEvaluationResult } from '../runtime/evaluationStore';
 import { useNodeState } from '../runtime/nodeState';
 import { rhythmListInitialText, rhythmListState } from '../runtime/nodeState/rhythmList';
 import { isSoundOverride, layerSound, type SoundOverride } from '../sounds';
-import { pulseSeconds } from '../transport';
 import { useNodePreview } from '../useNodePreview';
 import {
   acceptsFiniteNumber,
@@ -30,6 +32,7 @@ import {
   type NodeNotice,
 } from './NodeHost';
 import { SoundOverrideControl } from './SoundControls';
+import { usePulseSecondsNow } from './usePulseSecondsNow';
 import { VolumeControl } from './VolumeControl';
 import classes from '../CompositionWorkbench.module.css';
 
@@ -60,7 +63,9 @@ export function RhythmListNode({ instanceId, instanceLabel }: RhythmListNodeProp
     30,
     acceptsFiniteNumber
   );
-  const { settings } = useCompositionSettings();
+  const settingsStore = useCompositionSettingsStore();
+  const rhythmSounds = useCompositionSettingsSelector((settings) => settings.sounds.rhythm);
+  const pulseSecondsNow = usePulseSecondsNow();
 
   const { parsed, resolved, outputPacket, outputs } = useNodeEvaluationResult(
     'rhythm-list',
@@ -79,6 +84,7 @@ export function RhythmListNode({ instanceId, instanceLabel }: RhythmListNodeProp
       preview.setStatus('Enter a rhythm to preview.');
       return;
     }
+    const settings = settingsStore.get();
     const plan = createRhythmPreviewPlan({
       sourceId: instanceId,
       ...transportRhythmContext(settings.transport),
@@ -131,7 +137,7 @@ export function RhythmListNode({ instanceId, instanceLabel }: RhythmListNodeProp
               ? `Item ${index + 1}: ${duration} pulses, tied into the next item`
               : `Item ${index + 1}: ${duration} pulses`
           }
-          playhead={{ sourceId: instanceId, unitSeconds: pulseSeconds(settings.transport) }}
+          playhead={{ sourceId: instanceId, unitSeconds: pulseSecondsNow }}
         />
       )}
     </>
@@ -195,7 +201,7 @@ export function RhythmListNode({ instanceId, instanceLabel }: RhythmListNodeProp
                 <Text>Sound</Text>
                 <SoundOverrideControl
                   label="Preview"
-                  set={settings.sounds.rhythm}
+                  set={rhythmSounds}
                   voiceIndex={0}
                   value={soundSetting}
                   onChange={setSoundSetting}

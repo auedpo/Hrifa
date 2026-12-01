@@ -9,7 +9,7 @@ import { DeviceChainPanel } from '../components/DeviceChainPanel';
 import { MixerPanel } from '../components/MixerPanel';
 import { NotesEditor } from '../components/NotesEditor';
 import { OutlinerPanel } from '../components/OutlinerPanel';
-import { useSceneEditor } from '../components/SceneEditorContext';
+import { useSceneActions, useSceneView, useSceneWritable } from '../components/SceneEditorContext';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { DataBlockOpsProvider } from '../dataBlockOps';
 import { DeskProvider, useDesk } from '../desk';
@@ -84,15 +84,23 @@ function MixScrubHarness({
   onCommitReady,
   onEvaluation,
 }: {
-  onCommitReady: (editor: ReturnType<typeof useSceneEditor>) => void;
+  onCommitReady: (editor: ReturnType<typeof useSceneActions>) => void;
   onEvaluation: (evalResult: unknown, previewResult: unknown) => void;
 }) {
-  const editor = useSceneEditor();
-  onCommitReady(editor);
-  const evalResult = useSceneEvaluation(editor.blocks, editor.scene?.id ?? null);
-  const previewResult = useScenePreviewEvaluation(editor.blocks, editor.scene?.id ?? null);
+  const actions = useSceneActions();
+  const view = useSceneView('structure');
+  const writable = useSceneWritable();
+  onCommitReady(actions);
+  const evalResult = useSceneEvaluation(view.blocks, view.scene?.id ?? null);
+  const previewResult = useScenePreviewEvaluation(view.blocks, view.scene?.id ?? null);
   onEvaluation(evalResult, previewResult);
-  return <div data-testid="mix-harness" data-tracks={editor.rows.length} />;
+  return (
+    <div
+      data-testid="mix-harness"
+      data-tracks={view.rows.length}
+      data-writable={String(writable)}
+    />
+  );
 }
 
 async function seedSceneAndNotes() {
@@ -216,7 +224,7 @@ describe('P0 playback & mix performance regression guards', () => {
     });
     const writeSpy = vi.spyOn(deskStoreMod, 'writeDeskNow');
 
-    const editorRef: { current: ReturnType<typeof useSceneEditor> | null } = { current: null };
+    const editorRef: { current: ReturnType<typeof useSceneActions> | null } = { current: null };
     const seenEvaluations = new Set<unknown>();
     const seenPreviewEvaluations = new Set<unknown>();
     render(
@@ -247,7 +255,7 @@ describe('P0 playback & mix performance regression guards', () => {
     await act(async () => {
       await deskStoreMod.deskStoreIdle();
     });
-    expect(editorRef.current?.writable).toBe(true);
+    expect(screen.getByTestId('mix-harness')).toHaveAttribute('data-writable', 'true');
 
     vi.useFakeTimers();
     evaluateCalls.mockClear();

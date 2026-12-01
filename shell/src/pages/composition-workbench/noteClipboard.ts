@@ -3,6 +3,7 @@ import { useStore } from '../../lib/core/react';
 import type { NoteEventValue } from './melodicization';
 import type { Provenance } from './model';
 import type { Rational } from './musicalTime';
+import { useGatedStore } from './PanelParkGate';
 
 /**
  * The note clipboard (K5b-2b): what Copy took, held in memory for this viewer only. It is
@@ -49,5 +50,5 @@ export function clearNoteClipboard() {
 
 /** The clipboard, re-rendering the caller when a Copy replaces it (the Paste button's enabled state). */
 export function useNoteClipboard(): NoteClipboard | null {
-  return useStore(store);
+  return useStore(useGatedStore(store));
 }

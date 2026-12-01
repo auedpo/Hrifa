@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Text } from '@mantine/core';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import { useDeveloperOptions } from '../developerOptions';
 import { ChordAudition } from './ChordAudition';
 import { ChordPicker } from './ChordPicker';
@@ -40,7 +40,9 @@ export function ChordPickerPanel() {
   const allPitches = useChordSelector((state) => state.allPitches);
   const tier = useChordSelector((state) => state.tier);
   const [developerOptions] = useDeveloperOptions();
-  const { settings } = useCompositionSettings();
+  const projectPitchSet = useCompositionSettingsSelector((settings) => settings.pitchSet);
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
   const ready = useChordReady();
   const noTarget = target === null;
   const selectionMode = target !== null && !wanted;
@@ -70,7 +72,7 @@ export function ChordPickerPanel() {
         noteOffsetCents={
           shownAnchor.note ? shownAnchor.note.pitchMidicents - shownAnchor.pitchMidicents : 0
         }
-        pitchSet={target?.pitchSet ?? settings.pitchSet}
+        pitchSet={target?.pitchSet ?? projectPitchSet}
         override={override}
         onOverrideChange={session.setOverride}
         controlRef={session.controlRef}
@@ -92,8 +94,8 @@ export function ChordPickerPanel() {
         onInsert={session.insertChord}
         insertBlockedReason={insertBlockedReason(ready)}
         selectionMode={selectionMode}
-        notation={settings.notation}
-        notationRoot={settings.notationRoot}
+        notation={notation}
+        notationRoot={notationRoot}
         // With no target there is nothing to close or insert into; in selection mode there is no anchor to clear.
         onClose={noTarget || selectionMode ? () => undefined : session.closePicker}
       />

@@ -5,7 +5,7 @@ import type { PacketBlock } from '../dataBlock';
 import { runOperator } from '../dataBlockOperatorRunner';
 import type { Operator, OperatorParams } from '../dataBlockOperators';
 import { operatorById, operatorsOf } from '../dataBlockTypes';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskStatus } from '../desk';
 import { useNoteClipboard } from '../noteClipboard';
 import { readNoteEditor, useNoteEditorState, type PickedPitchRow } from '../noteEditorChannel';
 import { ACTION_SECTION_IDS, useNoteEditorPreferences } from '../noteEditorPreferences';
@@ -37,7 +37,8 @@ function stepRotation(text: string, delta: number): number {
  * single undoable version (`transform-<id>`).
  */
 export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock }) {
-  const { commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
+  const { commitDataBlockEditById, latestDataBlockById } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
   const editor = useNoteEditorState(dataBlock.id);
   const [notice, setNotice] = useState<{ text: string; refused: boolean } | null>(null);
   const [mode, setMode] = useState<'whole' | 'individual'>('whole');

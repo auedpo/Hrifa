@@ -3,10 +3,14 @@ import { Text } from '@mantine/core';
 import { Button, KitScope } from '../../../ui';
 import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
-import { useAuditionSettings } from '../auditionPreferences';
-import { useCompositionSettings } from '../compositionSettings';
+import { auditionSettingsStore } from '../auditionPreferences';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { isPacketBlock } from '../dataBlocks/registry';
+import { useDeskActions } from '../desk';
 import { formatLength } from '../meterTime';
 import { transportRhythmContext } from '../rhythmRealization';
 import { LIBRARY_OBJECT_DRAG_MIME } from '../scene/arrangerCreation';
@@ -22,7 +26,7 @@ import { transportTimeline } from '../transport';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
 import { DataBlockPreview } from './DataBlockPreview';
 import { useOpenDataBlock } from './OpenDataBlockContext';
-import { newSceneEnv, useSceneEditor } from './SceneEditorContext';
+import { newSceneEnv, useSceneActions, useSceneView, useSceneWritable } from './SceneEditorContext';
 import classes from './ObjectsPanel.module.css';
 
 const AUDITION_VOLUME = 30;
@@ -44,12 +48,16 @@ export function ObjectsPanel() {
 }
 
 function ObjectsPanelBody() {
-  const editor = useSceneEditor();
-  const { blocks, writable, session, updateSession } = editor;
+  const { blocks, selectedId } = useSceneView('structure');
+  const writable = useSceneWritable();
+  const editor = useSceneActions();
+  const { updateSession } = editor;
+  const { latestDataBlockList } = useDeskActions();
   const openDataBlock = useOpenDataBlock();
   const engine = useAudioEngine();
-  const { settings } = useCompositionSettings();
-  const [auditionSettings] = useAuditionSettings();
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  // Read only when an object is auditioned, so a tempo or audition change redraws nothing here.
+  const settingsStore = useCompositionSettingsStore();
   const [filter, setFilter] = useState<ObjectsFilter>('library');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -71,7 +79,6 @@ function ObjectsPanelBody() {
   );
 
   const byId = new Map(blocks.map((block) => [block.id, block]));
-  const meter = settings.transport.meter;
 
   function handleNew() {
     const result = editor.commit((list) => addLibraryObject(list, newSceneEnv()));
@@ -95,13 +102,14 @@ function ObjectsPanelBody() {
       setMessage('');
       return;
     }
-    const built = auditionObjectPlan(blocks, objectId, {
-      settings: { ...auditionSettings, loop: false },
+    const { transport } = settingsStore.get();
+    const built = auditionObjectPlan(latestDataBlockList(), objectId, {
+      settings: { ...auditionSettingsStore.get(), loop: false },
       context: {
-        pulseUnit: transportRhythmContext(settings.transport).pulseUnit,
+        pulseUnit: transportRhythmContext(transport).pulseUnit,
         rhythmSound: BARE_RHYTHM_SCENE_SOUND,
       },
-      timeline: transportTimeline(settings.transport),
+      timeline: transportTimeline(transport),
     });
     if (!built.ok) {
       setMessage(built.reason);
@@ -124,7 +132,7 @@ function ObjectsPanelBody() {
     const result = editor.remove(objectId);
     setConfirmDeleteId(null);
     setMessage(result.ok ? '' : result.error);
-    if (result.ok && session.selectedId === objectId) {
+    if (result.ok && selectedId === objectId) {
       updateSession({ selectedId: null });
     }
   }
@@ -180,7 +188,7 @@ function ObjectsPanelBody() {
               const aliases = isLib ? aliasesOfSource(blocks, block.id) : [];
               const aliasCount = aliases.length;
               const modCount = data.modifiers.length;
-              const isSelected = session.selectedId === block.id;
+              const isSelected = selectedId === block.id;
               const isPlaying = playingId === block.id;
               const isConfirming = confirmDeleteId === block.id;
               const lengthLabel = formatLength(data.timeSpan.duration, meter);

@@ -2,14 +2,44 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { PlayheadSource } from '../../../components/PianoRoll';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { transportStore } from '../audio/transportStore';
-import { useDesk } from '../desk';
+import type { StoredDataBlock } from '../dataBlocks/registry';
+import { useDeskSelector } from '../desk';
 import {
   placementsForDataBlock,
   resolveEditorPlayhead,
   resolveEditorSeek,
 } from './editorPlayheadMap';
-import { useOptionalSceneEvaluationContext } from './SceneEvaluationContext';
-import { useSceneSession } from './sceneSession';
+import {
+  useOptionalSceneEvaluationSelector,
+  useSharedStructuralBlocks,
+  type SceneEvaluationContextValue,
+} from './SceneEvaluationContext';
+import { useSceneSessionSelector } from './sceneSession';
+
+const NO_BLOCKS: readonly StoredDataBlock[] = [];
+
+type CycleLengths = Record<string, { cycleLengthQ?: number | null }>;
+
+/** Each object's evaluated cycle length only: a tempo change builds a new evaluation but leaves these as they were. */
+function selectCycleLengths(value: SceneEvaluationContextValue | null): CycleLengths | undefined {
+  const objects = value?.previewEvaluation?.objects;
+  return objects
+    ? Object.fromEntries(
+        Object.entries(objects).map(([id, object]) => [id, { cycleLengthQ: object.cycleLengthQ }])
+      )
+    : undefined;
+}
+
+function sameCycleLengths(a: CycleLengths | undefined, b: CycleLengths | undefined): boolean {
+  if (a === undefined || b === undefined) {
+    return a === b;
+  }
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => key in b && a[key].cycleLengthQ === b[key].cycleLengthQ)
+  );
+}
 
 /**
  * Anchors a data-block editor's playhead and ruler seek to the currently selected Arranger Object
@@ -23,35 +53,37 @@ export function useEditorPlayhead(
   isPlaying: boolean;
   onSeek: (localQuarters: number) => void;
 } {
-  const { allDataBlocks } = useDesk();
-  const [sceneSession] = useSceneSession();
-  const sceneEval = useOptionalSceneEvaluationContext();
+  const sharedBlocks = useSharedStructuralBlocks();
+  // Inside the shared evaluation the scene's structural blocks are enough (placements read structure
+  // only) and change only with the playable content; alone, read the desk list.
+  const deskBlocks = useDeskSelector((snapshot) =>
+    sharedBlocks ? NO_BLOCKS : snapshot.allDataBlocks
+  );
+  const allDataBlocks = sharedBlocks ?? deskBlocks;
+  const activeSceneId = useSceneSessionSelector((session) => session.activeSceneId);
+  const selectedId = useSceneSessionSelector((session) => session.selectedId);
   const engine = useAudioEngine();
   const transport = useSyncExternalStore(
     transportStore.subscribeCoarse,
     transportStore.getCoarseSnapshot
   );
 
-  const cycleLengthByObjectId = sceneEval?.previewEvaluation?.objects;
+  const cycleLengthByObjectId = useOptionalSceneEvaluationSelector(
+    selectCycleLengths,
+    sameCycleLengths
+  );
   const placements = useMemo(
     () =>
       placementsForDataBlock(
         allDataBlocks,
-        sceneSession.activeSceneId,
+        activeSceneId,
         dataBlockId,
         cycleLengthByObjectId,
         fallbackCycleLengthQ
       ),
-    [
-      allDataBlocks,
-      sceneSession.activeSceneId,
-      dataBlockId,
-      cycleLengthByObjectId,
-      fallbackCycleLengthQ,
-    ]
+    [allDataBlocks, activeSceneId, dataBlockId, cycleLengthByObjectId, fallbackCycleLengthQ]
   );
 
-  const selectedId = sceneSession.selectedId;
   const playheadSource = useMemo<PlayheadSource>(
     () => ({
       getQuarters: () => {

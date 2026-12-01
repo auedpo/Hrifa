@@ -8,6 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useStore, useStoreSelector } from '../../lib/core/react';
+import { createStore, type ReadonlyStore, type Store } from '../../lib/core/store';
 import {
   commitDataBlockEdit,
   createDataBlockFromVersion,
@@ -36,6 +38,7 @@ import {
 import { recordChange, registerHistoryApplier, type HistoryChange } from './history';
 import type { DataPacket } from './model';
 import type { Rational } from './musicalTime';
+import { useGatedStore } from './PanelParkGate';
 import { compositionStateKeys } from './usePersistentState';
 
 /** Desk writes closer together than this are one write. */
@@ -217,26 +220,55 @@ function deskStep(before: StoredDataBlock[], after: StoredDataBlock[]): HistoryC
 }
 
 export function DeskProvider({ children }: { children: ReactNode }) {
-  const [allDataBlocks, setDataBlocks] = useState<StoredDataBlock[]>([]);
-  // The cards: packet blocks only (records have no card until the Outliner, O2a). Keeps the same
-  // array while the packets are unchanged, so a record edit does not re-render the cards.
-  const shownRef = useRef<PacketBlock[]>([]);
-  const dataBlocks = useMemo(() => {
-    const packets = allDataBlocks.filter(isPacketBlock);
-    const same =
-      packets.length === shownRef.current.length &&
-      packets.every((block, i) => block === shownRef.current[i]);
-    if (!same) {
-      shownRef.current = packets;
-    }
-    return shownRef.current;
-  }, [allDataBlocks]);
-  const [loaded, setLoaded] = useState(false);
-  const [persistError, setPersistError] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false);
+  // The store is the single source of truth for the list and status. Every change writes it
+  // synchronously (the setters below), and this provider's own state and `useDesk()` derive from it,
+  // so no reader, effect or guard can see two different lists in one commit.
+  const [store] = useState(() =>
+    createStore<DeskSnapshot>({
+      dataBlocks: [],
+      allDataBlocks: [],
+      loading: true,
+      locked: false,
+      persistError: null,
+    })
+  );
+  const snapshot = useStore(store);
+  const { allDataBlocks, dataBlocks, persistError, locked } = snapshot;
+  const loaded = !snapshot.loading;
+  /** Writes a patch to the store at once. The cards (packets) keep their array while unchanged. */
+  const publish = useCallback(
+    (patch: Partial<Omit<DeskSnapshot, 'dataBlocks'>>) => {
+      store.set((prev) => {
+        const all = patch.allDataBlocks ?? prev.allDataBlocks;
+        let packets = prev.dataBlocks;
+        if (all !== prev.allDataBlocks) {
+          const next = all.filter(isPacketBlock);
+          if (next.length !== packets.length || !next.every((block, i) => block === packets[i])) {
+            packets = next;
+          }
+        }
+        const merged: DeskSnapshot = { ...prev, ...patch, dataBlocks: packets };
+        return merged.allDataBlocks === prev.allDataBlocks &&
+          merged.loading === prev.loading &&
+          merged.locked === prev.locked &&
+          merged.persistError === prev.persistError
+          ? prev
+          : merged;
+      });
+    },
+    [store]
+  );
+  const setDataBlocks = useCallback(
+    (next: StoredDataBlock[]) => publish({ allDataBlocks: next }),
+    [publish]
+  );
+  const setPersistError = useCallback(
+    (error: string | null) => publish({ persistError: error }),
+    [publish]
+  );
   // Undo and redo are workbench-wide (history.ts); the desk only records through it. The refs let
   // several changes in one event see each other.
-  const dataBlocksRef = useRef(allDataBlocks);
+  const dataBlocksRef = useRef<StoredDataBlock[]>([]);
   const loadedRef = useRef(false);
   // False when the stored desk could not be read: it is left alone, nothing is ever written over it.
   const writableRef = useRef(false);
@@ -261,16 +293,18 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       settledRef.current = result.dataBlocks;
       writableRef.current = result.writable;
       loadedRef.current = true;
-      setDataBlocks(result.dataBlocks);
-      setLocked(!result.writable);
-      setPersistError(result.error ?? null);
-      setLoaded(true);
+      publish({
+        allDataBlocks: result.dataBlocks,
+        locked: !result.writable,
+        persistError: result.error ?? null,
+        loading: false,
+      });
       requestPersistentStorage();
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [publish]);
 
   /** Queues a write of the latest desk. Serialised with every other desk read and write. */
   const flushNow = useCallback((): Promise<boolean> => {
@@ -302,7 +336,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
         return false;
       }
     });
-  }, []);
+  }, [setPersistError]);
 
   // Any change after load is written, lightly debounced. The first effect run after load finds the
   // list already settled, so loading never writes.
@@ -348,7 +382,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
         setDataBlocks(next);
         return true;
       }),
-    []
+    [setDataBlocks]
   );
 
   /**
@@ -380,7 +414,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       });
       return true;
     },
-    []
+    [setDataBlocks]
   );
 
   /** The refusal for an edit that cannot land, checked before anything records an edit session. */
@@ -660,7 +694,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
         return { ok: true as const };
       });
     },
-    []
+    [setDataBlocks, setPersistError]
   );
   const endEditSession = useCallback(
     (dataBlockId: string) => endDataBlockEditSession(dataBlockId),
@@ -714,7 +748,155 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       createDataBlockFromVersionById,
     ]
   );
-  return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
+  // Every callback below has stable identity (their deps are stable refs), so this never changes.
+  const actions = useMemo<DeskActions>(
+    () => ({
+      flushDesk: flushNow,
+      replaceDesk,
+      endEditSession,
+      addDataBlock,
+      addBlankDataBlock,
+      removeDataBlock,
+      renameDataBlock,
+      setDataBlockNote,
+      duplicateDataBlockById,
+      convertToPitchClassById,
+      commitDataBlockEditById,
+      latestDataBlockById,
+      latestDataBlockList,
+      applyDataBlockList,
+      restoreDataBlockVersionById,
+      createDataBlockFromVersionById,
+    }),
+    [
+      flushNow,
+      replaceDesk,
+      endEditSession,
+      addDataBlock,
+      addBlankDataBlock,
+      removeDataBlock,
+      renameDataBlock,
+      setDataBlockNote,
+      duplicateDataBlockById,
+      convertToPitchClassById,
+      commitDataBlockEditById,
+      latestDataBlockById,
+      latestDataBlockList,
+      applyDataBlockList,
+      restoreDataBlockVersionById,
+      createDataBlockFromVersionById,
+    ]
+  );
+  return (
+    <DeskStoreContext.Provider value={store}>
+      <DeskActionsContext.Provider value={actions}>
+        <DeskContext.Provider value={value}>{children}</DeskContext.Provider>
+      </DeskActionsContext.Provider>
+    </DeskStoreContext.Provider>
+  );
+}
+
+export type DeskSnapshot = Pick<
+  DeskContextValue,
+  'dataBlocks' | 'allDataBlocks' | 'loading' | 'locked' | 'persistError'
+>;
+export type DeskActions = Omit<DeskContextValue, keyof DeskSnapshot>;
+
+const DeskStoreContext = createContext<Store<DeskSnapshot> | undefined>(undefined);
+const DeskActionsContext = createContext<DeskActions | undefined>(undefined);
+
+function useDeskStoreValue(): Store<DeskSnapshot> {
+  const store = useContext(DeskStoreContext);
+  if (!store) {
+    throw new Error('The desk hooks must be used within a DeskProvider.');
+  }
+  return store;
+}
+
+/** The desk store itself, ungated (for a derived store such as the scene evaluation). */
+export function useDeskStore(): ReadonlyStore<DeskSnapshot> {
+  return useDeskStoreValue();
+}
+
+/** A slice of the desk; redraws only when the slice changes (`isEqual`, default `Object.is`). */
+export function useDeskSelector<S>(
+  select: (snapshot: DeskSnapshot) => S,
+  isEqual: (prev: S, next: S) => boolean = Object.is
+): S {
+  return useStoreSelector(useGatedStore(useDeskStoreValue()), select, isEqual);
+}
+
+/**
+ * The packet block with this id, or undefined (also with no provider or a null id). Redraws only
+ * when that block object changes: blocks are replaced, never mutated.
+ */
+export function useDeskBlock(id: string | null | undefined): PacketBlock | undefined {
+  const store = useGatedStore(useContext(DeskStoreContext) ?? emptyDeskStore);
+  return useStoreSelector(
+    store,
+    (snapshot) =>
+      id === null || id === undefined
+        ? undefined
+        : snapshot.dataBlocks.find((block) => block.id === id),
+    Object.is
+  );
+}
+
+// What a reader outside a provider sees: an empty, loaded desk.
+const emptyDeskStore = createStore<DeskSnapshot>({
+  dataBlocks: [],
+  allDataBlocks: [],
+  loading: false,
+  locked: false,
+  persistError: null,
+});
+
+function sameStatus(a: DeskStatus, b: DeskStatus): boolean {
+  return a.loading === b.loading && a.locked === b.locked;
+}
+
+export interface DeskStatus {
+  loading: boolean;
+  locked: boolean;
+}
+
+/** Whether the desk is still loading or locked; redraws only when one of them changes. */
+export function useDeskStatus(): DeskStatus {
+  return useDeskSelector(
+    (snapshot) => ({ loading: snapshot.loading, locked: snapshot.locked }),
+    sameStatus
+  );
+}
+
+const selectLoading = (snapshot: DeskSnapshot) => snapshot.loading;
+
+/** `useDeskStatus().loading`, or false outside a provider (the project menu may render alone). */
+export function useOptionalDeskLoading(): boolean {
+  const store = useGatedStore(useContext(DeskStoreContext) ?? emptyDeskStore);
+  return useStoreSelector(store, selectLoading, Object.is);
+}
+
+/**
+ * A stable function that reads the whole desk (list, status and actions) as it is at the moment of
+ * the call, or undefined outside a provider. For handlers (Save, Open) that need the desk only when
+ * they run, so the reader never redraws on a desk change.
+ */
+export function useOptionalDeskNow(): (() => DeskSnapshot & DeskActions) | undefined {
+  const store = useContext(DeskStoreContext);
+  const actions = useContext(DeskActionsContext);
+  return useMemo(
+    () => (store && actions ? () => ({ ...store.get(), ...actions }) : undefined),
+    [store, actions]
+  );
+}
+
+/** The desk's actions: stable, never redraws on a desk change. */
+export function useDeskActions(): DeskActions {
+  const actions = useContext(DeskActionsContext);
+  if (!actions) {
+    throw new Error('useDeskActions must be used within a DeskProvider.');
+  }
+  return actions;
 }
 
 export function useDesk() {
@@ -725,9 +907,9 @@ export function useDesk() {
   return value;
 }
 
-/** The desk when there is one (the project menu may render outside a provider in isolation). */
-export function useOptionalDesk() {
-  return useContext(DeskContext);
+/** Whether a desk provider is above (the project menu may render outside one). Never redraws. */
+export function useHasDesk(): boolean {
+  return useContext(DeskStoreContext) !== undefined;
 }
 
 export function newDataBlockId() {

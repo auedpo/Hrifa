@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import { createPersistedStore } from '../../lib/core';
-import { useStore } from '../../lib/core/react';
+import { useStore, useStoreSelector } from '../../lib/core/react';
+import type { ReadonlyStore } from '../../lib/core/store';
 import { defaultAuditionSettings, type AuditionSettings } from './dataBlocks/registry';
+import { useGatedStore } from './PanelParkGate';
 
 /**
  * The listener's audition settings (R3, W-64): Play mode, Base octave, Offset and Loop. They are the
@@ -47,6 +49,9 @@ const auditionStore = createPersistedStore<AuditionSettings>({
   parse: sanitizeAuditionSettings,
 });
 
+/** The audition settings store, read-only (a derived store reads it synchronously). */
+export const auditionSettingsStore: ReadonlyStore<AuditionSettings> = auditionStore;
+
 export function readAuditionSettings(): AuditionSettings {
   return auditionStore.get();
 }
@@ -57,10 +62,15 @@ export function writeAuditionSettings(patch: Partial<AuditionSettings>) {
 
 /** The viewer's audition settings, shared live by every desk card. */
 export function useAuditionSettings() {
-  const value = useStore(auditionStore);
+  const value = useStore(useGatedStore(auditionStore));
   const update = useCallback(
     (patch: Partial<AuditionSettings>) => writeAuditionSettings(patch),
     []
   );
   return [value, update] as const;
+}
+
+/** One slice of the audition settings, read through the park gate (a parked panel is not redrawn). */
+export function useAuditionSettingsSelector<S>(selector: (settings: AuditionSettings) => S): S {
+  return useStoreSelector(useGatedStore(auditionStore), selector);
 }

@@ -3,7 +3,7 @@ import { pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import { useLiveAudition } from '../audio/liveAudition';
 import { createNotePacketPerformancePlan } from '../audio/performancePlans';
 import { PREVIEW_BUS_ID } from '../audio/types';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsStore } from '../compositionSettings';
 import type { NoteEventValue } from '../melodicization';
 import type { DataPacket } from '../model';
 import { musicalDuration, musicalPosition } from '../musicalTime';
@@ -19,7 +19,8 @@ import type { PlacedNote } from './placement';
  * active claim wants the picker. Sound only ever starts from a click, never a hover.
  */
 export function ChordAudition({ sourceId, session }: { sourceId: string; session: ChordSession }) {
-  const { settings } = useCompositionSettings();
+  // The tempo is read when a chord sounds, never subscribed to: a tempo change redraws nothing here.
+  const settingsStore = useCompositionSettingsStore();
   const liveAudition = useLiveAudition(PREVIEW_BUS_ID);
   const preview = useNodePreview({
     instanceId: sourceId,
@@ -63,7 +64,7 @@ export function ChordAudition({ sourceId, session }: { sourceId: string; session
       const plan = createNotePacketPerformancePlan({
         sourceId,
         packet: chordPacket,
-        timeline: transportTimeline(settings.transport),
+        timeline: transportTimeline(settingsStore.get().transport),
       });
       void preview.play(plan, 'Auditioning chord.');
     } catch {

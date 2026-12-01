@@ -11,7 +11,7 @@ import {
   linearGainToDb,
 } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsActions, useSoloInFront } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
 import {
@@ -32,7 +32,6 @@ import {
   updateReturnBus,
 } from '../scene/sceneOps';
 import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
-import { useSceneAudioSync } from '../scene/useSceneAudioSync';
 import {
   updateBusInsertsInList,
   updateBusSendsInList,
@@ -48,7 +47,7 @@ import {
   startMixerSendDrag,
 } from './mixerDrag';
 import { MixerVuMeter, type MixerMeterEntry } from './MixerVuMeter';
-import { useSceneEditor } from './ScenePanels';
+import { useMixerView, useSceneActions, useSceneWritable } from './ScenePanels';
 import classes from './MixerPanel.module.css';
 
 const ALL_INSERT_DEFS = Object.values(INSERT_FX_REGISTRY);
@@ -84,11 +83,12 @@ export function MixerPanel() {
 }
 
 function MixerBody() {
-  const editor = useSceneEditor();
-  const { blocks, scene, writable, session, updateSession, commit } = editor;
-  useSceneAudioSync(blocks, scene?.id ?? null);
+  const { blocks, scene, selectedId } = useMixerView();
+  const writable = useSceneWritable();
+  const { commit, updateSession } = useSceneActions();
   const engine = useAudioEngine();
-  const { settings, updateSettings } = useCompositionSettings();
+  const { updateSettings } = useCompositionSettingsActions();
+  const soloInFront = useSoloInFront();
 
   const [fxOpen, setFxOpen] = useState(true);
   const [sendsOpen, setSendsOpen] = useState(true);
@@ -339,7 +339,7 @@ function MixerBody() {
                 data-kind={strip.kind}
                 data-depth={strip.depth > 0 ? '1' : '0'}
                 data-audible={String(strip.audible)}
-                data-selected={String(session.selectedId === strip.id)}
+                data-selected={String(selectedId === strip.id)}
                 style={stripColor ? ({ '--strip-color': stripColor } as CSSProperties) : undefined}
                 onClick={() => updateSession({ selectedId: strip.id })}
               >
@@ -501,11 +501,11 @@ function MixerBody() {
                       disabled={!writable}
                       pressed={strip.solo}
                       inherited={strip.inheritedSolo || strip.passThroughSolo}
-                      soloInFront={settings.soloInFront}
+                      soloInFront={soloInFront}
                       label={`Solo ${strip.name}`}
                       onToggle={(_next, ev) => {
                         if (ev.altKey) {
-                          const nextSif = !settings.soloInFront;
+                          const nextSif = !soloInFront;
                           updateSettings({ soloInFront: nextSif });
                           if (nextSif && !strip.solo) {
                             commit((list) =>
@@ -657,7 +657,7 @@ function MixerBody() {
                   className={classes.strip}
                   data-kind="return"
                   data-audible={String(rAudible)}
-                  data-selected={String(session.selectedId === selKey)}
+                  data-selected={String(selectedId === selKey)}
                   style={rColor ? ({ '--strip-color': rColor } as CSSProperties) : undefined}
                   onClick={() => updateSession({ selectedId: selKey })}
                 >
@@ -773,11 +773,11 @@ function MixerBody() {
                         tabIndex={-1}
                         disabled={!writable}
                         pressed={Boolean(rb.solo)}
-                        soloInFront={settings.soloInFront}
+                        soloInFront={soloInFront}
                         label={`Solo ${rb.name}`}
                         onToggle={(_next, ev) => {
                           if (ev.altKey) {
-                            const nextSif = !settings.soloInFront;
+                            const nextSif = !soloInFront;
                             updateSettings({ soloInFront: nextSif });
                             if (nextSif && !rb.solo) {
                               commit((list) =>

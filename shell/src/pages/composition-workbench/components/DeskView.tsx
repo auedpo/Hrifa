@@ -1,21 +1,29 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Group, Modal, Popover, Text } from '@mantine/core';
 import { Button, TextInput } from '../../../ui';
 import type { PerformancePlan } from '../audio/types';
 import { useAuditionSettings } from '../auditionPreferences';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import { pitchClassConversionRefusal, type PacketBlock } from '../dataBlock';
-import { EnsureDataBlockOps, useDataBlockOps, type OpResult } from '../dataBlockOps';
+import {
+  EnsureDataBlockOps,
+  useDataBlockOpsActions,
+  useDataBlockSourceInstances,
+  type DataBlockOps,
+  type OpResult,
+} from '../dataBlockOps';
 import { getConversion } from '../dataBlocks/acceptance';
 import { auditionBlock, HEAR_AS_CONVERSION_IDS } from '../dataBlocks/audition';
+import { dataBlockUserCount, deleteImpact, unusedDeskBlocks } from '../dataBlocks/dataBlockRefs';
 import {
-  dataBlockUsers,
-  deleteImpact,
-  unusedDeskBlocks,
-  type UserEntry,
-} from '../dataBlocks/dataBlockRefs';
-import { makeSourceRefusal, type AuditionSettings } from '../dataBlocks/registry';
-import { useDesk } from '../desk';
+  makeSourceRefusal,
+  type AuditionSettings,
+  type StoredDataBlock,
+} from '../dataBlocks/registry';
+import { useDeskActions, useDeskSelector, useDeskStatus, type DeskSnapshot } from '../desk';
 import { transportRhythmContext } from '../rhythmRealization';
 import { DESK_DATABLOCK_DRAG_MIME } from '../scene/arrangerCreation';
 import { allUsersTable } from '../scene/sharedUsersTable';
@@ -30,6 +38,28 @@ import { MakeSingleUserButton } from './MakeSingleUserButton';
 import { NewDataBlockPopover } from './NewDataBlockPopover';
 import { UsersTable } from './UsersTable';
 import classes from './DeskView.module.css';
+
+/** What the cards show of the project: each card's user count, and which blocks nothing uses. */
+interface DeskUsage {
+  counts: Readonly<Record<string, number>>;
+  unusedIds: readonly string[];
+}
+
+function sameDeskUsage(a: DeskUsage, b: DeskUsage): boolean {
+  const keys = Object.keys(a.counts);
+  return (
+    keys.length === Object.keys(b.counts).length &&
+    keys.every((key) => a.counts[key] === b.counts[key]) &&
+    a.unusedIds.length === b.unusedIds.length &&
+    a.unusedIds.every((id, index) => id === b.unusedIds[index])
+  );
+}
+
+function sameCards(a: readonly PacketBlock[], b: readonly PacketBlock[]): boolean {
+  return a === b || (a.length === b.length && a.every((block, index) => block === b[index]));
+}
+
+const NO_BLOCKS: StoredDataBlock[] = [];
 
 function describe(dataBlock: PacketBlock) {
   const { packet } = dataBlock.payload;
@@ -95,7 +125,7 @@ function PlayButtons({
   );
 }
 
-type Ops = ReturnType<typeof useDataBlockOps>;
+type Ops = DataBlockOps;
 
 /** The stable callbacks a card calls; one object for the life of the Desk (see `DeskViewBody`). */
 interface CardActions {
@@ -123,7 +153,7 @@ interface DeskCardProps {
   usersOpen: boolean;
   auditionSettings: AuditionSettings;
   edo: number;
-  meter: ReturnType<typeof useCompositionSettings>['settings']['transport']['meter'];
+  meter: string;
   canMakeSource: boolean;
   /** The project, passed only to the card whose Used by or Delete popover is open (else null). */
   openProject: Ops['project'] | null;
@@ -356,18 +386,31 @@ export function DeskView(props: DeskViewProps) {
 }
 
 function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
-  const {
-    dataBlocks,
-    loading,
-    locked,
-    persistError,
-    renameDataBlock,
-    setDataBlockNote,
-    duplicateDataBlockById,
-    convertToPitchClassById,
-  } = useDesk();
-  const ops = useDataBlockOps();
-  const { settings } = useCompositionSettings();
+  const dataBlocks = useDeskSelector((snapshot) => snapshot.dataBlocks, sameCards);
+  const persistError = useDeskSelector((snapshot) => snapshot.persistError);
+  const { loading, locked } = useDeskStatus();
+  const { renameDataBlock, setDataBlockNote, duplicateDataBlockById, convertToPitchClassById } =
+    useDeskActions();
+  const ops = useDataBlockOpsActions();
+  // The Desk draws the card list, each card's user count and the unused count: it selects exactly those, so a
+  // change to a track, a scene or a clip that leaves them as they were redraws nothing here.
+  const sources = useDataBlockSourceInstances();
+  const selectUsage = useCallback(
+    (snapshot: DeskSnapshot): DeskUsage => {
+      const project = { dataBlocks: snapshot.allDataBlocks, instances: sources };
+      const counts: Record<string, number> = {};
+      for (const block of snapshot.dataBlocks) {
+        counts[block.id] = dataBlockUserCount(project, block.id);
+      }
+      return { counts, unusedIds: unusedDeskBlocks(project).map((block) => block.id) };
+    },
+    [sources]
+  );
+  const usage = useDeskSelector(selectUsage, sameDeskUsage);
+  // The meter is drawn on each card; the rest of the settings are read only when a card acts (never a redraw).
+  const settingsStore = useCompositionSettingsStore();
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const edo = useCompositionSettingsSelector((settings) => settings.edo);
   const [auditionSettings] = useAuditionSettings();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -378,12 +421,17 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
   const [replacing, setReplacing] = useState<{ fromId: string; toId: string } | null>(null);
   const [opError, setOpError] = useState<string | null>(null);
   const [snapPrompt, setSnapPrompt] = useState<{ id: string; message: string } | null>(null);
-  const project = ops.project;
   // Hidden-record rule (O0): the filter and Purge consider only the blocks this view displays
   // (packets); an unused record has no card, so it is never listed or purged here.
-  const unusedIds = useMemo(
-    () => new Set(unusedDeskBlocks(project).map((block) => block.id)),
-    [project]
+  const unusedIds = useMemo(() => new Set(usage.unusedIds), [usage]);
+  // Only an open Used by or Delete popover needs the whole project; it follows the desk while open.
+  const needsProject = confirmingId !== null || usersOpenId !== null;
+  const projectBlocks = useDeskSelector((snapshot) =>
+    needsProject ? snapshot.allDataBlocks : NO_BLOCKS
+  );
+  const openProject = useMemo(
+    () => (needsProject ? { dataBlocks: projectBlocks, instances: sources } : null),
+    [needsProject, projectBlocks, sources]
   );
   const shown = onlyUnused ? dataBlocks.filter((block) => unusedIds.has(block.id)) : dataBlocks;
 
@@ -459,6 +507,7 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
   });
 
   function toPitchClasses(id: string, snap = false) {
+    const settings = settingsStore.get();
     const result = convertToPitchClassById(id, { edo: settings.edo, snap });
     if (result.ok) {
       preview.setStatus('');
@@ -475,6 +524,7 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
       return;
     }
     // The listener's settings only reach the plan here; the stored block is never written.
+    const settings = settingsStore.get();
     const loopable = auditionControlsOf(dataBlock.typeId).loop;
     const result = auditionBlock(
       dataBlock,
@@ -557,19 +607,6 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
     }),
     []
   );
-  // Users once per project (computed on first ask per id, then shared by every card).
-  const usersOf = useMemo(() => {
-    const cache = new Map<string, UserEntry[]>();
-    return (id: string) => {
-      let users = cache.get(id);
-      if (!users) {
-        users = dataBlockUsers(project, id);
-        cache.set(id, users);
-      }
-      return users;
-    };
-  }, [project]);
-
   if (loading) {
     return (
       <div className={classes.desk}>
@@ -626,16 +663,16 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
           <DeskCard
             key={dataBlock.id}
             dataBlock={dataBlock}
-            userCount={usersOf(dataBlock.id).length}
+            userCount={usage.counts[dataBlock.id] ?? 0}
             playing={playingId === dataBlock.id}
             confirming={confirmingId === dataBlock.id}
             usersOpen={usersOpenId === dataBlock.id}
             auditionSettings={auditionSettings}
-            edo={settings.edo}
-            meter={settings.transport.meter}
+            edo={edo}
+            meter={meter}
             canMakeSource={onMakeSource !== undefined}
             openProject={
-              confirmingId === dataBlock.id || usersOpenId === dataBlock.id ? project : null
+              confirmingId === dataBlock.id || usersOpenId === dataBlock.id ? openProject : null
             }
             actions={actions}
           />

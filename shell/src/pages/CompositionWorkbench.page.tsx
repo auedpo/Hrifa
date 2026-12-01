@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppShell, Group, Text, Title } from '@mantine/core';
+import { AppShell, Group, Title } from '@mantine/core';
 import { ColorSchemeToggle } from '../components/ColorSchemeToggle/ColorSchemeToggle';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import {
@@ -14,19 +14,11 @@ import {
   type StageApi,
   WorkspaceTabs,
 } from '../components/Stage/dock';
-import { Surface } from '../components/Surface/Surface';
 import { dockerHolding, type Workspace } from '../lib/stage';
 import { AudioEngineProvider } from './composition-workbench/audio/AudioEngineProvider';
 import { ChordPanelBridge } from './composition-workbench/chordInput/ChordPanelBridge';
-import { CompositionCanvas } from './composition-workbench/components/CompositionCanvas';
-import { CompositionInspector } from './composition-workbench/components/CompositionInspector';
 import { CompositionSettingsPanel } from './composition-workbench/components/CompositionSettingsPanel';
-import {
-  BlankFloor,
-  DataBlockEditorSlot,
-  EditorTargetGuard,
-} from './composition-workbench/components/DataBlockEditorSlot';
-import { DeskView } from './composition-workbench/components/DeskView';
+import { EditorTargetGuard } from './composition-workbench/components/DataBlockEditorSlot';
 import { DeveloperMenu } from './composition-workbench/components/DeveloperMenu';
 import { ExportWavButton } from './composition-workbench/components/ExportWavModal';
 import { InfoBarActiveContext } from './composition-workbench/components/hoverInfo';
@@ -59,12 +51,14 @@ import {
 import { DataBlockOpsProvider } from './composition-workbench/dataBlockOps';
 import { DeskProvider } from './composition-workbench/desk';
 import { recordChange, recordGroup } from './composition-workbench/history';
-import { useStageBoxRem } from './composition-workbench/layout/useStageBoxRem';
 import {
-  WORKBENCH_KINDS,
-  WorkbenchPanelsContext,
-  type WorkbenchPanelNodes,
-} from './composition-workbench/layout/workbenchPanels';
+  PagePanelProvider,
+  type PageActions,
+  type PageServices,
+  type ShownNode,
+} from './composition-workbench/layout/pagePanels';
+import { useStageBoxRem } from './composition-workbench/layout/useStageBoxRem';
+import { WORKBENCH_KINDS } from './composition-workbench/layout/workbenchPanels';
 import {
   acceptsWorkspaceStore,
   bringPanelForward,
@@ -84,12 +78,10 @@ import {
 } from './composition-workbench/runtime/evaluationStore';
 import { NodeEvaluationRunner } from './composition-workbench/runtime/NodeEvaluationRunner';
 import { nodeEvaluators } from './composition-workbench/runtime/nodeEvaluators';
-import { NodeInstanceHost } from './composition-workbench/runtime/NodeInstanceHost';
 import { nodePorts } from './composition-workbench/runtime/nodePorts';
 import { nodeRegistry } from './composition-workbench/runtime/nodeRegistry';
 import { createOutputStore } from './composition-workbench/runtime/outputStore';
 import { deleteState } from './composition-workbench/runtime/stateStore';
-import { useOutputs } from './composition-workbench/runtime/useOutputs';
 import { signalTypeFor, signalTypeRegistry } from './composition-workbench/signalTypes';
 import {
   compositionInstanceStateKey,
@@ -205,7 +197,6 @@ export function CompositionWorkbenchPage() {
   const [outputStore] = useState(createOutputStore);
   // Each placed node's latest evaluation, written by its runner and read by its view.
   const [evaluationStore] = useState(createEvaluationStore);
-  const publishedCompositionOutputs = useOutputs(outputStore);
   const [nodeRouteStates, setNodeRouteStates] = usePersistentState<NodeRouteStates>(
     compositionStateKeys.nodeRouteStates,
     { melodicization: createDefaultNodeRouteState(nodePorts.melodicization!) },
@@ -475,86 +466,63 @@ export function CompositionWorkbenchPage() {
     inspectorDocker !== null &&
     inspectorDocker.active === INSPECTOR_PANEL &&
     !(workspace.collapsed ?? []).includes(inspectorDocker.id);
-  const panelNodes: WorkbenchPanelNodes = {
-    canvas: (
-      <>
-        <CompositionCanvas
-          activeInstanceId={shownInstanceId}
-          selected={shownInspectorTarget}
-          instances={compositionInstances}
-          routes={nodeRouteStates}
-          outputs={publishedCompositionOutputs}
-          onSelectNode={selectCompositionNode}
-          onSelectRoute={selectCompositionRoute}
-          onSelectCanvas={() => setCompositionInspectorTarget({ kind: 'canvas' })}
-          onMoveNodes={placeCompositionNodes}
-          onTidy={placeCompositionNodes}
-          onAddNode={addCompositionNode}
-        />
-      </>
-    ),
-    desk: (
-      <DeskView
-        onOpenDataBlock={(dataBlock) => openDataBlockEditor(dataBlock.id)}
-        onMakeSource={(dataBlock) => {
-          addCompositionNode('data-block-source', undefined, dataBlock.id);
-          // Back to a workspace that shows the canvas, where the new source node appears.
-          const target = workspaceForCanvas(workspaceStore);
-          if (target !== null) {
-            setWorkspaceStore((store) => setActiveWorkspace(store, target));
-          }
-        }}
-      />
-    ),
-    nodeDetail: (
-      <div className={classes.detailBody}>
-        {panelBlank && <BlankFloor />}
-        {compositionInstances.map((instance) => (
-          <NodeInstanceHost
-            key={instance.id}
-            store={outputStore}
-            instanceId={instance.id}
-            nodeId={instance.nodeId}
-            instanceLabel={compositionInstanceLabel(instance, compositionInstances)}
-            dataBlockId={instance.dataBlockId}
-            shown={shownInstanceId === instance.id}
-            routeState={nodeRouteStates[instance.id]}
-            onBind={bindNodePort}
-            onAddChannel={addMixerChannel}
-            onRemoveChannel={removeMixerChannel}
-          />
-        ))}
-        {compositionInstances.length === 0 && (
-          <Surface p="lg">
-            <Title order={2} size="md">
-              No nodes placed
-            </Title>
-            <Text c="dimmed" size="sm" mt="xs">
-              Use Add node on the canvas, or right-click it, to place one.
-            </Text>
-          </Surface>
-        )}
-      </div>
-    ),
-    dataBlockEditor: (
-      <div className={classes.nodeHost}>
-        <DataBlockEditorSlot dataBlockId={editorTarget} onMissing={clearEditorTarget} />
-      </div>
-    ),
-    inspector: (
-      <CompositionInspector
-        selected={shownInspectorTarget}
-        activeInstanceId={shownInstanceId}
-        dataBlockId={editorTarget}
-        outputs={publishedCompositionOutputs}
-        instances={compositionInstances}
-        routes={nodeRouteStates}
-        onRemoveNode={removeCompositionNode}
-        onNodeSlot={setNodeInspectorSlot}
-        onRouteTreatment={updateRouteTreatment}
-      />
-    ),
+  // The five page-fed panels read their own input from `PagePanelProvider` (layout/pagePanels.tsx). The services
+  // object never changes: each action calls the handler of the latest render, so the panels hold no stale closure.
+  const latestActions = useRef<PageActions | null>(null);
+  latestActions.current = {
+    openDataBlock: openDataBlockEditor,
+    makeSource: (dataBlock) => {
+      addCompositionNode('data-block-source', undefined, dataBlock.id);
+      // Back to a workspace that shows the canvas, where the new source node appears.
+      const target = workspaceForCanvas(workspaceStore);
+      if (target !== null) {
+        setWorkspaceStore((store) => setActiveWorkspace(store, target));
+      }
+    },
+    selectNode: selectCompositionNode,
+    selectRoute: selectCompositionRoute,
+    selectCanvas: () => setCompositionInspectorTarget({ kind: 'canvas' }),
+    placeNodes: placeCompositionNodes,
+    addNode: addCompositionNode,
+    removeNode: removeCompositionNode,
+    bindPort: bindNodePort,
+    addChannel: addMixerChannel,
+    removeChannel: removeMixerChannel,
+    routeTreatment: updateRouteTreatment,
+    clearEditorTarget,
+    setNodeSlot: setNodeInspectorSlot,
   };
+  const pageServices = useMemo<PageServices>(() => {
+    const now = (): PageActions => {
+      if (latestActions.current === null) {
+        throw new Error('The page actions are not ready.');
+      }
+      return latestActions.current;
+    };
+    return {
+      outputStore,
+      actions: {
+        openDataBlock: (id) => now().openDataBlock(id),
+        makeSource: (dataBlock) => now().makeSource(dataBlock),
+        selectNode: (id) => now().selectNode(id),
+        selectRoute: (id, port) => now().selectRoute(id, port),
+        selectCanvas: () => now().selectCanvas(),
+        placeNodes: (positions) => now().placeNodes(positions),
+        addNode: (nodeId, position, dataBlockId) => now().addNode(nodeId, position, dataBlockId),
+        removeNode: (id) => now().removeNode(id),
+        bindPort: (id, nodeId, port, source) => now().bindPort(id, nodeId, port, source),
+        addChannel: (id) => now().addChannel(id),
+        removeChannel: (id, port) => now().removeChannel(id, port),
+        routeTreatment: (id, port, treatment) => now().routeTreatment(id, port, treatment),
+        clearEditorTarget: () => now().clearEditorTarget(),
+        setNodeSlot: (element) => now().setNodeSlot(element),
+      },
+    };
+  }, [outputStore]);
+  const shownNode = useMemo<ShownNode>(
+    () => ({ instanceId: shownInstanceId, blank: panelBlank }),
+    [shownInstanceId, panelBlank]
+  );
 
   return (
     <ErrorBoundary label="Composition Workbench">
@@ -648,7 +616,13 @@ export function CompositionWorkbenchPage() {
                               <NodeInspectorSlotContext.Provider
                                 value={inspectorShown ? nodeInspectorSlot : null}
                               >
-                                <WorkbenchPanelsContext.Provider value={panelNodes}>
+                                <PagePanelProvider
+                                  services={pageServices}
+                                  shownNode={shownNode}
+                                  inspectorTarget={shownInspectorTarget}
+                                  editorTarget={editorTarget}
+                                  routes={nodeRouteStates}
+                                >
                                   <OpenDataBlockContext.Provider value={openDataBlockEditor}>
                                     <OpenDeviceChainContext.Provider value={openDeviceChain}>
                                       <DockStage
@@ -661,7 +635,7 @@ export function CompositionWorkbenchPage() {
                                       />
                                     </OpenDeviceChainContext.Provider>
                                   </OpenDataBlockContext.Provider>
-                                </WorkbenchPanelsContext.Provider>
+                                </PagePanelProvider>
                               </NodeInspectorSlotContext.Provider>
                             </div>
                             {settingsOpened && (

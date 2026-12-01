@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useStore } from '../../../lib/core/react';
 import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { recordAudioTelemetryEvent, reportAudioUnderrun } from '../audio/audioTelemetryStore';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { RollingScheduler } from '../audio/rollingScheduler';
 import { transportStore, type LoopRegion, type ToggleRegistration } from '../audio/transportStore';
-import { useAuditionSettings } from '../auditionPreferences';
-import { useCompositionSettings } from '../compositionSettings';
+import { useAuditionSettingsSelector } from '../auditionPreferences';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { transportRhythmContext } from '../rhythmRealization';
 import { transportTimeline } from '../transport';
@@ -14,7 +15,11 @@ import { BARE_RHYTHM_SCENE_SOUND, createSceneEvaluator } from './evaluateScene';
 import {
   createStructuralProjector,
   useOptionalSceneEvaluationContext,
+  useOptionalSceneEvaluationSelector,
+  type SceneEvaluationContextValue,
+  type SceneEvaluationResult,
 } from './SceneEvaluationContext';
+import { playbackNoteStore, seekScene } from './scenePlaybackStore';
 
 /**
  * The scene's evaluation and ONE play controller (workbench O2b / M2b), shared by the Outliner's and the
@@ -22,22 +27,111 @@ import {
  * persistent `ToneAudioEngine` (falling back to `engine.play` when mocked engines omit `triggerAt`).
  */
 
-/** The scene's compiled plan. One evaluator per settings change, never per render. */
-function useSceneEvaluator() {
-  const { settings } = useCompositionSettings();
-  const [auditionSettings] = useAuditionSettings();
+/**
+ * The scene's compiled plan. One evaluator per settings change, never per render. `enabled` false (a reader
+ * that takes the shared evaluation) subscribes to nothing, so a tempo change does not redraw it.
+ */
+function useSceneEvaluator(enabled = true) {
+  // Through the gated selectors: a parked panel is not redrawn by a tempo change, and a settings write
+  // that keeps the transport's identity (Solo in front, notation, color) rebuilds nothing.
+  const transport = useCompositionSettingsSelector((settings) =>
+    enabled ? settings.transport : null
+  );
+  const auditionSettings = useAuditionSettingsSelector((value) => (enabled ? value : null));
   return useMemo(
     () =>
-      createSceneEvaluator({
-        settings: { ...auditionSettings, loop: false },
-        context: {
-          pulseUnit: transportRhythmContext(settings.transport).pulseUnit,
-          rhythmSound: BARE_RHYTHM_SCENE_SOUND,
-        },
-        timeline: transportTimeline(settings.transport),
-      }),
-    [auditionSettings, settings.transport]
+      transport === null || auditionSettings === null
+        ? null
+        : createSceneEvaluator({
+            settings: { ...auditionSettings, loop: false },
+            context: {
+              pulseUnit: transportRhythmContext(transport).pulseUnit,
+              rhythmSound: BARE_RHYTHM_SCENE_SOUND,
+            },
+            timeline: transportTimeline(transport),
+          }),
+    [auditionSettings, transport]
   );
+}
+
+type SharedSlice<S> = { hit: false } | { hit: true; slice: S };
+
+/**
+ * A slice of the scene's evaluation (or of the one with muted objects, `kind: 'preview'`), for a panel that draws
+ * only part of it. The panel redraws only when the slice changes by `isEqual`, so a tempo change, which builds a
+ * new evaluation, redraws a panel whose slice (quarter-note lengths, warnings) is the same. `select` must be
+ * stable (a module function or `useCallback`). Without the shared evaluation (a view outside the page) it evaluates
+ * the blocks itself and subscribes to the settings, as `useSceneEvaluation` does.
+ */
+function useEvaluationSlice<S>(
+  kind: 'evaluation' | 'preview',
+  blocks: readonly StoredDataBlock[],
+  sceneId: string | null,
+  select: (evaluation: SceneEvaluationResult | null) => S,
+  isEqual: (prev: S, next: S) => boolean
+): S {
+  const pick = useCallback(
+    (value: SceneEvaluationContextValue | null): SharedSlice<S> =>
+      value === null || sceneId === null || value.activeSceneId !== sceneId
+        ? { hit: false }
+        : {
+            hit: true,
+            slice: select(kind === 'preview' ? value.previewEvaluation : value.evaluation),
+          },
+    [kind, sceneId, select]
+  );
+  const shared = useOptionalSceneEvaluationSelector(
+    pick,
+    (a, b) => a.hit === b.hit && (!a.hit || !b.hit || isEqual(a.slice, b.slice))
+  );
+  const evaluator = useSceneEvaluator(!shared.hit);
+  const projectorRef = useRef<ReturnType<typeof createStructuralProjector> | null>(null);
+  if (!projectorRef.current) {
+    projectorRef.current = createStructuralProjector();
+  }
+  const projector = projectorRef.current;
+  const local = useMemo(
+    () =>
+      shared.hit
+        ? null
+        : select(
+            sceneId && evaluator
+              ? evaluator.evaluate(
+                  projector(blocks),
+                  sceneId,
+                  kind === 'preview' ? { includeMuted: true } : undefined
+                )
+              : null
+          ),
+    [shared.hit, evaluator, projector, blocks, sceneId, kind, select]
+  );
+  const lastLocal = useRef<{ slice: S } | null>(null);
+  if (shared.hit) {
+    return shared.slice;
+  }
+  const next = local as S;
+  if (lastLocal.current === null || !isEqual(lastLocal.current.slice, next)) {
+    lastLocal.current = { slice: next };
+  }
+  return lastLocal.current.slice;
+}
+
+export function useSceneEvaluationSlice<S>(
+  blocks: readonly StoredDataBlock[],
+  sceneId: string | null,
+  select: (evaluation: SceneEvaluationResult | null) => S,
+  isEqual: (prev: S, next: S) => boolean = Object.is
+): S {
+  return useEvaluationSlice('evaluation', blocks, sceneId, select, isEqual);
+}
+
+export function useScenePreviewSlice<S>(
+  blocks: readonly StoredDataBlock[],
+  sceneId: string | null,
+  select: (evaluation: SceneEvaluationResult | null) => S,
+  isEqual: (prev: S, next: S) => boolean = Object.is
+): S {
+  return useEvaluationSlice('preview', blocks, sceneId, select, isEqual);
 }
 
 export function useSceneEvaluation(blocks: readonly StoredDataBlock[], sceneId: string | null) {
@@ -47,15 +141,14 @@ export function useSceneEvaluation(blocks: readonly StoredDataBlock[], sceneId: 
   if (!projectorRef.current) {
     projectorRef.current = createStructuralProjector();
   }
-  const sharedHit =
-    shared !== null &&
-    sceneId !== null &&
-    shared.activeSceneId === sceneId &&
-    shared.sourceBlocks === blocks;
-  const structuralBlocks = projectorRef.current(blocks);
+  const sharedHit = shared !== null && sceneId !== null && shared.activeSceneId === sceneId;
+  // The shared evaluation is of the same desk's structural blocks (one store feeds both), so only a
+  // reader outside the shared one needs its own projection.
+  const structuralBlocks = sharedHit ? shared.structuralBlocks : projectorRef.current(blocks);
 
   const localEvaluation = useMemo(
-    () => (sharedHit || !sceneId ? null : evaluator.evaluate(structuralBlocks, sceneId)),
+    () =>
+      sharedHit || !sceneId || !evaluator ? null : evaluator.evaluate(structuralBlocks, sceneId),
     [sharedHit, evaluator, structuralBlocks, sceneId]
   );
 
@@ -76,16 +169,14 @@ export function useScenePreviewEvaluation(
   if (!projectorRef.current) {
     projectorRef.current = createStructuralProjector();
   }
-  const sharedHit =
-    shared !== null &&
-    sceneId !== null &&
-    shared.activeSceneId === sceneId &&
-    shared.sourceBlocks === blocks;
-  const structuralBlocks = projectorRef.current(blocks);
+  const sharedHit = shared !== null && sceneId !== null && shared.activeSceneId === sceneId;
+  // The shared evaluation is of the same desk's structural blocks (one store feeds both), so only a
+  // reader outside the shared one needs its own projection.
+  const structuralBlocks = sharedHit ? shared.structuralBlocks : projectorRef.current(blocks);
 
   const localEvaluation = useMemo(
     () =>
-      sharedHit || !sceneId
+      sharedHit || !sceneId || !evaluator
         ? null
         : evaluator.evaluate(structuralBlocks, sceneId, { includeMuted: true }),
     [sharedHit, evaluator, structuralBlocks, sceneId]
@@ -115,13 +206,15 @@ export function nextLivePlan(
 }
 
 /**
- * The scene playback owner. Only the Arranger mounts it; the header transport Play is the only Play
- * button and drives it through `transportStore.requestToggle` (AUDITFIXES-6).
+ * The scene playback owner. Only `ScenePlaybackHost` mounts it (always, above every panel); the header
+ * transport Play is the only Play button and drives it through `transportStore.requestToggle`
+ * (AUDITFIXES-6). Panels read its state from `scenePlaybackStore`.
  */
 export function useScenePlayback(sceneId: string | null, evaluation: Evaluation) {
   const engine = useAudioEngine();
   const runtime = usePlaybackRuntimeFor(engine);
-  const [note, setNote] = useState('');
+  const note = useStore(playbackNoteStore);
+  const setNote = playbackNoteStore.set;
   const supportsRolling =
     typeof engine.triggerAt === 'function' && typeof engine.ensureReady === 'function';
 
@@ -279,18 +372,8 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
   }, [refusal]);
 
   const seek = useCallback(
-    (quarters: number) => {
-      if (
-        supportsRolling &&
-        runtime.activeScheduler &&
-        transportStore.getSnapshot().activeSceneId === sceneId
-      ) {
-        runtime.activeScheduler.seek(quarters);
-      } else {
-        transportStore.setPlayheadQuarters(quarters);
-      }
-    },
-    [runtime, sceneId, supportsRolling]
+    (quarters: number) => seekScene(supportsRolling ? engine : null, runtime, sceneId, quarters),
+    [engine, runtime, sceneId, supportsRolling]
   );
 
   const setLoop = useCallback((patch: Partial<LoopRegion>) => {

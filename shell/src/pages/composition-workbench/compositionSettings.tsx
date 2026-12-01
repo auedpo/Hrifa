@@ -3,10 +3,12 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
+import { useStoreSelector } from '../../lib/core/react';
+import { createStore, type ReadonlyStore } from '../../lib/core/store';
 import {
   isNotationId,
   isNotationRoot,
@@ -21,6 +23,7 @@ import {
   type PitchSetPreset,
 } from './chordInput/pitchSet';
 import { recordChange, registerHistoryApplier } from './history';
+import { useGatedStore } from './PanelParkGate';
 import { isReloading } from './reloading';
 import { defaultSoundSettings, sanitizeSoundSettings, type SoundSettings } from './sounds';
 import {
@@ -165,6 +168,48 @@ function sanitizeCompositionSettings(raw: unknown): CompositionSettings {
   };
 }
 
+/** Structural equality of plain settings data (numbers, strings, booleans, arrays, plain objects). */
+function sameSettingsData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+    return false;
+  }
+  if (Array.isArray(a) !== Array.isArray(b)) {
+    return false;
+  }
+  const keysA = Object.keys(a);
+  const recordA = a as Record<string, unknown>;
+  const recordB = b as Record<string, unknown>;
+  return (
+    keysA.length === Object.keys(b).length &&
+    keysA.every((key) => Object.hasOwn(b, key) && sameSettingsData(recordA[key], recordB[key]))
+  );
+}
+
+/**
+ * The next settings, but every field whose value did not change keeps the previous object (the transport,
+ * the sounds, the pitch set), and the whole previous object when nothing changed. A write that touches one
+ * field therefore leaves every other sub-object's identity alone, so a reader (or the scene evaluator)
+ * that compares by identity sees only what really changed.
+ */
+export function keepSettingsIdentity(
+  previous: CompositionSettings,
+  next: CompositionSettings
+): CompositionSettings {
+  const kept: Record<string, unknown> = { ...next };
+  let changed = false;
+  for (const key of Object.keys(next) as (keyof CompositionSettings)[]) {
+    if (sameSettingsData(previous[key], next[key])) {
+      kept[key] = previous[key];
+    } else {
+      changed = true;
+    }
+  }
+  return changed ? (kept as unknown as CompositionSettings) : previous;
+}
+
 function sanitizeTransport(raw: unknown): TransportSettings {
   const candidate = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const fallback = defaultTransportSettings;
@@ -206,46 +251,77 @@ function readStoredSettings(): CompositionSettings {
   }
 }
 
-interface CompositionSettingsContextValue {
-  settings: CompositionSettings;
+interface CompositionSettingsActions {
   updateSettings(patch: Partial<CompositionSettings>): void;
   updateTransport(patch: Partial<TransportSettings>): void;
 }
 
-const CompositionSettingsContext = createContext<CompositionSettingsContextValue | undefined>(
-  undefined
+interface CompositionSettingsContextValue extends CompositionSettingsActions {
+  settings: CompositionSettings;
+}
+
+/** The writers only. Stable for the provider's life, so a reader of it never redraws on a settings change. */
+const CompositionSettingsActionsContext = createContext<CompositionSettingsActions | null>(null);
+const emptySettingsStore: ReadonlyStore<CompositionSettings> = createStore(
+  defaultCompositionSettings
 );
 
-export function CompositionSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<CompositionSettings>(() => readStoredSettings());
+const CompositionSettingsStoreContext = createContext<ReadonlyStore<CompositionSettings> | null>(
+  null
+);
 
+/**
+ * The settings store itself, for a derived store (the scene evaluation) that must read the settings
+ * synchronously and never from a render. Throws outside a provider, like `useCompositionSettings`.
+ */
+export function useCompositionSettingsStore(): ReadonlyStore<CompositionSettings> {
+  const store = useContext(CompositionSettingsStoreContext);
+  if (!store) {
+    throw new Error(
+      'useCompositionSettingsStore must be used within a CompositionSettingsProvider.'
+    );
+  }
+  return store;
+}
+
+export function CompositionSettingsProvider({ children }: { children: ReactNode }) {
+  // The store is the single source of truth: every change (update, undo or redo) writes it at once,
+  // and this provider's `settings` derives from it, so no reader sees an older value in any commit.
+  const [store] = useState(() => createStore<CompositionSettings>(() => readStoredSettings()));
+
+  // The provider does not read the settings in a render, so a settings write redraws no child through it:
+  // each reader subscribes to the store itself (and a parked panel's reader is held back by its gate).
   useEffect(() => {
-    if (isReloading()) {
-      return;
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-      // Settings remain usable in memory for this session when persistence is unavailable.
-    }
-  }, [settings]);
+    const save = (settings: CompositionSettings) => {
+      if (isReloading()) {
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+      } catch {
+        // Settings remain usable in memory for this session when persistence is unavailable.
+      }
+    };
+    save(store.get());
+    return store.subscribeReact(() => save(store.get()));
+  }, [store]);
 
   // Settings live outside usePersistentState, so they record through the shared history here.
-  // The ref lets several updates in one event build on each other.
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const commit = useCallback((compute: (current: CompositionSettings) => CompositionSettings) => {
-    const previous = settingsRef.current;
-    const next = compute(previous);
-    settingsRef.current = next;
-    setSettings(next);
-    recordChange({
-      key: SETTINGS_HISTORY_KEY,
-      previous: JSON.stringify(previous),
-      next: JSON.stringify(next),
-      virtual: true,
-    });
-  }, []);
+  // Reading the store (not render state) lets several updates in one event build on each other.
+  const commit = useCallback(
+    (compute: (current: CompositionSettings) => CompositionSettings) => {
+      const previous = store.get();
+      const next = keepSettingsIdentity(previous, compute(previous));
+      store.set(next);
+      recordChange({
+        key: SETTINGS_HISTORY_KEY,
+        previous: JSON.stringify(previous),
+        next: JSON.stringify(next),
+        virtual: true,
+      });
+    },
+    [store]
+  );
 
   // Undo and redo write their target back through here.
   useEffect(
@@ -253,14 +329,13 @@ export function CompositionSettingsProvider({ children }: { children: ReactNode 
       registerHistoryApplier(SETTINGS_HISTORY_KEY, (raw) => {
         try {
           const restored = sanitizeCompositionSettings(JSON.parse(raw));
-          settingsRef.current = restored;
-          setSettings(restored);
+          store.set((current) => keepSettingsIdentity(current, restored));
           return true;
         } catch {
           return false;
         }
       }),
-    []
+    [store]
   );
 
   const updateSettings = useCallback(
@@ -277,22 +352,107 @@ export function CompositionSettingsProvider({ children }: { children: ReactNode 
     [commit]
   );
 
+  const actions = useMemo(
+    () => ({ updateSettings, updateTransport }),
+    [updateSettings, updateTransport]
+  );
+
   return (
-    <CompositionSettingsContext.Provider value={{ settings, updateSettings, updateTransport }}>
-      {children}
-    </CompositionSettingsContext.Provider>
+    <CompositionSettingsStoreContext.Provider value={store}>
+      <CompositionSettingsActionsContext.Provider value={actions}>
+        {children}
+      </CompositionSettingsActionsContext.Provider>
+    </CompositionSettingsStoreContext.Provider>
   );
 }
 
+/** The writers (`updateSettings`, `updateTransport`): stable, never redraws the caller. */
+export function useCompositionSettingsActions(): CompositionSettingsActions {
+  const actions = useContext(CompositionSettingsActionsContext);
+  if (!actions) {
+    throw new Error(
+      'useCompositionSettingsActions must be used within a CompositionSettingsProvider.'
+    );
+  }
+  return actions;
+}
+
+/** The writers when inside a provider, or null for isolated views. */
+export function useOptionalCompositionSettingsActions(): CompositionSettingsActions | null {
+  return useContext(CompositionSettingsActionsContext);
+}
+
+/**
+ * One slice of the settings, read through the park gate: the reader redraws only when the slice changes
+ * (`Object.is` unless `isEqual` is given) and not at all while its panel is parked. Select a field or an
+ * identity-kept sub-object (`transport`, `sounds`, `pitchSet`), never a fresh object.
+ */
+export function useCompositionSettingsSelector<S>(
+  selector: (settings: CompositionSettings) => S,
+  isEqual?: (prev: S, next: S) => boolean
+): S {
+  const store = useGatedStore(useContext(CompositionSettingsStoreContext) ?? emptySettingsStore);
+  return useStoreSelector(store, selector, isEqual);
+}
+
+const selectSoloInFront = (settings: CompositionSettings) => settings.soloInFront;
+const selectNever = () => false;
+const selectMeter = (settings: CompositionSettings) => settings.transport.meter;
+
+/** Solo in front, for the mixer-style panels (gated). */
+export function useSoloInFront(): boolean {
+  return useCompositionSettingsSelector(selectSoloInFront);
+}
+
+/** The settings the Arranger draws (the meter; Solo in front only while a Solo is pressed), gated. The tempo is not drawn: the playhead reads it when playback starts. */
+export function useArrangerSettings(anySoloPressed: boolean) {
+  const meter = useCompositionSettingsSelector(selectMeter);
+  const soloInFront = useSoloInFrontWhen(anySoloPressed);
+  const soloInFrontNow = useSoloInFrontNow();
+  return { meter, soloInFront, soloInFrontNow };
+}
+
+/**
+ * Solo in front as a pressed Solo button draws it (`data-solo-in-front`, styled only while pressed): it is read only
+ * while a Solo is pressed in the reader (`anySoloPressed`); otherwise the reader subscribes to nothing and never redraws for it.
+ */
+export function useSoloInFrontWhen(anySoloPressed: boolean): boolean {
+  return useCompositionSettingsSelector(anySoloPressed ? selectSoloInFront : selectNever);
+}
+
+/** Solo in front as it is at the moment of the call, for a click handler (never a subscription). */
+export function useSoloInFrontNow(): () => boolean {
+  const store = useContext(CompositionSettingsStoreContext) ?? emptySettingsStore;
+  return useCallback(() => store.get().soloInFront, [store]);
+}
+
+const identitySettings = (settings: CompositionSettings) => settings;
+
+function useSettingsContextValue(): CompositionSettingsContextValue | null {
+  const present = useContext(CompositionSettingsStoreContext) !== null;
+  const actions = useContext(CompositionSettingsActionsContext);
+  const settings = useCompositionSettingsSelector(identitySettings);
+  return useMemo(
+    () => (present && actions ? { settings, ...actions } : null),
+    [present, settings, actions]
+  );
+}
+
+/** All the settings plus the writers. Memoized on the settings; held back while the enclosing panel is parked. Prefer the selector. */
 export function useCompositionSettings() {
-  const context = useContext(CompositionSettingsContext);
-  if (!context) {
+  const value = useSettingsContextValue();
+  if (!value) {
     throw new Error('useCompositionSettings must be used within a CompositionSettingsProvider.');
   }
-  return context;
+  return value;
+}
+
+/** Whether a settings provider is above (never redraws on a settings change). */
+export function useHasCompositionSettings(): boolean {
+  return useContext(CompositionSettingsStoreContext) !== null;
 }
 
 /** The composition settings when inside a provider, or null for isolated views. */
 export function useOptionalCompositionSettings() {
-  return useContext(CompositionSettingsContext);
+  return useSettingsContextValue();
 }

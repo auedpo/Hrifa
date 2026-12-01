@@ -7,7 +7,7 @@ import {
   type CompositionOutputRef,
   type PublishedCompositionOutput,
 } from '../compositionRouting';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { NodeRouteState } from '../compositionWorkspace';
 import type { DataPacket } from '../model';
 import { pitchClassName } from '../pitch';
@@ -45,8 +45,9 @@ export function ScaleEvolutionNode({
   routeState,
   onBind,
 }: ScaleEvolutionNodeProps) {
-  const { settings } = useCompositionSettings();
-  const edo = settings.edo;
+  const edo = useCompositionSettingsSelector((settings) => settings.edo);
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
   const [{ intervalText, root }, { intervalText: setIntervalText, root: setRoot }] = useNodeState(
     scaleEvolutionState,
     instanceId
@@ -156,7 +157,7 @@ export function ScaleEvolutionNode({
               aria-label="Root pitch class"
               data={Array.from({ length: edo }, (_, value) => ({
                 value: String(value),
-                label: pitchClassName(value, edo, settings.notation, settings.notationRoot),
+                label: pitchClassName(value, edo, notation, notationRoot),
               }))}
               value={String(rootValue)}
               onChange={(value) => value !== null && setRoot(Number(value))}

@@ -18,7 +18,10 @@ import {
   type CompositionOutputRef,
   type PublishedCompositionOutput,
 } from '../compositionRouting';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import type { NodeRouteState } from '../compositionWorkspace';
 import type { DataPacket } from '../model';
 import { scaleStepsToLength, type GroupingPolicy, type RhythmEditMode } from '../rhythmEdit';
@@ -48,7 +51,6 @@ import {
   rhythmEditState,
 } from '../runtime/nodeState/rhythmEdit';
 import { isSoundOverride, layerSound, type SoundOverride } from '../sounds';
-import { pulseSeconds } from '../transport';
 import { useNodePreview } from '../useNodePreview';
 import {
   acceptsBoolean,
@@ -73,6 +75,7 @@ import { RhythmDiff, RhythmDiffLegend } from './RhythmDiff';
 import { RollScrollbar } from './RollScrollbar';
 import { SoundOverrideControl } from './SoundControls';
 import { SourceMenu } from './SourceMenu';
+import { usePulseSecondsNow } from './usePulseSecondsNow';
 import { VolumeControl } from './VolumeControl';
 import classes from '../CompositionWorkbench.module.css';
 
@@ -129,7 +132,9 @@ export function RhythmEditNode({
   routeState,
   onBind,
 }: RhythmEditNodeProps) {
-  const { settings } = useCompositionSettings();
+  const settingsStore = useCompositionSettingsStore();
+  const rhythmSounds = useCompositionSettingsSelector((settings) => settings.sounds.rhythm);
+  const pulseSecondsNow = usePulseSecondsNow();
   const stateKey = (key: string) => compositionInstanceStateKey(key, instanceId);
   const [
     { mode, program, rules, lengths, grouping, editSettings },
@@ -233,7 +238,7 @@ export function RhythmEditNode({
           layerId: id,
           steps,
           origin: id === 'input' ? inputOrigin : id === 'edited' ? editedOrigin : scaledOrigin,
-          sound: layerSound(settings.sounds.rhythm, voice, layerSounds[id]),
+          sound: layerSound(rhythmSounds, voice, layerSounds[id]),
         });
       }
     }
@@ -247,7 +252,7 @@ export function RhythmEditNode({
     }
     const plan = createRhythmPreviewPlan({
       sourceId: instanceId,
-      ...transportRhythmContext(settings.transport),
+      ...transportRhythmContext(settingsStore.get().transport),
       layers,
     });
     const names = layers.map((layer) =>
@@ -442,7 +447,7 @@ export function RhythmEditNode({
                   pxPerPulse={pxPerPulse}
                   playhead={{
                     sourceId: instanceId,
-                    unitSeconds: pulseSeconds(settings.transport),
+                    unitSeconds: pulseSecondsNow,
                     visible: playingLayers.includes('input'),
                   }}
                 />
@@ -465,7 +470,7 @@ export function RhythmEditNode({
                 pxPerPulse={pxPerPulse}
                 playhead={{
                   sourceId: instanceId,
-                  unitSeconds: pulseSeconds(settings.transport),
+                  unitSeconds: pulseSecondsNow,
                   visible: playingLayers.includes('edited'),
                 }}
               />
@@ -482,7 +487,7 @@ export function RhythmEditNode({
                   pxPerPulse={pxPerPulse}
                   playhead={{
                     sourceId: instanceId,
-                    unitSeconds: pulseSeconds(settings.transport),
+                    unitSeconds: pulseSecondsNow,
                     visible: playingLayers.includes('scaled'),
                   }}
                 />
@@ -549,7 +554,7 @@ export function RhythmEditNode({
         <FollowPlayhead
           scroller={scrollerRef}
           sourceId={instanceId}
-          unitSeconds={pulseSeconds(settings.transport)}
+          unitSeconds={pulseSecondsNow}
           length={scale}
           cyclic={cyclic}
           active={followMode !== 'off' && playingLayers.length > 0}
@@ -796,7 +801,7 @@ export function RhythmEditNode({
                   <Text>{label}</Text>
                   <SoundOverrideControl
                     label={label}
-                    set={settings.sounds.rhythm}
+                    set={rhythmSounds}
                     voiceIndex={voice}
                     value={layerSounds[id]}
                     onChange={(sound) => setLayerSounds({ ...layerSounds, [id]: sound })}

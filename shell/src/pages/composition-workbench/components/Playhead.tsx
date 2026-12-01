@@ -17,8 +17,8 @@ export function Playhead({
 }: {
   /** The node instance whose preview drives it. */
   sourceId: string;
-  /** Seconds per strip unit (the transport pulse). */
-  unitSeconds: number;
+  /** Seconds per strip unit (the transport pulse), or a stable function that returns it when the clock starts. */
+  unitSeconds: number | (() => number);
   /** Strip length in units. */
   length: number;
   /** In a loop, material that runs past the end wraps to the start (a late-starting rhythm). */
@@ -32,15 +32,23 @@ export function Playhead({
     () => engine.clock(sourceId)?.startedAtMs
   );
   const spanRef = useRef<HTMLSpanElement>(null);
-  const active = clock !== undefined && visible && unitSeconds > 0 && length > 0;
+  const active =
+    clock !== undefined &&
+    visible &&
+    (typeof unitSeconds === 'function' || unitSeconds > 0) &&
+    length > 0;
 
   useEffect(() => {
     const element = spanRef.current;
     if (!element || !active || clock === undefined) {
       return undefined;
     }
+    const unit = typeof unitSeconds === 'function' ? unitSeconds() : unitSeconds;
+    if (!(unit > 0)) {
+      return undefined;
+    }
     const paint = (time: number) => {
-      const units = (time - clock) / 1000 / unitSeconds;
+      const units = (time - clock) / 1000 / unit;
       if (units < 0 || (!cyclic && units > length)) {
         element.style.visibility = 'hidden';
         return;

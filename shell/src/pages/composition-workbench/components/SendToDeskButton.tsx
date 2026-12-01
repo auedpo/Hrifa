@@ -6,7 +6,7 @@ import { captureDataBlock } from '../dataBlock';
 import { chooseTypeId } from '../dataBlocks/registry';
 // Registers the built-in data-block types, so `chooseTypeId` knows them here.
 import '../dataBlocks/types';
-import { newDataBlockId, useDesk } from '../desk';
+import { newDataBlockId, useDeskActions } from '../desk';
 
 /**
  * Sends a node output to the desk as a whole-packet data-block. Any kind can be captured whole, so
@@ -15,7 +15,7 @@ import { newDataBlockId, useDesk } from '../desk';
  * reach it.
  */
 export function SendToDeskButton({ output }: { output: PublishedCompositionOutput }) {
-  const { addDataBlock } = useDesk();
+  const { addDataBlock } = useDeskActions();
   const [message, setMessage] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 

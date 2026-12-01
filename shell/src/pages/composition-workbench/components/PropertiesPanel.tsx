@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Collapse, Menu, Text, UnstyledButton } from '@mantine/core';
 import {
   Button,
@@ -15,12 +15,13 @@ import {
   UnlinkIcon,
 } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
-import { useCompositionSettings } from '../compositionSettings';
-import { EnsureDataBlockOps, useDataBlockOps } from '../dataBlockOps';
-import { dataBlockUsers } from '../dataBlocks/dataBlockRefs';
+import { useCompositionSettingsSelector } from '../compositionSettings';
+import { EnsureDataBlockOps, useDataBlockInstances, useDataBlockOpsActions } from '../dataBlockOps';
+import { dataBlockUsers, type UserEntry } from '../dataBlocks/dataBlockRefs';
 import { auditionRefusal, dataBlockTypes, type StoredDataBlock } from '../dataBlocks/registry';
 import { NOTES_TYPE_ID } from '../dataBlocks/types/notes';
 import { RHYTHM_TYPE_ID } from '../dataBlocks/types/rhythm';
+import { useDeskSelector } from '../desk';
 import { barQuarters } from '../meterTime';
 import { rational } from '../musicalTime';
 import { formatMidicents } from '../pitch';
@@ -32,6 +33,7 @@ import {
   type QuickDataBlockTypeId,
 } from '../scene/objectCreationOps';
 import type { OutlinerRow } from '../scene/outlinerRows';
+import type { SceneEvaluationResult } from '../scene/SceneEvaluationContext';
 import {
   objectsOnTrack,
   renameBlock,
@@ -46,6 +48,7 @@ import {
 } from '../scene/sceneOps';
 import {
   resolvePropertiesTab,
+  useSceneSessionSelector,
   type PropertiesKind,
   type PropertiesTab,
 } from '../scene/sceneSession';
@@ -60,9 +63,9 @@ import {
   type ObjectMapping,
   type RegisterMapping,
 } from '../scene/sceneTypes';
-import { sharedUsersTable } from '../scene/sharedUsersTable';
-import { useSceneAudioSync } from '../scene/useSceneAudioSync';
-import { useSceneEvaluation } from '../scene/useScenePlayback';
+import { deepEqualData, propertiesScope } from '../scene/sceneViews';
+import { sharedUsersTable, type SharedUserRow } from '../scene/sharedUsersTable';
+import { useSceneEvaluationSlice } from '../scene/useScenePlayback';
 import { ChannelStripInspector, MasterChannelInspector } from './ChannelStripInspector';
 import { CompositionSettingsSections } from './CompositionSettingsPanel';
 import { DataBlockMenu } from './DataBlockMenu';
@@ -71,7 +74,13 @@ import { PositionScrub } from './PositionScrub';
 import { ModifiersSection } from './PropertiesModifiersSection';
 import { DuplicateSection, SharedAliasStrip } from './PropertiesObjectExtras';
 import { IdRow, PathLine, PropertiesRail, TabIcon, type PathKind } from './PropertiesTabs';
-import { NO_DESK, newSceneEnv, useSceneEditor } from './SceneEditorContext';
+import {
+  NO_DESK,
+  newSceneEnv,
+  useSceneActions,
+  useSceneView,
+  useSceneWritable,
+} from './SceneEditorContext';
 import { UsersTable } from './UsersTable';
 import tabsClasses from './PropertiesTabs.module.css';
 import classes from './ScenePanels.module.css';
@@ -97,6 +106,7 @@ const REGISTER_OPTIONS: { value: RegisterMapping; label: string }[] = [
 ];
 
 const NONE = '__none__';
+const NO_USERS: { users: UserEntry[]; userRows: SharedUserRow[] } = { users: [], userRows: [] };
 
 /** A text field that commits on Enter or blur; the reason for a refusal goes to the panel's line. */
 function CommitField({
@@ -163,19 +173,58 @@ export function PropertiesPanel() {
 }
 
 function PropertiesBody() {
-  const editor = useSceneEditor();
-  const { selectedRow, selected, rows, blocks, writable, project, scene } = editor;
-  useSceneAudioSync(blocks, scene?.id ?? null);
+  const {
+    selectedRow,
+    rows,
+    blocks,
+    scene: viewScene,
+    selected: viewSelected,
+  } = useSceneView('structure', propertiesScope);
+  // The active scene WHOLE: the view cuts the mix fields (master gain, return buses), and the Master and
+  // send rows show them, so a view scene would show the defaults and never redraw on a scrub.
+  const viewSceneId = viewScene?.id;
+  const scene = useDeskSelector((snapshot) =>
+    viewSceneId === undefined
+      ? null
+      : (snapshot.allDataBlocks.find((block) => block.id === viewSceneId) ?? null)
+  );
+  const writable = useSceneWritable();
+  const editor = useSceneActions();
+  // The selection whole (the view cuts the audio mix fields): a send level on the selected track
+  // redraws this panel, a send level on another track does not.
+  const selectedViewId = viewSelected?.id;
+  const selected = useDeskSelector((snapshot) =>
+    selectedViewId === undefined
+      ? undefined
+      : snapshot.allDataBlocks.find((block) => block.id === selectedViewId)
+  );
   const engine = useAudioEngine();
-  const { settings } = useCompositionSettings();
-  const ops = useDataBlockOps();
-  const [message, setMessage] = useState('');
-  const evaluation = useSceneEvaluation(blocks, scene?.id ?? null);
-  const meter = settings.transport.meter;
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
+  const ops = useDataBlockOpsActions();
+  const instances = useDataBlockInstances();
   const selectedId = selected?.id;
-  useEffect(() => {
-    setMessage('');
-  }, [selectedId]);
+  // Only the selected object's realization (register counts, range) is drawn: a tempo change builds a new
+  // evaluation with the same realization and redraws nothing.
+  const selectRealization = useCallback(
+    (evaluation: SceneEvaluationResult | null) => evaluation?.objects[selectedId ?? ''],
+    [selectedId]
+  );
+  const realization = useSceneEvaluationSlice(
+    blocks,
+    scene?.id ?? null,
+    selectRealization,
+    deepEqualData
+  );
+  // The line under the panel belongs to the selection it was written for: another selection shows none
+  // (derived, so a selection change is one redraw and no effect has to clear it).
+  const [note, setNote] = useState<{ id: string | undefined; text: string }>({
+    id: undefined,
+    text: '',
+  });
+  const message = note.id === selectedId ? note.text : '';
+  const setMessage = (text: string) => setNote({ id: selectedId, text });
 
   const byId = useMemo(() => new Map(blocks.map((block) => [block.id, block])), [blocks]);
   const object = objectDataOf(selected);
@@ -197,7 +246,16 @@ function PropertiesBody() {
       : track
         ? 'track'
         : 'collection';
-  const { session, updateSession } = editor;
+  const { updateSession } = editor;
+  const session = useSceneSessionSelector(
+    (current) => ({
+      propertiesTab: current.propertiesTab,
+      lastObjectTab: current.lastObjectTab,
+      lastCollectionTab: current.lastCollectionTab,
+      usersOpen: current.usersOpen,
+    }),
+    deepEqualData
+  );
   const tab = resolvePropertiesTab(session, kind);
 
   function selectTab(next: PropertiesTab) {
@@ -234,11 +292,24 @@ function PropertiesBody() {
   const primary = effectiveObject?.primaryDataRef
     ? blocks.find((b) => b.id === effectiveObject.primaryDataRef?.id)
     : undefined;
-  const users = primary ? dataBlockUsers(project, primary.id) : [];
+  const primaryId = primary?.id;
+  const sceneId = scene?.id;
+  const usersOpen = session.usersOpen;
+  // Who uses the data-block: read from the desk by selector, so the panel redraws only when this
+  // data-block's users change (not on every desk change, as a rendered project would).
+  const { users, userRows } = useDeskSelector((snapshot) => {
+    if (primaryId === undefined) {
+      return NO_USERS;
+    }
+    const project = { dataBlocks: snapshot.allDataBlocks, instances };
+    return {
+      users: dataBlockUsers(project, primaryId),
+      userRows:
+        usersOpen && sceneId !== undefined ? sharedUsersTable(project, primaryId, sceneId) : [],
+    };
+  }, deepEqualData);
   const mine = users.find((user) => user.ownerId === sharedTargetId && user.slot === 'data');
   const heardRefusal = primary ? auditionRefusal(primary) : null;
-  const userRows =
-    primary && editor.scene ? sharedUsersTable(project, primary.id, editor.scene.id) : [];
 
   const parentOptions = [
     { value: NONE, label: 'None' },
@@ -330,7 +401,6 @@ function PropertiesBody() {
     );
   }
 
-  const realization = evaluation?.objects[id];
   const range = realization?.range ?? null;
   /**
    * Midicents on a ScrubNumber (UI-RULES: numeric fields are scrub boxes). Each end is clamped by the
@@ -494,7 +564,7 @@ function PropertiesBody() {
 
   function objectTab() {
     const rangeSummary = range
-      ? `${formatMidicents(range.lowMc, settings.notation, settings.notationRoot)}–${formatMidicents(range.highMc, settings.notation, settings.notationRoot)}`
+      ? `${formatMidicents(range.lowMc, notation, notationRoot)}–${formatMidicents(range.highMc, notation, notationRoot)}`
       : undefined;
     return (
       <>
@@ -674,7 +744,7 @@ function PropertiesBody() {
               <div className={classes.grow}>
                 <Text size="sm">
                   {range
-                    ? `${formatMidicents(range.lowMc, settings.notation, settings.notationRoot)} to ${formatMidicents(range.highMc, settings.notation, settings.notationRoot)}`
+                    ? `${formatMidicents(range.lowMc, notation, notationRoot)} to ${formatMidicents(range.highMc, notation, notationRoot)}`
                     : 'none'}
                 </Text>
                 <Text size="sm" c="dimmed">

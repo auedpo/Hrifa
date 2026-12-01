@@ -22,7 +22,7 @@ import {
   type RemapPreview,
   type UserEntry,
 } from './dataBlocks/dataBlockRefs';
-import { newDataBlockId, useDesk } from './desk';
+import { newDataBlockId, useDeskActions, useDeskSelector } from './desk';
 import { recordGroup } from './history';
 
 /**
@@ -49,7 +49,16 @@ export interface DataBlockOps {
   setSourceBlock(instanceId: string, dataBlockId: string | null): OpResult;
 }
 
+/** The ops without `project`, plus `latestProject`: the project as it is at the moment of the call. */
+export type DataBlockOpsActions = Omit<DataBlockOps, 'project'> & {
+  latestProject(): RefsProject;
+};
+
 const DataBlockOpsContext = createContext<DataBlockOps | undefined>(undefined);
+const DataBlockActionsContext = createContext<DataBlockOpsActions | undefined>(undefined);
+const DataBlockProjectContext = createContext<RefsProject | undefined>(undefined);
+const DataBlockInstancesContext = createContext<CompositionNodeInstance[] | undefined>(undefined);
+const DataBlockSourcesContext = createContext<CompositionNodeInstance[] | undefined>(undefined);
 
 function sameList<T>(a: readonly T[], b: readonly T[]) {
   return a.length === b.length && a.every((item, index) => item === b[index]);
@@ -66,11 +75,31 @@ export function DataBlockOpsProvider({
   children: ReactNode;
 }) {
   // Every block the desk holds, records included: a record counts as a user of what it references.
-  const { allDataBlocks: dataBlocks, latestDataBlockList, applyDataBlockList } = useDesk();
+  const dataBlocks = useDeskSelector((snapshot) => snapshot.allDataBlocks);
+  const { latestDataBlockList, applyDataBlockList } = useDeskActions();
   // The latest instances (a render can lag a write made earlier in the same event).
   const instancesRef = useRef(instances);
   instancesRef.current = instances;
   const project = useMemo<RefsProject>(() => ({ dataBlocks, instances }), [dataBlocks, instances]);
+  // Only Make source nodes reference a data-block, and a node's label counts only nodes of its own kind. So the
+  // users of a data-block depend on this list alone: it keeps its identity while no source node's id or
+  // data-block changes (moving or adding another node does not touch it).
+  const sourcesRef = useRef<CompositionNodeInstance[]>([]);
+  const sources = useMemo(() => {
+    const next = instances.filter((instance) => instance.nodeId === 'data-block-source');
+    const previous = sourcesRef.current;
+    if (
+      previous.length === next.length &&
+      previous.every(
+        (instance, index) =>
+          instance.id === next[index].id && instance.dataBlockId === next[index].dataBlockId
+      )
+    ) {
+      return previous;
+    }
+    sourcesRef.current = next;
+    return next;
+  }, [instances]);
 
   const latestProject = useCallback(
     (): RefsProject => ({ dataBlocks: latestDataBlockList(), instances: instancesRef.current }),
@@ -100,9 +129,11 @@ export function DataBlockOpsProvider({
     [applyDataBlockList, setInstances]
   );
 
-  const ops = useMemo<DataBlockOps>(
+  // The actions read the latest project at call time, so their identity never depends on the desk
+  // list or the instances: an action-only reader does not redraw on a desk change.
+  const actions = useMemo<DataBlockOpsActions>(
     () => ({
-      project,
+      latestProject,
       deleteBlock(id) {
         const before = latestProject();
         return apply(before, {
@@ -156,9 +187,20 @@ export function DataBlockOpsProvider({
         });
       },
     }),
-    [apply, latestProject, project]
+    [apply, latestProject]
   );
-  return <DataBlockOpsContext.Provider value={ops}>{children}</DataBlockOpsContext.Provider>;
+  const ops = useMemo<DataBlockOps>(() => ({ project, ...actions }), [project, actions]);
+  return (
+    <DataBlockActionsContext.Provider value={actions}>
+      <DataBlockInstancesContext.Provider value={instances}>
+        <DataBlockSourcesContext.Provider value={sources}>
+          <DataBlockProjectContext.Provider value={project}>
+            <DataBlockOpsContext.Provider value={ops}>{children}</DataBlockOpsContext.Provider>
+          </DataBlockProjectContext.Provider>
+        </DataBlockSourcesContext.Provider>
+      </DataBlockInstancesContext.Provider>
+    </DataBlockActionsContext.Provider>
+  );
 }
 
 /** The ops, or null outside a provider (a desk shown on its own). */
@@ -174,12 +216,52 @@ export function useDataBlockOps(): DataBlockOps {
   return value;
 }
 
+/** The ops without `project`: stable, never redraws its reader on a desk or canvas change. */
+export function useDataBlockOpsActions(): DataBlockOpsActions {
+  const value = useContext(DataBlockActionsContext);
+  if (!value) {
+    throw new Error('useDataBlockOpsActions must be used within a DataBlockOpsProvider.');
+  }
+  return value;
+}
+
+/** The canvas instances: change only when the canvas does, never on a desk change. */
+export function useDataBlockInstances(): CompositionNodeInstance[] {
+  const value = useContext(DataBlockInstancesContext);
+  if (!value) {
+    throw new Error('useDataBlockInstances must be used within a DataBlockOpsProvider.');
+  }
+  return value;
+}
+
+/**
+ * The Make source nodes only: all that decides who uses a data-block (see the provider). Changes only when a
+ * source node is added, removed or repointed, so a reader of data-block users does not redraw when the canvas moves.
+ */
+export function useDataBlockSourceInstances(): CompositionNodeInstance[] {
+  const value = useContext(DataBlockSourcesContext);
+  if (!value) {
+    throw new Error('useDataBlockSourceInstances must be used within a DataBlockOpsProvider.');
+  }
+  return value;
+}
+
+/** The project as last rendered. Redraws its reader on every desk or canvas change: read it only while shown. */
+export function useDataBlockProject(): RefsProject {
+  const value = useContext(DataBlockProjectContext);
+  if (!value) {
+    throw new Error('useDataBlockProject must be used within a DataBlockOpsProvider.');
+  }
+  return value;
+}
+
 const noInstances: CompositionNodeInstance[] = [];
 const ignoreInstances: Dispatch<SetStateAction<CompositionNodeInstance[]>> = () => undefined;
 
 /** Gives a view that renders outside the page (tests, a lone desk) a desk-only provider. */
 export function EnsureDataBlockOps({ children }: { children: ReactNode }) {
-  const existing = useContext(DataBlockOpsContext);
+  // The actions context is stable: a panel wrapper never redraws on a desk change.
+  const existing = useContext(DataBlockActionsContext);
   return existing ? (
     <>{children}</>
   ) : (

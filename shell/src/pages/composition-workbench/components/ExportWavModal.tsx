@@ -5,6 +5,7 @@ import { Button, Checkbox, ScrubNumber, Select } from '../../../ui';
 import { bounceSceneToWav } from '../audio/offlineBounce';
 import { transportStore } from '../audio/transportStore';
 import { useOptionalCompositionSettings } from '../compositionSettings';
+import { useOptionalDeskNow } from '../desk';
 import { readCurrentProject } from '../projects';
 import { useOptionalSceneEvaluationContext } from '../scene/SceneEvaluationContext';
 
@@ -60,15 +61,15 @@ export function ExportWavModal({ opened, onClose }: ExportWavModalProps) {
 
   const activeSceneId = sceneEval?.activeSceneId ?? null;
   const evaluation = sceneEval?.evaluation ?? null;
-  const sourceBlocks = sceneEval?.sourceBlocks ?? null;
+  const deskNow = useOptionalDeskNow();
   const loopRegion = transportStore.getSnapshot().loop;
   const hasLoopRegion = Boolean(
     loopRegion.enabled && loopRegion.endQuarters > loopRegion.startQuarters
   );
-  const canExport = Boolean(activeSceneId && evaluation?.plan && sourceBlocks && !bouncing);
+  const canExport = Boolean(activeSceneId && evaluation?.plan && deskNow && !bouncing);
 
   const handleExport = async () => {
-    if (!activeSceneId || !evaluation?.plan || !sourceBlocks) {
+    if (!activeSceneId || !evaluation?.plan || !deskNow) {
       return;
     }
     setError(null);
@@ -98,7 +99,7 @@ export function ExportWavModal({ opened, onClose }: ExportWavModalProps) {
 
       const result = await bounceSceneToWav({
         plan: evaluation.plan,
-        blocks: sourceBlocks,
+        blocks: deskNow().allDataBlocks,
         sceneId: activeSceneId,
         sampleRate: sr,
         bitDepth: depth,

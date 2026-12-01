@@ -24,7 +24,7 @@ import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelin
 import { listen, normalizeWheelDelta } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
-import { useCompositionSettings } from '../compositionSettings';
+import { useArrangerSettings, useCompositionSettingsActions } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
 import { compareRational, rationalToNumber, type Rational } from '../musicalTime';
@@ -65,7 +65,7 @@ import {
 import { fitObjectToData } from '../scene/objectCreationOps';
 import {
   createStructuralProjector,
-  useOptionalSceneEvaluationContext,
+  useSharedStructuralBlocks,
 } from '../scene/SceneEvaluationContext';
 import {
   duplicateObject,
@@ -76,7 +76,13 @@ import {
   setTimeSpan,
   type SceneOpResult,
 } from '../scene/sceneOps';
-import { ROW_HEIGHT_MAX_REM, ROW_HEIGHT_MIN_REM, rowHeightRem } from '../scene/sceneSession';
+import { usePlaybackView } from '../scene/scenePlaybackStore';
+import {
+  ROW_HEIGHT_MAX_REM,
+  ROW_HEIGHT_MIN_REM,
+  rowHeightRem,
+  useArrangerSession,
+} from '../scene/sceneSession';
 import {
   collectionDataOf,
   objectDataOf,
@@ -85,12 +91,7 @@ import {
 } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
-import { useSceneAudioSync } from '../scene/useSceneAudioSync';
-import {
-  useSceneEvaluation,
-  useScenePlayback,
-  useScenePreviewEvaluation,
-} from '../scene/useScenePlayback';
+import { useSceneEvaluationSlice, useScenePreviewSlice } from '../scene/useScenePlayback';
 import { isValidMeter, parseMeter } from '../transport';
 import {
   BAND_REM,
@@ -98,13 +99,15 @@ import {
   buildDataNameMap,
   buildParentNameMap,
   buildPlacedObjects,
-  buildPreviewPaths,
   buildRelationLinks,
   computeBlockGeometry,
   computeFreeShiftPx,
   computeLiveEndPx,
   isMoveDragActive,
   NAME_REM,
+  previewSelector,
+  samePreviewSlice,
+  selectPlanQuarters,
   WHEEL_ZOOM_COMMIT_MS,
   ZOOM_DRAG_SENSITIVITY,
   ZOOM_WHEEL_SENSITIVITY,
@@ -124,19 +127,17 @@ import {
   ArrangerToolbar,
   type HeaderDropPos,
 } from './ArrangerTrackHeader';
-import { handleSceneSoloClick } from './busCommitHelpers';
+import { anySoloPressed, handleSceneSoloClick } from './busCommitHelpers';
 import { useOpenDataBlock, useOpenDeviceChain } from './OpenDataBlockContext';
-import { useSceneEditor } from './ScenePanels';
+import { useSceneActions, useSceneView, useSceneWritable } from './ScenePanels';
 import classes from './ArrangerPanel.module.css';
 
 /**
  * The Arranger (workbench O2b, Tracks in TK2, W-82). A thin band per Collection (name, fold, mute) with
  * its Tracks indented below; ONE lane per Track (empty ones too); the objects on a Track are the blocks on
  * its lane, and objects that overlap in time (a parent and its children, or anything the human drops on
- * another) draw on automatic sub-lanes that appear only when needed. It follows Bitwig's Arranger Timeline for dragging and snapping (drag a block to move it
- * freely, drag an edge to resize, snap to the beat grid, Shift turns snapping off). It reads and writes
- * through the same editor as the Outliner and Properties (`useSceneEditor`): a drag shows from local
- * state and is ONE commit on release.
+ * another) draw on automatic sub-lanes that appear only when needed. Dragging and snapping follow Bitwig's
+ * Arranger (Shift turns snapping off). A drag shows from local state, ONE commit on release.
  */
 
 function newEnv() {
@@ -152,14 +153,15 @@ export function ArrangerPanel() {
 }
 
 function ArrangerBody() {
-  const editor = useSceneEditor();
-  const { blocks, scene, rows, writable, session, updateSession } = editor;
-  useSceneAudioSync(blocks, scene?.id ?? null);
+  const { blocks, scene, rows } = useSceneView('arranger');
+  const writable = useSceneWritable();
+  const editor = useSceneActions();
+  const { updateSession } = editor;
+  const session = useArrangerSession();
   const engine = useAudioEngine();
   const openDataBlock = useOpenDataBlock();
   const openDeviceChain = useOpenDeviceChain();
-  const { settings, updateSettings } = useCompositionSettings();
-  const meter = settings.transport.meter;
+  const { updateSettings } = useCompositionSettingsActions();
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moveExtra, setMoveExtra] = useState<MoveExtra | null>(null);
   const [shared, setShared] = useState<SharedDrag | null>(null);
@@ -252,26 +254,26 @@ function ArrangerBody() {
   }, []);
 
   const sceneId = scene?.id ?? null;
-  const evaluation = useSceneEvaluation(blocks, sceneId);
-  const previewEvaluation = useScenePreviewEvaluation(blocks, sceneId);
-  const playback = useScenePlayback(sceneId, evaluation);
-  const planQuarters = evaluation ? rationalToNumber(evaluation.plan.duration.quarterNotes) : 0;
+  const playback = usePlaybackView(sceneId);
+  // Evaluation slices (length, previews), so a tempo change redraws nothing.
+  const planQuarters = useSceneEvaluationSlice(blocks, sceneId, selectPlanQuarters);
 
-  const sceneEvalCtx = useOptionalSceneEvaluationContext();
+  const sharedStructuralBlocks = useSharedStructuralBlocks();
   const localProjectorRef = useRef<ReturnType<typeof createStructuralProjector> | null>(null);
   const structuralBlocks = useMemo(() => {
-    if (sceneEvalCtx && sceneEvalCtx.sourceBlocks === blocks) {
-      return sceneEvalCtx.structuralBlocks;
+    if (sharedStructuralBlocks) {
+      return sharedStructuralBlocks;
     }
     localProjectorRef.current ??= createStructuralProjector();
     return localProjectorRef.current(blocks);
-  }, [sceneEvalCtx, blocks]);
+  }, [sharedStructuralBlocks, blocks]);
 
   const byId = useMemo(() => new Map(blocks.map((block) => [block.id, block])), [blocks]);
   const structuralById = useMemo(
     () => new Map(structuralBlocks.map((block) => [block.id, block])),
     [structuralBlocks]
   );
+  const { meter, soloInFront, soloInFrontNow } = useArrangerSettings(anySoloPressed(blocks));
   const step = beatStep(meter);
 
   /** The bands and lanes, from the COMMITTED structural placement only (mix edits never rebuild lanes/previews). */
@@ -303,9 +305,12 @@ function ArrangerBody() {
    * that includes muted objects (they are drawn ghosted, not left empty), and depends on that and the
    * placement only (a live drag or zoom never recomputes it; SVG viewBox scales vectors smoothly).
    */
-  const previews = useMemo(
-    () => buildPreviewPaths(placed, previewEvaluation),
-    [previewEvaluation, placed]
+  const selectPreview = useMemo(() => previewSelector(placed), [placed]);
+  const { paths: previews, cycles: cycleLengths } = useScenePreviewSlice(
+    blocks,
+    sceneId,
+    selectPreview,
+    samePreviewSlice
   );
 
   const touchingByLane = useMemo(() => {
@@ -913,7 +918,7 @@ function ArrangerBody() {
       busId: id,
       currentSolo: Boolean(trackDataOf(block)?.solo ?? collectionDataOf(block)?.solo),
       modifiers,
-      soloInFrontEnabled: settings.soloInFront,
+      soloInFrontEnabled: soloInFrontNow(),
       setSoloInFront: (next) => updateSettings({ soloInFront: next }),
       commit: (fn) => {
         report(editor.commit(fn));
@@ -1200,7 +1205,7 @@ function ArrangerBody() {
                         setHeaderDrop(null);
                       }}
                       onToggleFold={() => toggleFold(band.id)}
-                      soloInFront={settings.soloInFront}
+                      soloInFront={soloInFront}
                       onToggleSolo={(modifiers) => toggleSolo(band.id, modifiers)}
                       onToggleMute={(next) => toggleMute(band.id, next)}
                       gainDb={bandGainDb}
@@ -1275,7 +1280,7 @@ function ArrangerBody() {
                         headerDragRef.current = null;
                         setHeaderDrop(null);
                       }}
-                      soloInFront={settings.soloInFront}
+                      soloInFront={soloInFront}
                       onToggleSolo={(modifiers) => toggleSolo(lane.id, modifiers)}
                       onToggleMute={(next) => toggleMute(lane.id, next)}
                       gainDb={laneGainDb}
@@ -1292,7 +1297,7 @@ function ArrangerBody() {
                         writable,
                         sceneId: scene?.id ?? null,
                         laneId: lane.id,
-                        meter: settings.transport.meter,
+                        meter,
                         layoutOriginPx: layout.origin,
                         pxPerQuarter,
                         snapStepQ: gridLevel(parsedMeter, undefined, pxPerQuarter).spacing,
@@ -1415,7 +1420,7 @@ function ArrangerBody() {
                               item={item}
                               muted={object.muted}
                               looping={looping}
-                              cycleLengthQ={previewEvaluation?.objects[object.id]?.cycleLengthQ}
+                              cycleLengthQ={cycleLengths.get(object.id)}
                               offset={objectDataOf(byId.get(object.id))?.contentOffset}
                               durationQ={geometry.width / pxPerQuarter}
                               pixelsPerQuarter={pxPerQuarter}
@@ -1566,7 +1571,6 @@ function ArrangerBody() {
               />
               <ArrangerPlayhead
                 sceneId={scene.id}
-                tempo={settings.transport.tempo}
                 pxPerQuarter={pxPerQuarter}
                 origin={layout.origin}
                 timelineWidth={layout.width}

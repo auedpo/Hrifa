@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { createPersistedStore } from '../../lib/core';
 import { useStore } from '../../lib/core/react';
+import { useGatedStore } from './PanelParkGate';
 
 /**
  * Per-viewer defaults for "New data-block" (type and length in bars). They live under a key outside the
@@ -56,7 +57,7 @@ export function writeDataBlockDefaults(patch: Partial<DataBlockDefaults>) {
 
 /** The New data-block defaults, shared live between every component that uses them. */
 export function useDataBlockDefaults() {
-  const value = useStore(dataBlockDefaultsStore);
+  const value = useStore(useGatedStore(dataBlockDefaultsStore));
   const update = useCallback(
     (patch: Partial<DataBlockDefaults>) => writeDataBlockDefaults(patch),
     []

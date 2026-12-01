@@ -3,11 +3,11 @@ import { Text } from '@mantine/core';
 import type { NotationId, NotationRoot } from '../../../lib/pitch-output/notation';
 import { isPitch, pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import { Button, TextInput } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import { dataBlockTypeOf } from '../dataBlocks/registry';
 import { edoOf } from '../dataBlocks/types/pitchClasses';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskStatus } from '../desk';
 import type { DataItem, DataPacket } from '../model';
 import { rational, type Rational } from '../musicalTime';
 import {
@@ -349,8 +349,10 @@ function SequenceRow({
  * adding/removing items, and live Inspector operator synchronization via `editorChannel`.
  */
 export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
-  const { commitDataBlockEditById, latestDataBlockById, loading, locked } = useDesk();
-  const { settings } = useCompositionSettings();
+  const { commitDataBlockEditById, latestDataBlockById } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const packet = dataBlock.payload.packet;
@@ -502,8 +504,8 @@ export function SequenceEditor({ dataBlock }: DataBlockEditorProps) {
                 item={item}
                 selected={validSelectedIds.includes(item.id)}
                 packet={packet}
-                notation={settings.notation}
-                notationRoot={settings.notationRoot}
+                notation={notation}
+                notationRoot={notationRoot}
                 disabled={disabled}
                 onSelect={selectItem}
                 onCommitValue={handleCommitValue}

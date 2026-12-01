@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { Profiler, memo, useCallback, useMemo } from 'react';
 import { NodeActiveContext } from '../components/NodeHost';
 import type { CompositionOutputRef } from '../compositionRouting';
 import {
@@ -6,6 +6,7 @@ import {
   type CompositionNodeId,
   type NodeRouteState,
 } from '../compositionWorkspace';
+import { noteNodeCommit } from '../layout/panelProbe';
 import { nodeRegistry } from './nodeRegistry';
 import type { OutputStore } from './outputStore';
 import { useOutputs } from './useOutputs';
@@ -67,17 +68,19 @@ export const NodeInstanceHost = memo(function NodeInstanceHost({
   return (
     <div className={classes.nodeHost} hidden={!shown}>
       <NodeActiveContext.Provider value={shown}>
-        {entry.render({
-          instanceId,
-          instanceLabel,
-          dataBlockId,
-          active: shown,
-          outputs,
-          routeState: resolvedRouteState,
-          onBind: bind,
-          onAddChannel: addChannel,
-          onRemoveChannel: removeChannel,
-        })}
+        <Profiler id={nodeId} onRender={() => noteNodeCommit(nodeId)}>
+          {entry.render({
+            instanceId,
+            instanceLabel,
+            dataBlockId,
+            active: shown,
+            outputs,
+            routeState: resolvedRouteState,
+            onBind: bind,
+            onAddChannel: addChannel,
+            onRemoveChannel: removeChannel,
+          })}
+        </Profiler>
       </NodeActiveContext.Provider>
     </div>
   );

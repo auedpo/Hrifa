@@ -37,6 +37,10 @@ const RAW_AUDIO_CTX_RE =
 const RAW_KEYDOWN_RE = /\baddEventListener\s*\(\s*['"]keydown['"]/g;
 const RAW_TONE_CTX_RE = /\bnew\s+(?:[A-Za-z_$][\w$]*\.)?Context\s*\(|\.\s*setContext\s*\(/;
 const TRANSPORT_FULL_SUB_RE = /\buseSyncExternalStore\s*\(\s*transportStore\.subscribe\b/;
+/** A call (not a definition) that subscribes a component to the WHOLE desk, settings, scene editor or project (W-131). */
+const WHOLE_READ_RE =
+  /(?<!function\s+)\b(useDesk|useOptionalDesk|useCompositionSettings|useSceneEditor|useDataBlockProject)\s*\(\s*\)/g;
+const WHOLE_READ_SCOPE = 'src/pages/composition-workbench/';
 const RAW_RAMP_TO_RE = /\.rampTo\s*\(/;
 const RAW_FREQ_RAMP_TO_RE = /\.frequency\.rampTo\s*\(/;
 const RAW_RAF_RE = /\brequestAnimationFrame\s*\(/g;
@@ -104,6 +108,23 @@ export function stripComments(source) {
 
 /** Hard zero legacy Tone context sites: all Tone contexts bind via `bindToneToSharedContext` (`W-103`). */
 const LEGACY_TONE_CTX_ALLOWLIST = {};
+
+/**
+ * Workbench files allowed a whole-desk/settings/editor/project read (W-131). Only a view that truly SHOWS every field
+ * belongs here; everything else selects the fields it draws (`useDeskSelector`, `useCompositionSettingsSelector`, ...).
+ */
+const WHOLE_READ_ALLOWLIST = {
+  'src/pages/composition-workbench/components/CompositionSettingsPanel.tsx': {
+    reason: 'W-131: the settings panel shows and edits every composition setting',
+  },
+  'src/pages/composition-workbench/components/DataBlockMenu.tsx': {
+    reason:
+      'W-131: MenuPanel mounts only while the menu is open and lists every data-block with its users',
+  },
+  'src/pages/composition-workbench/deskTestUtils.tsx': {
+    reason: 'W-131: test helper that exposes the whole desk to tests, never rendered by the app',
+  },
+};
 
 /** Frozen allowlist of legacy non-hot-path rAF call sites. New loops must use `subscribeFrame`. */
 const LEGACY_RAF_ALLOWLIST = {
@@ -617,6 +638,7 @@ export function checkSizeCeiling({ rel, size, table, defaultMax = DEFAULT_MAX_FI
 }
 
 export const DEFAULT_CONFIG = {
+  wholeRead: WHOLE_READ_ALLOWLIST,
   toneCtx: LEGACY_TONE_CTX_ALLOWLIST,
   audioCtx: LEGACY_AUDIO_CTX_ALLOWLIST,
   rawWebAudio: LEGACY_RAW_WEB_AUDIO_ALLOWLIST,
@@ -672,6 +694,18 @@ export function analyzeSource(rel, text, size, config = DEFAULT_CONFIG) {
     violations.push(
       `[raw-tone-context] ${rel} -> unify Tone context creation through src/lib/audio/contextHost.ts (W-102)`
     );
+  }
+  if (
+    rel.startsWith(WHOLE_READ_SCOPE) &&
+    !TEST_FILE_RE.test(rel) &&
+    !Object.hasOwn(config.wholeRead ?? {}, rel)
+  ) {
+    const hooks = [...new Set([...codeOnly.matchAll(WHOLE_READ_RE)].map((m) => m[1]))];
+    if (hooks.length > 0) {
+      violations.push(
+        `[whole-read] ${rel} -> ${hooks.join(', ')}() subscribes to everything; select only the fields this view draws (useDeskSelector, useDeskBlock, useCompositionSettingsSelector, ...), or read at call time with store.get() (W-131)`
+      );
+    }
   }
   if (TRANSPORT_FULL_SUB_RE.test(codeOnly)) {
     violations.push(
@@ -750,6 +784,7 @@ function main() {
   const violations = [];
   const warnings = [];
   const tables = {
+    WHOLE_READ_ALLOWLIST: DEFAULT_CONFIG.wholeRead,
     LEGACY_TONE_CTX_ALLOWLIST: DEFAULT_CONFIG.toneCtx,
     LEGACY_AUDIO_CTX_ALLOWLIST: DEFAULT_CONFIG.audioCtx,
     LEGACY_RAW_WEB_AUDIO_ALLOWLIST: DEFAULT_CONFIG.rawWebAudio,

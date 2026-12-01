@@ -1,6 +1,9 @@
 import { Alert, Badge, Text } from '@mantine/core';
 import { Button } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import {
   createRhythmPreviewPlan,
   musicalPlanSeconds,
@@ -10,7 +13,6 @@ import { useNodeEvaluationResult } from '../runtime/evaluationStore';
 import { useNodeState } from '../runtime/nodeState';
 import { fractioningState } from '../runtime/nodeState/fractioning';
 import { isSoundOverride, layerSound, type SoundOverride } from '../sounds';
-import { pulseSeconds } from '../transport';
 import { useNodePreview } from '../useNodePreview';
 import {
   acceptsFiniteNumber,
@@ -23,6 +25,7 @@ import { GeneratorPairControls } from './GeneratorPairControls';
 import { NodeDevice } from './NodeDevice';
 import { InspectorSection, NodeInspectorContent, NodeOutputsSection } from './NodeHost';
 import { SoundOverrideControl } from './SoundControls';
+import { usePulseSecondsNow } from './usePulseSecondsNow';
 import { VolumeControl } from './VolumeControl';
 import classes from '../CompositionWorkbench.module.css';
 
@@ -46,7 +49,9 @@ export function FractioningNode({ instanceId, instanceLabel }: FractioningNodePr
     30,
     acceptsFiniteNumber
   );
-  const { settings } = useCompositionSettings();
+  const settingsStore = useCompositionSettingsStore();
+  const rhythmSounds = useCompositionSettingsSelector((settings) => settings.sounds.rhythm);
+  const pulseSecondsNow = usePulseSecondsNow();
 
   const { generated, outputs: publishedOutputs } = useNodeEvaluationResult(
     'fractioning',
@@ -64,6 +69,7 @@ export function FractioningNode({ instanceId, instanceLabel }: FractioningNodePr
     if (!generated.result) {
       return;
     }
+    const settings = settingsStore.get();
     const plan = createRhythmPreviewPlan({
       sourceId: instanceId,
       ...transportRhythmContext(settings.transport),
@@ -104,7 +110,7 @@ export function FractioningNode({ instanceId, instanceLabel }: FractioningNodePr
         blockTitle={(index, duration) =>
           `Attack ${generated.result.attacks[index]}; duration ${duration}`
         }
-        playhead={{ sourceId: instanceId, unitSeconds: pulseSeconds(settings.transport) }}
+        playhead={{ sourceId: instanceId, unitSeconds: pulseSecondsNow }}
       />
     )
   );
@@ -150,7 +156,7 @@ export function FractioningNode({ instanceId, instanceLabel }: FractioningNodePr
                 <Text>Sound</Text>
                 <SoundOverrideControl
                   label="Preview"
-                  set={settings.sounds.rhythm}
+                  set={rhythmSounds}
                   voiceIndex={0}
                   value={soundOverride}
                   onChange={(sound) => {

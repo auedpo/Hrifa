@@ -142,6 +142,44 @@ export function buildPreviewPaths(
   return out;
 }
 
+/** The scene's length in quarter notes (0 with no evaluation). */
+export const selectPlanQuarters = (
+  evaluation: { plan: { duration: { quarterNotes: Rational } } } | null
+) => (evaluation ? rationalToNumber(evaluation.plan.duration.quarterNotes) : 0);
+
+/** What the lanes draw of the muted-included evaluation: each clip's note path and cycle length. */
+export interface PreviewSlice {
+  paths: Map<string, string>;
+  cycles: Map<string, number | null | undefined>;
+}
+
+/** The selector of the Arranger's preview slice of the evaluation, for the clips as placed. */
+export const previewSelector =
+  (placed: ReadonlyMap<string, PlacedRowObject>) =>
+  (
+    evaluation: {
+      plan: { events: readonly MusicalPerformanceEvent[] };
+      objects: Record<string, { cycleLengthQ?: number | null }>;
+    } | null
+  ): PreviewSlice => ({
+    paths: buildPreviewPaths(placed, evaluation),
+    cycles: new Map(
+      Object.entries(evaluation?.objects ?? {}).map(([id, realization]) => [
+        id,
+        realization.cycleLengthQ,
+      ])
+    ),
+  });
+
+function sameMap<V>(a: ReadonlyMap<string, V>, b: ReadonlyMap<string, V>): boolean {
+  return a.size === b.size && [...a].every(([key, value]) => b.get(key) === value);
+}
+
+/** Equal while every path and cycle length is: a tempo change builds a new evaluation with the same ones. */
+export function samePreviewSlice(a: PreviewSlice, b: PreviewSlice): boolean {
+  return sameMap(a.paths, b.paths) && sameMap(a.cycles, b.cycles);
+}
+
 export const PREVIEW_SVG_HEIGHT = PREVIEW_HEIGHT;
 
 /** Derive parent-to-child relation links across lanes. */

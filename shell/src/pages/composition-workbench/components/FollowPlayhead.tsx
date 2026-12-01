@@ -67,8 +67,8 @@ export function FollowPlayhead({
   scroller: RefObject<HTMLElement | null>;
   /** The node instance whose preview drives it. */
   sourceId: string;
-  /** Seconds per pulse. */
-  unitSeconds: number;
+  /** Seconds per pulse, or a function read when the clock starts (a node never subscribes to the tempo). */
+  unitSeconds: number | (() => number);
   /** The diagram's length in pulses (the longest row). */
   length: number;
   /** In a loop, the playhead wraps at `length`. */
@@ -84,12 +84,13 @@ export function FollowPlayhead({
   );
 
   useEffect(() => {
-    if (!active || clock === undefined || !(unitSeconds > 0) || !(length > 0)) {
+    const unit = typeof unitSeconds === 'function' ? unitSeconds() : unitSeconds;
+    if (!active || clock === undefined || !(unit > 0) || !(length > 0)) {
       return undefined;
     }
     const sub = subscribeFrame((time) => {
       const element = scroller.current;
-      const units = (time - clock) / 1000 / unitSeconds;
+      const units = (time - clock) / 1000 / unit;
       if (element && units >= 0 && (cyclic || units <= length)) {
         const position = cyclic ? units % length : units;
         const playheadX = (position / length) * element.scrollWidth;

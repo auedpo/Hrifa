@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { createPersistedStore } from '../../lib/core';
 import { useStore } from '../../lib/core/react';
 import { applyUiFont, DEFAULT_UI_FONT, isUiFontId, type UiFontId } from '../../theme/uiFonts';
+import { useGatedStore } from './PanelParkGate';
 
 /**
  * Per-viewer developer options. They live under a key outside the workbench prefix
@@ -82,7 +83,7 @@ export function writeDeveloperOptions(patch: Partial<DeveloperOptions>) {
 
 /** The developer options, shared live between every component that uses them. */
 export function useDeveloperOptions() {
-  const options = useStore(developerOptionsStore);
+  const options = useStore(useGatedStore(developerOptionsStore));
   const update = useCallback(
     (patch: Partial<DeveloperOptions>) => writeDeveloperOptions(patch),
     []

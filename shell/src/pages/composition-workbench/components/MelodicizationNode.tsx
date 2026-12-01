@@ -19,10 +19,10 @@ import {
   type CompositionOutputRef,
   type PublishedCompositionOutput,
 } from '../compositionRouting';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { NodeRouteState } from '../compositionWorkspace';
 import { captureDataBlock } from '../dataBlock';
-import { newDataBlockId, useDesk } from '../desk';
+import { newDataBlockId, useDeskActions } from '../desk';
 import type { PitchAllocation } from '../melodicization';
 import type { DataPacket } from '../model';
 import {
@@ -38,7 +38,7 @@ import { useNodeEvaluationResult } from '../runtime/evaluationStore';
 import { pickMelodicizationInputs } from '../runtime/evaluators/melodicization';
 import { useNodeState } from '../runtime/nodeState';
 import { melodicizationState } from '../runtime/nodeState/melodicization';
-import { countInSeconds, parseMeter, transportPulse } from '../transport';
+import { countInSeconds, parseMeter, transportPulse, type TransportSettings } from '../transport';
 import { useNodePreview } from '../useNodePreview';
 import {
   acceptsFiniteNumber,
@@ -119,7 +119,8 @@ export function MelodicizationNode({
   routeState,
   onBind,
 }: MelodicizationNodeProps) {
-  const { settings } = useCompositionSettings();
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
   const bindingRhythm = routeState.rhythm;
   const bindingPitches = routeState.pitches;
   const stateKey = (key: string) => compositionInstanceStateKey(key, instanceId);
@@ -182,7 +183,15 @@ export function MelodicizationNode({
   const playheadFrame = useRef<Terminable | null>(null);
 
   // Tempo, meter, and pulse value come from the header transport, shared by every node.
-  const transport = settings.transport;
+  // The node shows the tempo and meter only while it is the open one: a hidden node keeps what it last showed
+  // and reads the current transport the moment it is opened (one redraw), so a tempo change redraws no hidden node.
+  const shownTransport = useRef<TransportSettings | null>(null);
+  const transport = useCompositionSettingsSelector((settings) => {
+    if (active || shownTransport.current === null) {
+      shownTransport.current = settings.transport;
+    }
+    return shownTransport.current;
+  });
   const { tempo, meter } = transport;
   // The bound outputs, looked up only to tell a missing source from an unwired port.
   const { rhythmOutput, pitchOutput } = pickMelodicizationInputs(outputs, routeState, instanceId);
@@ -211,12 +220,12 @@ export function MelodicizationNode({
             start: rationalToNumber(item.value.onset.quarterNotes),
             duration: rationalToNumber(item.value.duration.quarterNotes),
             pitchMidicents: midicents,
-            label: pitchLabel(midicents, settings.notation, settings.notationRoot),
+            label: pitchLabel(midicents, notation, notationRoot),
             velocity: item.value.velocity,
           };
         })
       ),
-    [result.packet.items, settings.notation, settings.notationRoot]
+    [result.packet.items, notation, notationRoot]
   );
   const pianoRollDuration = useMemo(
     () =>
@@ -293,7 +302,7 @@ export function MelodicizationNode({
     return rawSelection.filter((id) => known.has(id));
   }, [rawSelection, result.packet.items]);
   const [rollTool, setRollTool] = useState('select');
-  const { addDataBlock } = useDesk();
+  const { addDataBlock } = useDeskActions();
 
   function captureSelection(ids: string[]) {
     return captureDataBlock({
@@ -475,12 +484,12 @@ export function MelodicizationNode({
                   </Table.Td>
                   <Table.Td>
                     {item.value.pitches.length > 1
-                      ? `[${item.value.pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch), settings.notation, settings.notationRoot)).join(' ')}]`
+                      ? `[${item.value.pitches.map((pitch) => pitchLabel(pitchToMidicents(pitch), notation, notationRoot)).join(' ')}]`
                       : item.value.pitches[0] !== undefined
                         ? pitchLabel(
                             pitchToMidicents(item.value.pitches[0]),
-                            settings.notation,
-                            settings.notationRoot
+                            notation,
+                            notationRoot
                           )
                         : ''}
                   </Table.Td>

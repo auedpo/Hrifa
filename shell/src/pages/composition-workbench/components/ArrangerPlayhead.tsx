@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { transportStore } from '../audio/transportStore';
+import { useCompositionSettingsStore } from '../compositionSettings';
 import { playheadQuarters } from '../scene/arrangerGeometry';
 import classes from './ArrangerPanel.module.css';
 
@@ -12,7 +13,6 @@ import classes from './ArrangerPanel.module.css';
  */
 export function ArrangerPlayhead({
   sceneId,
-  tempo,
   pxPerQuarter,
   origin,
   timelineWidth,
@@ -20,7 +20,6 @@ export function ArrangerPlayhead({
   isPlaying,
 }: {
   sceneId: string;
-  tempo: number;
   pxPerQuarter: number;
   origin: number;
   timelineWidth: number;
@@ -31,12 +30,12 @@ export function ArrangerPlayhead({
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
   const startedAt = useSyncExternalStore(subscribe, () => engine.clock?.(sceneId)?.startedAtMs);
   const ref = useRef<HTMLSpanElement>(null);
-  const tempoRef = useRef(tempo);
+  // The tempo is read when a playing clock starts, never subscribed to: a tempo change redraws no panel.
+  const settingsStore = useCompositionSettingsStore();
   const pxRef = useRef(pxPerQuarter);
   const originRef = useRef(origin);
   const widthRef = useRef(timelineWidth);
   useEffect(() => {
-    tempoRef.current = tempo;
     pxRef.current = pxPerQuarter;
     originRef.current = origin;
     widthRef.current = timelineWidth;
@@ -63,7 +62,7 @@ export function ArrangerPlayhead({
     };
 
     if (startedAt !== undefined) {
-      const fixedTempo = tempoRef.current;
+      const fixedTempo = settingsStore.get().transport.tempo;
       const sub = subscribeFrame((time) => {
         applyQuarters(playheadQuarters(time, startedAt, fixedTempo));
       });
@@ -94,7 +93,16 @@ export function ArrangerPlayhead({
     return () => {
       unsub();
     };
-  }, [engine, startedAt, isPlaying, playheadQuartersValue, pxPerQuarter, origin, timelineWidth]);
+  }, [
+    engine,
+    settingsStore,
+    startedAt,
+    isPlaying,
+    playheadQuartersValue,
+    pxPerQuarter,
+    origin,
+    timelineWidth,
+  ]);
 
   return (
     <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden>

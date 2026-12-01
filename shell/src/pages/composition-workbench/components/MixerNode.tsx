@@ -19,7 +19,10 @@ import {
   type CompositionOutputRef,
   type PublishedCompositionOutput,
 } from '../compositionRouting';
-import { useCompositionSettings } from '../compositionSettings';
+import {
+  useCompositionSettingsSelector,
+  useCompositionSettingsStore,
+} from '../compositionSettings';
 import type { NodeRouteState } from '../compositionWorkspace';
 import { foldIntoHistory } from '../history';
 import { channelBusGains, compileMixerPlan, mixerRealignment, type MixerChannel } from '../mixer';
@@ -47,10 +50,9 @@ import {
   mixerRollGrid,
 } from '../mixerRoll';
 import { pulsesToMusicalDuration, rationalToNumber } from '../musicalTime';
-import { transportRhythmContext } from '../rhythmRealization';
 import { signalTypeRegistry } from '../signalTypes';
 import { layerSound } from '../sounds';
-import { parseMeter } from '../transport';
+import { parseMeter, transportPulse, transportTimeline } from '../transport';
 import { useNodePreview } from '../useNodePreview';
 import {
   acceptsFiniteNumber,
@@ -78,6 +80,9 @@ interface MixerNodeProps {
 
 // A stable number per packet object, so the heavy work below re-runs when a source actually
 // changes and not on every render (the workbench page rebuilds its outputs array each time).
+/** The tempo the Mixer view is built on; Play compiles the plan again on the real tempo. */
+const DISPLAY_TEMPO = 120;
+
 const packetIds = new WeakMap<object, number>();
 let nextPacketId = 1;
 function packetKey(packet: object | undefined) {
@@ -117,7 +122,13 @@ export function MixerNode({
   onAddChannel,
   onRemoveChannel,
 }: MixerNodeProps) {
-  const { settings } = useCompositionSettings();
+  const settingsStore = useCompositionSettingsStore();
+  const edo = useCompositionSettingsSelector((settings) => settings.edo);
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const pulse = useCompositionSettingsSelector((settings) => settings.transport.pulse);
+  const notation = useCompositionSettingsSelector((settings) => settings.notation);
+  const notationRoot = useCompositionSettingsSelector((settings) => settings.notationRoot);
+  const rhythmSounds = useCompositionSettingsSelector((settings) => settings.sounds.rhythm);
   const engine = useAudioEngine();
   const stateKey = (key: string) => compositionInstanceStateKey(key, instanceId);
   const [channelState, setChannelState] = usePersistentState<MixerChannelsState>(
@@ -182,11 +193,12 @@ export function MixerNode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [portKey, setChannelState]);
 
-  const { pulseUnit, timeline } = transportRhythmContext(settings.transport);
+  // The view is built on a fixed reference tempo (quarter-note time does not depend on it); Play compiles the
+  // plan again on the tempo as it is then, so a tempo change redraws nothing here.
+  const pulseUnit = transportPulse({ pulse }).duration;
+  const timeline = transportTimeline({ tempo: DISPLAY_TEMPO, meter });
   const pulseQuarters = rationalToNumber(pulseUnit.quarterNotes);
-  const { numerator: meterNumerator, denominator: meterDenominator } = parseMeter(
-    settings.transport.meter
-  );
+  const { numerator: meterNumerator, denominator: meterDenominator } = parseMeter(meter);
   const barQuarters = (4 * meterNumerator) / meterDenominator;
 
   // Everything that depends on what the sources are, not on levels: each channel's material, the
@@ -209,11 +221,10 @@ export function MixerNode({
         ].join('~');
       })
       .join('||'),
-    settings.transport.pulse,
-    settings.transport.tempo,
-    settings.transport.meter,
-    settings.edo,
-    JSON.stringify(settings.sounds.rhythm),
+    pulse,
+    meter,
+    edo,
+    JSON.stringify(rhythmSounds),
   ].join('|||');
 
   const mix = useMemo(() => {
@@ -231,14 +242,14 @@ export function MixerNode({
             resolved,
             binding.treatment,
             `route:${instanceId}:${port}`,
-            settings.edo
+            edo
           )
         : undefined;
       const material = mixerChannelMaterial(treated, {
         sourceId: instanceId,
         channelId: port,
         pulseUnit,
-        sound: layerSound(settings.sounds.rhythm, index, channel.sound),
+        sound: layerSound(rhythmSounds, index, channel.sound),
         gatePercent: channel.gatePercent,
       });
       return { port, index, binding, material };
@@ -269,16 +280,8 @@ export function MixerNode({
   }, [signature]);
 
   const roll = useMemo(
-    () =>
-      mixerRoll(
-        mix.compiled?.plan,
-        instanceId,
-        ports,
-        undefined,
-        settings.notation,
-        settings.notationRoot
-      ),
-    [mix, instanceId, portKey, settings.notation, settings.notationRoot]
+    () => mixerRoll(mix.compiled?.plan, instanceId, ports, undefined, notation, notationRoot),
+    [mix, instanceId, portKey, notation, notationRoot]
   );
   const rollGrid = useMemo(
     () => mixerRollGrid(roll.duration, meterNumerator, meterDenominator),
@@ -343,15 +346,15 @@ export function MixerNode({
               material.material,
               { loop: channel.loop, offset },
               index,
-              settings.notation,
-              settings.notationRoot
+              notation,
+              notationRoot
             ),
           },
         ];
       }),
     // `settingsFor` and `pulseUnit` are covered by `mix`'s signature and the channel settings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mix, channelState, pulseUnit, settings.notation, settings.notationRoot]
+    [mix, channelState, pulseUnit, notation, notationRoot]
   );
   const longestLoop = Math.max(
     1,
@@ -402,10 +405,11 @@ export function MixerNode({
       setElapsed(0);
       return;
     }
-    const quartersPerSecond = settings.transport.tempo / 60;
     const sub = subscribeFrame(() => {
       const clock = engine.clock(instanceId);
       if (clock) {
+        // Read each frame: a tempo change during playback speeds the playhead without redrawing the view.
+        const quartersPerSecond = settingsStore.get().transport.tempo / 60;
         const quarters = Math.max(
           0,
           ((performance.now() - clock.startedAtMs) / 1000) * quartersPerSecond
@@ -416,10 +420,47 @@ export function MixerNode({
       }
     });
     return () => sub.terminate();
-  }, [engine, instanceId, preview.playing, settings.transport.tempo]);
+  }, [engine, instanceId, preview.playing, settingsStore]);
+
+  function compileAtCurrentTempo() {
+    return mix.mixerChannels.length
+      ? compileMixerPlan({
+          sourceId: instanceId,
+          timeline: transportTimeline({
+            tempo: settingsStore.get().transport.tempo,
+            meter,
+          }),
+          channels: mix.mixerChannels,
+        })
+      : undefined;
+  }
+
+  // A tempo change while playing reaches the playing sound at once. The store notifies this effect, not the render:
+  // the view never redraws for the tempo (the plan is swapped with no state change).
+  const replanNow = useRef(() => {});
+  replanNow.current = () => {
+    const result = compileAtCurrentTempo();
+    if (result?.plan) {
+      void preview.replan(result.plan, { loop: result.loopable });
+    }
+  };
+  useEffect(() => {
+    if (!preview.playing) {
+      return undefined;
+    }
+    let tempo = settingsStore.get().transport.tempo;
+    const sub = settingsStore.subscribe(() => {
+      const next = settingsStore.get().transport.tempo;
+      if (next !== tempo) {
+        tempo = next;
+        replanNow.current();
+      }
+    });
+    return () => sub.terminate();
+  }, [preview.playing, settingsStore]);
 
   function playMix() {
-    const result = mix.compiled;
+    const result = compileAtCurrentTempo();
     if (!result?.plan) {
       preview.setStatus(result?.warnings.join(' ') || 'Connect at least one playable source.');
       return;
@@ -767,7 +808,7 @@ export function MixerNode({
                       {isRhythm && (
                         <SoundOverrideControl
                           label={`Channel ${index + 1}`}
-                          set={settings.sounds.rhythm}
+                          set={rhythmSounds}
                           voiceIndex={index}
                           value={channel.sound}
                           onChange={(sound) => updateChannel(port, { sound })}

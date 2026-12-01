@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Popover, Stack, Text } from '@mantine/core';
 import { ScrubNumber, Select, Button } from '../../../ui';
-import { useCompositionSettings } from '../compositionSettings';
+import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { PacketBlock } from '../dataBlock';
 import {
   MAX_DATA_BLOCK_BARS,
@@ -10,7 +10,7 @@ import {
   writeDataBlockDefaults,
 } from '../dataBlockPreferences';
 import { barsLength, creatableDataBlockTypes } from '../dataBlockTypes';
-import { useDesk } from '../desk';
+import { useDeskActions, useDeskStatus } from '../desk';
 
 /**
  * The desk's "New data-block" split button. The main button adds an empty data-block of the default type and
@@ -18,8 +18,9 @@ import { useDesk } from '../desk';
  * it sets those defaults. The defaults are a per-viewer preference (see dataBlockPreferences.ts).
  */
 export function NewDataBlockPopover({ onCreated }: { onCreated?(dataBlock: PacketBlock): void }) {
-  const { addBlankDataBlock, loading, locked } = useDesk();
-  const { settings } = useCompositionSettings();
+  const { addBlankDataBlock } = useDeskActions();
+  const { loading, locked } = useDeskStatus();
+  const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
   const [defaults] = useDataBlockDefaults();
   const [opened, setOpened] = useState(false);
   // Only user-creatable types with an editor appear in "New data-block" (generic catch-alls are excluded).
@@ -34,13 +35,9 @@ export function NewDataBlockPopover({ onCreated }: { onCreated?(dataBlock: Packe
       : null;
 
   function create() {
-    const dataBlock = addBlankDataBlock(
-      typeId,
-      barsLength(settings.transport.meter, defaults.bars),
-      {
-        timeSignature: settings.transport.meter,
-      }
-    );
+    const dataBlock = addBlankDataBlock(typeId, barsLength(meter, defaults.bars), {
+      timeSignature: meter,
+    });
     if (dataBlock) {
       onCreated?.(dataBlock);
     }
@@ -95,7 +92,7 @@ export function NewDataBlockPopover({ onCreated }: { onCreated?(dataBlock: Packe
               value={defaults.bars}
               onChange={(value) => writeDataBlockDefaults({ bars: Math.trunc(value) })}
             />
-            <Text c="dimmed">Bars of {settings.transport.meter}.</Text>
+            <Text c="dimmed">Bars of {meter}.</Text>
           </Stack>
         </Popover.Dropdown>
       </Popover>

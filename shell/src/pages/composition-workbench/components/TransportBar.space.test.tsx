@@ -7,6 +7,7 @@ import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { resetHistory } from '../history';
 import { rational } from '../musicalTime';
+import { ScenePlaybackHost } from '../scene/ScenePlaybackHost';
 import { writeSceneSession } from '../scene/sceneSession';
 import {
   claveBlock,
@@ -53,6 +54,7 @@ async function renderTransportWithControls() {
         />
         <div role="treeitem" aria-selected="true" tabIndex={0} aria-label="Outliner node row" />
         <div role="row" tabIndex={0} aria-label="Data block row" />
+        <ScenePlaybackHost />
         <ArrangerPanel />
       </DeskProvider>
     </CompositionSettingsProvider>
