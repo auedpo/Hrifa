@@ -51,8 +51,9 @@
 }
 
 .glyph {
-  font-size: var(--mantine-font-size-md);
-  text-align: center;
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
 }
 
 .text {
@@ -85,7 +86,9 @@
 }
 
 .check {
-  text-align: center;
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
 }
 
 .empty {

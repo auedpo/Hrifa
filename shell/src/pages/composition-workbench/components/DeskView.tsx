@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Group, Modal, Popover, Text } from '@mantine/core';
 import { Button, TextInput } from '../../../ui';
 import type { PerformancePlan } from '../audio/types';
@@ -8,7 +8,12 @@ import { pitchClassConversionRefusal, type PacketBlock } from '../dataBlock';
 import { EnsureDataBlockOps, useDataBlockOps, type OpResult } from '../dataBlockOps';
 import { getConversion } from '../dataBlocks/acceptance';
 import { auditionBlock, HEAR_AS_CONVERSION_IDS } from '../dataBlocks/audition';
-import { dataBlockUsers, deleteImpact, unusedDeskBlocks } from '../dataBlocks/dataBlockRefs';
+import {
+  dataBlockUsers,
+  deleteImpact,
+  unusedDeskBlocks,
+  type UserEntry,
+} from '../dataBlocks/dataBlockRefs';
 import { makeSourceRefusal, type AuditionSettings } from '../dataBlocks/registry';
 import { useDesk } from '../desk';
 import { transportRhythmContext } from '../rhythmRealization';
@@ -90,6 +95,247 @@ function PlayButtons({
   );
 }
 
+type Ops = ReturnType<typeof useDataBlockOps>;
+
+/** The stable callbacks a card calls; one object for the life of the Desk (see `DeskViewBody`). */
+interface CardActions {
+  open(dataBlock: PacketBlock): void;
+  rename(id: string, name: string): void;
+  setNote(id: string, note: string): void;
+  setUsersOpen(id: string, open: boolean): void;
+  toggleUsers(id: string): void;
+  play(dataBlock: PacketBlock, hearAs?: string): void;
+  makeSource(dataBlock: PacketBlock): void;
+  duplicate(id: string): void;
+  toPitchClasses(id: string): void;
+  replace(fromId: string, toId: string): void;
+  setConfirming(id: string, open: boolean): void;
+  toggleConfirming(id: string): void;
+  deleteBlock(id: string): void;
+  makeSingleUser(id: string, entry: Parameters<Ops['makeSingleUser']>[1]): void;
+}
+
+interface DeskCardProps {
+  dataBlock: PacketBlock;
+  userCount: number;
+  playing: boolean;
+  confirming: boolean;
+  usersOpen: boolean;
+  auditionSettings: AuditionSettings;
+  edo: number;
+  meter: ReturnType<typeof useCompositionSettings>['settings']['transport']['meter'];
+  canMakeSource: boolean;
+  /** The project, passed only to the card whose Used by or Delete popover is open (else null). */
+  openProject: Ops['project'] | null;
+  actions: CardActions;
+}
+
+/**
+ * One desk card. Memoized: every prop is a primitive or a reference that only changes when this
+ * card's own data-block, flags or shown settings change (`applyChange` keeps unchanged blocks'
+ * identity), so a change elsewhere on the desk or project does not redraw it.
+ */
+const DeskCard = memo(function DeskCard({
+  dataBlock,
+  userCount,
+  playing,
+  confirming,
+  usersOpen,
+  auditionSettings,
+  edo,
+  meter,
+  canMakeSource,
+  openProject,
+  actions,
+}: DeskCardProps) {
+  // Only an open popover needs the project: it arrives as `openProject` for that one card, so the
+  // popover follows project changes (undo) while closed cards keep their memo.
+  const impact = confirming && openProject ? deleteImpact(openProject, dataBlock.id) : null;
+  return (
+    <div
+      className={classes.card}
+      draggable
+      onDragStart={(event) => {
+        if ((event.target as Element).closest('input, button, textarea')) {
+          event.preventDefault();
+          return;
+        }
+        event.dataTransfer.setData(DESK_DATABLOCK_DRAG_MIME, dataBlock.id);
+        event.dataTransfer.effectAllowed = 'copy';
+      }}
+      onDoubleClick={(event) => {
+        if (!(event.target as Element).closest('input, button, textarea')) {
+          actions.open(dataBlock);
+        }
+      }}
+    >
+      <TextInput
+        variant="unstyled"
+        aria-label="Data-block name"
+        classNames={{ input: classes.name }}
+        defaultValue={dataBlock.name}
+        onBlur={(event) => {
+          const name = event.currentTarget.value.trim();
+          if (name && name !== dataBlock.name) {
+            actions.rename(dataBlock.id, name);
+          } else {
+            event.currentTarget.value = dataBlock.name;
+          }
+        }}
+      />
+      <TextInput
+        variant="unstyled"
+        aria-label="Data-block note"
+        placeholder="Add a note"
+        classNames={{ input: classes.noteInput }}
+        // Keyed on the stored note so an external change shows up in the uncontrolled input.
+        key={`note-${dataBlock.id}-${dataBlock.note ?? ''}`}
+        defaultValue={dataBlock.note ?? ''}
+        onBlur={(event) => {
+          const note = event.currentTarget.value.trim();
+          if (note !== (dataBlock.note ?? '')) {
+            actions.setNote(dataBlock.id, note);
+          }
+        }}
+      />
+      <div className={classes.screen}>
+        <DataBlockPreview packet={dataBlock.payload.packet} />
+      </div>
+      <div className={classes.meta}>{describe(dataBlock)}</div>
+      <div className={classes.usage}>
+        {userCount === 0 ? (
+          <Text c="dimmed">Not used</Text>
+        ) : (
+          <Popover
+            opened={usersOpen}
+            onChange={(open) => actions.setUsersOpen(dataBlock.id, open)}
+            position="bottom-start"
+            withinPortal={false}
+            transitionProps={{ duration: 0 }}
+          >
+            <Popover.Target>
+              <Button
+                variant="subtle"
+                data-info="Where this data-block is used. Make single user gives one place its own copy."
+                onClick={() => actions.toggleUsers(dataBlock.id)}
+              >
+                Used by {userCount}
+              </Button>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <UsersTable
+                rows={usersOpen && openProject ? allUsersTable(openProject, dataBlock.id) : []}
+                meter={meter}
+                action={(row) =>
+                  row.entry && (
+                    <MakeSingleUserButton
+                      users={userCount}
+                      who="this place"
+                      onClick={() => {
+                        if (row.entry) {
+                          actions.makeSingleUser(dataBlock.id, row.entry);
+                        }
+                      }}
+                    />
+                  )
+                }
+              />
+            </Popover.Dropdown>
+          </Popover>
+        )}
+      </div>
+      <div className={classes.actions}>
+        <PlayButtons
+          dataBlock={dataBlock}
+          playing={playing}
+          settings={auditionSettings}
+          onPlay={(hearAs) => actions.play(dataBlock, hearAs)}
+        />
+        <Button
+          variant="default"
+          disabled={!canMakeSource || makeSourceRefusal(dataBlock) !== null}
+          data-info={
+            makeSourceRefusal(dataBlock) ??
+            'Place this data-block on the canvas as a source node that other nodes can read.'
+          }
+          onClick={() => actions.makeSource(dataBlock)}
+        >
+          Make source
+        </Button>
+        <Button
+          variant="default"
+          data-info="Add a copy of this data-block to the desk, named as a variation, to change without losing the original."
+          onClick={() => actions.duplicate(dataBlock.id)}
+        >
+          Duplicate
+        </Button>
+        <Button
+          variant="default"
+          disabled={pitchClassConversionRefusal(dataBlock) !== null}
+          data-info={
+            pitchClassConversionRefusal(dataBlock) ??
+            `Add a copy of this data-block to the desk with each pitch reduced to its pitch class in the project's ${edo}-EDO (0 to ${edo - 1}), keeping the timing. Pitches off the grid ask before snapping.`
+          }
+          onClick={() => actions.toPitchClasses(dataBlock.id)}
+        >
+          To pitch classes
+        </Button>
+        <DataBlockMenu
+          spec={{ accepts: [dataBlock.typeId] }}
+          label="Replace everywhere with"
+          ariaLabel={`Replace ${dataBlock.name} everywhere with`}
+          info="Point every place that uses this data-block at another one of the same type."
+          exclude={[dataBlock.id]}
+          disabledReason={userCount === 0 ? 'Nothing uses this data-block.' : null}
+          onPick={(row) => actions.replace(dataBlock.id, row.block.id)}
+        />
+        <Popover
+          opened={confirming}
+          onChange={(open) => actions.setConfirming(dataBlock.id, open)}
+          position="bottom-start"
+          withinPortal={false}
+          transitionProps={{ duration: 0 }}
+        >
+          <Popover.Target>
+            <Button
+              variant="default"
+              data-info="Remove this data-block from the desk. Places that use it show it as missing."
+              onClick={() => actions.toggleConfirming(dataBlock.id)}
+            >
+              Delete
+            </Button>
+          </Popover.Target>
+          <Popover.Dropdown>
+            {impact && (
+              <>
+                <Text>Delete {dataBlock.name}?</Text>
+                {impact.users.length > 0 ? (
+                  <Text>
+                    Used by {impact.users.length}:{' '}
+                    {impact.users.map((user) => user.label).join(', ')}. They will show it as
+                    missing or blank.
+                  </Text>
+                ) : (
+                  <Text>Nothing uses it.</Text>
+                )}
+                {impact.descendants.length > 0 && (
+                  <Text>
+                    Derived from it: {impact.descendants.map((block) => block.name).join(', ')}.
+                    They are not changed.
+                  </Text>
+                )}
+                <Button mt="xs" onClick={() => actions.deleteBlock(dataBlock.id)}>
+                  Confirm delete
+                </Button>
+              </>
+            )}
+          </Popover.Dropdown>
+        </Popover>
+      </div>
+    </div>
+  );
+});
+
 interface DeskViewProps {
   onMakeSource?(dataBlock: PacketBlock): void;
   /** Double-clicking a card (not its fields or buttons) opens the data-block in the bottom panel. */
@@ -135,7 +381,10 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
   const project = ops.project;
   // Hidden-record rule (O0): the filter and Purge consider only the blocks this view displays
   // (packets); an unused record has no card, so it is never listed or purged here.
-  const unusedIds = new Set(unusedDeskBlocks(project).map((block) => block.id));
+  const unusedIds = useMemo(
+    () => new Set(unusedDeskBlocks(project).map((block) => block.id)),
+    [project]
+  );
   const shown = onlyUnused ? dataBlocks.filter((block) => unusedIds.has(block.id)) : dataBlocks;
 
   function report(result: OpResult) {
@@ -261,6 +510,66 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
     }
   }
 
+  // The card callbacks are one stable object that reads the latest handlers, so a memoized card is
+  // never re-rendered by a new closure. Handlers are installed after each commit, before any event.
+  const handlers: CardActions = {
+    open: (dataBlock) => onOpenDataBlock?.(dataBlock),
+    rename: renameDataBlock,
+    setNote: setDataBlockNote,
+    setUsersOpen: (id, open) => setUsersOpenId(open ? id : null),
+    toggleUsers: (id) => setUsersOpenId((current) => (current === id ? null : id)),
+    play: (dataBlock, hearAs) => void audition(dataBlock, hearAs),
+    makeSource: (dataBlock) => onMakeSource?.(dataBlock),
+    duplicate: duplicateDataBlockById,
+    toPitchClasses: (id) => toPitchClasses(id),
+    replace: (fromId, toId) => setReplacing({ fromId, toId }),
+    setConfirming: (id, open) => setConfirmingId(open ? id : null),
+    toggleConfirming: (id) => setConfirmingId((current) => (current === id ? null : id)),
+    deleteBlock: (id) => {
+      setConfirmingId(null);
+      report(ops.deleteBlock(id));
+    },
+    makeSingleUser: (id, entry) => {
+      report(ops.makeSingleUser(id, entry));
+      setUsersOpenId(null);
+    },
+  };
+  const handlersRef = useRef(handlers);
+  useLayoutEffect(() => {
+    handlersRef.current = handlers;
+  });
+  const actions = useMemo<CardActions>(
+    () => ({
+      open: (dataBlock) => handlersRef.current.open(dataBlock),
+      rename: (id, name) => handlersRef.current.rename(id, name),
+      setNote: (id, note) => handlersRef.current.setNote(id, note),
+      setUsersOpen: (id, open) => handlersRef.current.setUsersOpen(id, open),
+      toggleUsers: (id) => handlersRef.current.toggleUsers(id),
+      play: (dataBlock, hearAs) => handlersRef.current.play(dataBlock, hearAs),
+      makeSource: (dataBlock) => handlersRef.current.makeSource(dataBlock),
+      duplicate: (id) => handlersRef.current.duplicate(id),
+      toPitchClasses: (id) => handlersRef.current.toPitchClasses(id),
+      replace: (fromId, toId) => handlersRef.current.replace(fromId, toId),
+      setConfirming: (id, open) => handlersRef.current.setConfirming(id, open),
+      toggleConfirming: (id) => handlersRef.current.toggleConfirming(id),
+      deleteBlock: (id) => handlersRef.current.deleteBlock(id),
+      makeSingleUser: (id, entry) => handlersRef.current.makeSingleUser(id, entry),
+    }),
+    []
+  );
+  // Users once per project (computed on first ask per id, then shared by every card).
+  const usersOf = useMemo(() => {
+    const cache = new Map<string, UserEntry[]>();
+    return (id: string) => {
+      let users = cache.get(id);
+      if (!users) {
+        users = dataBlockUsers(project, id);
+        cache.set(id, users);
+      }
+      return users;
+    };
+  }, [project]);
+
   if (loading) {
     return (
       <div className={classes.desk}>
@@ -313,210 +622,24 @@ function DeskViewBody({ onMakeSource, onOpenDataBlock }: DeskViewProps) {
         </Text>
       )}
       <div className={classes.grid}>
-        {shown.map((dataBlock) => {
-          const users = dataBlockUsers(project, dataBlock.id);
-          const impact = confirmingId === dataBlock.id ? deleteImpact(project, dataBlock.id) : null;
-          return (
-            <div
-              key={dataBlock.id}
-              className={classes.card}
-              draggable
-              onDragStart={(event) => {
-                if ((event.target as Element).closest('input, button, textarea')) {
-                  event.preventDefault();
-                  return;
-                }
-                event.dataTransfer.setData(DESK_DATABLOCK_DRAG_MIME, dataBlock.id);
-                event.dataTransfer.effectAllowed = 'copy';
-              }}
-              onDoubleClick={(event) => {
-                if (!(event.target as Element).closest('input, button, textarea')) {
-                  onOpenDataBlock?.(dataBlock);
-                }
-              }}
-            >
-              <TextInput
-                variant="unstyled"
-                aria-label="Data-block name"
-                classNames={{ input: classes.name }}
-                defaultValue={dataBlock.name}
-                onBlur={(event) => {
-                  const name = event.currentTarget.value.trim();
-                  if (name && name !== dataBlock.name) {
-                    renameDataBlock(dataBlock.id, name);
-                  } else {
-                    event.currentTarget.value = dataBlock.name;
-                  }
-                }}
-              />
-              <TextInput
-                variant="unstyled"
-                aria-label="Data-block note"
-                placeholder="Add a note"
-                classNames={{ input: classes.noteInput }}
-                // Keyed on the stored note so an external change shows up in the uncontrolled input.
-                key={`note-${dataBlock.id}-${dataBlock.note ?? ''}`}
-                defaultValue={dataBlock.note ?? ''}
-                onBlur={(event) => {
-                  const note = event.currentTarget.value.trim();
-                  if (note !== (dataBlock.note ?? '')) {
-                    setDataBlockNote(dataBlock.id, note);
-                  }
-                }}
-              />
-              <div className={classes.screen}>
-                <DataBlockPreview packet={dataBlock.payload.packet} />
-              </div>
-              <div className={classes.meta}>{describe(dataBlock)}</div>
-              <div className={classes.usage}>
-                {users.length === 0 ? (
-                  <Text c="dimmed">Not used</Text>
-                ) : (
-                  <Popover
-                    opened={usersOpenId === dataBlock.id}
-                    onChange={(open) => setUsersOpenId(open ? dataBlock.id : null)}
-                    position="bottom-start"
-                    withinPortal={false}
-                    transitionProps={{ duration: 0 }}
-                  >
-                    <Popover.Target>
-                      <Button
-                        variant="subtle"
-                        data-info="Where this data-block is used. Make single user gives one place its own copy."
-                        onClick={() =>
-                          setUsersOpenId((current) =>
-                            current === dataBlock.id ? null : dataBlock.id
-                          )
-                        }
-                      >
-                        Used by {users.length}
-                      </Button>
-                    </Popover.Target>
-                    <Popover.Dropdown>
-                      <UsersTable
-                        rows={allUsersTable(project, dataBlock.id)}
-                        meter={settings.transport.meter}
-                        action={(row) =>
-                          row.entry && (
-                            <MakeSingleUserButton
-                              users={users.length}
-                              who="this place"
-                              onClick={() => {
-                                if (row.entry) {
-                                  report(ops.makeSingleUser(dataBlock.id, row.entry));
-                                }
-                                setUsersOpenId(null);
-                              }}
-                            />
-                          )
-                        }
-                      />
-                    </Popover.Dropdown>
-                  </Popover>
-                )}
-              </div>
-              <div className={classes.actions}>
-                <PlayButtons
-                  dataBlock={dataBlock}
-                  playing={playingId === dataBlock.id}
-                  settings={auditionSettings}
-                  onPlay={(hearAs) => audition(dataBlock, hearAs)}
-                />
-                <Button
-                  variant="default"
-                  disabled={!onMakeSource || makeSourceRefusal(dataBlock) !== null}
-                  data-info={
-                    makeSourceRefusal(dataBlock) ??
-                    'Place this data-block on the canvas as a source node that other nodes can read.'
-                  }
-                  onClick={() => onMakeSource?.(dataBlock)}
-                >
-                  Make source
-                </Button>
-                <Button
-                  variant="default"
-                  data-info="Add a copy of this data-block to the desk, named as a variation, to change without losing the original."
-                  onClick={() => duplicateDataBlockById(dataBlock.id)}
-                >
-                  Duplicate
-                </Button>
-                <Button
-                  variant="default"
-                  disabled={pitchClassConversionRefusal(dataBlock) !== null}
-                  data-info={
-                    pitchClassConversionRefusal(dataBlock) ??
-                    `Add a copy of this data-block to the desk with each pitch reduced to its pitch class in the project's ${settings.edo}-EDO (0 to ${settings.edo - 1}), keeping the timing. Pitches off the grid ask before snapping.`
-                  }
-                  onClick={() => toPitchClasses(dataBlock.id)}
-                >
-                  To pitch classes
-                </Button>
-                <DataBlockMenu
-                  spec={{ accepts: [dataBlock.typeId] }}
-                  label="Replace everywhere with"
-                  ariaLabel={`Replace ${dataBlock.name} everywhere with`}
-                  info="Point every place that uses this data-block at another one of the same type."
-                  exclude={[dataBlock.id]}
-                  disabledReason={users.length === 0 ? 'Nothing uses this data-block.' : null}
-                  onPick={(row) => setReplacing({ fromId: dataBlock.id, toId: row.block.id })}
-                />
-                <Popover
-                  opened={confirmingId === dataBlock.id}
-                  onChange={(open) => setConfirmingId(open ? dataBlock.id : null)}
-                  position="bottom-start"
-                  withinPortal={false}
-                  transitionProps={{ duration: 0 }}
-                >
-                  <Popover.Target>
-                    <Button
-                      variant="default"
-                      data-info="Remove this data-block from the desk. Places that use it show it as missing."
-                      onClick={() =>
-                        setConfirmingId((current) =>
-                          current === dataBlock.id ? null : dataBlock.id
-                        )
-                      }
-                    >
-                      Delete
-                    </Button>
-                  </Popover.Target>
-                  <Popover.Dropdown>
-                    {impact && (
-                      <>
-                        <Text>Delete {dataBlock.name}?</Text>
-                        {impact.users.length > 0 ? (
-                          <Text>
-                            Used by {impact.users.length}:{' '}
-                            {impact.users.map((user) => user.label).join(', ')}. They will show it
-                            as missing or blank.
-                          </Text>
-                        ) : (
-                          <Text>Nothing uses it.</Text>
-                        )}
-                        {impact.descendants.length > 0 && (
-                          <Text>
-                            Derived from it:{' '}
-                            {impact.descendants.map((block) => block.name).join(', ')}. They are not
-                            changed.
-                          </Text>
-                        )}
-                        <Button
-                          mt="xs"
-                          onClick={() => {
-                            setConfirmingId(null);
-                            report(ops.deleteBlock(dataBlock.id));
-                          }}
-                        >
-                          Confirm delete
-                        </Button>
-                      </>
-                    )}
-                  </Popover.Dropdown>
-                </Popover>
-              </div>
-            </div>
-          );
-        })}
+        {shown.map((dataBlock) => (
+          <DeskCard
+            key={dataBlock.id}
+            dataBlock={dataBlock}
+            userCount={usersOf(dataBlock.id).length}
+            playing={playingId === dataBlock.id}
+            confirming={confirmingId === dataBlock.id}
+            usersOpen={usersOpenId === dataBlock.id}
+            auditionSettings={auditionSettings}
+            edo={settings.edo}
+            meter={settings.transport.meter}
+            canMakeSource={onMakeSource !== undefined}
+            openProject={
+              confirmingId === dataBlock.id || usersOpenId === dataBlock.id ? project : null
+            }
+            actions={actions}
+          />
+        ))}
       </div>
       <Modal
         opened={replacing !== null}

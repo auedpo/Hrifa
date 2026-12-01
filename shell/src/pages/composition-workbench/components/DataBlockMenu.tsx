@@ -1,18 +1,82 @@
 import { useState, type ReactNode } from 'react';
 import { Popover } from '@mantine/core';
-import { TextInput, Button } from '../../../ui';
+import { Button, CheckGlyph, ChevronDownGlyph, TextInput } from '../../../ui';
 import { useCompositionSettings } from '../compositionSettings';
 import type { PacketBlock } from '../dataBlock';
 import { useDataBlockOps } from '../dataBlockOps';
 import { useDataBlockDefaults } from '../dataBlockPreferences';
 import type { InputSpec } from '../dataBlocks/acceptance';
-import { dataBlockMenuModel, FAMILY_MARK, type MenuRow } from '../dataBlocks/dataBlockMenuModel';
+import {
+  dataBlockMenuModel,
+  FAMILY_MARK,
+  type MenuModel,
+  type MenuRow,
+} from '../dataBlocks/dataBlockMenuModel';
 import { dataBlockUserCount } from '../dataBlocks/dataBlockRefs';
-import { isPacketBlock, type StoredDataBlock } from '../dataBlocks/registry';
+import { isPacketBlock, type DataBlockFamily, type StoredDataBlock } from '../dataBlocks/registry';
 import { barsLength, creatableDataBlockTypes } from '../dataBlockTypes';
 import { useDesk } from '../desk';
 import { DataBlockPreview } from './DataBlockPreview';
 import classes from './DataBlockMenu.module.css';
+
+const CLOSED_MENU: MenuModel = { exact: [], reinterpret: [] };
+
+const FAMILY_ICON_PATHS: Record<DataBlockFamily, ReactNode> = {
+  time: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 2.5V8h5.5" />
+    </>
+  ),
+  pitch: (
+    <>
+      <path d="M8.5 11.5V2.5" />
+      <path d="M8.5 1.8L13.5 4.6V7L8.5 4.2Z" fill="currentColor" stroke="none" />
+      <ellipse
+        cx="6.2"
+        cy="12"
+        rx="2.7"
+        ry="1.8"
+        transform="rotate(-18 6.2 12)"
+        fill="currentColor"
+        stroke="none"
+      />
+    </>
+  ),
+  placed: (
+    <>
+      <rect x="1.5" y="2.5" width="13" height="10" />
+      <path d="M10 5.5h4.5M6 7.5h4M1.5 9.5h8.5" />
+    </>
+  ),
+  generic: <path d="M2.5 4.5h.01M2.5 8.5h.01M2.5 12.5h.01M5.5 4.5h8M5.5 8.5h8M5.5 12.5h8" />,
+  composite: (
+    <>
+      <path d="M8 2.5L14.5 6 8 9.5 1.5 6Z" />
+      <path d="M1.5 10L8 13.5 14.5 10" />
+    </>
+  ),
+};
+
+/** Pixel-exact 16×16 icon representing a data-block family. */
+export function DataBlockFamilyIcon({ family }: { family: DataBlockFamily }) {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ display: 'block', flex: 'none' }}
+    >
+      {FAMILY_ICON_PATHS[family]}
+    </svg>
+  );
+}
 
 export interface DataBlockMenuProps {
   /** What the control takes: exact types first, then the conversions it allows as "Reinterpret as". */
@@ -61,14 +125,19 @@ export function DataBlockMenu({
   const [query, setQuery] = useState('');
   const { dataBlocks } = useDesk();
   const { project } = useDataBlockOps();
-  const model = dataBlockMenuModel({
-    spec,
-    blocks: dataBlocks,
-    query,
-    usersOf: (id) => dataBlockUserCount(project, id),
-    refuse,
-    exclude,
-  });
+  // The rows are built only while the menu is open: a closed menu shows just its button, and building
+  // them (a project scan per row for the user count) in every closed menu on every desk change cost
+  // about 100 ms per release on a 60-block desk (fixes arc M4c, measured 2026-12-01).
+  const model: MenuModel = opened
+    ? dataBlockMenuModel({
+        spec,
+        blocks: dataBlocks,
+        query,
+        usersOf: (id) => dataBlockUserCount(project, id),
+        refuse,
+        exclude,
+      })
+    : CLOSED_MENU;
 
   function close() {
     setOpened(false);
@@ -77,6 +146,7 @@ export function DataBlockMenu({
 
   function renderRow(row: MenuRow) {
     const mark = FAMILY_MARK[row.family];
+    const color = mark.hue ? `var(--mark-${mark.hue})` : 'var(--text-muted)';
     const key = `${row.block.id}:${row.conversion?.id ?? ''}`;
     return (
       <button
@@ -90,8 +160,8 @@ export function DataBlockMenu({
           onPick(row, { altKey: event.altKey });
         }}
       >
-        <span className={classes.glyph} style={{ color: `var(--mark-${mark.hue})` }} aria-hidden>
-          {mark.glyph}
+        <span className={classes.glyph} style={{ color }} aria-hidden>
+          <DataBlockFamilyIcon family={row.family} />
         </span>
         <span className={classes.text}>
           <span className={classes.name}>{row.block.name}</span>
@@ -105,7 +175,7 @@ export function DataBlockMenu({
           {isPacketBlock(row.block) && <DataBlockPreview packet={row.block.payload.packet} />}
         </span>
         <span className={classes.check} aria-hidden>
-          {row.block.id === selectedId && !row.conversion ? '✓' : ''}
+          {row.block.id === selectedId && !row.conversion && <CheckGlyph size={12} />}
         </span>
       </button>
     );
@@ -129,9 +199,10 @@ export function DataBlockMenu({
           aria-label={ariaLabel}
           disabled={disabledReason != null}
           data-info={disabledReason ?? info}
+          rightSection={<ChevronDownGlyph size={12} />}
           onClick={() => (opened ? close() : setOpened(true))}
         >
-          {label} <span aria-hidden>▾</span>
+          {label}
         </Button>
       </Popover.Target>
       <Popover.Dropdown p={0} aria-label={ariaLabel}>

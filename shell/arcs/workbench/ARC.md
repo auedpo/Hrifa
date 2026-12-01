@@ -9,7 +9,7 @@ Fix the backlog items that can give wrong results or fail silently, chosen by th
 - Owned paths: `arcs/workbench/`.
 - Shared paths (lock rows, taken per milestone): `src/lib/audio/wavEncoder.ts` (+ test, + the `src/lib/audio/index.ts` export line; foundation arc closed, so lock them like any shared path), `audio/offlineBounce.test.ts` (24-bit header size), `src/pages/composition-workbench/` (no active arc; human OK with this arc's approval): `audio/offlineBounce.ts`, `components/ExportWavModal.tsx`, `rhythmPacketEdits.ts`, `scene/useScenePlayback.ts`, `components/TransportBar.tsx`, `components/ArrangerPanel.test.tsx`, `CompositionWorkbench.page.tsx` (entry file, standing shared path), `components/DeskView.tsx`, `previewRegistry.tsx`, `components/WorkletSynthPatchControls.tsx`, and their tests.
 - Check command: `corepack yarn check:workbench`; M1 also runs `corepack yarn check:foundation` (it covers `src/lib/audio`). No `package.json` change, so no Setup step.
-- Do not touch the uncommitted `DataBlockMenu.*` / `dataBlockMenuModel.ts` edits in the checkout (other work); commit path-scoped only.
+- The once-uncommitted `DataBlockMenu.*` / `dataBlockMenuModel.ts` icon work shipped with M4c (W-130; human 2026-12-01: "Fix on top, commit together"). Commit path-scoped only. Later milestones also touch (with locks): `inputScope.ts`, `PositionScrub.tsx`, `CompositionCanvas.tsx`, `src/ui/Kit.tsx`, `desk.tsx`, `components/SceneEditorContext.tsx` and the panels (M4d).
 
 ## Non-goals
 - No new export formats (no RF64, no mono export option, no MP3/FLAC); no change to what the bounce renders.
@@ -56,7 +56,7 @@ Fix the backlog items that can give wrong results or fail silently, chosen by th
 - Acceptance: [ ] confirmed table; [ ] page test: open a data-block, Shift+Space starts its preview, again stops; [ ] a test that the preview uses the selected track's sound and falls back to the triangle; [ ] gate passes
 - Human checkpoint after: yes (try it; ask before any sound in the browser)
 
-### M4a: Space ALWAYS plays and stops: DONE (W-127, W-128, W-129; commit pending)
+### M4a: Space ALWAYS plays and stops: DONE (W-127, W-128, W-129; 91eef9a)
 - Space yields only to text entry; ScrubNumber/PositionScrub no Space/Enter text entry; cable Space removed; Space and header Play share one Arranger-only path (no node fallback); a click never takes focus except on text fields; Space routed at window capture. Human in the broken project: "works now". The project-specific blocker was a listener stopping the key before the window-bubble router (not pinned to a file; capture routing makes it moot).
 
 ### M4b: Number fields open for typing only on Ctrl+click (builder, after M4a)
@@ -65,13 +65,16 @@ Fix the backlog items that can give wrong results or fail silently, chosen by th
 - Acceptance: [ ] Ctrl+click opens, plain click/Enter/Space do not (Kit test); [ ] moved tests pass; [ ] both gates pass
 - Human checkpoint after: yes (try it)
 
-### M4c: Laggy send-level and Desk drags (measure first)
-- Human 2026-12-01: "why are the adjustments for send levels and dragging an object from the desk a laggy mess?" Console: `'pointerup' handler took 406-447ms`, `'click' handler took 157ms` (React dev build).
-- Scout (2026-12-01, inferred from code, NOT measured): the send bar is `MixerPanel.tsx:400-429` + `mixerDrag.ts:282-370` (not a ScrubNumber); per move it only writes the DOM bar and `engine.setChannelParam` (cheap). On release: `setStripSendPct` (`MixerPanel.tsx:221-234`) → `SceneEditorContext.tsx:36-55` commit (`recordGroup`, `applyDataBlockList`) → `desk.tsx:359-381` `applyChange` → `setDataBlocks` (whole list: every `useDesk` consumer re-renders) + `recordChange`, then `useSceneAudioSync` (`ArrangerPanel.tsx:157`, `DeviceChainPanel.tsx:40`) re-runs `syncSceneToAudioEngine` (`scene/useSceneAudioSync.ts:182-198`). Desk drag is native HTML5 DnD (`DeskView.tsx:324-331`); drop runs `arrangerCreation.ts:115-132` `dropDataBlockOnTrack` then the same path. Also: MixerNode Offset/Gate ScrubNumbers pass no `onPreview`, so every move writes `usePersistentState` (`runtime/stateStore.ts:86-92`: `JSON.stringify` + `localStorage.setItem` per move).
-- Human 2026-12-01: "drag itself is plenty fast, its that 'update' after releasing that feels like friction." So the target is the release/drop path only.
-- Step 1, measure (no fix before it): temporary `performance.mark/measure` around commit, `setDataBlocks` render, and `syncSceneToAudioEngine`, printed to the console; the human does one send drag and one Desk drop in the slow project and pastes the lines. Then fix the measured top cost only, with a test or a timing check.
-- Acceptance: [ ] measured numbers in this section; [ ] the top cost fixed; [ ] the human says the drags feel smooth; [ ] gate passes
-- Human checkpoint after: yes
+### M4c: Release lag after send-level and Desk drags: DONE (W-130; commit pending)
+- Measured first (temporary timing, all removed): edit, undo and audio sync under 1 ms; React redraw was the whole freeze. Desk 158-165 ms → 5-27 ms (dev) via memoized Desk cards and `DataBlockMenu` building rows only while open. Production build on the human's slow project: redraw 30-39 ms, release-to-frame 51-75 ms. Human: "better - but there is still fat to trim" → M4d.
+
+### M4d: Panels redraw only for their own data (Desk list and selection onto a selector store)
+- Human 2026-12-01: "each panel subscribes only to the data it shows - this was like one of the first fucking things we addressed". Record: W-39 (chord session), W-41/W-46 (node outputs and state), W-98/W-102 (transport) already use `useSyncExternalStore` stores with selectors; the Desk list (`desk.tsx` `useDesk` React context) and the selection/session never moved, so every data-block change redraws every panel that reads them.
+- Evidence (dev build, after M4c): each release still redraws Inspector 19-22, Arranger 22-25, Data-block editor 15-18, Mixer 15-19, Properties 9-18, Outliner 11-14, Node detail 10-65 ms; a Desk drop runs a SECOND full pass (probably the new clip's selection), and a full pass also ran with no save at all (probably drag start or a selection change). Node evaluation and output stores were checked with counters: they do NOT fire on these releases.
+- Step 1 (consumer check, WORKFLOW cost rule 1): a table `Panel or op | Reads (useDesk fields, session/selection, drag state) | Shows or does` for every `useDesk()` / session reader in the page and every importing page; the human confirms it before any builder run.
+- Step 2: a desk store with selector hooks (same pattern as `transportStore` / `chordSession`), keeping `useDesk()` as a thin compatibility hook; then move panels one per builder run, biggest first, measuring each with the M4c timing lines (re-add them temporarily).
+- Acceptance: [ ] confirmed consumer table; [ ] a send-level release redraws only the Mixer (and the strip's Properties if shown); [ ] a Desk drop redraws only the panels that show the new clip; [ ] the human says it feels instant; [ ] gate passes
+- Human checkpoint after: yes (the table, then the feel)
 
 ### M5: Honest names for two synth shapes (orchestrator, one file)
 - `WorkletSynthPatchControls.tsx:27-28`: "Square Plate" and "Gamelan Bronze" use invented ratios; relabel "Square Plate (stylized)" and "Gamelan Bronze (stylized)" (human 2026-12-01: "you may call them stylized / invented / synthetic"). Add a `DECISIONS.md` row amending W-117 ("textbook" applies to the other eight).

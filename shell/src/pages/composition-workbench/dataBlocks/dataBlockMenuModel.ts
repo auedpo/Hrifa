@@ -13,13 +13,13 @@ import {
  * unless the person picks a reinterpret row.
  */
 
-/** The theme hue a family's mark uses (`--mark-<hue>`) and its glyph. Browsing only. */
-export const FAMILY_MARK: Record<DataBlockFamily, { hue: string; glyph: string; label: string }> = {
-  pitch: { hue: 'blue', glyph: '♪', label: 'Pitch' },
-  time: { hue: 'orange', glyph: '◷', label: 'Time' },
-  placed: { hue: 'green', glyph: '▭', label: 'Placed' },
-  composite: { hue: 'violet', glyph: '▦', label: 'Composite' },
-  generic: { hue: 'cyan', glyph: '≡', label: 'Generic' },
+/** The theme hue a family's mark uses (`--mark-<hue>`, or `null` for neutral `--text-muted`). Browsing only. */
+export const FAMILY_MARK: Record<DataBlockFamily, { hue: string | null; label: string }> = {
+  pitch: { hue: 'blue', label: 'Pitch' },
+  time: { hue: 'yellow', label: 'Time' },
+  placed: { hue: 'green', label: 'Placed' },
+  composite: { hue: 'violet', label: 'Composite' },
+  generic: { hue: null, label: 'Generic' },
 };
 
 /** What a Make source takes: every registered packet type, with no conversion. Read at call time. */
