@@ -1,6 +1,6 @@
 # ARC: Exact pitch output (monzo to Hz, pluggable adapters)
 
-DRAFT, awaiting human approval (shell/CLAUDE.md, "Several arcs at once", rule 16). Source: the pasted "Exact Monzo Pitch Pipeline & Pluggable Output Adapters" handoff (2026-11-26).
+DRAFT, awaiting human approval (shell/WORKFLOW.md, "Several arcs at once", rule 16). Source: the pasted "Exact Monzo Pitch Pipeline & Pluggable Output Adapters" handoff (2026-11-26).
 
 ## Goal
 A note can carry its exact monzo to the audio boundary, and playback computes frequency from it in Float64 (`refHz * 2^(sum of exp * log2 prime)`), with no midicent round trip and no integer overflow for odd limits above 10,000. How a pitch reaches a sound engine goes through a small `PitchOutputAdapter` interface: the Tone.js frequency adapter first, then an MPE/Web MIDI adapter with a shared voice-slot allocator. Playing 10001/10000 (about 0.173 cents) gives two distinct Hz values and audible slow beating.
@@ -19,7 +19,7 @@ A note can carry its exact monzo to the audio boundary, and playback computes fr
   - The lab's `Send.tsx` and `sendMode.ts` are NOT touched: they send to composites inside the lab, not to the workbench (audit 2026-11-26)
   - `package.json` (the `check:pitch-output` script only), `shell/ARCHITECTURE.md` (one "Pitch is midicents" addendum), `DECISIONS.md`, `BACKLOG.md`
 - Check command: `corepack yarn check:pitch-output` (created at setup: `tsc --noEmit`, oxfmt, oxlint and vitest scoped to `src/lib/pitch-output`, all with the empty-input flags). Milestones that touch the workbench also run `check:workbench` once before the commit.
-- Concurrency: as in `shell/CLAUDE.md`. `DECISIONS.md` prefix `PITCHOUTPUT` (registered in the first row).
+- Concurrency: as in `shell/WORKFLOW.md`. `DECISIONS.md` prefix `PITCHOUTPUT` (registered in the first row).
 
 ## Preconditions
 - `check:pitch-output` is created at setup (right after this file is approved, before C0, under a `package.json` lock, rule 16) and is green before M1. It does not exist yet. Gate red only because of other arcs' files is not this arc's to fix (rule 14).

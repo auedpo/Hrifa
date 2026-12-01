@@ -1,7 +1,7 @@
 # Proposal: harmonic nesting and the derivation graph
 
 **Status: PROPOSAL 2026-11-21, not an arc.** Written from a chat session that built a listening mock-up. Nothing here is
-approved; it becomes an arc only after the human picks it up (`shell/CLAUDE.md` rule 16). The workbench's own active draft
+approved; it becomes an arc only after the human picks it up (`shell/WORKFLOW.md` rule 16). The workbench's own active draft
 is the Timeline arc (`ARC.md`, awaiting approval); see "Overlap with the Timeline draft" below before choosing an order.
 
 ## Where this comes from
@@ -74,7 +74,7 @@ demand; exact tiers first.
 
 ## What else has to be built (candidate milestones, in order)
 
-0. **Scenarios first** (`shell/CLAUDE.md` rule 7): a table from the human's own case (a fit made from two clips, the span
+0. **Scenarios first** (`shell/WORKFLOW.md` rule 7): a table from the human's own case (a fit made from two clips, the span
    clip edited, the badge appears, Rebuild makes a new version), confirmed before code.
 1. **Pitch-set packet with exact ratios.** Check what W-44's `exact` already gives a pitch set and what is missing for ratio
    lists, cents-only pitches and register (pitch classes vs pitches, the workbench's explicit conversion rule).

@@ -24,12 +24,14 @@ Workstream `arcs/context-split` (one-off, docs only). Rules: `shell/CLAUDE.md` (
 ### M1: Split (orchestrator, docs)
 - Scope: as Parameters. A script proves the move is lossless: every non-blank line of the old `shell/CLAUDE.md` appears exactly once in the new `CLAUDE.md` + `WORKFLOW.md`, except the listed pointer edits.
 - Acceptance:
-  - [ ] `check:ci-green` passes
-  - [ ] the lossless-move script reports 0 missing lines
-  - [ ] `shell/CLAUDE.md` is at most about 9 KB
-  - [ ] `git grep` finds no live file (outside `old/`, `arcs/structure/`, `DECISIONS.md`) citing a moved rule as `shell/CLAUDE.md`
-  - [ ] `CONTEXTSPLIT-1` in `DECISIONS.md` (prefix, what moved, who reads which file)
+  - [x] `check:ci-green` passes
+  - [x] the lossless-move script reports 0 missing lines
+  - [x] `shell/CLAUDE.md` is at most about 9 KB
+  - [x] `git grep` finds no live file (outside `old/`, `arcs/structure/`, `DECISIONS.md`) citing a moved rule as `shell/CLAUDE.md`
+  - [x] `CONTEXTSPLIT-1` in `DECISIONS.md` (prefix, what moved, who reads which file)
 - Human checkpoint after: no
+- Checkpoint decisions:
+  - 2026-11-30, human: "add workflow.md to the protected list". `shell/WORKFLOW.md` joins the standing shared paths in `WORKFLOW.md` rule 10, `arcs/LOCKS.md` and `ARC.template.md`. This is the one rule change in an otherwise verbatim move, so the lossless check now reports 6 changed lines (5 pointer edits + rule 10).
 
 ## Stop-and-ask conditions
 - A rule fits both files (needed by builders and by the orchestrator): ask, do not duplicate it.

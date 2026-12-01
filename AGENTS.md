@@ -4,7 +4,7 @@ All active work happens in `shell/` (React + Vite + Mantine, TypeScript, Yarn Be
 
 ## Read order
 1. `CLAUDE.md` (repo root), section "Repo layout" only.
-2. `shell/CLAUDE.md`: workflow rules, checks, environment notes.
+2. `shell/CLAUDE.md`: file map, checks, environment notes. If you are orchestrating an arc (planning milestones, delegating, committing), also `shell/WORKFLOW.md`: arc, lock, commit and budget rules.
 3. The active arc: `shell/arcs/<name>/DIGEST.md` plus your milestone's section of its `ARC.md`, and its `PROGRESS.md` "Next action".
 4. `shell/DECISIONS.md` and every `ARCHITECTURE.md`: by grep only (`grep -n "^| GOVERNANCE-3 " shell/DECISIONS.md`, or grep a heading), never whole. `shell/UI-RULES.md` before any UI work.
 

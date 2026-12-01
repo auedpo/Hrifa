@@ -12,10 +12,10 @@ Audited against the `shell/` codebase and the "Exact Monzo Pitch Pipeline & Plug
    - Also, the lab's audio engine (`src/pages/harmonic-field-lab/audio/engine.ts`) already operates purely in Float64 Hz (`hzOf(baseHz, cents)`), with no midicents bottleneck.
    - **Fix**: Remove `Send.tsx` and `sendMode.ts` from Shared paths and either drop M4 or rescope it to whichever workbench note/packet source will actually carry `monzo` (aligning with `W-44`).
 
-2. **Preconditions vs. `package.json` and setup order (`shell/CLAUDE.md` rule 16)**
+2. **Preconditions vs. `package.json` and setup order (`shell/WORKFLOW.md` rule 16)**
    - `ARC.md` Preconditions say `check:pitch-output` exists and is green before M1.
    - **Codebase reality**: `shell/package.json` does not have `check:pitch-output` yet (and `src/lib/pitch-output/` and `arcs/pitch-output/PROGRESS.md` do not exist yet).
-   - Per `shell/CLAUDE.md` ("Several arcs at once", rule 16), adding `check:pitch-output` under a `package.json` lock happens right after `ARC.md` approval and **before C0**, not before M1.
+   - Per `shell/WORKFLOW.md` ("Several arcs at once", rule 16), adding `check:pitch-output` under a `package.json` lock happens right after `ARC.md` approval and **before C0**, not before M1.
    - **Fix**: Update Preconditions to state that `check:pitch-output` is created at setup (after approval, before C0).
 
 3. **Missing `PerformanceEvent` builders and cross-arc consumers in M3a**
@@ -50,4 +50,4 @@ Audited against the `shell/` codebase and the "Exact Monzo Pitch Pipeline & Plug
 
 - Reusing `Monzo = Record<string, number>` from `src/lib/harmonic-field/types.ts:11` (with `ReadonlyMap` internal only) and keeping `pitchMidicents` additive on `PerformanceEventBase` fits `W-1` and `shell/ARCHITECTURE.md`.
 - Deferring Phase 3 (MIDI 2.0 UMP, MTS-ESP, native bridge) to `BACKLOG.md` is appropriate.
-- `shell/arcs/LOCKS.md` currently has no conflicting locks, `PITCHOUTPUT` is an unused valid prefix for `DECISIONS.md`, and the M1–M2 / M3+ budgets match `shell/CLAUDE.md` Workflow cost rule 7.
+- `shell/arcs/LOCKS.md` currently has no conflicting locks, `PITCHOUTPUT` is an unused valid prefix for `DECISIONS.md`, and the M1–M2 / M3+ budgets match `shell/WORKFLOW.md` Workflow cost rule 7.

@@ -42,5 +42,5 @@ Not part of this topic: the VM catalog addendum (sizes 18–19, n = 5) runs at 2
 due around 11:00–11:30 pm EST on 2026-11-21; the session that started it watches it and keeps ipcat at 2 until the
 z search finishes. Do not touch tmux `zruns` or `~/zgen/`.
 
-Rules that apply: chat first, scenarios before building (`shell/CLAUDE.md` rule 7), no sound in the Browser pane
+Rules that apply: chat first, scenarios before building (`shell/WORKFLOW.md` rule 7), no sound in the Browser pane
 without asking, American spelling, times in EST.

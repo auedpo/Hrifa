@@ -1,6 +1,6 @@
 # ARC: CI green
 
-Workstream `arcs/ci-green` (one-off). Setup and rules: `shell/CLAUDE.md`, "Several arcs at once"; template `ARC.template.md`.
+Workstream `arcs/ci-green` (one-off). Setup and rules: `shell/WORKFLOW.md`, "Several arcs at once"; template `ARC.template.md`.
 
 ## Goal
 CI's `Shell checks` job runs every shell check on every push: `typecheck`, `check:boundaries`, `lint`, `format:test`, `vitest` and `build`. Today it skips `lint`, `format:test` and `vitest` (GOVERNANCE-7) because they are red. Two failing tests sit outside every arc's gate, so nothing but the full suite runs them, and nobody runs that. When this arc is done, a broken test, lint error or unformatted file anywhere in `shell/` shows up red on GitHub after the push.
