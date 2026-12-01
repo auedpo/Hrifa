@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/ARCHITECTURE.md | workbench (no active arc; human: "please update the docs") | 2026-12-01 | document the Object Library and Aliases (W-121), built in Arc B M5 |
