@@ -3,7 +3,7 @@
 For the orchestrator of a fresh session started in `shell/` (so `builder`, `reviewer` and `scout` exist; if one is "not found", stop and tell the human). Read `shell/WORKFLOW.md`, then `ARC.md` and `PROGRESS.md` here. Delete this file at the next milestone commit.
 
 ## State
-- Done and committed: M1 WAV encoder (e231231), M4a Space always plays/stops (91eef9a, human: "works now"), M4c release lag (see `PROGRESS.md` for its commit). Nothing pushed: `main` is ahead of `origin/main`.
+- Done and committed: M1 WAV encoder (e231231), M4a Space always plays/stops (91eef9a, human: "works now"), M4c release lag (7c6061f). Nothing pushed: `main` is ahead of `origin/main`.
 - Waiting on the human: M1's Bitwig import test (a 16-bit and a 24-bit export).
 - Next: **M4d** (panels redraw only for their own data). The human agreed to the plan on 2026-12-01 ("ok"). Start with step 1, the consumer table, and get it confirmed before any builder run.
 - After M4d, the remaining order is M4b (Ctrl+click opens number fields), M1b, M2, M3, M4, M5.

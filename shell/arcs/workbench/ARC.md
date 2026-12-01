@@ -65,7 +65,7 @@ Fix the backlog items that can give wrong results or fail silently, chosen by th
 - Acceptance: [ ] Ctrl+click opens, plain click/Enter/Space do not (Kit test); [ ] moved tests pass; [ ] both gates pass
 - Human checkpoint after: yes (try it)
 
-### M4c: Release lag after send-level and Desk drags: DONE (W-130; commit pending)
+### M4c: Release lag after send-level and Desk drags: DONE (W-130; 7c6061f)
 - Measured first (temporary timing, all removed): edit, undo and audio sync under 1 ms; React redraw was the whole freeze. Desk 158-165 ms → 5-27 ms (dev) via memoized Desk cards and `DataBlockMenu` building rows only while open. Production build on the human's slow project: redraw 30-39 ms, release-to-frame 51-75 ms. Human: "better - but there is still fat to trim" → M4d.
 
 ### M4d: Panels redraw only for their own data (Desk list and selection onto a selector store)
