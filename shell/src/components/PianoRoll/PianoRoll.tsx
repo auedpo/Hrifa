@@ -259,11 +259,10 @@ export interface PianoRollProps {
    * (e.g. `1/16`, `1/32768`, `1 bar`, `Ratio 3:4`).
    */
   gridGuide?: string;
-  /**
-   * Optional non-uniform snap function in quarter notes (opt-in, e.g. dual-guide polyrhythm
-   * `P:Q` snapping). When omitted, snapping rounds to `gridUnit` / adaptive subdivision.
-   */
+  /** Non-uniform snap in quarter notes (e.g. `P:Q`); else `gridUnit` or the auto grid. */
   snapQuarters?: (quarters: number, mode?: 'nearest' | 'floor') => number;
+  /** Drag offset steps (W-124). */
+  snapSteps?: readonly number[];
   /**
    * The length a note entered by a click or double-click gets, in quarter notes; the grid unit when
    * unset. Dragging sideways with the pencil sets a new one and reports it here, so the owner can
@@ -451,6 +450,7 @@ export function PianoRoll({
   gridUnit,
   gridGuide,
   snapQuarters,
+  snapSteps,
   entryLength,
   onEntryLengthChange,
   entryVelocity,
@@ -743,6 +743,7 @@ export function PianoRoll({
       customRows,
       snapUnit,
       snapQuarters,
+      snapSteps,
     });
   }
 

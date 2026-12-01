@@ -184,3 +184,75 @@ describe('pianoRollController', () => {
     ]);
   });
 });
+
+describe('hybrid drag snap (W-124)', () => {
+  const PPQ = 40;
+  const note = (start: number, end: number): PianoRollNote => ({
+    id: 'a',
+    label: 'C4',
+    start,
+    duration: end - start,
+    pitchMidicents: 6000,
+    velocity: 0.5,
+  });
+  /** Drag the anchor note so its dragged edge is released at `releasedAt` (unsnapped). */
+  function drag(
+    kind: 'move' | 'resize' | 'resizeStart',
+    n: PianoRollNote,
+    releasedAt: number,
+    ctx: Partial<typeof BASE_CTX & { snapSteps: number[] }> = {},
+    bypassSnap = false
+  ) {
+    const edge = kind === 'resize' ? n.start + n.duration : n.start;
+    const gesture: Gesture = { kind, ids: ['a'], x: 0, y: 0, moved: true, bypassSnap };
+    const preview = computeGesturePreview(
+      gesture,
+      { x: (releasedAt - edge) * PPQ, y: 0 },
+      { ...BASE_CTX, notes: [n], ...ctx }
+    );
+    const start = n.start + preview.dStart;
+    const end = kind === 'resize' ? n.start + n.duration + preview.dDuration : start + n.duration;
+    return { start, end };
+  }
+  const third = 1 / 3;
+
+  it('case 1: right edge near 1 2/3 catches the offset target', () => {
+    expect(drag('resize', note(third, 2 * third), 1.6).end).toBeCloseTo(1 + 2 * third, 9);
+  });
+  it('case 2: right edge near 2 keeps the grid line', () => {
+    expect(drag('resize', note(third, 2 * third), 1.95).end).toBeCloseTo(2, 9);
+  });
+  it('case 3: right edge near 3.125 catches the offset target', () => {
+    expect(drag('resize', note(1, 2.125), 3.1).end).toBeCloseTo(3.125, 9);
+  });
+  it('case 4: right edge near 3 keeps the grid line', () => {
+    expect(drag('resize', note(1, 2.125), 2.95).end).toBeCloseTo(3, 9);
+  });
+  it('case 5: whole-note move by its start lands on the offset', () => {
+    const r = drag('move', note(0.125, 1.5), 1.1);
+    expect(r.start).toBeCloseTo(1.125, 9);
+    expect(r.end).toBeCloseTo(2.5, 9);
+  });
+  it('case 6: whole-note move by its end lands that end on the grid', () => {
+    // Released with the end near 2.05, so the start is near 0.675.
+    const r = drag('move', note(0.125, 1.5), 0.675);
+    expect(r.start).toBeCloseTo(0.625, 9);
+    expect(r.end).toBeCloseTo(2, 9);
+  });
+  it('left-edge resize uses start targets only', () => {
+    expect(drag('resizeStart', note(0.125, 3), 1.1).start).toBeCloseTo(1.125, 9);
+  });
+  it('3:2 grid: a note on a 1/3 guide moved by one 1/2 step keeps its offset', () => {
+    const r = drag('move', note(third, 0.5), third + 0.52, {
+      snapUnit: third,
+      snapSteps: [third, 0.5],
+    });
+    expect(r.start).toBeCloseTo(third + 0.5, 9);
+    expect(r.end).toBeCloseTo(1, 9);
+  });
+  it('Shift bypasses all snap', () => {
+    const r = drag('resize', note(1, 2.125), 3.1, {}, true);
+    expect(r.end).toBeCloseTo(3.1, 9);
+    expect(drag('move', note(0.125, 1.5), 1.1, {}, true).start).toBeCloseTo(1.1, 9);
+  });
+});

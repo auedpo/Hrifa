@@ -1286,6 +1286,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         gridUnit={gridUnit}
         gridGuide={gridGuide}
         snapQuarters={effectiveSnapQuarters}
+        snapSteps={ratioGrid?.snapSteps ?? [snapUnit]}
         entryLength={preferences.entryLength ?? undefined}
         velocityFill
         detachedScroll

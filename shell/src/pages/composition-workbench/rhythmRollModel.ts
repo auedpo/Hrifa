@@ -104,6 +104,7 @@ export function ratioGridSourceFor(
   gridLines: PianoRollGridSource;
   gridUnit: number;
   snapQuarters: (quarters: number, mode?: 'nearest' | 'floor') => number;
+  snapSteps: readonly number[];
 } {
   const { numerator, denominator } = parseMeter(meter);
   const beat = 4 / Math.max(1, denominator);
@@ -233,7 +234,12 @@ export function ratioGridSourceFor(
     return [...lines.values()].sort((a, b) => a.at - b.at);
   };
 
-  return { gridLines, gridUnit, snapQuarters };
+  return {
+    gridLines,
+    gridUnit,
+    snapQuarters,
+    snapSteps: [span / ratio.numerator, span / ratio.denominator],
+  };
 }
 
 /**

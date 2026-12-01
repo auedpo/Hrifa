@@ -39,14 +39,8 @@ Approved by the human 2026-12-01 ("arc is approved"), including the `check:workb
   - [x] `PROGRESS.md` notes the scan result (other arcs, locks, relevant decisions and backlog)
 - Human checkpoint after: no
 
-### M1: Hybrid snap in the controller (builder)
-- Scope: `src/components/PianoRoll/pianoRollController.ts` (`computeGesturePreview`, the `snapAbsolute` block near line 366), the `PianoRoll` prop for offset steps, `ratioGridSourceFor` steps, passing them through `NotesEditor.tsx:1288` and `RhythmRollEditor.tsx:602`.
-- Acceptance:
-  - [ ] `corepack yarn check:workbench` passes
-  - [ ] `pianoRollController.test.ts` has the six W-124 cases above, each asserting the committed start and end
-  - [ ] a `P:Q` case: on a 3:2 grid a note at a 1/3 guide offset moved by one 1/2 step keeps its offset
-  - [ ] Shift still bypasses: a controller case with `bypassSnap` lands exactly where released, and the Shift-drag tests in `PianoRoll.fluidity.test.tsx` (around line 334) stay green
-- Human checkpoint after: yes (feel: try the six cases in the Notes roll and a triplet in the Rhythm roll)
+### M1: Hybrid snap in the controller: DONE 2026-12-01 (W-124; human: "looks and works great")
+- Six cases, 3:2 and Shift tests in `pianoRollController.test.ts`; review fix: editors pass the SHOWN grid step as `snapSteps`.
 
 ## Stop-and-ask conditions
 - A case in the table cannot hold together with another (two targets equally near: ask, do not pick).

@@ -147,6 +147,8 @@ export interface GesturePreviewContext {
   customRows: boolean;
   snapUnit: number;
   snapQuarters?: (quarters: number, mode?: 'nearest' | 'floor') => number;
+  /** Offset steps (quarters): a dragged edge also snaps to its start plus whole multiples of these. Default `[snapUnit]`. */
+  snapSteps?: readonly number[];
 }
 
 export interface NoteProjectionOptions {
@@ -233,6 +235,32 @@ function snapTime(
     return snapQuarters(quarters, 'nearest');
   }
   return Math.round(quarters / snapUnit) * snapUnit;
+}
+
+/**
+ * W-124: the nearest of the grid targets and the offset targets (the edge's drag-start position
+ * plus any whole multiple of each step) to `quarters`. A tie keeps the grid target.
+ */
+function hybridSnap(
+  quarters: number,
+  edge: number,
+  snapUnit: number,
+  snapQuarters: ((quarters: number, mode?: 'nearest' | 'floor') => number) | undefined,
+  steps: readonly number[]
+): number {
+  let best = snapQuarters
+    ? snapQuarters(quarters, 'nearest')
+    : Math.round(quarters / snapUnit) * snapUnit;
+  for (const step of steps) {
+    if (!(step > 0)) {
+      continue;
+    }
+    const candidate = edge + Math.round((quarters - edge) / step) * step;
+    if (candidate >= 0 && Math.abs(candidate - quarters) < Math.abs(best - quarters) - 1e-9) {
+      best = candidate;
+    }
+  }
+  return best;
 }
 
 /** Derive the live visual preview state for any active PianoRoll gesture. */
@@ -366,15 +394,22 @@ export function computeGesturePreview(
         ? notes.find((note) => selectionId(note) === current.anchorId)
         : undefined) ?? notes.find((note) => ids.has(selectionId(note)));
     if (anchor) {
-      const snapAbsolute = (q: number) =>
-        snapQuarters ? snapQuarters(q, 'nearest') : Math.round(q / snapUnit) * snapUnit;
-      if (current.kind === 'move' || current.kind === 'resizeStart') {
-        const targetStart = Math.max(0, anchor.start + rawDxQuarters);
-        dx = snapAbsolute(targetStart) - anchor.start;
+      const steps = ctx.snapSteps?.length ? ctx.snapSteps : [snapUnit];
+      const edgeDelta = (edge: number) =>
+        hybridSnap(Math.max(0, edge + rawDxQuarters), edge, snapUnit, snapQuarters, steps) - edge;
+      const anchorEnd = anchor.start + anchor.duration;
+      if (current.kind === 'resizeStart') {
+        dx = edgeDelta(anchor.start);
+      } else if (current.kind === 'resize') {
+        dx = edgeDelta(anchorEnd);
       } else {
-        const anchorEnd = anchor.start + anchor.duration;
-        const targetEnd = Math.max(0, anchorEnd + rawDxQuarters);
-        dx = snapAbsolute(targetEnd) - anchorEnd;
+        // A whole-note move: its start or its end may catch a target; the nearer catch wins.
+        const fromStart = edgeDelta(anchor.start);
+        const fromEnd = edgeDelta(anchorEnd);
+        dx =
+          Math.abs(fromEnd - rawDxQuarters) < Math.abs(fromStart - rawDxQuarters)
+            ? fromEnd
+            : fromStart;
       }
     }
   }

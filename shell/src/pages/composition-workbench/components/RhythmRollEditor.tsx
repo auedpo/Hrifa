@@ -600,6 +600,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
           gridUnit={gridUnit}
           gridGuide={gridGuide}
           snapQuarters={effectiveSnapQuarters}
+          snapSteps={ratioGrid?.snapSteps ?? [gridUnit ?? autoGridSpacing]}
           entryVelocity={preferences.entryVelocity ?? DEFAULT_RHYTHM_VELOCITY}
           onEntryVelocityChange={(velocity) => updatePreferences({ entryVelocity: velocity })}
           playheadSource={playheadSource}
