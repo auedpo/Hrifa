@@ -80,10 +80,7 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 
 ### M9: DONE 2026-11-30 (GOVERNANCE-7; commits "governance M9" `d343efb`, `91ff4cc`): `shell` job = install, typecheck, check:boundaries, build (green, run 46544945072); lint, format:test, vitest red on the baseline (run 46542670235) and in BACKLOG "CI: ..."; `deploy-pages.yml` second `setup-node` on `.nvmrc`; `npm_test.yml` deleted.
 
-### M10: Pre-commit hook and formatter guard (builder, 60k, target 30 calls; locks `scripts/check-fast.mjs`, `.claude/settings.json`)
-- `.githooks/pre-commit` (POSIX `sh`, staged paths read with `-z` so `Data Files` works): runs `node shell/scripts/check-boundaries.mjs` and `oxfmt -c oxfmt.config.mjs --check` on staged `shell/**/*.{ts,tsx}`; warns above 60 staged `shell/src` files; exits 0 when nothing under `shell/` is staged. `check-fast.mjs` warns when `core.hooksPath` is not `.githooks`. `guard_formatter.py` wired in the tracked `shell/.claude/settings.json` through `$CLAUDE_PROJECT_DIR` (no hardcoded path); the orchestrator then removes the local entry from `settings.local.json`.
-- Also `.githooks/commit-msg` (D16): refuses a message without an `Agent:` line.
-- Acceptance (orchestrator runs each in the worktree, unstaging after): [ ] a staged file with double quotes is refused and named; [ ] a clean staged change passes in under 5 s; [ ] 61 staged files print the warning and pass; [ ] a message without `Agent:` is refused; [ ] a Claude session started in `shell/` blocks a bare `oxfmt` call.
+### M10: DONE 2026-11-30 (GOVERNANCE-6, GOVERNANCE-12; commit "governance M10"): `.githooks/pre-commit` (boundaries, `oxfmt --check` on staged ts/tsx, warning above 60 `shell/src` files), `.githooks/commit-msg` (`Agent:` line; R: git-generated `Merge ` messages pass, human may overturn), `check-fast.mjs` hooksPath warning, guard wired in tracked `shell/.claude/settings.json` via `$CLAUDE_PROJECT_DIR`. Acceptance met by direct hook runs on the real index (the worktree guard refuses `git -c core.hooksPath`); through-git run waits on the human setting `core.hooksPath` (PROGRESS question 3). The `settings.local.json` entry is removed only after the merge.
 
 ### M10b: Gate receipts (builder, 60k, target 30 calls; owned `.githooks/`, lock `scripts/`)
 - D17: `scripts/gate-receipt.mjs` and the pre-commit check on `[ ]` to `[x]` in any `arcs/*/ARC.md`. `ARC.template.md` and `AGENTS.md` name the command.
@@ -98,4 +95,4 @@ No lock-guard hook, no `Slider`, suppression-count or SVG-size checks (no locked
 - Any look decision (Extended-tier font weights are open, see PROGRESS).
 
 ## Budget
-Max 2 builder attempts per milestone. Builder runs are capped at 100k (human 2026-11-30: "a 100k floor is to be expected"); log measured usage from the task notification, not the agent's own estimate. Spent so far (measured): builders M5 110k, M6 82k, M7b 86k, M7c 77k; reviewers M5 86k, M6 73k, M7b+M7c 85k. Left: M10 and M10b (one builder each, about 100k) and the M11 review. Any builder run may happen in another tool; its review then follows D17.
+Max 2 builder attempts per milestone. Builder runs are capped at 100k (human 2026-11-30: "a 100k floor is to be expected"); log measured usage from the task notification, not the agent's own estimate. Spent so far (measured): builders M5 110k, M6 82k, M7b 86k, M7c 77k, M10 78k; reviewers M5 86k, M6 73k, M7b+M7c 85k. Left: M10 and M10b (one builder each, about 100k) and the M11 review. Any builder run may happen in another tool; its review then follows D17.

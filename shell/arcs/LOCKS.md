@@ -17,3 +17,5 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| scripts/check-fast.mjs | governance | 2026-11-30 | M10: warn when core.hooksPath is not .githooks (GOVERNANCE-6) |
+| .claude/settings.json | governance | 2026-11-30 | M10: wire guard_formatter.py through $CLAUDE_PROJECT_DIR |

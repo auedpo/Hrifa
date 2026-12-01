@@ -30,6 +30,15 @@ if (major !== 24) {
   );
 }
 
+const hooksPath = (
+  spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8', shell: false }).stdout ?? ''
+).trim();
+if (hooksPath !== '.githooks') {
+  console.warn(
+    'warning: git hooks are off in this checkout; run once from the repo root: git config core.hooksPath .githooks (GOVERNANCE-6)'
+  );
+}
+
 const run = (cmd, cmdArgs, env = {}) =>
   spawnSync(cmd, cmdArgs, {
     stdio: 'inherit',

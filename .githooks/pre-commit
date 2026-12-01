@@ -1,0 +1,72 @@
+#!/bin/sh
+# pre-commit: runs only when a staged file is under shell/.
+#   1. node shell/scripts/check-boundaries.mjs (architecture boundaries)
+#   2. oxfmt --check on staged shell/**/*.ts and *.tsx files (never write mode)
+#   3. warns (does not refuse) when more than 60 files under shell/src are staged
+# Setup, once per checkout, from the repo root: git config core.hooksPath .githooks
+# (GOVERNANCE-6). Agents never use --no-verify.
+# Note: oxfmt checks the working-tree copy of each file, not the staged blob.
+# That is accepted.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+list="${TMPDIR:-${TEMP:-/tmp}}/hrifa-precommit.$$"
+trap 'rm -f "$list"' EXIT
+git diff --cached --name-only -z --diff-filter=ACMR > "$list" || exit 1
+
+shell_count=0
+src_count=0
+fmt_count=0
+# Read NUL-separated names (paths may contain spaces) via tr to newline-free
+# processing: names with newlines are not supported.
+while IFS= read -r name; do
+  case "$name" in
+    shell/*) shell_count=$((shell_count + 1)) ;;
+  esac
+  case "$name" in
+    shell/src/*) src_count=$((src_count + 1)) ;;
+  esac
+  case "$name" in
+    shell/*.ts | shell/*.tsx) fmt_count=$((fmt_count + 1)) ;;
+  esac
+done <<EOF
+$(tr '\0' '\n' < "$list")
+EOF
+
+[ "$shell_count" -eq 0 ] && exit 0
+
+status=0
+
+if ! node shell/scripts/check-boundaries.mjs; then
+  echo "pre-commit: refused, boundary check failed (output above)." >&2
+  status=1
+fi
+
+if [ "$fmt_count" -gt 0 ]; then
+  cd shell || exit 1
+  # Rebuild the argument list as positional parameters, safe for spaces.
+  set --
+  while IFS= read -r name; do
+    case "$name" in
+      shell/*.ts | shell/*.tsx) set -- "$@" "${name#shell/}" ;;
+    esac
+  done <<EOF
+$(tr '\0' '\n' < "$list")
+EOF
+  if ! node_modules/.bin/oxfmt -c oxfmt.config.mjs --check "$@" > "$list.fmt" 2>&1; then
+    # oxfmt's own output names only the files that are not formatted (paths
+    # relative to shell/).
+    cat "$list.fmt" >&2
+    echo "pre-commit: refused, the files listed above (under shell/) are not formatted; fix them by hand, never with oxfmt write mode." >&2
+    status=1
+  fi
+  rm -f "$list.fmt"
+  cd "$root" || exit 1
+fi
+
+if [ "$src_count" -gt 60 ]; then
+  echo "pre-commit warning: $src_count staged files under shell/src; commits above 60 are hard to review, consider splitting." >&2
+fi
+
+exit $status

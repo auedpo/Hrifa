@@ -1,0 +1,24 @@
+#!/bin/sh
+# commit-msg: every commit message needs an `Agent: <tool>` trailer line
+# (for example `Agent: claude-code` or `Agent: human`). GOVERNANCE-12.
+# Setup, once per checkout, from the repo root: git config core.hooksPath .githooks
+# (GOVERNANCE-6). Agents never use --no-verify.
+#
+# Exception (orchestrator decision): a message whose first line starts with
+# `Merge ` (git-generated merge messages) is allowed; the merged commits carry
+# their own trailers.
+
+msg_file="$1"
+
+first_line=$(grep -v '^#' "$msg_file" | head -n 1)
+case "$first_line" in
+  'Merge '*) exit 0 ;;
+esac
+
+if grep -v '^#' "$msg_file" | grep -q '^Agent: [^ ]'; then
+  exit 0
+fi
+
+echo "commit-msg: refused. The message needs a line of the form 'Agent: <tool>'," >&2
+echo "for example 'Agent: claude-code' or 'Agent: human' (GOVERNANCE-12)." >&2
+exit 1
