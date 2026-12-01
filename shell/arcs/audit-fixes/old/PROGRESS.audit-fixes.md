@@ -1,9 +1,9 @@
 # PROGRESS
 
 ## Status
-- Arc: audit-fixes (`arcs/audit-fixes`), branch `audit-fixes` (worktree `.claude/worktrees/audit-fixes`, from `main` 74f3140)
-- Current milestone: M1..M10 committed; **human checkpoint** (merge and look)
-- State: Code done; not merged, not pushed. Locks released on this branch.
+- Arc: audit-fixes (`arcs/audit-fixes`), built on branch `audit-fixes` (worktree removed)
+- Current milestone: none. Arc COMPLETE: merged into `main` (`6080a17`), pushed 2026-12-01 (`c44cb81`)
+- State: finished; archived into `arcs/audit-fixes/old/`
 
 ## Log
 | Milestone | Result | Test status | Notes |
@@ -21,10 +21,13 @@
 | M10 | Review fixes (`6b7f69f`), gate debt (`a00f0b2`) | check:foundation 99/99; check:workbench 2376 pass / 20 fail = 14 pre-existing at main + 6 load timeouts that pass alone | BACKLOG "already red at main" |
 
 ## Open questions for human
-- Merge `audit-fixes` into `main` (and push?). Confirm the workbench-ownership overlap.
-- Look: header Play disabled state + hover text; Outliner without Play.
-- A hit drawn after the cycle end now leaves the earlier hit at its length with a rest before the new hit (`[2,3]` + hit at 6 = `[2,3,-1,2]`, was `[2,4,2]`).
-- #12 KeysPanel glyph look; "Play selected node" stays removed?
+Resolved at close (2026-12-01, human: "close out audit-fixes"):
+- Merge and push: done (`6080a17`, pushed with `c44cb81`).
+- Outliner without Play: settled earlier (human: no Outliner Play; Play lives only in the top bar).
+- Header Play disabled state and hover text: kept as built.
+- Hit drawn after the cycle end (`[2,3]` + hit at 6 = `[2,3,-1,2]`): moved to `BACKLOG.md` as a "Confirm" item.
+- KeysPanel glyphs and "Play selected node": already in `BACKLOG.md` ("Audit fixes: leftovers").
+- The 14 pre-existing workbench test failures: gone. The full CI vitest run on `c44cb81` (run 46580745973) passed 475 of 476 files; the one failure was the affine-focus paging timeout, fixed in `a83ef2e`.
 
 ## Next action
-Human checkpoint: look and merge; then fix the 14 pre-existing workbench test failures (BACKLOG).
+None: arc closed.
