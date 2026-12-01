@@ -41,8 +41,8 @@ Human decisions (2026-11-30): skip `arcs/**` in lint and format ("skip arcs/**")
 ### M3: Turn the checks on in CI
 - Scope: add `Lint`, `Format` and `Vitest` steps to the `shell` job in `../.github/workflows/verify.yml` (replace the comment about the M9 baseline); remove the three "CI: ..." items from `BACKLOG.md`; update GOVERNANCE-7's status note through `CIGREEN-2`.
 - Acceptance:
-  - [ ] `check:ci-green` passes
-  - [ ] after the human pushes: the `Shell checks` job on GitHub is green with all six steps (run id in PROGRESS.md)
+  - [x] `check:ci-green` passes
+  - [x] after the human pushes: the `Shell checks` job on GitHub is green with all six steps (run id in PROGRESS.md)
 - Human checkpoint after: yes (the push is the human's)
 
 ## Stop-and-ask conditions
