@@ -30,7 +30,7 @@
 
 ## Shared touches (locks taken)
 - D0 locks (failing test files, `TransportBar.tsx`, `playbackRuntime.ts`): released after the D0 commit.
-- M10 locks taken 2026-11-30: `scripts/check-fast.mjs`, `.claude/settings.json` (main checkout had none).
+- M10 locks (`scripts/check-fast.mjs`, `.claude/settings.json`): released after the M10 commit `a8738a7`.
 
 ## Open questions for human
 1. Extended typography tier: which font weights may it use (400 only, or 400 and 600)? Look decision; it only affects the M1 row text.
