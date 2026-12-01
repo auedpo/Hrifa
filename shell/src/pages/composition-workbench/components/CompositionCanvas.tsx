@@ -211,7 +211,8 @@ const RouteEdgeView = memo(function RouteEdgeView({
     return null;
   }
   const onKeyDown = (event: KeyboardEvent<SVGPathElement>) => {
-    if (event.key === 'Enter' || event.key === ' ') {
+    // Enter only: Space always reaches the transport (UI-RULES §3, human 2026-12-01).
+    if (event.key === 'Enter') {
       event.preventDefault();
       data.onSelect();
     }

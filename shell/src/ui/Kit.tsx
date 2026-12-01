@@ -834,11 +834,8 @@ export function ScrubNumber({
         if (disabled) {
           return;
         }
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          setDraft(value === null ? '' : String(value));
-          setEditing(true);
-        } else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        // Space and Enter do not open text entry (human 2026-12-01); Space must reach the transport.
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
           e.preventDefault();
           onChange(clampValue(roundToStep(numValue + step * (e.shiftKey ? 0.1 : 1), e.shiftKey)));
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {

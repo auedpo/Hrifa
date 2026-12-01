@@ -108,7 +108,7 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     await waitFor(() => expect(mockEngineState.played).toHaveLength(1));
   });
 
-  it('Spacebar toggles Arranger playback from focused buttons/switches without toggling them, but yields to text inputs and ScrubNumber', async () => {
+  it('Spacebar toggles Arranger playback from focused buttons/switches without toggling them, and ScrubNumber, but yields to text inputs', async () => {
     await renderArrangerOnly();
     const muteBtn = screen.getByRole('button', { name: 'Mute Track 1' });
     muteBtn.focus();
@@ -133,6 +133,7 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     expect(upEvt.defaultPrevented).toBe(true);
     await waitFor(() => expect(mockEngineState.played).toHaveLength(1));
     expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(mockEngineState.live().length).toBeGreaterThan(0));
 
     // Stop playback via Space on a checkbox/switch input
     const switchInput = document.createElement('input');
@@ -164,12 +165,13 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     expect(textDown.defaultPrevented).toBe(false);
     textInput.remove();
 
-    // ScrubNumber (role="spinbutton") in TransportBar keeps Space-to-type (does not start playback)
+    // ScrubNumber (role="spinbutton") in TransportBar no longer eats Space: it toggles playback
     const tempoScrub = screen.getByRole('spinbutton', { name: 'Tempo' });
     tempoScrub.focus();
-    const prevPlayedCount = mockEngineState.played.length;
+    await waitFor(() => expect(mockEngineState.live()).toHaveLength(0));
     fireEvent.keyDown(tempoScrub, { key: ' ', code: 'Space' });
-    expect(mockEngineState.played).toHaveLength(prevPlayedCount);
+    await waitFor(() => expect(mockEngineState.live().length).toBeGreaterThan(0));
+    expect(screen.queryByRole('textbox', { name: 'Tempo' })).toBeNull();
   });
 
   it('toggles exclusive solo on click, additive solo on Ctrl+click, and solo-in-front on Alt+click', async () => {

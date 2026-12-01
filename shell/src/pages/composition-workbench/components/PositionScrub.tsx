@@ -213,10 +213,8 @@ export function PositionScrub({
           if (disabled) {
             return;
           }
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            open();
-          } else if (['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(event.key)) {
+          // Space and Enter do not open text entry (human 2026-12-01); Space must reach the transport.
+          if (['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(event.key)) {
             event.preventDefault();
             const up = event.key === 'ArrowUp' || event.key === 'ArrowRight';
             const next = stepTime(value, meter, kind, lastPart, up ? 1 : -1);

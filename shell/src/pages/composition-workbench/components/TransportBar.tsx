@@ -1,14 +1,14 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
 import { commandRouter } from '../../../lib/commands';
-import { Terminator } from '../../../lib/core';
+import { listen, Terminator } from '../../../lib/core';
 import { ActionIcon, ChevronDownGlyph, ScrubNumber, Select, Switch } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { transportStore } from '../audio/transportStore';
 import { useCompositionSettings } from '../compositionSettings';
 import { useHistory } from '../history';
-import { shouldYieldSpaceToControl } from '../inputScope';
+import { installNoPointerFocus, shouldYieldSpaceToControl } from '../inputScope';
 import { useRegisteredPreview } from '../previewRegistry';
 import {
   MAX_TEMPO,
@@ -200,9 +200,31 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
     engine.setTransport(transport, metronomeSounds);
   }, [engine, transport, metronomeSounds]);
 
-  // Space ALWAYS toggles Arranger/Scene playback (except in text inputs, open menus/dialogs, or
-  // focused ScrubNumber/PositionScrub controls), Shift+Space auditions the selected node, and
-  // Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z / Ctrl+Y drive workbench undo/redo from anywhere.
+  // One start/stop path for Space and the header Play button, so they always decide the same.
+  const stopTransport = useCallback(() => {
+    // Stop also cancels a start still loading (human 2026-11-30: "Stop cancels").
+    runtime.clearAllRequests();
+    transportStore.requestStop();
+    engine.stopAll();
+  }, [engine, runtime]);
+  const startTransport = useCallback(() => {
+    if (transportStore.getCoarseSnapshot().refusal !== null) {
+      return;
+    }
+    // Plain Space and the header Play only ever start the Arranger, never a node preview (W-128,
+    // human 2026-12-01: "DAW law is that spacebar start arranger playback"); Shift+Space plays nodes.
+    transportStore.requestToggle();
+  }, []);
+  const toggleTransport = useCallback(() => {
+    if (engine.playing || transportStore.getCoarseSnapshot().playing) {
+      stopTransport();
+    } else {
+      startTransport();
+    }
+  }, [engine, stopTransport, startTransport]);
+
+  // Space ALWAYS toggles playback (only a field in text entry keeps it), Shift+Space auditions the
+  // selected node, and Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z / Ctrl+Y drive workbench undo/redo from anywhere.
   useEffect(() => {
     const bag = new Terminator();
     let consumedSpaceKeyDown = false;
@@ -224,6 +246,26 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       },
     });
     bag.own(commandRouter.attach(window));
+    // Clicking a button, toggle or number field never takes the keyboard (W-129).
+    bag.own(installNoPointerFocus(window));
+    // Space is routed at the window CAPTURE phase, the first stop of every key press, so no panel's
+    // own key listener (stopPropagation on document, preventDefault on an element) can swallow it
+    // (W-129; the human's project: the key reached document but the window-bubble router never ran).
+    // The router runs a binding once per event, so the bubble attach above does not run it twice.
+    // Only Space goes through this early dispatch: undo/redo and other keys keep the bubble attach,
+    // so panels that handle their own Ctrl+Z still see it first.
+    bag.own(
+      listen(
+        window,
+        'keydown',
+        (event) => {
+          if (event instanceof KeyboardEvent && (event.code === 'Space' || event.key === ' ')) {
+            commandRouter.dispatch(event);
+          }
+        },
+        true
+      )
+    );
     bag.own(
       commandRouter.registerAll([
         {
@@ -235,13 +277,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           when: (event) => !shouldYieldSpaceToControl(event.target),
           run: () => {
             consumedSpaceKeyDown = true;
-            if (engine.playing || transportStore.getCoarseSnapshot().playing) {
-              runtime.clearAllRequests();
-              transportStore.requestStop();
-              engine.stopAll();
-            } else if (transportStore.getCoarseSnapshot().refusal === null) {
-              transportStore.requestToggle();
-            }
+            toggleTransport();
           },
         },
         {
@@ -288,7 +324,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       ])
     );
     return () => bag.terminate();
-  }, [engine, runtime, playSelected, undo, redo]);
+  }, [engine, toggleTransport, playSelected, undo, redo]);
 
   return (
     <Group gap={6} wrap="nowrap" role="toolbar" aria-label="Transport">
@@ -340,9 +376,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           }
           onClick={() => {
             if (!playing) {
-              if (!transportStore.requestToggle()) {
-                playSelected?.();
-              }
+              startTransport();
             }
           }}
         >
@@ -350,17 +384,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
         </ActionIcon>
       </Tooltip>
       <Tooltip label="Stop playback (Space)">
-        <ActionIcon
-          variant="default"
-          size="sm"
-          aria-label="Stop"
-          onClick={() => {
-            // Stop also cancels a start still loading (human 2026-11-30: "Stop cancels").
-            runtime.clearAllRequests();
-            transportStore.requestStop();
-            engine.stopAll();
-          }}
-        >
+        <ActionIcon variant="default" size="sm" aria-label="Stop" onClick={stopTransport}>
           <StopIcon />
         </ActionIcon>
       </Tooltip>

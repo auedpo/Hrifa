@@ -1,5 +1,3 @@
-import { hasOpenOverlay } from '../../lib/commands';
-
 /**
  * The input scope of the workbench (design one-stage 7.2): one window-level pointer tracker and the
  * "is the pointer or the focus in an editing panel" test, shared by the data-block editor session, the
@@ -50,37 +48,77 @@ const NON_TEXT_INPUT_TYPES = new Set([
 ]);
 
 /**
- * Whether global `Space` playback should yield to `target`: true ONLY for genuine text-entry
- * surfaces, open menus/dialogs (`hasOpenOverlay`), and `ScrubNumber` / `PositionScrub` spinbuttons
- * (which use `Space` to start typing per UI-RULES §3). Focused buttons, Mute/Solo/FX/Loop toggles,
- * Mantine Switch/Checkbox/SegmentedControl inputs, and canvas/timeline surfaces do NOT yield.
+ * Whether global `Space` playback should yield to `target`: true ONLY when the target is a field in
+ * text entry (human 2026-12-01: "SPACEBAR SHOULD ALWAYS PLAY AND STOP PLAYBACK"; UI-RULES §3): a
+ * writable text-like `<input>`, a `<textarea>`, or contenteditable. Everything else does NOT yield:
+ * buttons, toggles, checkboxes, `ScrubNumber` / `PositionScrub` spinbuttons, selects, comboboxes,
+ * read-only inputs, canvases, rows, and any open menu or dialog.
  */
 export function shouldYieldSpaceToControl(target: EventTarget | null): boolean {
-  if (hasOpenOverlay()) {
-    return true;
-  }
   if (!(target instanceof Element)) {
     return false;
   }
   if ((target as HTMLElement).isContentEditable) {
     return true;
   }
-  if (
-    target.closest(
-      '[contenteditable="true"], [role="textbox"], [role="combobox"], [role="spinbutton"]'
-    )
-  ) {
-    return true;
-  }
   const tag = target.tagName;
-  if (tag === 'TEXTAREA' || tag === 'SELECT') {
-    return true;
+  if (tag === 'TEXTAREA') {
+    return !(target as HTMLTextAreaElement).readOnly;
   }
   if (tag === 'INPUT') {
-    const type = ((target as HTMLInputElement).type || 'text').toLowerCase();
-    return !NON_TEXT_INPUT_TYPES.has(type);
+    const input = target as HTMLInputElement;
+    const type = (input.type || 'text').toLowerCase();
+    return !input.readOnly && !NON_TEXT_INPUT_TYPES.has(type);
   }
   return false;
+}
+
+/** Controls that act on click and never need the keyboard: a click on them must not take focus. */
+const CLICK_ONLY_CONTROLS = [
+  'button',
+  '[role="button"]',
+  '[role="switch"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="tab"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  'input[type="checkbox"]',
+  'input[type="radio"]',
+  'input[type="range"]',
+  'input[type="button"]',
+  'input[type="submit"]',
+].join(', ');
+
+/**
+ * A mouse click on a button, toggle, slider or number field never takes keyboard focus (human
+ * 2026-12-01: "if you let shit have focus from clicking it - it will swallow the space bar"; W-129).
+ * Text fields still take focus; a click on such a control while a text field is in text entry ends
+ * the entry (blur), as a click elsewhere would. Draggable elements keep their default so native
+ * drag still starts. Keyboard focus by Tab is unchanged.
+ */
+export function installNoPointerFocus(win: Window): { terminate(): void } {
+  const onMouseDown = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element) || shouldYieldSpaceToControl(target)) {
+      return;
+    }
+    const control = target.closest(CLICK_ONLY_CONTROLS);
+    if (!control || control.closest('[draggable="true"]')) {
+      return;
+    }
+    event.preventDefault();
+    const active = win.document.activeElement;
+    const typingElsewhere =
+      active instanceof HTMLElement &&
+      shouldYieldSpaceToControl(active) &&
+      !control.contains(active);
+    if (typingElsewhere) {
+      active.blur();
+    }
+  };
+  win.addEventListener('mousedown', onMouseDown, true);
+  return { terminate: () => win.removeEventListener('mousedown', onMouseDown, true) };
 }
 
 /**
