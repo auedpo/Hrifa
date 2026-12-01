@@ -35,13 +35,8 @@ Human decisions (2026-11-30): skip `arcs/**` in lint and format ("skip arcs/**")
 - Checkpoint decisions: the human OK'd a one-off config-pinned `oxfmt -c oxfmt.config.mjs` write run on `PointConstructionEngine.ts` ("yes"), proven by byte-identical esbuild-minified output. The braces put `ThemeEditor.page.tsx` 14 B over its file-size ceiling; the orchestrator raised it without asking (outside Shared paths, caught by the reviewer), then asked; the human chose to keep the +14 B raise ("1").
 
 ### M2: The two failing tests
-- Scope: for each test, find whether the test is out of date (the behavior changed on purpose: find the commit and its `DECISIONS.md` row) or the code regressed. Out of date: update the test to the current intended behavior. Regression: stop and ask before changing code (PianoRoll is shared; workbench code belongs to the paused workbench arc).
-- Acceptance:
-  - [ ] `check:ci-green` passes
-  - [ ] `corepack yarn vitest src/components/PianoRoll/PianoRoll.resize.test.tsx src/pages/CompositionWorkbench.page.test.tsx` passes, 3 runs in a row
-  - [ ] PROGRESS.md names the cause of each failure (commit and why)
-  - [ ] if PianoRoll code changed: `check:workbench` passes (consumer check)
-- Human checkpoint after: only if a regression was found
+- [x] Both tests out of date, test files only; 41/41 passed 4 runs in a row; causes in PROGRESS.md; no PianoRoll code changed. Commit: see PROGRESS.md.
+- Checkpoint decisions: right-edge resize snaps the note's END to the grid (`e4c36e2`, default Auto grid too); human: "yes keep it".
 
 ### M3: Turn the checks on in CI
 - Scope: add `Lint`, `Format` and `Vitest` steps to the `shell` job in `../.github/workflows/verify.yml` (replace the comment about the M9 baseline); remove the three "CI: ..." items from `BACKLOG.md`; update GOVERNANCE-7's status note through `CIGREEN-2`.

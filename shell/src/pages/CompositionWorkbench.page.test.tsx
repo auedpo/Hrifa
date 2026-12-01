@@ -179,7 +179,7 @@ describe('CompositionWorkbenchPage', () => {
     renderPage();
     const inspector = screen
       .getByRole('button', { name: /^Node$/ })
-      .closest('[class*="_part_"]') as HTMLElement;
+      .closest('[data-kit="section"]') as HTMLElement;
 
     // Setup (preview volume) lives in the inspector's Node part; shaping stays in the panel.
     expect(

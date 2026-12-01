@@ -92,7 +92,8 @@ describe('PianoRoll: resize from the left edge', () => {
     drag(roll, note, 132, 132 + 64, e4Y);
     expect(handlers.onMoveNotes).toHaveBeenCalledWith(['s'], { start: 1, pitchMidicents: 0 });
     drag(roll, note, 135, 135 + 64, e4Y);
-    expect(handlers.onResizeNotes).toHaveBeenCalledWith(['s'], 1);
+    // A resize snaps the note's END to the grid (e4c36e2): the end 2.125 + 1 = 3.125 lands on 3.
+    expect(handlers.onResizeNotes).toHaveBeenCalledWith(['s'], 0.875);
     expect(handlers.onResizeNotesStart).toHaveBeenCalledTimes(1);
     expect(handlers.onMoveNotes).toHaveBeenCalledTimes(1);
   });
