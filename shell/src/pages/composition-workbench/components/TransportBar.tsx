@@ -141,37 +141,38 @@ const pulseData = transportPulseOptions.map(({ value, label }) => ({
   label: `Pulse = ${label.toLowerCase()}`,
 }));
 
-function MeterAndPulse({
-  transport,
-  update,
-  inPopover = false,
-}: {
+interface TransportFieldProps {
   transport: TransportSettings;
   update(patch: Partial<TransportSettings>): void;
   /** Inside the popover the option list must not portal out, or picking one closes the popover. */
   inPopover?: boolean;
-}) {
+}
+
+function MeterSelect({ transport, update, inPopover = false }: TransportFieldProps) {
   return (
-    <>
-      <Select
-        w={76}
-        aria-label="Meter"
-        data={meterData}
-        value={transport.meter}
-        allowDeselect={false}
-        onChange={(value) => value && update({ meter: value })}
-        comboboxProps={{ withinPortal: !inPopover }}
-      />
-      <Select
-        w={186}
-        aria-label="Pulse value"
-        data={pulseData}
-        value={transport.pulse}
-        allowDeselect={false}
-        onChange={(value) => value && update({ pulse: value })}
-        comboboxProps={{ withinPortal: !inPopover }}
-      />
-    </>
+    <Select
+      w={76}
+      aria-label="Meter"
+      data={meterData}
+      value={transport.meter}
+      allowDeselect={false}
+      onChange={(value) => value && update({ meter: value })}
+      comboboxProps={{ withinPortal: !inPopover }}
+    />
+  );
+}
+
+/** The rhythm pulse lives only in the metronome options popover (M7, human 2026-12-01). */
+function PulseSelect({ transport, update }: TransportFieldProps) {
+  return (
+    <Select
+      aria-label="Pulse value"
+      data={pulseData}
+      value={transport.pulse}
+      allowDeselect={false}
+      onChange={(value) => value && update({ pulse: value })}
+      comboboxProps={{ withinPortal: false }}
+    />
   );
 }
 
@@ -386,8 +387,16 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           <PlayIcon />
         </ActionIcon>
       </Tooltip>
-      <Tooltip label="Stop playback (Space)">
-        <ActionIcon variant="default" size="sm" aria-label="Stop" onClick={stopTransport}>
+      <Tooltip label="Stop playback (Space); double-click to return to bar 1">
+        <ActionIcon
+          variant="default"
+          size="sm"
+          aria-label="Stop"
+          data-info="Stop playback. Double-click to return the playhead to bar 1, also with the loop on."
+          onClick={stopTransport}
+          // The first click of the pair has already stopped; the second goes back to bar 1 (M7).
+          onDoubleClick={() => transportStore.requestSeek(0)}
+        >
           <StopIcon />
         </ActionIcon>
       </Tooltip>
@@ -413,7 +422,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
         onChange={(value) => updateTransport({ tempo: Math.trunc(value) })}
       />
       <Group gap={6} wrap="nowrap" visibleFrom="sm">
-        <MeterAndPulse transport={transport} update={updateTransport} />
+        <MeterSelect transport={transport} update={updateTransport} />
       </Group>
       <Tooltip label={transport.metronome ? 'Metronome on' : 'Metronome off'}>
         <ActionIcon
@@ -446,8 +455,9 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
               onChange={(event) => updateTransport({ countIn: event.currentTarget.checked })}
             />
             <Stack gap={6} hiddenFrom="sm">
-              <MeterAndPulse transport={transport} update={updateTransport} inPopover />
+              <MeterSelect transport={transport} update={updateTransport} inPopover />
             </Stack>
+            <PulseSelect transport={transport} update={updateTransport} />
             <Text c="dimmed">
               The click marks the meter's beats, accenting each downbeat. One rhythm pulse lasts one{' '}
               {transportPulseOptions

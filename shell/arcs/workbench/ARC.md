@@ -38,14 +38,21 @@ Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were add
 ### M6: Metronome and count-in play during Arranger playback (builder)
 - Today the click is scheduled only by the node-preview path (`useNodePreview.ts`, `audio/performancePlans.ts`, `audio/sessionPlayer.ts`); scene playback (`scene/useScenePlayback.ts`, `rollingScheduler.ts`) never schedules it, so since W-128 (Space and Play play only the Arranger) the metronome is never heard. Count-in has the same gap (human: "yes" to count-in too).
 - Rule: with Metronome on, Arranger playback clicks the meter's beats, accented downbeat, at the click volume, following the playhead (loops, seeks, open-ended empty timeline); Count in one bar plays one bar of clicks before the playhead moves.
+- Checkpoint decisions (human 2026-12-02: "confirmed - A"). 4/4 at 120 BPM, beat 0.5 s; beat = 4/denominator quarters, numerator beats per bar, positions on the absolute bar grid from 0:
+  1. Metronome on, playhead at bar 1 (notes or empty timeline): clicks 1.1 (accent), 1.2, 1.3, 1.4, 2.1 (accent) ... until Stop.
+  2. Loop bars 2 to 3: 2.1 (accent) ... 3.4, then 2.1 (accent) again; no double click at the wrap.
+  3. Playhead at 2.3: first click 2.3 (plain), 2.4, 3.1 (accent); the grid never restarts from the press point. Between beats: first click on the next grid beat.
+  4. Count in on, playhead at 3.1: 4 clicks over 2 s on the count-in bus while the playhead waits at 3.1, then it moves and the music starts.
+  5. Count in on, playhead at 2.3: one bar of clicks on the grid beats in the bar before the start (1.3, 1.4, 2.1 ACCENTED, 2.2), then playback from 2.3 (choice A: accents follow the bar grid).
+  6. Count-in only on Play or Space: not on a loop wrap, not on a seek while playing; Stop during the count-in stops at once, the playhead stays.
+  7. Metronome on/off or volume while playing: takes effect at the next beat (read per scheduled window).
+  8. Count in on, Metronome off: count-in clicks play at the click volume, then no clicks.
+  9. 6/8: six eighth clicks per bar, accent on 1; Pulse does not change the click.
 - Acceptance: [ ] test from Space (not from a node preview): the scheduler emits clicks on the meter's beats; [ ] count-in test; [ ] the human hears it (ask before any sound)
-- Human checkpoint after: yes (listen)
+- Human checkpoint after: yes (listen). Human 2026-12-02 01:48: build M6 to M9 overnight without stopping; review all in the morning.
 
-### M7: Pulse into the chevron; double-click Stop returns to bar 1 (orchestrator, `TransportBar.tsx`, look)
-- The "Pulse = ..." `Select` (186 px, `TransportBar.tsx:416`) moves into the existing "Metronome options" chevron popover (`TransportBar.tsx:429`) at every width; Meter stays in the header. Human: "move the giant gaudy pulse menu to a chevron drop down next to the metro."
-- Double-click Stop: the first click stops (as today), the second moves the playhead to bar 1 (`transportStore.seek(0)`), even with the loop on. A single Stop click while stopped does nothing (human's words "double clicking stop"; orchestrator's reading, unconfirmed: say so at the checkpoint).
-- Acceptance: [ ] the human has looked; [ ] page test: Pulse is in the chevron; double-click Stop puts the playhead at 0
-- Human checkpoint after: yes (look)
+### M7: Pulse into the chevron; double-click Stop returns to bar 1: BUILT, awaiting the human's look (W-141; commit "W-141 M7")
+- Pulse only in the Metronome options popover; double-click Stop = `requestSeek(0)`, also with the loop on; a single click while stopped does nothing (orchestrator's reading, to confirm). `TransportBar.m7.test.tsx` 4/4.
 
 ### M8: Position readout, bar and time, Ctrl+click to type a position (builder, after M4b)
 - Right of the Loop button, two separately clickable readouts of the Arranger playhead: bars `1.3.480` (bar.beat.tick, 960 ticks per beat, beat = the meter's beat, as the metronome counts) and time `00:01:250` (minutes:seconds:milliseconds; minutes grow to 3 digits from 100 minutes). Human: "A ... show 00:00:000 (M:S:MS and then grow the minutes to 3 digits if needed)"; "may as well build ctrl click and parsing now. The displays should be clickably separate for bar input and time input."

@@ -2,13 +2,15 @@
 
 ## Status
 - Arc: workbench, topic `fixes-2` (`arcs/workbench`); previous arc archived as `old/ARC.fixes.md`, `old/PROGRESS.fixes.md`
-- Current milestone: M4b
-- State: building (builder)
+- Current milestone: M6 to M9 overnight (human 2026-12-02 01:48: "attempt to complete steps M6 - M9 on your own while I go to bed. I will review them all in the am"; a 6:00 am session timer resumes anything a usage limit stopped)
+- State: M7 built and committed (awaiting look); M6 building (builder, fresh)
 - No gate until the arc's end, and only on the human's yes (GOVERNANCE-14); that gate also covers the ungated M4d to M4g work
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
+| M7 (2026-12-02, "W-141 M7") | Pulse in the Metronome options popover; double-click Stop to bar 1 | TransportBar.m7 4/4, refusal 3/3; lint, format clean | orchestrator; built without a look (overnight); single-click-while-stopped reading to confirm |
+| M6 scenarios (2026-12-02) | 9 rows confirmed, count-in accents follow the bar grid | - | human: "confirmed - A" |
 | Draft (2026-12-01) | `ARC.md` drafted from the fixes arc's open items; M6 to M9 added | - | human: archive, then draft, M4b first; approved "yes go ahead" |
 | C0 (2026-12-01) | scan done | - | other arcs: interval-placement paused at M3 (no M4b hits in its tests), pitch-output paused, ratio-rhythm research, the rest closed; no locks held; 30 click-to-type test uses in 11 files (6 workbench/ui, 5 lab): list in the M4b brief |
 | M4b build (2026-12-01, uncommitted) | `Kit.tsx:760`, `PositionScrub.tsx:200` open typing only on Ctrl/Meta; table rows tested; 11 test files moved | 11 files green, run singly (Kit 18/18 re-run by orchestrator); typecheck clean; lint 0 errors, format clean on 13 files (orchestrator) | builder fresh, 99.9k tokens measured (self-reported ~60k), 31 calls; one whole-project lint from the orchestrator's wrong brief line (`yarn oxlint` script appends `.`) |
@@ -32,4 +34,4 @@
 - M4b table confirmed ("table looks good"). M6 to M9 added with the human's answers (readout format, Ctrl+click entry, loop and playhead saved, count-in). Open: approve `ARC.md`; the M8 parsing table (before M8); double-click Stop read as "double-click only, bar 1 even with the loop on" (unconfirmed).
 
 ## Next action
-Read `HANDOFF.md` (2026-12-02), then M6: scout the scene scheduler and the preview click path, then a fresh builder.
+M6 builder running (brief: scheduler-generated clicks via a `getClicks` dep, count-in in `start()`); then review, commit, then M8 (parsing table: recommended choices adopted overnight, to confirm), then M9 (consumer check written, adopted overnight, to confirm).
