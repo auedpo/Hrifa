@@ -28,9 +28,13 @@ import {
   blankObjectData,
   type CollectionData,
   type ObjectData,
+  type ReturnBusData,
   type SceneData,
   type TrackData,
 } from './scene/sceneTypes';
+
+/** Returns written the old way; opening the project turns them into return tracks (W-134). */
+type DemoSceneData = SceneData & { returnBuses?: ReturnBusData[] };
 
 export interface DemoProjectMeta {
   readonly id: string;
@@ -522,7 +526,7 @@ function buildLiveSf2Demo(now = new Date()): ProjectRecord {
       mapping: 'loop',
     } satisfies ObjectData);
 
-  const sceneData: SceneData = {
+  const sceneData: DemoSceneData = {
     rootCollectionRef: { id: 'demo-sf2-root' },
     markers: [],
     masterGainDb: -1.5,
@@ -675,7 +679,7 @@ function buildDspShowcaseM2Demo(now = new Date()): ProjectRecord {
       mapping: 'loop',
     } satisfies ObjectData);
 
-  const sceneData: SceneData = {
+  const sceneData: DemoSceneData = {
     rootCollectionRef: { id: 'demo-m2-root' },
     markers: [],
     masterGainDb: -2,
@@ -934,7 +938,7 @@ function buildOfflineBounceM3Demo(now = new Date()): ProjectRecord {
       mapping: 'loop',
     } satisfies ObjectData);
 
-  const sceneData: SceneData = {
+  const sceneData: DemoSceneData = {
     rootCollectionRef: { id: 'demo-m3-root' },
     markers: [],
     masterGainDb: -1.5,
@@ -1151,7 +1155,7 @@ function buildCsoundM4Demo(now = new Date()): ProjectRecord {
       mapping: 'loop',
     } satisfies ObjectData);
 
-  const sceneData: SceneData = {
+  const sceneData: DemoSceneData = {
     rootCollectionRef: { id: 'demo-m4-root' },
     markers: [],
     masterGainDb: -2,

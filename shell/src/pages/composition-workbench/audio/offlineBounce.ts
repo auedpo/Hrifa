@@ -25,7 +25,7 @@ import {
 } from '../../../lib/audio';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { rationalToNumber } from '../musicalTime';
-import { sceneDataOf, trackDataOf } from '../scene/sceneTypes';
+import { trackDataOf } from '../scene/sceneTypes';
 import { syncSceneToAudioEngine } from '../scene/useSceneAudioSync';
 import { clampGain, PersistentAudioGraph } from './audioGraph';
 import {
@@ -80,8 +80,7 @@ function throwIfAborted(signal?: AbortSignal): void {
 }
 
 function collectRequiredWorklets(
-  blocks: readonly StoredDataBlock[],
-  sceneId: string
+  blocks: readonly StoredDataBlock[]
 ): Array<{ moduleKey: string; url: string }> {
   const seen = new Map<string, string>();
   const addInserts = (inserts?: readonly InsertFxSlot[]) => {
@@ -92,11 +91,6 @@ function collectRequiredWorklets(
       }
     }
   };
-  const byId = new Map(blocks.map((b) => [b.id, b]));
-  const scene = sceneDataOf(byId.get(sceneId));
-  for (const rb of scene?.returnBuses ?? []) {
-    addInserts(rb.inserts);
-  }
   for (const block of blocks) {
     const track = trackDataOf(block);
     if (!track) {
@@ -193,7 +187,7 @@ export async function bounceSceneToWav(
       sampleRate,
       async (offlineToneCtx) => {
         const rawCtx = resolveRawAudioContext(tone);
-        const worklets = collectRequiredWorklets(blocks, sceneId);
+        const worklets = collectRequiredWorklets(blocks);
         if (rawCtx && worklets.length > 0 && supportsAudioWorklet(rawCtx)) {
           report(0.18, `Loading ${worklets.length} DSP worklet(s)…`);
           await Promise.all(worklets.map((w) => ensureWorkletModule(rawCtx, w.moduleKey, w.url)));

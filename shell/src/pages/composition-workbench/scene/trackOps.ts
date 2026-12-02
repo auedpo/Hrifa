@@ -23,12 +23,14 @@ import {
   createBlankObject,
   createBlankTrack,
   objectDataOf,
+  sceneDataOf,
   trackDataOf,
   type CollectionData,
   type ObjectData,
   type TrackColor,
   type TrackData,
 } from './sceneTypes';
+import { checkMoveLoop } from './sendGraph';
 
 /**
  * Track ops (TK1b-2, W-82), pure like `sceneOps`. A Collection lists Tracks and sub-collections; a Track
@@ -121,6 +123,16 @@ export function moveTrackToCollection(
   }
   if (!collectionDataOf(blocks.find((block) => block.id === collectionId))) {
     return fail('Move it into a collection.');
+  }
+  const intoGroup = !blocks.some(
+    (block) => sceneDataOf(block)?.rootCollectionRef?.id === collectionId
+  );
+  if (intoGroup && trackDataOf(blocks.find((block) => block.id === trackId))?.isReturn === true) {
+    return fail('Turn off Return first.');
+  }
+  const loop = checkMoveLoop(blocks, trackId, collectionId);
+  if (loop !== null) {
+    return fail(loop);
   }
   const without = blocks.map((block) =>
     collectionDataOf(block)?.memberRefs.some((member) => member.id === trackId)

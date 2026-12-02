@@ -2,6 +2,7 @@ import { acceptsDataBlocks, isLegacyDataBlock } from './dataBlock';
 import type { StoredDataBlock } from './dataBlocks/registry';
 // Registers the built-in data-block types before any stored block is checked against them.
 import './dataBlocks/types';
+import { migrateReturnTracks } from './scene/returnTrackMigration';
 import { migrateStoredBlocks } from './scene/sceneMigration';
 import { migrateTracks } from './scene/trackMigration';
 
@@ -379,7 +380,7 @@ export function loadDesk(): Promise<LoadedDesk> {
       const kept = records.filter((record) => !isLegacyDataBlock(record));
       // Objects stored with strips are unwrapped back to one placement each before they are validated (W-77). `stored`
       // keeps the records as they were saved, so the next write replaces them with the migrated ones.
-      const current = migrateTracks(migrateStoredBlocks(kept));
+      const current = migrateReturnTracks(migrateTracks(migrateStoredBlocks(kept)));
       if (acceptsDataBlocks(current)) {
         const warnings = [
           dropped.length > 0
@@ -499,9 +500,11 @@ export function getProject(id: string): Promise<ProjectRecord | null> {
       }
       // A desk saved before the registry rebuild (earlier envelope) opens empty: nothing migrates (W-60).
       const desk = Array.isArray(desks?.desk)
-        ? migrateTracks(
-            migrateStoredBlocks(
-              (desks.desk as unknown[]).filter((entry) => !isLegacyDataBlock(entry))
+        ? migrateReturnTracks(
+            migrateTracks(
+              migrateStoredBlocks(
+                (desks.desk as unknown[]).filter((entry) => !isLegacyDataBlock(entry))
+              )
             )
           )
         : undefined;

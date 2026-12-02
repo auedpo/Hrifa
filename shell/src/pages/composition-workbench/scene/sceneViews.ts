@@ -25,7 +25,7 @@ export type SceneViewKind = 'structure' | 'arranger' | 'mixer';
 
 type Fields = Record<string, unknown>;
 
-const ARRANGER_CUT = ['pan', 'inserts', 'sends', 'synthPatch', 'returnBuses', 'masterGainDb'];
+const ARRANGER_CUT = ['pan', 'inserts', 'sends', 'synthPatch', 'masterGainDb'];
 const STRUCTURE_CUT = [...ARRANGER_CUT, 'gainDb'];
 const MIX_TYPES = new Set([SCENE_TYPE_ID, COLLECTION_TYPE_ID, TRACK_TYPE_ID]);
 

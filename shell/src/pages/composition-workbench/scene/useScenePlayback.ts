@@ -261,12 +261,9 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     evaluation !== null &&
     evaluation.plan.events.length > 0 &&
     evaluation.plan.duration.quarterNotes.numerator > 0;
-  const refusal =
-    sceneId === null
-      ? 'Create or choose a scene first.'
-      : hasSound
-        ? null
-        : 'Add an object with data to hear anything.';
+  // Space and Play always start the transport on a scene, even an empty one (human 2026-12-01: "space just
+  // starts playing the playhead on an empty timeline"): an empty plan runs open-ended with no sound.
+  const refusal = sceneId === null ? 'Create or choose a scene first.' : null;
 
   async function toggle() {
     if (sceneId === null) {
@@ -284,7 +281,7 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
       setNote('');
       return;
     }
-    if (!evaluation || !hasSound) {
+    if (!evaluation || (!supportsRolling && !hasSound)) {
       return;
     }
     const request = runtime.beginRequest(sceneId);
@@ -310,6 +307,7 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
           releaseChannel: (busId) => engine.releaseChannel(busId),
           cancelNote: engine.cancelNote ? (b, id) => engine.cancelNote?.(b, id) : undefined,
           onUnderrun: () => reportAudioUnderrun(1),
+          openEnded: !hasSound,
           onComplete: () => {
             transportStore.registerController(null);
             setNote('Preview complete.');

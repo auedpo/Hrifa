@@ -107,7 +107,7 @@ describe('M3a scene audio schema, migration & ops', () => {
       })
     );
     const b7 = unwrap(setBusInserts(b6, 't1', [createInsertFxSlot('ins-1', 'filter')]));
-    const b8 = unwrap(setBusSends(b7, 't1', [{ id: 'snd-1', targetBusId: 'reverb', gainDb: -6 }]));
+    const b8 = unwrap(setBusSends(b7, 't1', [{ id: 'snd-1', targetBusId: 't2', gainDb: -6 }]));
     b8.forEach((b) => expect(validateBlock(b)).toBeNull());
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { rational, rationalToNumber } from '../musicalTime';
 import { outlinerRows } from './outlinerRows';
+import { removeReturnBus, returnTracksOf } from './returnTrackOps';
 import {
   addChildEmpty,
   addCollection,
@@ -37,11 +38,19 @@ function ok(result: SceneOpResult) {
   return result;
 }
 
-/** A scene with a clave on the desk, built through the ops. */
+/**
+ * A scene with a clave on the desk, built through the ops. Its two return tracks (createScene adds them,
+ * M4e) are removed so these tests see a bare root; the returns have their own tests.
+ */
 function start() {
   const e = env();
   const created = ok(createScene([claveBlock()], e));
-  return { e, blocks: created.blocks, sceneId: created.created[0], rootId: created.created[1] };
+  const [sceneId, rootId] = created.created;
+  let blocks = created.blocks;
+  for (const track of returnTracksOf(blocks, sceneId)) {
+    blocks = ok(removeReturnBus(blocks, sceneId, track.id)).blocks as StoredDataBlock[];
+  }
+  return { e, blocks, sceneId, rootId };
 }
 
 const byId = (blocks: readonly StoredDataBlock[], id: string) =>
@@ -49,6 +58,12 @@ const byId = (blocks: readonly StoredDataBlock[], id: string) =>
 
 describe('scene ops', () => {
   it('creates a scene with its root collection and numbers names like Blender', () => {
+    const e0 = env();
+    const made = ok(createScene([], e0));
+    const [madeScene, madeRoot] = made.created;
+    // W-134: a new scene starts with no return tracks.
+    expect(collectionDataOf(byId(made.blocks, madeRoot))?.memberRefs).toEqual([]);
+    expect(sceneDataOf(byId(made.blocks, madeScene))?.returnsAsTracks).toBe(true);
     const { e, blocks, sceneId, rootId } = start();
     expect(sceneDataOf(byId(blocks, sceneId))?.rootCollectionRef?.id).toBe(rootId);
     expect(collectionDataOf(byId(blocks, rootId))?.memberRefs).toEqual([]);

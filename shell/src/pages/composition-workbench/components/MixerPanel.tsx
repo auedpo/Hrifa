@@ -19,9 +19,8 @@ import {
   type MixerStripItem,
   type SendBusDefinition,
 } from '../scene/mixerModel';
+import { addReturnBus, returnBusesOf, updateReturnBus } from '../scene/returnTrackOps';
 import {
-  addReturnBus,
-  effectiveReturnBuses,
   setGainDb,
   setMasterGainDb,
   setMasterMute,
@@ -29,15 +28,13 @@ import {
   setPan,
   setSolo,
   toggleSceneSolo,
-  updateReturnBus,
 } from '../scene/sceneOps';
-import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
+import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
 import {
   updateBusInsertsInList,
   updateBusSendsInList,
   updateReturnInsertsInList,
 } from './busCommitHelpers';
-import { RETURN_SELECTION_PREFIX } from './DeviceChainPanel';
 import { createMeterChannelState, readStereoMeterDb, stepMeterChannel } from './meterBallistics';
 import {
   formatMixerPan,
@@ -647,7 +644,7 @@ function MixerBody() {
               const rBoost = rGainDb !== null && rGainDb > 0.005;
               const rPanPct = rPan * 50;
               const rAudible = audibleMap.get(rb.id) ?? true;
-              const selKey = `${RETURN_SELECTION_PREFIX}${rb.id}`;
+              const selKey = rb.id;
               const rInserts = rb.inserts ?? [];
               const letter = String.fromCharCode(65 + idx);
 
@@ -789,10 +786,7 @@ function MixerBody() {
                           const additive = ev.ctrlKey || ev.metaKey;
                           commit((list) => {
                             let cur = list;
-                            const sceneBlock = list.find((b) => b.id === scene.id);
-                            const returns = sceneBlock
-                              ? effectiveReturnBuses(sceneDataOf(sceneBlock))
-                              : snapshot.returnBuses;
+                            const returns = returnBusesOf(list, scene.id);
                             const currentReturn = returns.find((r) => r.id === rb.id);
                             const otherSoloed = returns.some((r) => r.id !== rb.id && r.solo);
                             if (!additive) {

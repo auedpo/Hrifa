@@ -42,7 +42,6 @@ export {
   validateGainDb,
   validateInsertFxList,
   validatePan,
-  validateReturnBusList,
   validateSendList,
   validateSynthPatch,
   type AdsrEnvelope,

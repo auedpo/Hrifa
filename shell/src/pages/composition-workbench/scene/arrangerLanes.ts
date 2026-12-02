@@ -174,15 +174,21 @@ export function arrangerEntries(
     };
   };
 
+  const deferredReturns: { id: string }[] = [];
   const listCollection = (
     collection: StoredDataBlock,
     depth: number,
     ancestors: string[],
-    inherited: boolean
+    inherited: boolean,
+    only?: readonly { id: string }[]
   ) => {
-    for (const member of collectionDataOf(collection)?.memberRefs ?? []) {
+    for (const member of only ?? collectionDataOf(collection)?.memberRefs ?? []) {
       const block = byId.get(member.id);
       if (!block || seen.has(block.id)) {
+        continue;
+      }
+      if (trackDataOf(block)?.isReturn === true && only === undefined) {
+        deferredReturns.push({ id: block.id }); // drawn after every other track
         continue;
       }
       if (trackDataOf(block)) {
@@ -223,7 +229,9 @@ export function arrangerEntries(
     }
   };
   const root = byId.get(rootId)!;
-  listCollection(root, 0, [], collectionDataOf(root)?.mute ?? false);
+  const rootMute = collectionDataOf(root)?.mute ?? false;
+  listCollection(root, 0, [], rootMute);
+  listCollection(root, 0, [], rootMute, deferredReturns);
   return entries;
 }
 

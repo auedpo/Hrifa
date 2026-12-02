@@ -7,7 +7,12 @@ import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { resetHistory } from '../history';
 import { writeSceneSession } from '../scene/sceneSession';
-import { collectionBlock, sceneBlock, trackBlock } from '../scene/sceneTestHelpers';
+import {
+  collectionBlock,
+  returnTrackBlock,
+  sceneBlock,
+  trackBlock,
+} from '../scene/sceneTestHelpers';
 import { ChannelStripInspector } from './ChannelStripInspector';
 import { MixerPanel } from './MixerPanel';
 import { mockEngineState } from './sceneEngineMock';
@@ -28,7 +33,9 @@ describe('Phase P2 UI smoothness and scrub ergonomics', () => {
   it('commits 0 React renders in MixerPanel when hovering across zero send slots', async () => {
     await seedDesk([
       sceneBlock('s1', 'root'),
-      collectionBlock('root', ['t1']),
+      returnTrackBlock('s1:return:reverb', 'Reverb'),
+      returnTrackBlock('s1:return:delay', 'Delay'),
+      collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
       trackBlock('t1', false, 'Lead'),
     ]);
     writeSceneSession({ activeSceneId: 's1', selectedId: 't1' });

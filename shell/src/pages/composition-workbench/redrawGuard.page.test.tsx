@@ -45,6 +45,7 @@ import {
   notesBlock,
   objectBlock,
   pitchSetBlock,
+  returnTrackBlock,
   sceneBlock,
   trackBlock,
 } from './scene/sceneTestHelpers';
@@ -154,7 +155,9 @@ describe('redraw guard: every panel, every action (M4d)', () => {
     await seedDesk([
       claveBlock(),
       sceneBlock('s1', 'root'),
-      collectionBlock('root', ['t1', 't2']),
+      // The send rows target this return track (W-134: new scenes have none built in).
+      collectionBlock('root', ['t1', 't2', 's1:return:reverb']),
+      returnTrackBlock('s1:return:reverb', 'Reverb'),
       trackBlock('t1', false, 'Track One'),
       trackBlock('t2', false, 'Track Two'),
       objectBlock(
@@ -198,7 +201,7 @@ describe('redraw guard: every panel, every action (M4d)', () => {
         run: () =>
           editDesk((list) => {
             const result = setBusSends(list, 't1', [
-              { id: 'send-1', targetBusId: 'reverb', gainDb: -12 },
+              { id: 'send-1', targetBusId: 's1:return:reverb', gainDb: -12 },
             ]);
             return result.ok ? result.blocks : list;
           }),
@@ -209,7 +212,7 @@ describe('redraw guard: every panel, every action (M4d)', () => {
         run: () =>
           editDesk((list) => {
             const result = setBusSends(list, 't2', [
-              { id: 'send-1', targetBusId: 'reverb', gainDb: -12 },
+              { id: 'send-1', targetBusId: 's1:return:reverb', gainDb: -12 },
             ]);
             return result.ok ? result.blocks : list;
           }),

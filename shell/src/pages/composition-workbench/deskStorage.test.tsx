@@ -344,6 +344,39 @@ describe('a desk saved with strips (W-75) opens as one placement per object (W-7
   });
 });
 
+describe('a desk saved with scene returnBuses opens with return tracks (M4e)', () => {
+  const record = (id: string, typeId: string, data: object) => ({
+    schemaVersion: 2,
+    id,
+    typeId,
+    name: id,
+    createdAt: '2026-11-24T00:00:00Z',
+    payload: { kind: 'record', data },
+  });
+
+  it('turns stored returns into return tracks and repoints a send to one', async () => {
+    await seedDesk([
+      record('s', 'scene', {
+        rootCollectionRef: { id: 'root' },
+        markers: [],
+        returnBuses: [{ id: 'hall', name: 'Hall', gainDb: -3 }],
+      }),
+      record('root', 'collection', { memberRefs: [{ id: 't1' }], mute: false }),
+      record('t1', 'track', { mute: false, sends: [{ id: 'x', targetBusId: 'hall', gainDb: 0 }] }),
+    ] as unknown as StoredDataBlock[]);
+    const loaded = await loadDesk();
+    expect(loaded.error).toBeUndefined();
+    const data = (id: string) =>
+      (loaded.dataBlocks.find((block) => block.id === id)!.payload as { data: Record<string, any> })
+        .data;
+    expect(data('s').returnsAsTracks).toBe(true);
+    expect(data('s').returnBuses).toBeUndefined();
+    expect(data('s:return:hall')).toMatchObject({ isReturn: true, gainDb: -3, mute: false });
+    expect(data('root').memberRefs).toEqual([{ id: 't1' }, { id: 's:return:hall' }]);
+    expect(data('t1').sends[0].targetBusId).toBe('s:return:hall');
+  });
+});
+
 describe('save failures', () => {
   function Harness() {
     const desk = useDesk();

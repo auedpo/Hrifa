@@ -18,6 +18,7 @@ import {
   collectionBlock,
   emptyRhythmBlock,
   objectBlock,
+  returnTrackBlock,
   sceneBlock,
   trackBlock,
 } from '../scene/sceneTestHelpers';
@@ -73,7 +74,9 @@ async function renderScenePanels() {
   await seedDesk([
     claveBlock(),
     sceneBlock('s1', 'root'),
-    collectionBlock('root', ['t1', 't2']),
+    returnTrackBlock('s1:return:reverb', 'Reverb'),
+    returnTrackBlock('s1:return:delay', 'Delay'),
+    collectionBlock('root', ['t1', 't2', 's1:return:reverb', 's1:return:delay']),
     trackBlock('t1', false, 'Track One'),
     trackBlock('t2', false, 'Track Two'),
     objectBlock(
@@ -148,7 +151,7 @@ describe('scene panels redraw only for their own data (M4d)', () => {
     const before = snapshotCounts();
     editDesk((list) => {
       const result = setBusSends(list, 't2', [
-        { id: 'send-1', targetBusId: 'reverb', gainDb: -12 },
+        { id: 'send-1', targetBusId: 's1:return:reverb', gainDb: -12 },
       ]);
       return result.ok ? result.blocks : list;
     });
@@ -160,7 +163,7 @@ describe('scene panels redraw only for their own data (M4d)', () => {
     const before = snapshotCounts();
     editDesk((list) => {
       const result = setBusSends(list, 't1', [
-        { id: 'send-1', targetBusId: 'reverb', gainDb: -12 },
+        { id: 'send-1', targetBusId: 's1:return:reverb', gainDb: -12 },
       ]);
       return result.ok ? result.blocks : list;
     });
@@ -301,7 +304,9 @@ describe('data-blocks reached through another data-block (M4d)', () => {
         claveBlock('deep', 'Deep'),
         bundleBlock('bundle', 'Bundle', [['a', 'part', 'deep']]),
         sceneBlock('s1', 'root'),
-        collectionBlock('root', ['t1']),
+        returnTrackBlock('s1:return:reverb', 'Reverb'),
+        returnTrackBlock('s1:return:delay', 'Delay'),
+        collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
         trackBlock('t1', false, 'Track One'),
         objectBlock(
           'o1',
@@ -358,7 +363,9 @@ describe('parked panels (M4d)', () => {
     await seedDesk([
       claveBlock(),
       sceneBlock('s1', 'root'),
-      collectionBlock('root', ['t1']),
+      returnTrackBlock('s1:return:reverb', 'Reverb'),
+      returnTrackBlock('s1:return:delay', 'Delay'),
+      collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
       trackBlock('t1', false, 'Track One'),
       objectBlock(
         'o1',

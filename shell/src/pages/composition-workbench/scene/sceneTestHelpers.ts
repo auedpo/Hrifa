@@ -119,11 +119,26 @@ export function trackBlock(id: string, mute = false, name = id): RecordBlock {
   return record(id, TRACK_TYPE_ID, name, { ...blankTrackData(), mute });
 }
 
-export function sceneBlock(id: string, root: string | null, name = id): RecordBlock {
+/**
+ * A scene block. It is stored as already converted (`returnsAsTracks: true`), so the load migration adds
+ * no Reverb and Delay return tracks; pass `{ returnsAsTracks: false }` for a test that needs the old format.
+ */
+export function sceneBlock(
+  id: string,
+  root: string | null,
+  name = id,
+  options: { returnsAsTracks?: boolean } = {}
+): RecordBlock {
   return record(id, SCENE_TYPE_ID, name, {
     ...blankSceneData(),
+    ...(options.returnsAsTracks === false ? {} : { returnsAsTracks: true }),
     rootCollectionRef: root === null ? null : { id: root },
   });
+}
+
+/** A return track block (`isReturn: true`); list it in the root collection's members yourself. */
+export function returnTrackBlock(id: string, name = id, extra: object = {}): RecordBlock {
+  return record(id, TRACK_TYPE_ID, name, { ...blankTrackData(), isReturn: true, ...extra });
 }
 
 function record(id: string, typeId: string, name: string, data: unknown): RecordBlock {

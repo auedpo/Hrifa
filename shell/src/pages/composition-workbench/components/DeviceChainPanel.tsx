@@ -6,20 +6,13 @@ import { createInsertFxSlot, type InsertFxSlot, type SynthPatch } from '../audio
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
-import { effectiveReturnBuses } from '../scene/sceneOps';
-import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
-import {
-  updateBusInsertsInList,
-  updateReturnInsertsInList,
-  updateTrackSynthPatchInList,
-} from './busCommitHelpers';
+import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
+import { updateBusInsertsInList, updateTrackSynthPatchInList } from './busCommitHelpers';
 import { useSceneActions, useSceneWritable, useSelectionBlocks } from './ScenePanels';
 import { defaultPatchForKind, SynthPatchControls } from './SynthPatchControls';
 import classes from './DeviceChainPanel.module.css';
 
 const ALL_INSERT_DEFS = Object.values(INSERT_FX_REGISTRY);
-
-export const RETURN_SELECTION_PREFIX = 'return:';
 
 /**
  * Ableton/Bitwig-style horizontal Device Chain dock panel: displays the selected Track, Group Bus,
@@ -48,19 +41,6 @@ function DeviceChainBody() {
     const sel = selectedId;
     if (!scene || !sel) {
       return null;
-    }
-    if (sel.startsWith(RETURN_SELECTION_PREFIX)) {
-      const retId = sel.slice(RETURN_SELECTION_PREFIX.length);
-      const rb = effectiveReturnBuses(sceneDataOf(scene)).find((r) => r.id === retId);
-      if (!rb) {
-        return null;
-      }
-      return {
-        kind: 'return' as const,
-        id: rb.id,
-        name: rb.name,
-        inserts: rb.inserts ?? [],
-      };
     }
     const block = selectedBlock;
     if (!block) {
@@ -112,11 +92,7 @@ function DeviceChainBody() {
     if (!writable) {
       return;
     }
-    if (target.kind === 'return') {
-      commit((list) => updateReturnInsertsInList(list, scene.id, target.id, updater), coalesceKey);
-    } else {
-      commit((list) => updateBusInsertsInList(list, target.id, updater), coalesceKey);
-    }
+    commit((list) => updateBusInsertsInList(list, target.id, updater), coalesceKey);
   };
 
   function addInsert(type: InsertFxTypeId) {
@@ -147,9 +123,7 @@ function DeviceChainBody() {
     <section className={classes.panel} aria-label="Device Chain">
       <div className={classes.bar}>
         <div className={classes.targetInfo}>
-          <span className={classes.kindTag}>
-            {target.kind === 'track' ? 'Track' : target.kind === 'group' ? 'Group' : 'Return'}
-          </span>
+          <span className={classes.kindTag}>{target.kind === 'track' ? 'Track' : 'Group'}</span>
           <span className={classes.targetName}>{target.name}</span>
         </div>
         <Menu withinPortal position="bottom-end">

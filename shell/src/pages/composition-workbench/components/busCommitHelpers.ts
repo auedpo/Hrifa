@@ -1,15 +1,13 @@
 import type { InsertFxSlot, SendConfig, SynthPatch } from '../audio/audioSchema';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import {
-  effectiveReturnBuses,
   setBusInserts,
   setBusSends,
   setTrackSynthPatch,
   toggleSceneSolo,
-  updateReturnBus,
   type SceneOpResult,
 } from '../scene/sceneOps';
-import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
+import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
 
 export function readBusInserts(list: readonly StoredDataBlock[], busId: string): InsertFxSlot[] {
   const block = list.find((b) => b.id === busId);
@@ -47,20 +45,13 @@ export function readTrackSynthPatch(
   return trackDataOf(block)?.synthPatch ?? fallback;
 }
 
+/** A return track's inserts (the id is the Track id; the scene id is kept for the callers' shape). */
 export function readReturnInserts(
   list: readonly StoredDataBlock[],
-  sceneId: string,
+  _sceneId: string,
   returnId: string
 ): InsertFxSlot[] {
-  const sceneBlock = list.find((b) => b.id === sceneId);
-  if (!sceneBlock) {
-    return [];
-  }
-  const sceneData = sceneDataOf(sceneBlock);
-  if (!sceneData) {
-    return [];
-  }
-  return effectiveReturnBuses(sceneData).find((r) => r.id === returnId)?.inserts ?? [];
+  return readBusInserts(list, returnId);
 }
 
 export function updateBusInsertsInList(
@@ -77,9 +68,7 @@ export function updateReturnInsertsInList(
   returnId: string,
   updater: (current: InsertFxSlot[]) => InsertFxSlot[]
 ): SceneOpResult {
-  return updateReturnBus(list, sceneId, returnId, {
-    inserts: updater(readReturnInserts(list, sceneId, returnId)),
-  });
+  return setBusInserts(list, returnId, updater(readReturnInserts(list, sceneId, returnId)));
 }
 
 export function updateBusSendsInList(

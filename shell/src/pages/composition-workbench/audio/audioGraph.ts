@@ -275,7 +275,7 @@ export class PersistentAudioGraph {
   }
 
   getChannelMeterDb(busId: string): number {
-    const target = this.channels.get(busId) ?? this.groups.get(busId);
+    const target = this.groups.get(busId) ?? this.channels.get(busId);
     return readMeterDb(target?.nodes?.meter);
   }
 
@@ -284,7 +284,7 @@ export class PersistentAudioGraph {
   }
 
   getChannelMeterStereoDb(busId: string): [number, number] {
-    const target = this.channels.get(busId) ?? this.groups.get(busId);
+    const target = this.groups.get(busId) ?? this.channels.get(busId);
     return readMeterStereoDb(target?.nodes?.meter);
   }
 
@@ -490,7 +490,7 @@ export class PersistentAudioGraph {
     atAudioTime?: number
   ): void {
     const target: ChannelStripRecord | GroupBusRecord =
-      this.channels.get(busId) ?? this.groups.get(busId) ?? this.ensureChannelRecord(busId);
+      this.groups.get(busId) ?? this.channels.get(busId) ?? this.ensureChannelRecord(busId);
 
     if (paramPath === 'gain' && typeof value === 'number') {
       target.config.gain = clampGain(value);
@@ -576,7 +576,7 @@ export class PersistentAudioGraph {
   }
 
   getSendLevel(busId: string, sendId: string): number {
-    const target = this.channels.get(busId) ?? this.groups.get(busId);
+    const target = this.groups.get(busId) ?? this.channels.get(busId);
     return target?.sends.get(sendId)?.level ?? 0;
   }
 
@@ -955,8 +955,48 @@ export class PersistentAudioGraph {
     return (
       group.config.solo ||
       this.hasSoloAncestor(group.config.parentGroupId) ||
-      this.hasSoloDescendant(group.id)
+      this.hasSoloDescendant(group.id) ||
+      this.receivesFromSoloAudible(group.id, new Set())
     );
+  }
+
+  /**
+   * True when a send into `groupId` comes from a source that the solo rule keeps audible, so a track
+   * that is a send target passes what it receives from a soloed track (its own clips are judged on their
+   * own channel).
+   */
+  private receivesFromSoloAudible(groupId: string, visited: Set<string>): boolean {
+    const check = (owner: ChannelStripRecord | GroupBusRecord, isGroup: boolean): boolean => {
+      if (owner.id === PREVIEW_BUS_ID || visited.has(owner.id) || owner.config.muted) {
+        return false;
+      }
+      const state = owner.sends.get(groupId);
+      if (!state || state.level <= 0) {
+        return false;
+      }
+      visited.add(owner.id);
+      if (isGroup) {
+        const group = owner as GroupBusRecord;
+        return (
+          group.config.solo ||
+          this.hasSoloAncestor(group.config.parentGroupId) ||
+          this.hasSoloDescendant(group.id) ||
+          this.receivesFromSoloAudible(group.id, visited)
+        );
+      }
+      return this.isChannelSoloAudible(owner as ChannelStripRecord, true);
+    };
+    for (const channel of this.channels.values()) {
+      if (check(channel, false)) {
+        return true;
+      }
+    }
+    for (const group of this.groups.values()) {
+      if (check(group, true)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private isSendAudible(
@@ -1010,6 +1050,18 @@ export class PersistentAudioGraph {
     this.recomputeAllEffectiveGains(rampSeconds);
   }
 
+  /** The own-clips channel of a return track that is soloed plays (return solo works like today). */
+  private isSoloedReturnClipChannel(channel: ChannelStripRecord): boolean {
+    const parent =
+      channel.config.groupId !== null ? this.groups.get(channel.config.groupId) : undefined;
+    return (
+      parent !== undefined &&
+      parent.id === channel.id &&
+      parent.config.isReturn === true &&
+      parent.config.solo
+    );
+  }
+
   private recomputeAllEffectiveGains(rampSeconds: number): void {
     const anyTrackOrGroupSolo = this.hasTrackOrGroupSolo();
     const anyReturnSolo = this.hasReturnSolo();
@@ -1045,6 +1097,8 @@ export class PersistentAudioGraph {
       let effective: number;
       if (channel.config.muted) {
         effective = 0;
+      } else if (this.isSoloedReturnClipChannel(channel)) {
+        effective = clampGain(channel.config.gain);
       } else if (
         (!isPreview && pureReturnSolo) ||
         !this.isChannelSoloAudible(channel, anyTrackOrGroupSolo)

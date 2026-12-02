@@ -10,6 +10,7 @@ import {
   type StoredProject,
 } from './deskStore';
 import { setReloading } from './reloading';
+import { migrateReturnTracks } from './scene/returnTrackMigration';
 import { migrateStoredBlocks } from './scene/sceneMigration';
 import { migrateTracks } from './scene/trackMigration';
 import { compositionStateKeys } from './stateKeys';
@@ -214,7 +215,10 @@ export async function openProjectRecord({
   if (desk?.loading) {
     return { ok: false, error: 'The desk is still loading, so nothing was opened.' };
   }
-  const projectDesk = project.desk;
+  // A demo or other built record may still write returns inside its scenes (W-134).
+  const projectDesk = Array.isArray(project.desk)
+    ? migrateReturnTracks(project.desk)
+    : project.desk;
   const replacing = desk !== undefined && projectDesk !== null;
   if (replacing && desk.locked) {
     return {
@@ -406,7 +410,7 @@ export function parseProjectFile(text: string): ProjectRecord[] {
   return (file.projects as ProjectRecord[]).filter(isProjectShape).map((project, index) => {
     // Objects saved with strips are unwrapped to one placement each before the desk is checked (W-77).
     const desk = Array.isArray(project.desk)
-      ? migrateTracks(migrateStoredBlocks(project.desk))
+      ? migrateReturnTracks(migrateTracks(migrateStoredBlocks(project.desk)))
       : project.desk;
     return {
       id: `project-${stamp}-import-${index}`,

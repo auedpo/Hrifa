@@ -7,7 +7,12 @@ import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { resetHistory } from '../history';
 import { writeSceneSession } from '../scene/sceneSession';
-import { collectionBlock, sceneBlock, trackBlock } from '../scene/sceneTestHelpers';
+import {
+  collectionBlock,
+  returnTrackBlock,
+  sceneBlock,
+  trackBlock,
+} from '../scene/sceneTestHelpers';
 import { trackDataOf } from '../scene/sceneTypes';
 import {
   updateBusInsertsInList,
@@ -36,7 +41,9 @@ describe('M2a: Inspector/DeviceChain parity & stale-closure safety', () => {
   it('mirrors Mixer + Return buses into ChannelStripInspector Sends dynamically', async () => {
     await seedDesk([
       sceneBlock('s1', 'root'),
-      collectionBlock('root', ['t1']),
+      returnTrackBlock('s1:return:reverb', 'Reverb'),
+      returnTrackBlock('s1:return:delay', 'Delay'),
+      collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
       trackBlock('t1', false, 'Lead'),
     ]);
     writeSceneSession({ activeSceneId: 's1', selectedId: 't1', propertiesTab: 'collection' });
@@ -75,7 +82,13 @@ describe('M2a: Inspector/DeviceChain parity & stale-closure safety', () => {
         },
       },
     };
-    await seedDesk([sceneBlock('s1', 'root'), collectionBlock('root', ['t1']), subTrack]);
+    await seedDesk([
+      sceneBlock('s1', 'root'),
+      returnTrackBlock('s1:return:reverb', 'Reverb'),
+      returnTrackBlock('s1:return:delay', 'Delay'),
+      collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
+      subTrack,
+    ]);
     writeSceneSession({ activeSceneId: 's1', selectedId: 't1', propertiesTab: 'collection' });
 
     render(
@@ -114,8 +127,17 @@ describe('M2a: Inspector/DeviceChain parity & stale-closure safety', () => {
     };
     let blocks: readonly StoredDataBlock[] = [
       sceneBlock('s1', 'root'),
-      collectionBlock('root', ['t1']),
+      collectionBlock('root', ['t1', 'reverb', 'delay']),
       seeded,
+      // The send targets are return tracks (M4e); a send to an id that is no track is refused.
+      {
+        ...trackBlock('reverb'),
+        payload: { kind: 'record' as const, data: { mute: false, isReturn: true } },
+      },
+      {
+        ...trackBlock('delay'),
+        payload: { kind: 'record' as const, data: { mute: false, isReturn: true } },
+      },
     ];
 
     const apply = (

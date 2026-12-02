@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { arrangerLanes } from './arrangerLanes';
-import { addReturnBus, effectiveReturnBuses, removeReturnBus, updateReturnBus } from './sceneOps';
-import { collectionBlock, objectBlock, sceneBlock, trackBlock } from './sceneTestHelpers';
-import { sceneDataOf } from './sceneTypes';
+import {
+  addReturnBus,
+  removeReturnBus,
+  returnBusesOf,
+  setTrackReturn,
+  updateReturnBus,
+} from './returnTrackOps';
+import {
+  collectionBlock,
+  objectBlock,
+  returnTrackBlock,
+  sceneBlock,
+  trackBlock,
+} from './sceneTestHelpers';
 import { reorderMemberInScene, reorderObjectInScene } from './trackOps';
 
 const env = (() => {
@@ -65,11 +76,18 @@ describe('reorderMemberInScene and reorderObjectInScene', () => {
 });
 
 describe('return bus ops', () => {
-  it('adds, updates, and removes scene return buses cleanly', () => {
-    const blocks = [sceneBlock('s', 'root'), collectionBlock('root', [])];
-    expect(effectiveReturnBuses(sceneDataOf(blocks[0])).map((r) => r.id)).toEqual([
-      'reverb',
-      'delay',
+  const start = () => [
+    sceneBlock('s', 'root'),
+    collectionBlock('root', ['s:return:reverb', 's:return:delay']),
+    returnTrackBlock('s:return:reverb', 'Reverb'),
+    returnTrackBlock('s:return:delay', 'Delay'),
+  ];
+
+  it('adds, updates, and removes scene return tracks cleanly', () => {
+    const blocks = start();
+    expect(returnBusesOf(blocks, 's').map((r) => r.id)).toEqual([
+      's:return:reverb',
+      's:return:delay',
     ]);
 
     const added = addReturnBus(blocks, env, 's', 'Shimmer');
@@ -77,7 +95,7 @@ describe('return bus ops', () => {
     if (!added.ok) {
       return;
     }
-    expect(effectiveReturnBuses(sceneDataOf(added.blocks[0])).map((r) => r.name)).toEqual([
+    expect(returnBusesOf(added.blocks, 's').map((r) => r.name)).toEqual([
       'Reverb',
       'Delay',
       'Shimmer',
@@ -89,17 +107,33 @@ describe('return bus ops', () => {
     if (!updated.ok) {
       return;
     }
-    const ret = effectiveReturnBuses(sceneDataOf(updated.blocks[0])).find((r) => r.id === retId)!;
-    expect(ret.gainDb).toBe(-4.5);
-    expect(ret.mute).toBe(true);
+    const ret = returnBusesOf(updated.blocks, 's').find((r) => r.id === retId);
+    expect(ret?.gainDb).toBe(-4.5);
+    expect(ret?.mute).toBe(true);
 
     const removed = removeReturnBus(updated.blocks, 's', retId);
     expect(removed.ok).toBe(true);
     if (removed.ok) {
-      expect(effectiveReturnBuses(sceneDataOf(removed.blocks[0])).map((r) => r.id)).toEqual([
-        'reverb',
-        'delay',
+      expect(returnBusesOf(removed.blocks, 's').map((r) => r.id)).toEqual([
+        's:return:reverb',
+        's:return:delay',
       ]);
     }
+  });
+
+  it('turns a root track into a return track and back, but not one inside a group', () => {
+    const blocks = [
+      sceneBlock('s', 'root'),
+      collectionBlock('root', ['t', 'g']),
+      collectionBlock('g', ['inner']),
+      trackBlock('t'),
+      trackBlock('inner'),
+    ];
+    const on = setTrackReturn(blocks, 't', true);
+    expect(on.ok && returnBusesOf(on.blocks, 's').map((r) => r.id)).toEqual(['t']);
+    const off = on.ok ? setTrackReturn(on.blocks, 't', false) : on;
+    expect(off.ok && returnBusesOf(off.blocks, 's')).toEqual([]);
+    const grouped = setTrackReturn(blocks, 'inner', true);
+    expect(grouped).toEqual({ ok: false, error: 'Move the track out of its group first.' });
   });
 });

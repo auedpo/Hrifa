@@ -3,7 +3,6 @@ import {
   validateGainDb,
   validateInsertFxList,
   validatePan,
-  validateReturnBusList,
   validateSendList,
   validateSynthPatch,
   type InsertFxSlot,
@@ -73,7 +72,8 @@ export interface SceneData {
   markers: unknown[];
   masterGainDb?: number | null;
   masterMute?: boolean;
-  returnBuses?: ReturnBusData[];
+  /** Set once the scene's returns are Track blocks (`isReturn`); the migration skips such a scene. */
+  returnsAsTracks?: true;
 }
 
 export interface CollectionData {
@@ -112,6 +112,8 @@ export interface TrackData {
   synthPatch?: SynthPatch;
   inserts?: InsertFxSlot[];
   sends?: SendConfig[];
+  /** A return track: drawn below the other tracks and mixed beside Master. */
+  isReturn?: boolean;
 }
 
 export interface ObjectData {
@@ -431,9 +433,8 @@ function validateSceneData(data: unknown): string | null {
   if (data.masterMute !== undefined && typeof data.masterMute !== 'boolean') {
     return 'Scene master mute must be a boolean.';
   }
-  const returnErr = validateReturnBusList(data.returnBuses, isTrackColor);
-  if (returnErr) {
-    return returnErr;
+  if (data.returnsAsTracks !== undefined && data.returnsAsTracks !== true) {
+    return 'Scene returnsAsTracks must be true when present.';
   }
   return null;
 }
@@ -479,6 +480,9 @@ export function validateTrackData(data: unknown): string | null {
   }
   if (data.solo !== undefined && typeof data.solo !== 'boolean') {
     return 'Track solo must be a boolean.';
+  }
+  if (data.isReturn !== undefined && typeof data.isReturn !== 'boolean') {
+    return 'A track return flag must be a boolean.';
   }
   const gainErr = validateGainDb(data.gainDb);
   if (gainErr) {

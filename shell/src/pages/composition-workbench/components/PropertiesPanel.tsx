@@ -25,6 +25,7 @@ import { useDeskSelector } from '../desk';
 import { barQuarters } from '../meterTime';
 import { rational } from '../musicalTime';
 import { formatMidicents } from '../pitch';
+import { arrangerLanes } from '../scene/arrangerLanes';
 import { aliasesOfSource, fitToSource, makeUnique, sharedEditTargetId } from '../scene/libraryOps';
 import {
   createAndLinkDataBlock,
@@ -33,6 +34,7 @@ import {
   type QuickDataBlockTypeId,
 } from '../scene/objectCreationOps';
 import type { OutlinerRow } from '../scene/outlinerRows';
+import { returnBusesOf, returnToggleReason } from '../scene/returnTrackOps';
 import type { SceneEvaluationResult } from '../scene/SceneEvaluationContext';
 import {
   objectsOnTrack,
@@ -230,6 +232,23 @@ function PropertiesBody() {
   const object = objectDataOf(selected);
   const collection = collectionDataOf(selected);
   const track = trackDataOf(selected);
+  const sceneIdForMix = scene?.id ?? null;
+  const selectedTrackId = track ? (selected?.id ?? null) : null;
+  const mixReturns = useMemo(
+    () => (sceneIdForMix ? returnBusesOf(blocks, sceneIdForMix) : undefined),
+    [blocks, sceneIdForMix]
+  );
+  const mixSceneTracks = useMemo(
+    () =>
+      sceneIdForMix
+        ? arrangerLanes(blocks, sceneIdForMix).map((lane) => ({ id: lane.id, name: lane.name }))
+        : undefined,
+    [blocks, sceneIdForMix]
+  );
+  const mixReturnToggleReason = useMemo(
+    () => (selectedTrackId ? returnToggleReason(blocks, selectedTrackId) : null),
+    [blocks, selectedTrackId]
+  );
   const isObject = object !== null;
   const isLibrary = isObject && selected !== undefined && isLibraryObject(blocks, selected.id);
   const isAlias = isObject && isAliasObject(object);
@@ -389,6 +408,9 @@ function PropertiesBody() {
             busId={id}
             sceneId={scene?.id ?? null}
             scene={sceneDataOf(scene ?? undefined) ?? undefined}
+            returns={mixReturns}
+            sceneTracks={mixSceneTracks}
+            returnToggleReason={mixReturnToggleReason}
             track={track ?? undefined}
             collection={collection ?? undefined}
             objectCount={track ? objectsOnTrack(blocks, id).length : undefined}

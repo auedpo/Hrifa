@@ -2,7 +2,6 @@ import {
   validateGainDb,
   validateInsertFxList,
   validatePan,
-  validateReturnBusList,
   validateSendList,
   validateSynthPatch,
   type InsertFxSlot,
@@ -53,6 +52,7 @@ import {
   type SceneData,
   type TrackData,
 } from './sceneTypes';
+import { checkMoveLoop, checkSendTargets } from './sendGraph';
 import { layoutSubLanes } from './subLanes';
 
 /**
@@ -163,9 +163,10 @@ export function createScene(blocks: Blocks, env: OpEnv): SceneOpResult {
     createdAt: env.now,
     length: rational(4),
   });
-  const linked = mapData<{ rootCollectionRef: Ref | null; markers: unknown[] }>(scene, (data) => ({
+  const linked = mapData<SceneData>(scene, (data) => ({
     ...data,
     rootCollectionRef: ref(rootId),
+    returnsAsTracks: true,
   }));
   return done([...blocks, root, linked], [sceneId, rootId]);
 }
@@ -195,7 +196,10 @@ function trackForAdd(
     return null;
   }
   const first = collectionDataOf(blocks.find((block) => block.id === into))?.memberRefs.find(
-    (member) => trackDataOf(blocks.find((block) => block.id === member.id))
+    (member) => {
+      const track = trackDataOf(blocks.find((block) => block.id === member.id));
+      return track !== null && track.isReturn !== true; // an add never lands on a return track
+    }
   );
   if (first) {
     return { trackId: first.id, blocks: [...blocks], created: [] };
@@ -710,6 +714,10 @@ export function moveToCollection(blocks: Blocks, id: string, collectionId: strin
   }
   if (collectionTree(blocks, id).has(collectionId)) {
     return fail('A collection cannot be moved into itself.');
+  }
+  const loop = checkMoveLoop(blocks, id, collectionId);
+  if (loop !== null) {
+    return fail(loop);
   }
   const without = blocks.map((block) =>
     collectionDataOf(block)?.memberRefs.some((member) => member.id === id)
@@ -1311,7 +1319,7 @@ export function setBusInserts(blocks: Blocks, id: string, inserts: InsertFxSlot[
 }
 
 export function setBusSends(blocks: Blocks, id: string, sends: SendConfig[]): SceneOpResult {
-  const error = validateSendList(sends);
+  const error = validateSendList(sends) ?? checkSendTargets(blocks, id, sends);
   if (error) {
     return fail(error);
   }
@@ -1369,84 +1377,3 @@ export const DEFAULT_RETURN_BUSES: readonly ReturnBusData[] = [
     ],
   },
 ];
-
-export function effectiveReturnBuses(scene: SceneData | null | undefined): ReturnBusData[] {
-  return [...(scene?.returnBuses ?? DEFAULT_RETURN_BUSES)];
-}
-
-export function addReturnBus(
-  blocks: Blocks,
-  env: OpEnv,
-  sceneId: string,
-  name?: string
-): SceneOpResult {
-  const sceneBlock = blocks.find((candidate) => candidate.id === sceneId);
-  const scene = sceneDataOf(sceneBlock);
-  if (!sceneBlock || !scene) {
-    return fail('Select a scene first.');
-  }
-  const existing = effectiveReturnBuses(scene);
-  const id = `ret-${env.newId()}`;
-  const label = (name?.trim() || `Return ${existing.length + 1}`).trim();
-  const nextReturn: ReturnBusData = {
-    id,
-    name: label,
-    color: 'blue',
-    gainDb: 0,
-    pan: 0,
-    mute: false,
-    solo: false,
-    inserts: [],
-  };
-  const nextReturns = [...existing, nextReturn];
-  const err = validateReturnBusList(nextReturns);
-  if (err) {
-    return fail(err);
-  }
-  return done(
-    update(blocks, sceneId, (target) =>
-      mapData<SceneData>(target, (data) => ({ ...data, returnBuses: nextReturns }))
-    ),
-    [id]
-  );
-}
-
-export function updateReturnBus(
-  blocks: Blocks,
-  sceneId: string,
-  returnId: string,
-  patch: Partial<ReturnBusData>
-): SceneOpResult {
-  const scene = sceneDataOf(blocks.find((candidate) => candidate.id === sceneId));
-  if (!scene) {
-    return fail('Select a scene first.');
-  }
-  const existing = effectiveReturnBuses(scene);
-  if (!existing.some((r) => r.id === returnId)) {
-    return fail('Return bus not found.');
-  }
-  const nextReturns = existing.map((r) => (r.id === returnId ? { ...r, ...patch } : r));
-  const err = validateReturnBusList(nextReturns);
-  if (err) {
-    return fail(err);
-  }
-  return done(
-    update(blocks, sceneId, (target) =>
-      mapData<SceneData>(target, (data) => ({ ...data, returnBuses: nextReturns }))
-    )
-  );
-}
-
-export function removeReturnBus(blocks: Blocks, sceneId: string, returnId: string): SceneOpResult {
-  const scene = sceneDataOf(blocks.find((candidate) => candidate.id === sceneId));
-  if (!scene) {
-    return fail('Select a scene first.');
-  }
-  const existing = effectiveReturnBuses(scene);
-  const nextReturns = existing.filter((r) => r.id !== returnId);
-  return done(
-    update(blocks, sceneId, (target) =>
-      mapData<SceneData>(target, (data) => ({ ...data, returnBuses: nextReturns }))
-    )
-  );
-}

@@ -51,10 +51,10 @@ function stripMixFields(block: StoredDataBlock): StoredDataBlock {
   }
   if (block.typeId === SCENE_TYPE_ID) {
     const data = block.payload.data as SceneData;
-    if (data.masterGainDb === undefined && data.returnBuses === undefined) {
+    if (data.masterGainDb === undefined) {
       return block;
     }
-    const { masterGainDb: _mg, returnBuses: _rb, ...structural } = data;
+    const { masterGainDb: _mg, ...structural } = data;
     return {
       ...block,
       payload: { kind: 'record', data: structural },
@@ -143,7 +143,7 @@ function structuralBlockEqual(a: StoredDataBlock, b: StoredDataBlock): boolean {
 
 /**
  * Projects out audio mix-only fields (`gainDb`, `pan`, `inserts`, `sends`, `synthPatch`,
- * `masterGainDb`, `returnBuses`) so mix scrubs never invalidate musical scene evaluation.
+ * `masterGainDb`) so mix scrubs never invalidate musical scene evaluation.
  * Keeps `mute`, `solo`, `masterMute`, `rootCollectionRef`, and `memberRefs` because routing depends on them.
  */
 export function projectStructuralBlocks(

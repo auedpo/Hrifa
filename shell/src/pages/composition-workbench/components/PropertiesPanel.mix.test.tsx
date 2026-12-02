@@ -32,18 +32,22 @@ function withMix(block: StoredDataBlock, extra: Record<string, unknown>): Stored
   } as StoredDataBlock;
 }
 
+/** A return track: a root-level Track flagged `isReturn` (workbench M4e). */
+function returnTrack(id: string, name: string): StoredDataBlock {
+  return withMix(trackBlock(id, false, name), { isReturn: true, gainDb: 0 });
+}
+
 async function renderProperties(selectedId: string | null) {
   await seedDesk([
     claveBlock(),
     withMix(sceneBlock('s', 'root'), {
       masterGainDb: -6,
-      returnBuses: [
-        { id: 'echo', name: 'Echo Bus', gainDb: 0 },
-        { id: 'plate', name: 'Plate Bus', gainDb: 0 },
-      ],
+      returnsAsTracks: true,
     }),
-    collectionBlock('root', ['t1']),
+    collectionBlock('root', ['t1', 'echo', 'plate']),
     trackBlock('t1', false, 'Track One'),
+    returnTrack('echo', 'Echo Bus'),
+    returnTrack('plate', 'Plate Bus'),
   ]);
   writeSceneSession({ activeSceneId: 's', selectedId });
   render(
@@ -102,19 +106,23 @@ describe('Properties mix fields come from the whole scene (M4d)', () => {
     // A return bus added after the panel drew shows at once.
     act(() => {
       const list = actions?.latestDataBlockList() ?? [];
-      actions?.applyDataBlockList(
-        list.map((block) =>
-          block.id === 's'
-            ? withMix(block, {
-                returnBuses: [
-                  { id: 'echo', name: 'Echo Bus', gainDb: 0 },
-                  { id: 'plate', name: 'Plate Bus', gainDb: 0 },
-                  { id: 'late', name: 'Late Bus', gainDb: 0 },
-                ],
-              })
+      actions?.applyDataBlockList([
+        ...list.map((block) =>
+          block.id === 'root'
+            ? {
+                ...block,
+                payload: {
+                  kind: 'record',
+                  data: {
+                    memberRefs: [{ id: 't1' }, { id: 'echo' }, { id: 'plate' }, { id: 'late' }],
+                    mute: false,
+                  },
+                },
+              }
             : block
-        )
-      );
+        ),
+        returnTrack('late', 'Late Bus'),
+      ] as StoredDataBlock[]);
     });
     await screen.findByRole('spinbutton', { name: 'Late Bus Send' });
   });

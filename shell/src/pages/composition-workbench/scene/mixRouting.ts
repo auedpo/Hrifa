@@ -91,8 +91,11 @@ export function computeSceneMixRouting(
       anySolo = true;
     }
   }
+  // A soloed return track isolates among returns only (the audio graph's return solo, W-134): it never
+  // silences the other tracks.
   for (const trackId of visibleTracks) {
-    if (trackDataOf(byId.get(trackId))?.solo) {
+    const track = trackDataOf(byId.get(trackId));
+    if (track?.solo && track.isReturn !== true) {
       anySolo = true;
     }
   }

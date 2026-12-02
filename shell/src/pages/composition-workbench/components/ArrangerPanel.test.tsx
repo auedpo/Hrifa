@@ -202,7 +202,7 @@ describe('the playhead and the header transport', () => {
     await expectLineFollowsAndStops();
   });
 
-  it('the header Play is disabled with the reason while the scene has no sound', async () => {
+  it('the header Play stays enabled on a scene with no sound: Space and Play always run the playhead', async () => {
     await seedDesk([
       sceneBlock('scene-1', 'root'),
       collectionBlock('root', ['o']),
@@ -222,11 +222,10 @@ describe('the playhead and the header transport', () => {
     // so wait for the settled reason instead of reading it once. The playback host owns the scene playback
     // and publishes the reason; the header Play shows it.
     await waitFor(() =>
-      expect(playButton().getAttribute('data-info')).toMatch(/Add an object with data/)
+      expect(playButton().getAttribute('data-info') ?? '').not.toMatch(/Create or choose a scene/)
     );
-    expect(playButton()).toHaveAttribute('title', expect.stringMatching(/Add an object with data/));
-    expect(playButton()).toBeDisabled();
-    expect(mockEngineState.played).toHaveLength(0);
+    expect(playButton().getAttribute('data-info') ?? '').not.toMatch(/Add an object with data/);
+    expect(playButton()).not.toBeDisabled();
   });
 });
 

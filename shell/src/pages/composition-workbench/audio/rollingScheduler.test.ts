@@ -102,6 +102,35 @@ describe('RollingScheduler & TransportStore', () => {
     expect(releaseAllChannels).toHaveBeenCalled();
   });
 
+  it('open-ended: an empty plan keeps the playhead running until stopped (Space always plays)', () => {
+    vi.useFakeTimers();
+    const store = createTransportStore();
+    let audioNow = 10;
+    const onComplete = vi.fn();
+    const plan = makePlan([], 0, 120);
+    const scheduler = new RollingScheduler({
+      store,
+      getPlan: () => plan,
+      getAudioTime: () => audioNow,
+      triggerAt: () => undefined,
+      releaseAllChannels: vi.fn(),
+      openEnded: true,
+      onComplete,
+    });
+    scheduler.start();
+    expect(store.getSnapshot().playing).toBe(true);
+    // 2 s at 120 BPM = 4 quarters, in 0.25 s steps (a jump over 1 s is treated as a stall): still running,
+    // playhead moving, never "complete".
+    for (let step = 0; step < 8; step += 1) {
+      audioNow += 0.25;
+      vi.advanceTimersByTime(250);
+    }
+    expect(store.getSnapshot().playing).toBe(true);
+    expect(store.getSnapshot().playheadQuarters).toBeGreaterThan(3);
+    expect(onComplete).not.toHaveBeenCalled();
+    scheduler.dispose();
+  });
+
   it('wraps across loop boundaries without duplicating or dropping events', () => {
     vi.useFakeTimers();
     const store = createTransportStore();

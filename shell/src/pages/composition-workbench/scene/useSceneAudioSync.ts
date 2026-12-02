@@ -6,8 +6,14 @@ import { recordAudioTelemetryEvent } from '../audio/audioTelemetryStore';
 import type { AudioEngine } from '../audio/types';
 import { useOptionalCompositionSettings } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
-import { effectiveReturnBuses } from './sceneOps';
-import { collectionDataOf, sceneDataOf, trackDataOf } from './sceneTypes';
+import { returnBusOf, returnTracksOf } from './returnTrackOps';
+import {
+  collectionDataOf,
+  objectDataOf,
+  sceneDataOf,
+  type TrackData,
+  trackDataOf,
+} from './sceneTypes';
 
 export const audioSyncFaultStore = createStore<string | null>(null);
 
@@ -49,6 +55,89 @@ function pruneSyncedTopology(engine: Partial<AudioEngine>, next: SyncedEngineTop
   syncedTopologyByEngine.set(engine, next);
 }
 
+let warnedSendLoop = false;
+
+interface SendCollection {
+  /** Ids that at least one send points at. */
+  targets: Set<string>;
+  /** `source>target` keys of sends that close a loop (the ops refuse loops: a safety net). */
+  closing: Set<string>;
+}
+
+/** Walks the scene's tracks and groups: collects send targets and sends that close a loop. */
+function collectSendTargets(
+  byId: ReadonlyMap<string, StoredDataBlock>,
+  rootId: string
+): SendCollection {
+  const edges = new Map<string, string[]>();
+  const routing = new Set<string>(); // `child>parent`: a member's output into its group, never dropped
+  const seen = new Set<string>();
+  const visit = (id: string) => {
+    if (seen.has(id)) {
+      return;
+    }
+    seen.add(id);
+    const block = byId.get(id);
+    const col = collectionDataOf(block);
+    const sends = (trackDataOf(block) ?? col)?.sends;
+    if (sends && sends.length > 0 && id !== rootId) {
+      edges.set(id, [...(edges.get(id) ?? []), ...sends.map((send) => send.targetBusId)]);
+    }
+    for (const member of col?.memberRefs ?? []) {
+      if (id !== rootId) {
+        // A child's output goes into its parent group: an edge, so a group sending into its own member loops.
+        edges.set(member.id, [...(edges.get(member.id) ?? []), id]);
+        routing.add(`${member.id}>${id}`);
+      }
+      visit(member.id);
+    }
+  };
+  visit(rootId);
+  const targets = new Set<string>();
+  const closing = new Set<string>();
+  const state = new Map<string, 1 | 2>(); // 1 = on the DFS stack, 2 = done
+  const path: string[] = [];
+  const dfs = (id: string) => {
+    state.set(id, 1);
+    path.push(id);
+    for (const target of edges.get(id) ?? []) {
+      if (state.get(target) === 1 || target === id) {
+        const key = `${id}>${target}`;
+        if (routing.has(key)) {
+          // The loop closes through a member's routing: the sends along the cycle are what get dropped.
+          const cycle = [...path.slice(Math.max(path.indexOf(target), 0)), target];
+          for (let i = 0; i + 1 < cycle.length; i += 1) {
+            const edge = `${cycle[i]}>${cycle[i + 1]}`;
+            if (!routing.has(edge)) {
+              closing.add(edge);
+            }
+          }
+        } else {
+          closing.add(key);
+        }
+        continue;
+      }
+      targets.add(target);
+      if (!state.has(target)) {
+        dfs(target);
+      }
+    }
+    path.pop();
+    state.set(id, 2);
+  };
+  for (const id of edges.keys()) {
+    if (!state.has(id)) {
+      dfs(id);
+    }
+  }
+  if (closing.size > 0 && !warnedSendLoop) {
+    warnedSendLoop = true;
+    const dropped = Array.from(closing).join(', ');
+    recordAudioTelemetryEvent('sync-fault', `Dropped sends that close a loop: ${dropped}`);
+  }
+  return { targets, closing };
+}
+
 /**
  * Pushes the active scene's Master, Return Buses, nested Collection Group Buses, and Track mix state
  * (`gainDb`, `pan`, `mute`, `solo`, `synthPatch`, `inserts`, `sends`) into the persistent
@@ -82,8 +171,58 @@ export function syncSceneToAudioEngine(
 
   const visited = new Set<string>([rootId]);
 
-  const returnBuses = effectiveReturnBuses(scene);
-  for (const rb of returnBuses) {
+  // Every track or group that a send points at (return track or not) is a send target: it gets an input
+  // group named by its id, carrying its own inserts, gain, pan, mute and solo, and its own clips play on
+  // a plain channel of the same id that feeds that group at unity (M4e b2).
+  const { targets: sendTargets, closing: closingSends } = collectSendTargets(byId, rootId);
+  const configureClipChannel = (
+    id: string,
+    groupId: string,
+    solo: boolean,
+    synthPatch: TrackData['synthPatch']
+  ) => {
+    nextTopology.channels.add(id);
+    engine.configureChannel?.(id, { groupId, gain: 1, pan: 0, muted: false, solo, synthPatch });
+    engine.setChannelInserts?.(id, []);
+  };
+  const clipTrackIds = new Set<string>();
+  for (const block of blocks) {
+    const trackRef = objectDataOf(block)?.trackRef;
+    if (trackRef) {
+      clipTrackIds.add(trackRef.id);
+    }
+  }
+  const prevTopology = syncedTopologyByEngine.get(engine);
+  // A group that is no longer a send target or return (the track went back to plain) goes BEFORE the walk,
+  // so the track's sends land on its plain channel in this same sync, not on a group that is about to go.
+  if (prevTopology) {
+    for (const oldGroup of Array.from(prevTopology.groups)) {
+      const oldTrack = trackDataOf(byId.get(oldGroup));
+      if (oldTrack && oldTrack.isReturn !== true && !sendTargets.has(oldGroup)) {
+        engine.removeGroupBus?.(oldGroup);
+        prevTopology.groups.delete(oldGroup);
+      }
+    }
+  }
+  // A plain channel that becomes the clip channel of a group must stop feeding its old targets, or they
+  // are fed twice (once here, once through the group's own sends). Zeroed before the group exists, because
+  // once it does, a send write by this id lands on the group.
+  const clearOldChannelSends = (id: string) => {
+    if (!engine.setChannelParam || !prevTopology || prevTopology.groups.has(id)) {
+      return;
+    }
+    for (const oldTarget of prevTopology.sends.get(id) ?? []) {
+      engine.setChannelParam(id, `send:${oldTarget}`, 0);
+    }
+  };
+  const returnBlocks = returnTracksOf(blocks, sceneId);
+  for (const block of returnBlocks) {
+    const rb = returnBusOf(block);
+    const track = trackDataOf(block);
+    visited.add(block.id);
+    if (clipTrackIds.has(rb.id)) {
+      clearOldChannelSends(rb.id);
+    }
     nextTopology.groups.add(rb.id);
     engine.configureGroupBus?.(rb.id, {
       parentGroupId: null,
@@ -94,13 +233,17 @@ export function syncSceneToAudioEngine(
       isReturn: true,
     });
     engine.setGroupInserts?.(rb.id, rb.inserts ?? []);
+    if (clipTrackIds.has(rb.id)) {
+      configureClipChannel(rb.id, rb.id, false, track?.synthPatch);
+    }
   }
 
   const syncSends = (
     busId: string,
     sends: readonly { targetBusId: string; gainDb: number | null; preFader?: boolean }[] | undefined
   ) => {
-    const list = sends ?? [];
+    const isDropped = (target: string) => closingSends.has(`${busId}>${target}`);
+    const list = (sends ?? []).filter((send) => !isDropped(send.targetBusId));
     const targets = new Set<string>();
     for (const send of list) {
       targets.add(send.targetBusId);
@@ -139,7 +282,26 @@ export function syncSceneToAudioEngine(
         continue;
       }
       const track = trackDataOf(block);
-      if (track) {
+      if (track?.isReturn === true) {
+        visited.add(block.id); // already configured above as a return group
+        continue;
+      }
+      if (track && sendTargets.has(block.id)) {
+        visited.add(block.id);
+        clearOldChannelSends(block.id);
+        nextTopology.groups.add(block.id);
+        engine.configureGroupBus?.(block.id, {
+          parentGroupId: colId === rootId ? null : colId,
+          gain: dbToLinearGain(track.gainDb === undefined ? 0 : track.gainDb),
+          pan: track.pan ?? 0,
+          muted: track.mute,
+          solo: track.solo ?? false,
+          isReturn: false,
+        });
+        engine.setGroupInserts?.(block.id, track.inserts ?? []);
+        syncSends(block.id, track.sends);
+        configureClipChannel(block.id, block.id, track.solo ?? false, track.synthPatch);
+      } else if (track) {
         visited.add(block.id);
         nextTopology.channels.add(block.id);
         engine.configureChannel?.(block.id, {
@@ -159,6 +321,9 @@ export function syncSceneToAudioEngine(
     }
   };
 
+  for (const block of returnBlocks) {
+    syncSends(block.id, trackDataOf(block)?.sends);
+  }
   walk(rootId, null);
   pruneSyncedTopology(engine, nextTopology);
 }

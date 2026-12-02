@@ -299,6 +299,63 @@ describe('PersistentAudioGraph & ToneAudioEngine live channels', () => {
     engine.dispose();
   });
 
+  it('routes a send into a normal track group with its own clips, and solo passes what it receives', async () => {
+    const fake = createPersistentFakeTone();
+    const engine = new ToneAudioEngine(async () => fake.tone as never);
+
+    engine.configureGroupBus('B', { gain: 0.8 });
+    engine.configureChannel('B', { groupId: 'B', gain: 0.55 });
+    engine.configureChannel('A', { gain: 0.7 });
+    engine.configureChannel('C', { gain: 0.45 });
+    engine.setChannelParam('A', 'send:B', 0.5);
+    await engine.ensureReady();
+
+    const gainByInit = (v: number) => fake.gains.find((g) => g.value === v)!;
+    const groupB = gainByInit(0.8);
+    const ownB = gainByInit(0.55);
+    const sendAB = gainByInit(0.35);
+    // The send and B's own clips land on the same input node, ahead of B's inserts, gain and pan.
+    const input = sendAB.connectedTo[0];
+    expect(input).toBeDefined();
+    expect(ownB.connectedTo).toContain(input);
+
+    engine.setChannelParam('A', 'solo', true);
+    expect(groupB.gain.value).toBeCloseTo(0.8);
+    expect(sendAB.gain.value).toBeCloseTo(0.35);
+    expect(ownB.gain.value).toBe(0);
+    expect(gainByInit(0.45).gain.value).toBe(0);
+
+    // Soloing B itself plays its own clips.
+    engine.setChannelParam('A', 'solo', false);
+    engine.setChannelParam('B', 'solo', true);
+    expect(ownB.gain.value).toBeCloseTo(0.55);
+    engine.dispose();
+  });
+
+  it('keeps a return track audible while a normal track is soloed, with its own clips silent', async () => {
+    const fake = createPersistentFakeTone();
+    const engine = new ToneAudioEngine(async () => fake.tone as never);
+
+    engine.configureGroupBus('R', { gain: 0.9, isReturn: true });
+    engine.configureChannel('R', { groupId: 'R', gain: 0.55 });
+    engine.configureChannel('A', { gain: 0.7 });
+    engine.setChannelParam('A', 'send:R', 0.5);
+    await engine.ensureReady();
+
+    const gainByInit = (v: number) => fake.gains.find((g) => g.value === v)!;
+    engine.setChannelParam('A', 'solo', true);
+    expect(gainByInit(0.9).gain.value).toBeCloseTo(0.9);
+    expect(gainByInit(0.35).gain.value).toBeCloseTo(0.35);
+    expect(gainByInit(0.55).gain.value).toBe(0);
+
+    // Soloing the return track plays its own clips and leaves normal tracks dimmed (today's rule).
+    engine.setChannelParam('A', 'solo', false);
+    engine.setChannelParam('R', 'solo', true);
+    expect(gainByInit(0.55).gain.value).toBeCloseTo(0.55);
+    expect(gainByInit(0.7).gain.value).toBe(0);
+    engine.dispose();
+  });
+
   it('supports live noteOn, monzo glideVoice, independent same-Hz noteOff, and triggerAt', async () => {
     vi.useFakeTimers();
     const fake = createPersistentFakeTone();

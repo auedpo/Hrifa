@@ -2,7 +2,7 @@ import type { InsertFxSlot, SendConfig } from '../audio/audioSchema';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { DEFAULT_TRACK_PALETTE } from './arrangerLanes';
 import { computeSceneMixRouting } from './mixRouting';
-import { effectiveReturnBuses } from './sceneOps';
+import { returnBusesOf } from './returnTrackOps';
 import {
   collectionDataOf,
   sceneDataOf,
@@ -93,7 +93,7 @@ export function buildSceneMixerSnapshot(
   if (!sceneId) {
     return {
       strips: [],
-      returnBuses: effectiveReturnBuses(undefined),
+      returnBuses: [],
       masterGainDb: 0,
       masterMute: false,
       sendBuses: [...DEFAULT_SEND_BUSES],
@@ -102,7 +102,7 @@ export function buildSceneMixerSnapshot(
   const byId = new Map(blocks.map((block) => [block.id, block]));
   const scene = sceneDataOf(byId.get(sceneId));
   const rootId = scene?.rootCollectionRef?.id;
-  const returnBuses = effectiveReturnBuses(scene);
+  const returnBuses = returnBusesOf(blocks, sceneId);
   const baseSendBuses: SendBusDefinition[] = returnBuses.map((rb, idx) => ({
     id: rb.id,
     label: rb.name.length > 7 ? rb.name.slice(0, 6) : rb.name,
@@ -189,6 +189,10 @@ export function buildSceneMixerSnapshot(
         continue;
       }
       const track = trackDataOf(block);
+      if (track?.isReturn === true) {
+        seen.add(block.id); // drawn on the right as a return strip, not among the channel strips
+        continue;
+      }
       if (track) {
         seen.add(block.id);
         const trackNum = numCounter++;

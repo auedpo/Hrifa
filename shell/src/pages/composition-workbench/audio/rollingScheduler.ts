@@ -96,6 +96,11 @@ export interface RollingSchedulerDeps {
   cancelNote?: (busId: string, noteId: string) => void;
   onUnderrun?: (count: number) => void;
   onComplete?: () => void;
+  /**
+   * True: the plan's length never ends playback; the playhead runs until stopped (Space always plays, even on an
+   * empty timeline: human 2026-12-01, "DAW law is that spacebar start arranger playback").
+   */
+  openEnded?: boolean;
   tickMs?: number;
   lookaheadSeconds?: number;
   setInterval?: (fn: () => void, ms: number) => unknown;
@@ -324,7 +329,7 @@ export class RollingScheduler {
             ? loop.startQuarters
             : chunkEndQ;
       } else {
-        const planDurationQ = rationalToNumber(plan.duration.quarterNotes);
+        const planDurationQ = this.endQuarters(plan);
         if (this.nextWindowStartQ >= planDurationQ - POSITION_EPSILON_QUARTERS) {
           this.finishAtAudioTime ??= this.nextWindowAudioTime;
           break;
@@ -385,12 +390,19 @@ export class RollingScheduler {
     this.stopInternal(true);
   }
 
+  /** Where playback ends: the plan's length, or never when open-ended. */
+  private endQuarters(plan: MusicalPerformancePlan): number {
+    return this.deps.openEnded
+      ? Number.POSITIVE_INFINITY
+      : rationalToNumber(plan.duration.quarterNotes);
+  }
+
   private clampStartQuarters(playheadQ: number, plan: MusicalPerformancePlan): number {
     const loop = this.deps.store.getSnapshot().loop;
     if (loop.enabled && playheadQ >= loop.endQuarters) {
       return loop.startQuarters;
     }
-    const durationQ = rationalToNumber(plan.duration.quarterNotes);
+    const durationQ = this.endQuarters(plan);
     if (!loop.enabled && playheadQ >= durationQ) {
       return 0;
     }

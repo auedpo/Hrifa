@@ -10,6 +10,7 @@ import {
   Section,
   Select,
   SoloButton,
+  Toggle,
 } from '../../../ui';
 import {
   createInsertFxSlot,
@@ -33,13 +34,14 @@ import {
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { newDataBlockId } from '../desk';
 import { DEFAULT_SEND_BUSES } from '../scene/mixerModel';
+import { setTrackReturn } from '../scene/returnTrackOps';
 import {
-  effectiveReturnBuses,
   setGainDb,
   setMasterGainDb,
   setMasterMute,
   setMute,
   setPan,
+  setBusSends,
   toggleSceneSolo,
   type SceneOpResult,
 } from '../scene/sceneOps';
@@ -231,6 +233,9 @@ export function ChannelStripInspector({
   busId,
   sceneId,
   scene,
+  returns,
+  sceneTracks,
+  returnToggleReason,
   track,
   collection,
   objectCount,
@@ -241,6 +246,12 @@ export function ChannelStripInspector({
   busId: string;
   sceneId: string | null;
   scene?: SceneData;
+  /** The scene's return tracks (ids are Track ids); omitted when there is no scene. */
+  returns?: { id: string; name: string }[];
+  /** Every track of the scene (ids and names): send targets and the names of existing sends. */
+  sceneTracks?: { id: string; name: string }[];
+  /** Why the "Return" toggle cannot be used on this track, or null when it can. */
+  returnToggleReason?: string | null;
   track?: TrackData;
   collection?: CollectionData;
   objectCount?: number;
@@ -265,9 +276,8 @@ export function ChannelStripInspector({
   const sends: SendConfig[] = bus.sends ?? [];
   const defaultPreset = defaultPatchForKind('preset');
   const patch: SynthPatch = track?.synthPatch ?? defaultPreset;
-  const returnBuses = scene
-    ? effectiveReturnBuses(scene)
-    : DEFAULT_SEND_BUSES.map((b) => ({ id: b.id, name: b.label }));
+  const returnBuses =
+    scene && returns ? returns : DEFAULT_SEND_BUSES.map((b) => ({ id: b.id, name: b.label }));
 
   function updateInsertParam(slotId: string, key: string, value: number) {
     apply(
@@ -311,7 +321,17 @@ export function ChannelStripInspector({
     );
   }
 
-  const sendRows = returnBuses.map((sendBus) => {
+  const rowTargets = [...returnBuses];
+  for (const send of sends) {
+    if (!rowTargets.some((target) => target.id === send.targetBusId)) {
+      const named = sceneTracks?.find((candidate) => candidate.id === send.targetBusId);
+      rowTargets.push({ id: send.targetBusId, name: named?.name ?? send.targetBusId });
+    }
+  }
+  const addSendOptions = (sceneTracks ?? [])
+    .filter((candidate) => candidate.id !== busId && !rowTargets.some((t) => t.id === candidate.id))
+    .map((candidate) => ({ value: candidate.id, label: candidate.name }));
+  const sendRows = rowTargets.map((sendBus) => {
     const existing = sends.find((s) => s.targetBusId === sendBus.id);
     const pct =
       existing && existing.gainDb !== null && existing.gainDb > GAIN_DB_MIN
@@ -415,6 +435,20 @@ export function ChannelStripInspector({
             }
           />
         </Row>
+        {track && (
+          <Row name="Return track">
+            <Toggle
+              pressed={track.isReturn === true}
+              disabled={disabled || Boolean(returnToggleReason)}
+              onPressedChange={(next) => apply((list) => setTrackReturn(list, busId, next))}
+            >
+              Return
+            </Toggle>
+            {returnToggleReason ? (
+              <span className={classes.asideSummary}>{returnToggleReason}</span>
+            ) : null}
+          </Row>
+        )}
       </Section>
 
       {track && (
@@ -549,6 +583,28 @@ export function ChannelStripInspector({
             />
           </Row>
         ))}
+        <Row name="Add send">
+          <Select
+            className={classes.grow}
+            aria-label="Add send"
+            size="xs"
+            placeholder="+ Select track"
+            value={null}
+            disabled={disabled}
+            data={addSendOptions}
+            onChange={(value) => {
+              if (!value) {
+                return;
+              }
+              apply((list) =>
+                setBusSends(list, busId, [
+                  ...sends,
+                  { id: `send-${value}`, targetBusId: value, gainDb: -12 },
+                ])
+              );
+            }}
+          />
+        </Row>
       </Section>
     </>
   );

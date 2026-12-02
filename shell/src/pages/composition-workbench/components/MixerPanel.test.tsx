@@ -4,8 +4,14 @@ import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { resetHistory } from '../history';
+import { DEFAULT_RETURN_BUSES } from '../scene/sceneOps';
 import { writeSceneSession } from '../scene/sceneSession';
-import { collectionBlock, sceneBlock, trackBlock } from '../scene/sceneTestHelpers';
+import {
+  collectionBlock,
+  returnTrackBlock,
+  sceneBlock,
+  trackBlock,
+} from '../scene/sceneTestHelpers';
 import { MixerPanel } from './MixerPanel';
 import { mockEngineState } from './sceneEngineMock';
 
@@ -24,7 +30,10 @@ describe('DockStage MixerPanel', () => {
   it('renders Track/Group strips, right-aligned Return Tracks beside Master, S/M, fold, and + Return', async () => {
     await seedDesk([
       sceneBlock('s1', 'root'),
-      collectionBlock('root', ['drums', 'bass']),
+      ...DEFAULT_RETURN_BUSES.map((bus) =>
+        returnTrackBlock(`s1:return:${bus.id}`, bus.name, { inserts: bus.inserts })
+      ),
+      collectionBlock('root', ['drums', 'bass', 's1:return:reverb', 's1:return:delay']),
       collectionBlock('drums', ['kick', 'hats'], {}, 'DRUMS'),
       trackBlock('kick', false, 'kick'),
       trackBlock('hats', false, 'hats'),

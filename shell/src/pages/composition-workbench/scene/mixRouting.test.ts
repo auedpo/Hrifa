@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeSceneMixRouting } from './mixRouting';
-import { collectionBlock, sceneBlock, trackBlock } from './sceneTestHelpers';
+import { collectionBlock, returnTrackBlock, sceneBlock, trackBlock } from './sceneTestHelpers';
 
 describe('computeSceneMixRouting (nested Collection solo/mute)', () => {
   function nestedScene(patches: Record<string, { mute?: boolean; solo?: boolean }> = {}) {
@@ -62,5 +62,19 @@ describe('computeSceneMixRouting (nested Collection solo/mute)', () => {
     );
     expect(routing.buses.get('t-sub')?.inheritedMute).toBe(true);
     expect(routing.buses.get('t-sub')?.audible).toBe(false);
+  });
+
+  it('a soloed return track with no clips keeps every other track audible (W-134)', () => {
+    const routing = computeSceneMixRouting(
+      [
+        sceneBlock('scene', 'root'),
+        collectionBlock('root', ['t-a', 'ret']),
+        trackBlock('t-a', false, 'Track A'),
+        returnTrackBlock('ret', 'Reverb', { solo: true }),
+      ],
+      'scene'
+    );
+    expect(routing.anySolo).toBe(false);
+    expect(routing.buses.get('t-a')?.audible).toBe(true);
   });
 });

@@ -386,8 +386,8 @@ const LEGACY_FILE_SIZE_CEILINGS = {
     reason: 'FOUNDATION-7: legacy file-size ratchet',
   },
   'src/pages/composition-workbench/scene/sceneOps.ts': {
-    maxBytes: 48266,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
+    maxBytes: 46817,
+    reason: 'FOUNDATION-7: legacy file-size ratchet; W-134 return tracks (net smaller than before)',
   },
   'src/pages/composition-workbench/audio/ToneAudioEngine.ts': {
     maxBytes: 20347,

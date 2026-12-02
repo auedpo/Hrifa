@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { edoPitch } from '../../../lib/pitch-output/pitch';
 import { defaultMusicalTimeline, rational } from '../musicalTime';
+import { collectionBlock, sceneBlock, trackBlock } from '../scene/sceneTestHelpers';
 import { bounceSceneToWav } from './offlineBounce';
 import type { MusicalPerformancePlan } from './types';
 
@@ -192,5 +193,63 @@ describe('offlineBounce (bounceSceneToWav)', () => {
     expect(mock2.triggered).toHaveLength(1);
     expect(res.bitDepth).toBe(16);
     expect(res.wavBuffer.byteLength).toBe(44 + 512 * 2 * 2);
+  });
+
+  it('renders a clip that sits only on a return track, and leaves a no-send scene unchanged', async () => {
+    const returnTrack = {
+      ...trackBlock('ret-1', false, 'Reverb'),
+      payload: { kind: 'record' as const, data: { mute: false, isReturn: true, gainDb: 0 } },
+    };
+    const plan = makeSimplePlan();
+    plan.events = plan.events.slice(0, 1).map((ev) => ({ ...ev, busId: 'ret-1' }));
+    const withReturn = createMockToneForOffline(512);
+    const rendered = await bounceSceneToWav({
+      plan,
+      blocks: [
+        sceneBlock('scene-1', 'root'),
+        collectionBlock('root', ['ret-1']),
+        returnTrack,
+      ] as never,
+      sceneId: 'scene-1',
+      bitDepth: 16,
+      loadTone: async () => withReturn.tone,
+    });
+    // The return track's clip is scheduled and the bounce is not silent.
+    expect(withReturn.triggered).toHaveLength(1);
+    const samples = new Int16Array(rendered.wavBuffer, 44);
+    expect(samples.some((sample) => sample !== 0)).toBe(true);
+
+    // A scene with no sends: the 16-bit stereo bytes match the same bounce without scene blocks.
+    const bytes = async (blocks: never[]) =>
+      new Uint8Array(
+        (
+          await bounceSceneToWav({
+            plan: makeSimplePlan(),
+            blocks,
+            sceneId: 'scene-1',
+            bitDepth: 16,
+            loadTone: async () => createMockToneForOffline(512).tone,
+          })
+        ).wavBuffer
+      );
+    const plain = await bytes([
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['trk-1']),
+      trackBlock('trk-1'),
+    ] as never);
+    const bare = await bytes([] as never);
+    expect(Array.from(plain)).toEqual(Array.from(bare));
+
+    // A new scene's default Reverb and Delay return tracks (no clips, no sends) change nothing either.
+    const withDefaults = await bytes([
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['trk-1', 'reverb', 'delay']),
+      trackBlock('trk-1'),
+      ...['reverb', 'delay'].map((id) => ({
+        ...trackBlock(id, false, id),
+        payload: { kind: 'record' as const, data: { mute: false, isReturn: true, gainDb: 0 } },
+      })),
+    ] as never);
+    expect(Array.from(withDefaults)).toEqual(Array.from(bare));
   });
 });

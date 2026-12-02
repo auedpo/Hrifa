@@ -5,8 +5,14 @@ import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { resetHistory } from '../history';
+import { DEFAULT_RETURN_BUSES } from '../scene/sceneOps';
 import { writeSceneSession } from '../scene/sceneSession';
-import { collectionBlock, sceneBlock, trackBlock } from '../scene/sceneTestHelpers';
+import {
+  collectionBlock,
+  returnTrackBlock,
+  sceneBlock,
+  trackBlock,
+} from '../scene/sceneTestHelpers';
 import { DeviceChainPanel } from './DeviceChainPanel';
 import { mockEngineState } from './sceneEngineMock';
 
@@ -33,7 +39,15 @@ describe('DeviceChainPanel', () => {
         data: { ...(t.payload.data as object), inserts: [fxA, fxB] },
       },
     };
-    await seedDesk([sceneBlock('s1', 'root'), collectionBlock('root', ['t1']), trackWithFx]);
+    await seedDesk([
+      sceneBlock('s1', 'root'),
+      returnTrackBlock('s1:return:reverb', 'Reverb', {
+        inserts: DEFAULT_RETURN_BUSES[0]?.inserts,
+      }),
+      returnTrackBlock('s1:return:delay', 'Delay'),
+      collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
+      trackWithFx,
+    ]);
     writeSceneSession({ activeSceneId: 's1', selectedId: 't1' });
 
     const { rerender } = render(
@@ -62,7 +76,7 @@ describe('DeviceChainPanel', () => {
     ]);
 
     // Selecting a Return Track opens its chain too
-    writeSceneSession({ activeSceneId: 's1', selectedId: 'return:reverb' });
+    writeSceneSession({ activeSceneId: 's1', selectedId: 's1:return:reverb' });
     rerender(
       <CompositionSettingsProvider>
         <DeskProvider>
@@ -70,7 +84,7 @@ describe('DeviceChainPanel', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    expect(await screen.findByText('Return')).toBeInTheDocument();
+    expect(await screen.findByText('Track')).toBeInTheDocument();
     expect(screen.getByTestId('chain-device-ret-reverb-fx')).toBeInTheDocument();
     expect(screen.getAllByText('Reverb').length).toBeGreaterThanOrEqual(2);
   });

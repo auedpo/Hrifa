@@ -155,24 +155,30 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
     live.forEach((block) => visit(block, depth, parentRowId));
   };
 
+  const deferredReturns: { id: string }[] = [];
   const listCollection = (
     collectionId: string,
     depth: number,
     parentRowId: string | null,
-    inherited: boolean
+    inherited: boolean,
+    only?: readonly { id: string }[]
   ) => {
     const collection = collectionDataOf(byId.get(collectionId));
     if (!collection) {
       return;
     }
     const legacy: StoredDataBlock[] = [];
-    for (const member of collection.memberRefs) {
+    for (const member of only ?? collection.memberRefs) {
       const block = byId.get(member.id);
       if (!block || shown.has(block.id)) {
         continue;
       }
       const track = trackDataOf(block);
       const group = collectionDataOf(block);
+      if (track?.isReturn === true && only === undefined) {
+        deferredReturns.push({ id: block.id }); // drawn after every other track
+        continue;
+      }
       if (track) {
         shown.add(block.id);
         const objects = (onTrack.get(block.id) ?? []).filter((object) => !shown.has(object.id));
@@ -227,6 +233,8 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
     listObjects(legacy, depth, parentRowId, inherited);
   };
 
-  listCollection(rootId, 0, null, collectionDataOf(byId.get(rootId))?.mute ?? false);
+  const rootMute = collectionDataOf(byId.get(rootId))?.mute ?? false;
+  listCollection(rootId, 0, null, rootMute);
+  listCollection(rootId, 0, null, rootMute, deferredReturns);
   return rows;
 }
