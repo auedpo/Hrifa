@@ -16,14 +16,12 @@ export function ArrangerPlayhead({
   pxPerQuarter,
   origin,
   timelineWidth,
-  playheadQuartersValue,
   isPlaying,
 }: {
   sceneId: string;
   pxPerQuarter: number;
   origin: number;
   timelineWidth: number;
-  playheadQuartersValue: number;
   isPlaying: boolean;
 }) {
   const engine = useAudioEngine();
@@ -85,24 +83,15 @@ export function ArrangerPlayhead({
     }
 
     const updateStatic = () => {
-      const q = transportStore.getSnapshot().playheadQuarters;
-      applyQuarters(q > 0 ? q : playheadQuartersValue > 0 ? playheadQuartersValue : null);
+      // The store is the truth, also at bar 1 (0): the line moves there at once (M7 fix).
+      applyQuarters(transportStore.getSnapshot().playheadQuarters);
     };
     updateStatic();
     const unsub = transportStore.subscribePlayhead(updateStatic);
     return () => {
       unsub();
     };
-  }, [
-    engine,
-    settingsStore,
-    startedAt,
-    isPlaying,
-    playheadQuartersValue,
-    pxPerQuarter,
-    origin,
-    timelineWidth,
-  ]);
+  }, [engine, settingsStore, startedAt, isPlaying, pxPerQuarter, origin, timelineWidth]);
 
   return (
     <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden>

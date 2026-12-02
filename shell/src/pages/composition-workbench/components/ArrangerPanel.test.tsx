@@ -192,7 +192,15 @@ describe('the playhead and the header transport', () => {
     await userEvent.click(stopButton());
     await waitFor(() => expect(playButton()).toHaveAttribute('aria-pressed', 'false'));
     expect(mockEngineState.stopped).toBe(1);
-    expect(line().style.visibility).toBe('hidden');
+    // Stopped, the line shows the transport's position (this legacy engine path never moved it: bar 1).
+    expect(line().style.visibility).toBe('visible');
+    expect(line().style.transform).toBe('translate3d(0px, 0, 0)');
+    // A seek while stopped moves the line at once, also back to bar 1 (human 2026-12-02: double-click Stop
+    // "should immediately move the playhead. it waits to move until next playback begins").
+    act(() => transportStore.requestSeek(3));
+    expect(line().style.transform).toBe(`translate3d(${3 * PIXELS_PER_QUARTER}px, 0, 0)`);
+    act(() => transportStore.requestSeek(0));
+    expect(line().style.transform).toBe('translate3d(0px, 0, 0)');
     // The playhead's frame subscription has ended. (Raw `frames` may still hold the header
     // tooltip's transition frames, which are not the playhead.)
     expect(frameLoop.size).toBe(0);

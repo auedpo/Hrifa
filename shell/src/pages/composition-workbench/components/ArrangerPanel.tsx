@@ -1592,7 +1592,6 @@ function ArrangerBody() {
                 pxPerQuarter={pxPerQuarter}
                 origin={layout.origin}
                 timelineWidth={layout.width}
-                playheadQuartersValue={playback.playheadQuarters}
                 isPlaying={playback.playing}
               />
             </div>
