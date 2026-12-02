@@ -18,7 +18,6 @@
 
 ## Shared touches (locks taken)
 - M4d: workbench folder, entry file, `src/lib/core/react.ts`, `src/components/PianoRoll/`, `.githooks/pre-commit`, `scripts/check-boundaries.mjs` (see `arcs/LOCKS.md`); held until the M4d close commit
-- M4e: `src/lib/audio/audioSchema.ts` (+ test, `src/lib/audio/index.ts` export lines), taken 2026-12-01
 
 ## Open questions for human
 - M1: Bitwig import test of a 16-bit and a 24-bit export.
