@@ -1,129 +1,109 @@
-# ARC: Workbench fixes, part 2: number fields, Arranger and playback messages, previews, rhythm edits (`arcs/workbench`, topic `fixes-2`)
+# ARC: Workbench Horizon 1 — Audio Engine Tightening, Contrapuntal Modifiers & Patch Curation (`arcs/workbench`, topic `horizon-1`)
 
-Rules: `shell/WORKFLOW.md`. Status: APPROVED by the human 2026-12-01 ("yes go ahead"), with M6 to M9 added. Continues `old/ARC.fixes.md` (archived at 150 lines after M4d, W-137); milestone ids are kept so `DECISIONS.md` and `BACKLOG.md` references still match.
+Rules: `shell/WORKFLOW.md`. Status: **APPROVED by human 2026-12-02**. Source handoff: `_Ideas/Workbench-Horizon1-Tightening-And-Modifiers-Handoff.md`. Previous arc archived as `old/ARC.fixes-2.md`, `old/PROGRESS.fixes-2.md`, `old/HANDOFF.fixes-2.md`.
 
 ## Goal
-Finish the open fixes from the first fixes arc, in the order the human picks (M4b first, human 2026-12-01): number fields open for typing only on Ctrl+click; the metronome and count-in in Arranger playback; a tidier header transport (Pulse in the chevron, double-click Stop to bar 1, a bar and time readout you can type into); loop and playhead remembered on reload; the Arranger always present and playback messages shown; Shift+Space and Desk previews through the selected track; a clip warning after a WAV export; rhythm edits that keep every hit, rest and tie; honest labels for two synth shapes.
+Tighten the Composition Workbench core composing and transform loop (Horizon 1 of the 3-Horizon Roadmap): eliminate worklet timing jitter, audio-thread allocations, `cancelFuture` voice-killing, and scheduled-send mute/solo bleed; add the 5 contrapuntal non-destructive clip modifiers (Option A) with Properties controls; and curate 2–3 immediately musical microtonal-friendly default patches.
 
 ## Carried over (say it at every checkpoint)
-- The first fixes arc closed WITHOUT its end gate (GOVERNANCE-14 moved the gate to the arc's end; M4d, M4e, M4f, M4g were committed ungated). This arc's end gate covers that work: `check:workbench` and `check:foundation` (M1's `wavEncoder`), plus the consumer gates of M4b. Asked once, at this arc's end, on the human's yes.
+- Previous `fixes` / `fixes-2` work (`M4d`–`M4g`, `M6`–`M14`) was committed ungated (`GOVERNANCE-14`). This arc's `Arc close` gate covers that work once, on the human's yes. If the gate turns red on carried-over `fixes`/`fixes-2` files outside this arc's changes, **stop and ask** the human before fixing (per rule 14).
+- Remaining paused `fixes-2` milestones (`M3`, `M4`, `M1b`, `M2`, `M5`) stay archived in `old/ARC.fixes-2.md` and `old/HANDOFF.fixes-2.md`.
 
 ## Parameters
 - Owned paths: `arcs/workbench/`.
-- Shared paths (lock rows taken per milestone): `src/pages/composition-workbench/` (no active arc), `src/pages/CompositionWorkbench.page.tsx` (entry file), `src/ui/Kit.tsx` (+ `Kit.test.tsx`, all pages use it), test files of other pages that click number fields (M4b; `interval-placement` is an active arc: its files need the human's OK), `src/lib/audio/` if M1b needs it.
-- Check command: `corepack yarn check:workbench`, plus `check:foundation`, `check:hfl` and `check:interval-placement` where M4b or M1 touched their paths. Once, at the arc's end, on the human's yes (GOVERNANCE-14). No `package.json` change.
-- Tests while building: the one test file that covers the edit (`corepack yarn vitest <file>`); lint and format check by named files only (GOVERNANCE-16).
+- Shared paths it may touch (lock rows taken per milestone in `arcs/LOCKS.md`, released only after path-scoped commit):
+  - `src/lib/audio/` (shared across pages: worklets in M1a/M1b, presets/schema in M3)
+  - `src/pages/composition-workbench/` (audio graph in M1c, modifiers in M2a/M2b, instrument registry in M3)
+- File-size caps (`GOVERNANCE-15`): `audioGraph.ts` is ~39.1 KiB (under 1 KiB headroom below the 40 KiB cap) and `noteTransforms.ts` is ~61.6 KiB (at most 1 KiB growth per commit). Put new helpers in new modules (e.g. under `scene/modifiers/` or `audio/`), never bloating near-cap files.
+- Check command (arc close only, on human's yes, `GOVERNANCE-14`): `corepack yarn check:workbench` + `corepack yarn check:foundation`. No `package.json` change.
+- Tests while building (`shell/CLAUDE.md` hard rule): run ONLY the named test file(s) for each milestone via `corepack yarn vitest <file>` (never pass `audioGraph.ts`, `noteTransforms.ts`, or barrels to `check:fast` / `vitest related`). Check format/lint by named changed files (`oxfmt -c oxfmt.config.mjs --check <files>`, `oxlint -c oxlint.config.mjs <files>`) plus `corepack yarn typecheck`.
+- `DECISIONS.md` prefix: `W` (existing workbench prefix).
+- Concurrency: same checkout and branch; re-read `arcs/LOCKS.md` after writing any lock row; path-scoped `git add -- <paths>` and `git commit -- <paths>` only (never `git add -A` or bare `git commit`; on `index.lock` error retry, never delete it); release lock rows only after commit; every commit ends with `Agent: <tool>`.
+
+## Preconditions
+- `check:workbench` and `check:foundation` exist in `package.json`; `arcs/LOCKS.md` has no conflicting locks.
 
 ## Non-goals
-- No header "Play selected node" button (W-126); plain Space and header Play never fall back to a node (W-128).
-- No node work (human 2026-12-01: "stop messing with them").
-- No new export formats; no new synth shapes or ratios (M5 only relabels).
-- Arranger/Outliner row-level redraws stay in `BACKLOG.md` unless the human pulls them in.
+- No Horizon 2/3 work (no `base + offset` parameter layer, no `synth:*` in `ChannelParamPath`, no `NoteExpressionChannels` wiring, no automation UI or `curveAutomation.ts` expansion, no modulators/`curve` packets).
+- No orphan backend code; no node work (`components/*Node.tsx` or node registries); no cleanup edits (`Legato`, `Quantize`, `Equal *`) as modifiers; never play audio without asking.
 
 ## Milestones
 
+Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same `PROGRESS.md` log line records the command and pass/fail counts (or quotes the human's answer); arc-end ticks also require a passing receipt in `arcs/workbench/RECEIPTS.md`.
+
 ### C0: Context scan (orchestrator)
-- Other arcs' Status, `arcs/LOCKS.md`, `DECISIONS.md` by grep (W-127..W-129, W-117, AUDITFIXES-6, W-126); list every test file that plain-clicks a number field (`spinbutton`) for the M4b brief.
-- Acceptance: [ ] `PROGRESS.md` notes the scan result
+- Read `shell/ARCHITECTURE.md` (Recipes + audio/workbench sections), `DECISIONS.md` (by grep: `src/lib/audio`, modifiers, worklets, latest `W-` rows), `BACKLOG.md`, other arcs' Status, and `arcs/LOCKS.md`. List cross-page importers of `src/lib/audio/` and `src/pages/composition-workbench/`.
+- Acceptance:
+  - [ ] `PROGRESS.md` notes the scan result (other arcs, locks, cross-page importers, relevant decisions/backlog)
 - Human checkpoint after: no
 
-### M4b: Number fields open for typing only on Ctrl+click: DONE (W-138; commit "W-138 M4b")
-- `ScrubNumber` (`Kit.tsx`) and `PositionScrub` open typing only on Ctrl+click or Cmd+click without movement; plain click, Enter and Space never; Ctrl+drag scrubs; double-click resets. Human tried it: "yes, that works".
-
-### M10: Scrubbers keep the cursor where the drag began: DONE (W-139, W-140; commits "M10 (a)", "W-139 M10 a b", "W-140 M10 c")
-- No pointer lock (Chrome's Esc notice; the old edge lock also ended drags); hold the button and turn the wheel on every scrubber; pointer visible while dragging; Shift 5x finer for drag and wheel (`SHIFT_FINE`, whole units stay whole). Human: "that works", "m10 a/b work", Shift "feels okay for now but will definitely need to be revisited" (`BACKLOG.md`).
-
-Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were added on 2026-12-01 (human: "would this be a good point to add ..."); facts below are from reading the code that day.
-
-### M6: Metronome and count-in play during Arranger playback: BUILT, awaiting the human's listen (W-142; commit "W-142 M6")
-- Scheduler-made clicks on the meter grid; count-in on Play/Space only, accents on the bar grid (choice A); 9 confirmed rows in W-142 and `rollingScheduler.clicks.test.ts`. Human 2026-12-02 01:48: build M6 to M9 overnight, review all in the morning.
-
-### M7: Pulse into the chevron; double-click Stop returns to bar 1: BUILT, awaiting the human's look (W-141; commit "W-141 M7")
-- Pulse only in the Metronome options popover; double-click Stop = `requestSeek(0)`, also with the loop on; a single click while stopped does nothing (orchestrator's reading, to confirm). `TransportBar.m7.test.tsx` 4/4.
-
-### M8: Position readout, bar and time, Ctrl+click to type a position: BUILT, awaiting the human's try (W-143; commit "W-143 M8")
-- Right of Loop: `1.3.480` and `00:01:250`, written to the DOM per frame; Ctrl+click types, Enter or valid blur seeks, Esc cancels. The parsing table below was built on every "recommended" choice overnight: TO CONFIRM. Bars box 11ch may clip `100.12.959` (12/8, bar 100+): look.
-
-### M9: Loop and playhead remembered on reload: BUILT, awaiting the human's try (W-144; commit "W-144 M9")
-- Own persisted key under the project prefix, not `compositionSettings` (overnight choice, TO CONFIRM: why in W-144). Written on stop, seek, Loop toggle, loop-drag release. Open: opening a project with "also restore the transport" off still replaces the loop and playhead.
-- Consumer check (overnight, TO CONFIRM):
-
-| Panel or op | Reads | Shows or does after M9 |
-|---|---|---|
-| Header Loop button | coarse `loop.enabled` | lit after a reload when the loop was on |
-| Arranger ruler loop band and drag | coarse `loop` | drawn at the saved start and end; a drag writes once on release (and on cancel), never per move |
-| Scene playback (`RollingScheduler.start`) | `playheadQuarters`, `loop` | Space after a reload starts at the saved playhead and loops the saved region |
-| Arranger playhead line (stopped) | `subscribePlayhead` | at the saved position |
-| M8 readouts | playhead | show the saved position |
-| Stop, double-click Stop, ruler click while stopped | write the playhead | saved once per action (stop, seek), never per frame (`setPlayheadQuartersSilent` never writes) |
-| Project save / open | every key under the prefix | the key rides along; a project saved before M9 has none: loop off 0 to 4, bar 1 |
-| Undo history, `compositionSettings` | - | untouched |
-| `transportStore.reset()` (tests) | - | defaults, no storage read |
-
-- Human checkpoint after: yes (try it)
-
-Order update (human 2026-12-02, after trying M6 to M9): M11, M12, M13, then M3, M4, M1b, M2, M5.
-
-### M11: play start marker, Space/Stop return, Pause: DONE (W-145, W-146; commits "W-145 M11", "W-146 W-147")
-- PARKED until clip multi-select exists (say it at checkpoints): several clips selected = the play start is the earliest start in the selection, live (human 2026-12-02).
-
-### M12: Subdivision readout, carry parsing, `4/4,5`: DONE (W-147; commit "W-146 W-147")
-
-### M13: Enter leaves typed fields, bad entries revert, Meter box without list, Space only plays: DONE (W-148; commit "W-148 M13")
-- Open (asked 2026-12-02, unanswered at the pause): refused Notes Properties edits (a Length shorter than the loop, the Looping toggle on a locked block) now revert with no note; the Sequence editor still shows a one-line note for desk refusals. Ask: a short note back for refusals that are not typos, or silent?
-
-### M14: New Notes blocks inherit the project's subdivision: DONE (W-149; commit "W-149 M14")
-- Nothing in the editor reads a block's subdivision yet (human: "I'll need to think further on it").
-
-### M3: Arranger always present; playback messages and loading state (orchestrator thin slice, look)
-- Since AUDITFIXES-6 moved Play to the header, `useScenePlayback`'s `status` ("Playing the scene.", "Preview complete.", start errors) is shown nowhere, and header Play lights only once sound starts, not while loading. Look decision first: propose where messages go (beside header Play, or the Outliner status line) with a mock line; build after the human picks. Then unskip `ArrangerPanel.test.tsx:338` (adjusted).
-- Human 2026-12-01: "the arranger is always controlled by plain space. When opening a project the arranger should be there even if there are no tracks etc. ... DAW law is that spacebar start arranger playback." (a) Arranger present whenever a project is open (check how the dock lets it close or park, and whether a scene must exist); (b) DONE in M4e: Space on an empty timeline runs the playhead open-ended; (c) the remaining real start errors are shown. Scenarios first: new empty project, a scene with no objects, a project whose Arranger panel was closed.
-- Acceptance: [ ] the human has looked; [ ] a test shows a start error; [ ] Space with no scene at all plays (needs (a)); [ ] arc-end gate
-- Human checkpoint after: yes (look)
-
-### M4: Shift+Space plays the open data-block; previews through the selected track (builder, scenarios first)
-- Today: Shift+Space (`TransportBar.tsx:244-257`) plays the selected NODE's preview; while a data-block is open no node is selected (`CompositionWorkbench.page.tsx:214-216`), so it only stops. Desk audition: `DeskView.tsx` `audition(dataBlock)`, preview id `desk`.
-- Human 2026-12-01: Shift+Space plays the open data-block (second press stops), "and the preview sound for it and for preview from the desk should be via the selected track. if no track is selected or the track has no means to make audio it should be a soft triangle wave." Scenarios table: track with an instrument / track without one / no track, for both Shift+Space and the Desk audition; which data-block kinds play.
-- Acceptance: [ ] confirmed table; [ ] page test: open a data-block, Shift+Space starts, again stops; [ ] test: selected track's sound, else triangle; [ ] arc-end gate
-- Human checkpoint after: yes (try it; ask before any sound in the browser)
-
-### M1b: Export dialog says when it clipped (orchestrator thin slice, look)
-- `offlineBounce.ts` passes `clippedSamples` and `peak` on; `ExportWavModal.tsx` shows a plain warning after an export that clipped with Normalize off (wording and place: two options with a mock line, then build).
-- Acceptance: [ ] the human has looked; [ ] a modal test asserts the warning; [ ] arc-end gate
-- Human checkpoint after: yes (look)
-
-### M2: Rhythm data edits keep every hit, rest and tie (builder, scenarios first)
-- `rhythmPacketEdits.ts`: the leading rest includes `frame.origin` while the origin is kept (counted twice); two hits at the same start in different voices are deduplicated silently; ties come back merged; packets without a frame drop trailing rests on edit.
-- Scenarios first: a scout finds the functions and one packet per quirk; table `Packet before | Edit | Now | Expected`, confirmed by the human before any builder run; one test per row in `rhythmPacketEdits.test.ts`.
-- Acceptance: [ ] confirmed table here; [ ] one test per row; [ ] arc-end gate
-- Human checkpoint after: yes (try an edit in the Rhythm roll)
-
-### M5: Honest names for two synth shapes (orchestrator, one file)
-- `WorkletSynthPatchControls.tsx:27-28`: "Square Plate (stylized)", "Gamelan Bronze (stylized)" (human 2026-12-01). `DECISIONS.md` row amending W-117.
-- Acceptance: [ ] labels changed; [ ] the one test that queries them (if any) passes
+### M1a: Shared `WorkletVoiceScheduler` (pure module + tests)
+- Scope: Create `src/lib/audio/worklets/workletVoiceScheduler.ts` (fixed-capacity / in-place-compacted queue, sub-block sample-accurate slicing at `Math.round((ev.atTime - currentTime) * sampleRate)`, `cancelFuture` dropping only queued future events without stopping active voices) and `workletVoiceScheduler.test.ts`.
+- Targeted test: `corepack yarn vitest src/lib/audio/worklets/workletVoiceScheduler.test.ts`
+- Acceptance:
+  - [ ] `workletVoiceScheduler.test.ts` passes: sub-block sample-accurate dispatch, queue backing array reference is identical across `process()` calls (no per-block array allocation), and `cancelFuture` preserves active sounding voices
 - Human checkpoint after: no
 
-### M8 parsing scenarios (draft, to confirm)
-Meter 4/4, 120 BPM. "Refused" means the field stays open, marked as an error, and the playhead does not move.
+### M1b: Migrate synth worklets to `WorkletVoiceScheduler`
+- Scope: Refactor `modal.worklet.ts`, `waveguide.worklet.ts`, and `granular.worklet.ts` to delegate scheduling and message handling to `WorkletVoiceScheduler`.
+- Targeted test: `corepack yarn vitest src/lib/audio/worklets/workletVoiceScheduler.test.ts` plus existing worklet synth unit test file(s) identified in C0.
+- Acceptance:
+  - [ ] `modal`, `waveguide`, and `granular` worklets use `WorkletVoiceScheduler` and targeted worklet tests pass
+  - [ ] `DECISIONS.md` row appended for the shared `src/lib/audio/worklets/` scheduler contract
+- Human checkpoint after: optional listening check (ask before playback); otherwise covered by the Arc close 30-Second Etude Test
 
-| Readout | Typed | Jumps to | Note |
-|---|---|---|---|
-| bar | `3` | 3.1.0 | missing parts are the start |
-| bar | `3.2` | 3.2.0 | |
-| bar | `3.2.240` | 3.2.240 | |
-| bar | `3.5` (only 4 beats) | refused | recommended; the other choice is carry to 4.1.0 |
-| bar | `0` or `-1` | refused | bars start at 1 |
-| time | `90` | 01:30:000 | a single number is seconds (recommended; the other choice is minutes) |
-| time | `1:30` | 01:30:000 | |
-| time | `1:30:250` | 01:30:250 | |
-| time | `1:30:5` | 01:30:005 | the last part counts milliseconds as written (recommended; the other choice is 01:30:500, read as a decimal) |
-| time | `1:30.25` | 01:30:250 | a dot means decimal seconds |
-| either | letters, empty | refused | |
+### M1c: Scheduled-send mute/solo gating in `audioGraph.ts`
+- Scope: Route scheduled `setParam('send:...', ..., atAudioTime)` in `src/pages/composition-workbench/audio/audioGraph.ts` through effective-gain mute/solo gating (respecting the <1 KiB headroom below 40 KiB; extract helper to a new file under `audio/` if needed). Leave `curveAutomation.ts` dormant.
+- Targeted test: `corepack yarn vitest src/pages/composition-workbench/audio/audioGraph.test.ts`
+- Acceptance:
+  - [ ] `audioGraph.test.ts` regression test proves scheduled `send:` updates respect channel mute and solo (verified to fail without the fix)
+- Human checkpoint after: no (covered by Arc close 30-Second Etude Test if not listened to earlier)
+
+### M2a: Contrapuntal clip modifiers — definitions, math & scenario tests (no UI)
+- Scope:
+  - **Scenarios first (`WORKFLOW.md` rule 7) + Consumer check (cost rule 1):** Write and confirm BEFORE building: (1) scenario table of exact parameter shapes, units (`Transpose` EDO steps / cents / JI ratio, `Invert`, `Scale Time`, `Rotate`, `Reverse`), and stack-order divergence cases (`Transpose -> Snap to Pitch Set` vs `Snap to Pitch Set -> Transpose`, `Invert -> Harmonize` vs `Harmonize -> Invert`, live linked-clip canon edit); (2) consumer check table for every reader of `ModifierInstance` / `ModifierDef` (Properties, `evaluateScene`, `applyModifier`/`applyAll`, serialization/project save).
+  - Implement the 5 modifiers in `scene/modifiers/builtins.ts`, reusing `noteTransforms.ts` / `scene/modifiers/pitchMath.ts` and placing any new shared math helpers in a new module under `scene/modifiers/` (never bloating `noteTransforms.ts`).
+- Targeted tests: `corepack yarn vitest src/pages/composition-workbench/scene/modifiers/` (specific modifier test file) and `src/pages/composition-workbench/noteTransforms.test.ts`.
+- Acceptance:
+  - [ ] Confirmed scenario table and consumer check table recorded before building
+  - [ ] All 5 modifiers implemented with unit + stack-order scenario tests passing; existing destructive Operators untouched
+- Human checkpoint after: no (UI + try-it follows in M2b)
+
+### M2b: Contrapuntal clip modifiers — Properties controls (UI, thin slice first)
+- Scope: Read `shell/UI-RULES.md` §1, §3, §6. Add the 5 modifier control blocks in `components/PropertiesModifiersSection.tsx` (including `Transpose` unit selector: EDO steps / cents / JI ratio), starting with a thin slice for human look/feel before polish. Keep `PropertiesModifiersSection.tsx` within the `GOVERNANCE-15` file-size cap (extract a sub-module if needed).
+- Orchestrator at milestone end (builders never touch `docs/`): update affected `docs/modifiers/` reference page(s).
+- Targeted test: targeted `PropertiesModifiersSection` / modifiers UI test file (`corepack yarn vitest <file>`).
+- Acceptance:
+  - [ ] Thin slice approved; all 5 modifier control panels render and edit parameters cleanly with targeted UI test passing
+  - [ ] Human has tried the modifiers in Arranger + Properties Modifiers tab
+  - [ ] Orchestrator updated `docs/modifiers/` for the 5 new modifiers
+- Human checkpoint after: yes (look + try it)
+
+### M3: Curated go-to patches (Human checkpoint)
+- Scope: Audit existing patches with the human — 4 Csound `.orc` presets (`src/lib/audio/csoundPresets.ts`), 3 worklet synths (`workletSynthVoice.ts`), Tone/instrument defaults (`src/lib/audio/audioSchema.ts`, `src/pages/composition-workbench/audio/instrumentRegistry.ts`) — and prune/tune defaults so 2–3 microtonal-friendly go-to patches sound musical immediately out of the box (never play audio without asking).
+- Targeted test: targeted preset/schema/registry unit test file(s) (`corepack yarn vitest <file>`).
+- Acceptance:
+  - [ ] Audit and curated default decisions recorded under Checkpoint decisions
+  - [ ] Tuned defaults implemented and covered by targeted tests
+  - [ ] `DECISIONS.md` row appended for shared `src/lib/audio/` default changes (rule 6)
+  - [ ] Human sign-off on curated patch defaults (ask before any playback)
+- Human checkpoint after: yes (listen & taste)
+
+### Arc close
+- Scope: Run final arc-end gates (only with explicit human permission, `GOVERNANCE-14`), record receipts (`GOVERNANCE-13`), and validate with the 30-Second Etude Test (which also covers the ear check for M1's worklet timing and `cancelFuture` behavior).
+- Acceptance:
+  - [ ] Human's explicit yes obtained; `corepack yarn check:workbench` and `corepack yarn check:foundation` pass
+  - [ ] Gate receipts generated via `node scripts/gate-receipt.mjs` and staged in `arcs/workbench/RECEIPTS.md`
+  - [ ] 30-Second Etude Test completed with the human (ask before any playback)
+- Human checkpoint after: yes
 
 ## Stop-and-ask conditions
-- A rhythm scenario has two plausible answers: show both with the packet, never pick.
-- Any look or wording decision not settled above; any sound in the browser (ask first).
-- A change needs a path outside the list above, or one locked by another arc (interval-placement files: ask).
+- A criterion cannot be met after 2 builder attempts.
+- A file would exceed the `GOVERNANCE-15` size cap (40 KiB, or +1 KiB per commit for already-over files).
+- A change is needed outside `Owned paths` / `Shared paths` or to `shell/ARCHITECTURE.md` / page `ARCHITECTURE.md` contracts.
+- A shared path needed is locked by another arc in `arcs/LOCKS.md`.
+- The arc-end gate fails on carried-over `fixes`/`fixes-2` files outside this arc's changes.
+- Any ambiguity in modifier math/units, UI look, patch sound/taste, or before triggering any audio playback.
 
 ## Budget
-Builders: 100k tokens per run (hard), tool-call target 50, one concern per run; a resumed run gets its own budget. One reviewer pass per builder milestone, about 40k. M1b, M3, M5: orchestrator.
+Builders: 100k tokens per run (hard), tool-call target 50, one concern per run (`M1a`, `M1b`, `M1c`, `M2a`, `M2b` are separate runs). One reviewer pass per builder milestone (~40k). Max 2 builder attempts per milestone; then stop and report.
