@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/redrawGuard.page.test.tsx | workbench | 2026-12-01 | archive the fixes arc: the header comment points at `old/ARC.fixes.md` M4d (comment only) |

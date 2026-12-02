@@ -1,6 +1,6 @@
 # DIGEST: workbench fixes arc (builders read this plus their milestone section in `ARC.md`)
 
-Overwritten by the orchestrator at each milestone end. Cap 100 lines. M4d closed (W-137); the arc is to be archived and restarted for the remaining items.
+Overwritten by the orchestrator at each milestone end. Cap 100 lines. Arc `fixes-2` (draft; the `fixes` arc is archived in `old/`). Locks: see `arcs/LOCKS.md` (none held for code yet).
 
 ## Contracts and shapes
 - A data-block on the desk is a `StoredDataBlock` (`dataBlocks/`): `{ id, typeId, name, payload, ... }`. Scene records use `payload: { kind: 'record', data }`; read them with `sceneDataOf`, `trackDataOf`, `collectionDataOf`, `objectDataOf` (`scene/sceneTypes.ts`).
@@ -14,7 +14,7 @@ Overwritten by the orchestrator at each milestone end. Cap 100 lines. M4d closed
 - Redraws (W-131..W-133, W-137): desk, settings and session are stores written synchronously at the change; panels select only what they draw (`useDeskSelector`, `useDeskBlock`, `useDeskActions`); parked dock panels skip redraws (`panelParking.ts`, `PanelParkGate.tsx`, reading the dock's `data-parked`); audio sync and playback run in always-mounted hosts (`SceneAudioSyncHost`, `scene/ScenePlaybackHost.tsx`). Sections count commits through `noteSectionCommit` (`layout/panelProbe.ts`): `channel-strip`, `sends`, `synth`, `insert-fx`, `insert-fx-card:<slotId>`, `mixer-strip:<busId>`.
 
 ## Boundaries
-- Locks (`arcs/LOCKS.md`): this arc holds the workbench folder, `CompositionWorkbench.page.tsx`, `src/lib/core/react.ts`, `src/components/PianoRoll/`, `.githooks/pre-commit`, `scripts/check-boundaries.mjs`. Any other path: STOP and report (builders never take locks).
+- Locks (`arcs/LOCKS.md`): the brief names the paths this arc holds for the milestone. Any other path: STOP and report (builders never take locks).
 - NO node work: never edit `components/*Node.tsx` or node registries (the human: "stop messing with them").
 - `redrawGuard.page.test.tsx` tables are the orchestrator's contract: never widen a set or edit a table; if a row fails, STOP and report what redrew.
 - Tests: run only what the brief allows. Default: the one test file that covers your change, `corepack yarn vitest <file>`; `corepack yarn check:fast <changed source files>` once at the end; `corepack yarn typecheck` once. Never pass a barrel (`index.ts`, `texts.ts`, `ui.tsx`) to `check:fast`. Never run the gate or the whole suite.

@@ -4,7 +4,7 @@
  * panels allowed to redraw; any other panel that redraws fails the test, naming the panel and the action. A panel
  * that is registered without a counter fails too, so a new panel cannot slip in unguarded.
  *
- * THE SETS ARE THE CONTRACT (the consumer table in `arcs/workbench/ARC.md` M4d, confirmed by the human). They were
+ * THE SETS ARE THE CONTRACT (the consumer table in `arcs/workbench/old/ARC.fixes.md` M4d, confirmed by the human). They were
  * set by the orchestrator, not by a builder. NEVER widen a set to make this test pass: fix the panel. A panel joins a
  * row only when it visibly SHOWS a value that changes for that action, approved by the orchestrator, with that
  * value named in a comment on the row. There are no known gaps.
