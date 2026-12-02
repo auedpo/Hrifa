@@ -220,6 +220,8 @@ export function RadialRatioMenu({
             placeholder="ratio 7/6 or 350c"
             value={typedRaw}
             data-invalid={parsedTyped.status === 'invalid' ? 'true' : undefined}
+            // Enter adds a step and typing continues (W-148; human: "keep"): the shared rule must not blur it.
+            data-keep-focus-on-enter
             onChange={(event) => onTypedRawChange(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {

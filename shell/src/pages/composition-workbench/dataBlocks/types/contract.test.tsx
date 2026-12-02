@@ -388,6 +388,20 @@ describe('zero-drift 5-container data-block contract (W-95)', () => {
     expect(desk.dataBlocks[0].payload.packet.items[2].value).toEqual([4, 1]);
   });
 
+  it('a bad sequence row entry reverts to the last valid value and writes nothing (W-148)', async () => {
+    const bankBlock = filledSamplePacket('bank');
+    await renderWithDesk(bankBlock);
+    const input = screen.getByRole('textbox', { name: 'Item 1 value' });
+    const before = (input as HTMLInputElement).value;
+    const block = desk.dataBlocks[0];
+    await userEvent.clear(input);
+    await userEvent.type(input, 'xyz{Enter}');
+    expect(input).toHaveValue(before);
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(desk.dataBlocks[0]).toBe(block);
+  });
+
   it('toggles explicit selection, updates live pitch hints, and offsets nested values arrays', async () => {
     const pitchBlock = filledSamplePacket('pitch-set');
     await renderWithDesk(pitchBlock);

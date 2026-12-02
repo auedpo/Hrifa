@@ -83,29 +83,24 @@ export function CommitField({
 }) {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
-  const [bad, setBad] = useState(false);
   if (seen !== value) {
     setSeen(value);
     setDraft(value);
-    setBad(false);
   }
   function commit() {
     if (draft.trim() === value) {
-      setBad(false);
       return;
     }
-    const problem = onCommit(draft);
-    setBad(problem !== null);
-    if (problem === null) {
-      setDraft(value);
-    }
+    // A refused entry shows the last valid value again (standing rule, W-148); the panel's line
+    // still gets the reason from `onCommit`'s caller.
+    onCommit(draft);
+    setDraft(value);
   }
   return (
     <TextInput
       className={classes.grow}
       aria-label={ariaLabel}
       value={draft}
-      error={bad}
       disabled={disabled}
       data-info={info}
       onChange={(event) => setDraft(event.currentTarget.value)}
@@ -115,7 +110,6 @@ export function CommitField({
           commit();
         } else if (event.key === 'Escape') {
           setDraft(value);
-          setBad(false);
         }
       }}
     />

@@ -69,32 +69,11 @@ Order update (human 2026-12-02, after trying M6 to M9): M11, M12, M13, then M3, 
 
 ### M12: Subdivision readout, carry parsing, `4/4,5`: DONE (W-147; commit "W-146 W-147")
 
-### M13: Enter confirms and leaves typed fields; bad entries revert; the Meter box has no list; Space never also works a focused control (builder)
-- Human 2026-12-02: "so i type 4/4,5 and press enter it should take me back out of that box"; scope "A" (every typed field in the Workbench); "I honestly dont want to see the picker? The user is smart enough to enter in their own values. If they enter a value that is not accepted ... revert back to 4/4"; bug: "for a dropdown selection menu - spacebar starts playback but also opens the menu. bad." Blender `fields.rst`: "Press Return or LMB outside the field to apply the change."
-- Checkpoint decisions:
-  1. Every single-line typed field in the Workbench: Enter confirms (the field's own commit) then leaves the field; Esc cancels (the field's own cancel) then leaves. Multi-line boxes keep Enter for a new line. Fields where Enter adds an item and typing continues are listed for the human, not changed silently.
-  2. A bad entry reverts to the last valid value and leaves the field (Meter `a/b` + Enter = back to `4/4`; the M8 readout changes from "stays open, marked" to the same). No status message for now (orchestrator's thin slice; offered to the human).
-  3. The Meter box is a plain type-in field: no list (W-147's list removed).
-  4. Space plays and stops and nothing else: a focused dropdown, button or toggle never also opens or acts on it. In a text field being typed in, Space still types.
-  5. A standing rule in `UI-RULES.md` section 3 (orchestrator writes it).
-- Acceptance: [ ] tests per row; [ ] the human tries it
-- Human checkpoint after: yes (try it)
+### M13: Enter leaves typed fields, bad entries revert, Meter box without list, Space only plays: DONE (W-148; commit "W-148 M13")
+- Open (asked 2026-12-02, unanswered at the pause): refused Notes Properties edits (a Length shorter than the loop, the Looping toggle on a locked block) now revert with no note; the Sequence editor still shows a one-line note for desk refusals. Ask: a short note back for refusals that are not typos, or silent?
 
-### M14: New Notes blocks inherit the project's subdivision (builder)
-- Human 2026-12-02: "new objects should inherit the subdivision too so if the project has 5/4,3 the new datablock inherits the full thing not just 5/4"; on the consumer table: "That works for me to pass on the time signature with the comma subdivision display for now, as I agree that nothing else uses it, and I'll need to think further on it before we implement it."
-- Consumer check (confirmed): `NotesProperties` gets `subdivision?: number | null` beside `timeSignature` (W-147's shape: the meter string stays plain `n/d`).
-
-| Panel or code | Reads | After M14 |
-|---|---|---|
-| Every new Notes block path: Arranger double-click (`scene/arrangerCreation.ts`), `NewDataBlockPopover`, `OutlinerPanel`, `DataBlockMenu`, `PropertiesDataRow`, `ImportLabChordPopover`, `labHandoff`, `desk.tsx`, `scene/objectCreationOps.ts`, `dataBlocks/types/notes.ts` | project `meter` | also copies the project's `subdivision` |
-| `NotesPropertiesPanel` "Time signature" | `timeSignature` | shows and accepts `5/4,3` (same parse, Enter/revert rules as the header Meter box, W-147/W-148) |
-| `NotesEditor`, `notesEditorController`, `notesProperties` bar and length math, `rhythmPacketEdits` | `timeSignature` | unchanged (read only `5/4`) |
-| Saved projects, old blocks | - | no field = sixteenths; no converter |
-| Undo | - | the block's subdivision edit is undoable like its time signature |
-
-- Not in scope (human: "I'll need to think further on it"): anything using a block's subdivision inside the editor (grid, readout).
-- Acceptance: [ ] a test per creation path family; [ ] Properties field round trip and undo; [ ] old block without the field loads
-- Human checkpoint after: yes (try it)
+### M14: New Notes blocks inherit the project's subdivision: DONE (W-149; commit "W-149 M14")
+- Nothing in the editor reads a block's subdivision yet (human: "I'll need to think further on it").
 
 ### M3: Arranger always present; playback messages and loading state (orchestrator thin slice, look)
 - Since AUDITFIXES-6 moved Play to the header, `useScenePlayback`'s `status` ("Playing the scene.", "Preview complete.", start errors) is shown nowhere, and header Play lights only once sound starts, not while loading. Look decision first: propose where messages go (beside header Play, or the Outliner status line) with a mock line; build after the human picks. Then unskip `ArrangerPanel.test.tsx:338` (adjusted).

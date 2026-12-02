@@ -88,12 +88,11 @@ describe('M8 position readout', () => {
     expect(transportStore.getSnapshot().playheadQuarters).toBe(0);
   });
 
-  it('invalid Enter keeps it open and marked, and does not move', async () => {
+  it('invalid Enter reverts: it closes without moving', async () => {
     renderReadout();
     await ctrlClick(bars());
     await userEvent.keyboard('3.0{Enter}');
-    expect(bars().tagName).toBe('INPUT');
-    expect(bars()).toHaveAttribute('aria-invalid', 'true');
+    expect(bars().tagName).toBe('BUTTON');
     expect(transportStore.getSnapshot().playheadQuarters).toBe(0);
   });
 

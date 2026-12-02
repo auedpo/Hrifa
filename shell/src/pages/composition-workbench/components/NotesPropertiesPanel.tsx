@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { TextInput, Button } from '../../../ui';
 import type { PacketBlock } from '../dataBlock';
 import { registerDataBlockProperties } from '../dataBlockTypes';
@@ -30,29 +30,23 @@ interface FieldProps {
   ariaLabel?: string;
 }
 
-/** A text field that commits on Enter or blur and keeps what was typed, with the reason, when refused. */
+/** A text field that commits on Enter or blur; a refused entry shows the last valid value again (W-148). */
 function PropertyField({ label, value, description, disabled, onCommit, ariaLabel }: FieldProps) {
   const [draft, setDraft] = useState(value);
-  const [error, setError] = useState<string | null>(null);
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
     // The stored value moved (an edit landed, undo, another data-block state): show it.
     setSeen(value);
     setDraft(value);
-    setError(null);
   }
 
   function commit() {
     if (draft.trim() === value) {
-      setError(null);
       return;
     }
-    const problem = onCommit(draft);
-    setError(problem);
-    if (problem === null) {
-      // Landed, or was an equivalent way of writing the stored value: show the canonical text.
-      setDraft(value);
-    }
+    onCommit(draft);
+    // Landed (the canonical text follows the stored value) or refused (the last valid value stays).
+    setDraft(value);
   }
 
   return (
@@ -61,7 +55,6 @@ function PropertyField({ label, value, description, disabled, onCommit, ariaLabe
       aria-label={ariaLabel}
       description={description}
       value={draft}
-      error={error}
       disabled={disabled}
       styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
       onChange={(event) => setDraft(event.currentTarget.value)}
@@ -71,7 +64,6 @@ function PropertyField({ label, value, description, disabled, onCommit, ariaLabe
           commit();
         } else if (event.key === 'Escape') {
           setDraft(value);
-          setError(null);
         }
       }}
     />
@@ -86,7 +78,6 @@ function PropertyField({ label, value, description, disabled, onCommit, ariaLabe
 export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) {
   const { commitDataBlockEditById, latestDataBlockById } = useDeskActions();
   const { loading, locked } = useDeskStatus();
-  const [notice, setNotice] = useState<string | null>(null);
   const applies = hasNotesProperties(dataBlock.payload.packet);
   const properties = readNotesProperties(dataBlock.payload.packet);
   const meter = properties.timeSignature;
@@ -145,12 +136,8 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
           value={value}
           disabled={disabled}
           info={info}
-          onError={setNotice}
-          onCommit={(next) => {
-            const problem = onCommit(next);
-            setNotice(problem);
-            return problem;
-          }}
+          // A refused entry leaves the box showing the last valid value; no message is kept (W-148).
+          onCommit={onCommit}
         />
       </div>
     </div>
@@ -187,7 +174,7 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
           aria-pressed={properties.loopOn}
           disabled={disabled}
           // The latest packet, like the fields: a render that has not caught up cannot flip it back.
-          onClick={() => setNotice(apply({ loopOn: !latestProperties().loopOn }))}
+          onClick={() => apply({ loopOn: !latestProperties().loopOn })}
         >
           Looping
         </Button>
@@ -240,11 +227,6 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
             : 'The time signature must be like 4/4 or 4/4,3: 1 to 32 beats over 1, 2, 4, 8, 16 or 32, then 1 to 32 parts per beat.';
         }}
       />
-      {notice && (
-        <Text c="var(--mantine-color-error)" role="alert">
-          {notice}
-        </Text>
-      )}
     </Stack>
   );
 }

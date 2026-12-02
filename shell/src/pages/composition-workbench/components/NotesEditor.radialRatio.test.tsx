@@ -10,6 +10,7 @@ import {
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider, useDesk } from '../desk';
 import { resetHistory, undo } from '../history';
+import { installEnterLeavesField } from '../inputScope';
 import type { NoteEventValue } from '../melodicization';
 import type { DataItem } from '../model';
 import { rational, rationalFromNumber } from '../musicalTime';
@@ -199,6 +200,29 @@ describe('NotesEditor Radial Ratio Menu (M5)', () => {
     fireEvent.pointerUp(window, { clientX: 300, clientY: 220 });
     expect(screen.queryByTestId('radial-ratio-menu')).toBeNull();
     expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(2);
+  });
+
+  it('keeps the cursor in the ratio field after Enter, so typing continues (W-148)', async () => {
+    const terminator = installEnterLeavesField(window);
+    try {
+      const roll = await open([seedMonzoNote('c4', 2, {})]);
+      const user = userEvent.setup();
+      roll.focus();
+      await user.keyboard('8');
+      const noteEl = document.querySelector('[data-note-id="c4:pitch:0"]') as HTMLElement;
+      fireEvent.pointerDown(noteEl, { button: 0, clientX: 200, clientY: 220 });
+      fireEvent.pointerUp(window, { clientX: 200, clientY: 220 });
+
+      const input = screen.getByTestId('radial-ratio-input');
+      await user.type(input, '7/6{Enter}');
+      expect(desk.dataBlocks[0].payload.packet.items).toHaveLength(2);
+      await act(() => new Promise<void>((resolve) => window.setTimeout(resolve, 20)));
+      expect(input).toHaveFocus();
+      await user.keyboard('3/2');
+      expect(input).toHaveValue('3/2');
+    } finally {
+      terminator.terminate();
+    }
   });
 
   it('previews and commits from floating ratio input and closes when switching to Rhythm mode', async () => {

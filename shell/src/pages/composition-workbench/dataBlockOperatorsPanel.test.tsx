@@ -1455,3 +1455,18 @@ describe('operators for non-notes data-block types', () => {
     expect(document.querySelector('[data-section]')).toBeNull();
   });
 });
+
+describe('typed fields in the operators panel (W-148)', () => {
+  it('Enter only confirms the typed value; only Apply runs the operator', async () => {
+    const roll = await open(oldDataBlock());
+    selectNote(roll, /^C4 · 0\.000 qn/, 20, 60);
+    const field = screen.getByRole('textbox', { name: 'Transpose semitones' });
+    await userEvent.clear(field);
+    await userEvent.type(field, '2{Enter}');
+    expect(versions().map((v) => v.operation)).not.toContain('transform-transpose');
+    expect(pitchOf('n1')).toEqual([6000]);
+    await userEvent.click(button('Transpose by semitones'));
+    expect(versions().map((v) => v.operation)).toContain('transform-transpose');
+    expect(pitchOf('n1')).toEqual([6200]);
+  });
+});

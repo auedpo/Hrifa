@@ -56,7 +56,3 @@
   outline: none;
   padding: 0 0.5rem;
 }
-
-.input[aria-invalid="true"] {
-  border-color: var(--text-danger);
-}

@@ -70,25 +70,33 @@ describe('M12: Meter box and Position format', () => {
     toggle.mockRestore();
   });
 
-  it('the list shows every meter whatever is typed; a pick sets it and leaves the box', async () => {
+  it('the Meter box has no list; bad text plus Enter reverts and leaves the box', async () => {
     renderBar();
-    await userEvent.clear(meterBox());
-    await userEvent.type(meterBox(), '4/4,5{Enter}');
     await userEvent.click(meterBox());
-    const options = await screen.findAllByRole('option');
-    expect(options.map((option) => option.textContent)).toEqual([
-      '2/4',
-      '3/4',
-      '4/4',
-      '5/4',
-      '6/8',
-      '7/8',
-      '9/8',
-      '12/8',
-    ]);
-    await userEvent.click(screen.getByRole('option', { name: '3/4' }));
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), 'a/b{Enter}');
+    expect(meterBox()).toHaveValue('4/4');
     await waitFor(() => expect(document.activeElement).not.toBe(meterBox()));
-    expect(meterBox()).toHaveValue('3/4');
+    await userEvent.click(meterBox());
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), '4/0{Enter}');
+    expect(meterBox()).toHaveValue('4/4');
+    await userEvent.click(meterBox());
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), '7/8{Enter}');
+    expect(meterBox()).toHaveValue('7/8');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('Space typed in the open Meter box types and does not toggle playback', async () => {
+    renderBar();
+    const toggle = vi.spyOn(transportStore, 'requestToggle');
+    await userEvent.click(meterBox());
+    await userEvent.type(meterBox(), ' ');
+    expect(meterBox()).toHaveValue('4/4 ');
+    expect(toggle).not.toHaveBeenCalled();
+    toggle.mockRestore();
   });
 
   it('the Position format toggle switches the readout', async () => {
@@ -98,6 +106,58 @@ describe('M12: Meter box and Position format', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Metronome options' }));
     await userEvent.click(await screen.findByText('Ticks'));
     expect(screen.getByLabelText('Position in bars')).toHaveTextContent('1.3.480');
+  });
+});
+
+describe('M13: Space on a focused control only plays', () => {
+  it('Space on a focused Select toggles playback and does not open its list', async () => {
+    renderBar();
+    await userEvent.click(screen.getByRole('button', { name: 'Metronome options' }));
+    await waitFor(() => expect(screen.getByText('Count in one bar')).toBeInTheDocument());
+    const toggle = vi.spyOn(transportStore, 'requestToggle');
+    const pulse = screen.getAllByLabelText('Pulse value')[0];
+    act(() => pulse.focus());
+    expect(document.activeElement).toBe(pulse);
+    await userEvent.keyboard(' ');
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(pulse).toHaveAttribute('aria-expanded', 'false');
+    toggle.mockRestore();
+  });
+
+  it('a held Space toggles once and its repeats never open a focused Select (M13 review)', async () => {
+    renderBar();
+    await userEvent.click(screen.getByRole('button', { name: 'Metronome options' }));
+    await waitFor(() => expect(screen.getByText('Count in one bar')).toBeInTheDocument());
+    const toggle = vi.spyOn(transportStore, 'requestToggle');
+    try {
+      const pulse = screen.getAllByLabelText('Pulse value')[0];
+      act(() => pulse.focus());
+      // Space pressed and held: one keydown, three repeats (`repeat: true`, as a browser sends), then the release.
+      // An odd count: without the fix each repeat flips the list, so it would end open.
+      const space = { key: ' ', code: 'Space' };
+      fireEvent.keyDown(pulse, space);
+      for (let i = 0; i < 3; i += 1) {
+        fireEvent.keyDown(pulse, { ...space, repeat: true });
+      }
+      fireEvent.keyUp(pulse, space);
+      expect(toggle).toHaveBeenCalledTimes(1);
+      expect(pulse).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      toggle.mockRestore();
+    }
+  });
+
+  it('Space on a focused button does not also press it', async () => {
+    renderBar();
+    const toggle = vi.spyOn(transportStore, 'requestToggle');
+    const stop = screen.getByRole('button', { name: 'Stop' });
+    const click = vi.fn();
+    stop.addEventListener('click', click);
+    act(() => stop.focus());
+    await userEvent.keyboard(' ');
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(click).not.toHaveBeenCalled();
+    toggle.mockRestore();
   });
 });
 

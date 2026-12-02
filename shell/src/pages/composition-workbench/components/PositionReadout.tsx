@@ -55,7 +55,6 @@ function Readout({ kind }: { kind: Kind }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
-  const [invalid, setInvalid] = useState(false);
   const doneRef = useRef(false);
 
   const settingsNow = useCallback((): PositionSettings => {
@@ -109,26 +108,17 @@ function Readout({ kind }: { kind: Kind }) {
     }
   }, [editing]);
 
-  /** Jump and close when the text is valid; otherwise mark it (Enter) or close without moving (blur). */
-  const finish = (reason: 'enter' | 'blur') => {
+  /** Jump and close when the text is valid; otherwise close without moving (Enter or blur). */
+  const finish = () => {
     if (doneRef.current) {
       return;
     }
     const quarters = spec.parse(draft, settingsNow());
-    if (quarters === null) {
-      if (reason === 'enter') {
-        setInvalid(true);
-        return;
-      }
-      doneRef.current = true;
-      setEditing(false);
-      setInvalid(false);
-      return;
-    }
     doneRef.current = true;
-    transportStore.requestSeek(quarters);
+    if (quarters !== null) {
+      transportStore.requestSeek(quarters);
+    }
     setEditing(false);
-    setInvalid(false);
   };
 
   if (editing) {
@@ -139,22 +129,17 @@ function Readout({ kind }: { kind: Kind }) {
         className={`${classes.input} ${spec.className}`}
         value={draft}
         aria-label={spec.label}
-        aria-invalid={invalid ? 'true' : undefined}
         data-info={spec.info}
-        onChange={(e) => {
-          setDraft(e.currentTarget.value);
-          setInvalid(false);
-        }}
-        onBlur={() => finish('blur')}
+        onChange={(e) => setDraft(e.currentTarget.value)}
+        onBlur={finish}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            finish('enter');
+            finish();
           } else if (e.key === 'Escape') {
             e.preventDefault();
             doneRef.current = true;
             setEditing(false);
-            setInvalid(false);
           }
         }}
       />
@@ -171,7 +156,6 @@ function Readout({ kind }: { kind: Kind }) {
       onPointerUp={(e) => {
         if (e.detail < 2 && (e.ctrlKey || e.metaKey)) {
           setDraft(textRef.current?.textContent ?? '');
-          setInvalid(false);
           doneRef.current = false;
           setEditing(true);
         }

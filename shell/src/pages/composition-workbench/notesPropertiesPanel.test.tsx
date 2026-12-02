@@ -209,7 +209,10 @@ describe('the notes properties panel', () => {
     act(() => undo());
     expect(current()).toMatchObject({ timeSignature: '7/8', subdivision: 5 });
     await enterMeter('a/b');
-    expect(await screen.findByText(/time signature must be like 4\/4/)).toBeVisible();
+    // A bad entry shows the last valid value again: no red, no message, nothing written.
+    expect(box()).toHaveValue('7/8,5');
+    expect(box()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/time signature must be like/)).toBeNull();
     expect(current()).toMatchObject({ timeSignature: '7/8', subdivision: 5 });
   });
 
@@ -250,38 +253,31 @@ describe('the notes properties panel', () => {
     expect(canUndo()).toBe(true);
   });
 
-  it('rejects bad input with a visible message and changes nothing', async () => {
+  it('bad input reverts to the last valid value: nothing written, no message left (W-148)', async () => {
     await open(legacyDataBlock());
     const before = desk.dataBlocks[0];
     const changes = historyChangeCount();
+    const startText = shown(field(/^Playback start/));
+
+    await enter(/^Playback start/, 'xyz');
+    expect(shown(field(/^Playback start/))).toBe(startText);
 
     await enterLoop('Length', 'nonsense');
-    expect(await screen.findByText(/Enter time as BARs\.BEATs\.TICKs\.%/)).toBeVisible();
-    expect(desk.dataBlocks[0]).toBe(before);
-
     await enterLoop('Length', '9.0.0');
-    expect(await screen.findByText(/loop must stay within the total length/)).toBeVisible();
-
     await enterLoop('Length', '0.0.0');
-    expect(await screen.findByText(/loop length must be longer than zero/)).toBeVisible();
-
-    // A Start at or after the data-block's end leaves no loop: refused. (A start that only makes the loop
-    // run past the end is not an error: it shortens the length, see the loop controls tests.)
+    // A Start at or after the data-block's end leaves no loop: refused.
     await enterLoop('Start', '3.1.1');
-    expect(
-      await screen.findByText(/loop start must be before the end of the data-block/)
-    ).toBeVisible();
-    // One message line: the newest refusal replaces the previous one.
-    expect(screen.queryByText(/loop length must be longer than zero/)).toBeNull();
-
     await enter(/^Playback start/, '3.1.1');
-    expect(await screen.findByText(/start must be inside the data-block/)).toBeVisible();
-
     await enter(/^Length/, '1.0.0');
-    expect(await screen.findAllByText(/loop must stay within the total length/)).toHaveLength(1);
 
+    const box = screen.getByRole('textbox', { name: /^Time signature/ });
+    await enterMeter('a/b');
+    expect(box).toHaveValue('4/4');
     await enterMeter('4/3');
-    expect(await screen.findByText(/time signature must be like 4\/4/)).toBeVisible();
+    expect(box).toHaveValue('4/4');
+    expect(box).not.toHaveAttribute('aria-invalid', 'true');
+
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(desk.dataBlocks[0]).toBe(before);
     expect(historyChangeCount()).toBe(changes);
   });
@@ -351,12 +347,6 @@ describe('notes properties robustness', () => {
     expect(desk.dataBlocks[0]).toBe(before);
     expect(historyChangeCount()).toBe(changes);
     expect(shown(field(/^Playback start/))).toBe('1.1.1.00');
-  });
-
-  it('a refusal shows its message once', async () => {
-    await open(legacyDataBlock());
-    await enterLoop('Length', '9.0.0');
-    expect(await screen.findAllByText(/loop must stay within the total length/)).toHaveLength(1);
   });
 
   it('an editor commit that lands before the panel re-renders survives the property edit', async () => {
@@ -679,9 +669,7 @@ describe('the loop controls', () => {
     expect(screen.queryByText(/loop must stay within the total length/)).toBeNull();
     // A start at or after the end of the data-block is still refused, and changes nothing.
     await enterLoop('Start', '3.1.1');
-    expect(
-      await screen.findByText(/loop start must be before the end of the data-block/)
-    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(current()).toMatchObject({ loopStart: rational(6), loopEnd: rational(8) });
     await enterLoop('Start', '1.3.1');
     expect(current()).toMatchObject({ loopStart: rational(2), loopEnd: rational(4) });

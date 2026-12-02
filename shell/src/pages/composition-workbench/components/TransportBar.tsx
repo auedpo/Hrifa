@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Autocomplete, Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
 import { commandRouter } from '../../../lib/commands';
 import { listen, Terminator } from '../../../lib/core';
 import {
@@ -9,6 +9,7 @@ import {
   SegmentedField,
   Select,
   Switch,
+  TextInput,
 } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
@@ -18,7 +19,11 @@ import {
   useCompositionSettingsSelector,
 } from '../compositionSettings';
 import { useHistory } from '../history';
-import { installNoPointerFocus, shouldYieldSpaceToControl } from '../inputScope';
+import {
+  installEnterLeavesField,
+  installNoPointerFocus,
+  shouldYieldSpaceToControl,
+} from '../inputScope';
 import { usePositionFormat, writePositionFormat } from '../positionFormatPreference';
 import { useRegisteredPreview } from '../previewRegistry';
 import {
@@ -26,7 +31,6 @@ import {
   MIN_TEMPO,
   formatMeterText,
   parseMeterText,
-  transportMeterOptions,
   transportPulseOptions,
   type TransportSettings,
 } from '../transport';
@@ -154,17 +158,16 @@ const pulseData = transportPulseOptions.map(({ value, label }) => ({
 interface TransportFieldProps {
   transport: TransportSettings;
   update(patch: Partial<TransportSettings>): void;
-  /** Inside the popover the option list must not portal out, or picking one closes the popover. */
-  inPopover?: boolean;
 }
 
 /**
- * The Meter box: pick a meter from the list, or type `4/4` or `4/4,5` (meter, then parts per
+ * The Meter box: a plain text field, no list. Type `4/4` or `4/4,5` (meter, then parts per
  * beat) and press Enter. Text that is not a meter goes back to the current one (no error dialog).
  */
-function MeterSelect({ transport, update, inPopover = false }: TransportFieldProps) {
+function MeterSelect({ transport, update }: TransportFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  // Valid text sets the meter; text that is not a meter reverts to the current one. Enter and Escape
+  // also leave the box: the shared installEnterLeavesField rule blurs it (blur commits the same value again).
   const commit = (text: string) => {
     const parsed = parseMeterText(text);
     if (parsed) {
@@ -172,39 +175,22 @@ function MeterSelect({ transport, update, inPopover = false }: TransportFieldPro
     }
     setDraft(null);
   };
-  // Enter or a pick confirms and leaves the box (Blender: "Press Return ... to apply the change"), so Space plays
-  // again. After a pick Mantine still calls onChange with the label, so the leave waits one task; the blur then
-  // commits that same value again, which records nothing.
-  const leave = () => {
-    setTimeout(() => inputRef.current?.blur(), 0);
-  };
   return (
-    <Autocomplete
-      ref={inputRef}
+    <TextInput
       w={96}
       aria-label="Meter"
-      data={transportMeterOptions}
-      // Every meter stays listed whatever is typed: the list is for picking, the text for `4/4,5` (M12 review).
-      filter={({ options }) => options}
       value={draft ?? formatMeterText(transport)}
-      onChange={setDraft}
-      onOptionSubmit={(value) => {
-        commit(value);
-        leave();
-      }}
+      onChange={(event) => setDraft(event.currentTarget.value)}
       onBlur={() => draft !== null && commit(draft)}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           if (draft !== null) {
             commit(draft);
           }
-          leave();
         } else if (event.key === 'Escape') {
           setDraft(null);
-          leave();
         }
       }}
-      comboboxProps={{ withinPortal: !inPopover }}
     />
   );
 }
@@ -336,6 +322,8 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
     bag.own(commandRouter.attach(window));
     // Clicking a button, toggle or number field never takes the keyboard (W-129).
     bag.own(installNoPointerFocus(window));
+    // Enter or Escape in a text field confirms or cancels and leaves it, so Space plays again (M13).
+    bag.own(installEnterLeavesField(window));
     // Space is routed at the window CAPTURE phase, the first stop of every key press, so no panel's
     // own key listener (stopPropagation on document, preventDefault on an element) can swallow it
     // (W-129; the human's project: the key reached document but the window-bubble router never ran).
@@ -348,7 +336,16 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
         'keydown',
         (event) => {
           if (event instanceof KeyboardEvent && (event.code === 'Space' || event.key === ' ')) {
-            commandRouter.dispatch(event);
+            // A handled Space belongs to playback alone: it must not also open a focused Select or
+            // press a focused button (M13). The keyup is swallowed by onKeyUp.
+            if (commandRouter.dispatch(event)) {
+              event.stopPropagation();
+            } else if (event.repeat && !shouldYieldSpaceToControl(event.target)) {
+              // A held Space repeats; the router turns repeats down, so stop them here too, or each repeat
+              // flips a focused Select open and shut (M13 review).
+              event.preventDefault();
+              event.stopPropagation();
+            }
           }
         },
         true
@@ -552,7 +549,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
               onChange={(event) => updateTransport({ countIn: event.currentTarget.checked })}
             />
             <Stack gap={6} hiddenFrom="sm">
-              <MeterSelect transport={transport} update={updateTransport} inPopover />
+              <MeterSelect transport={transport} update={updateTransport} />
             </Stack>
             <PositionFormatToggle />
             <PulseSelect transport={transport} update={updateTransport} />

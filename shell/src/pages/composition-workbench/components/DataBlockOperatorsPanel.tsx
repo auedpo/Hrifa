@@ -258,11 +258,6 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
               value={genericValue(op, param.id)}
               disabled={disabled}
               onChange={(event) => setGenericValue(op.id, param.id, event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  run(op.id, genericParamsPayload(op));
-                }
-              }}
             />
           )
         )}
@@ -317,11 +312,6 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
             value={factor}
             disabled={disabled}
             onChange={(event) => setFactor(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                run('scale', scaleParams(factor));
-              }
-            }}
           />
           {button('scale', 'Apply', 'Apply scale', () => run('scale', scaleParams(factor)))}
         </Group>
@@ -526,11 +516,6 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
                   value={semitones}
                   disabled={disabled}
                   onChange={(event) => setSemitones(event.currentTarget.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      run('transpose', { semitones });
-                    }
-                  }}
                 />
                 {button('transpose', 'Apply', 'Transpose by semitones', () =>
                   run('transpose', { semitones })
@@ -669,11 +654,6 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
                   value={offsetAmount}
                   disabled={disabled}
                   onChange={(event) => setOffsetAmount(event.currentTarget.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      run('offset', { amount: offsetAmount });
-                    }
-                  }}
                 />
                 {button('offset', 'Apply', 'Apply offset', () =>
                   run('offset', { amount: offsetAmount })
@@ -692,11 +672,6 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
                     value={equalLength}
                     disabled={disabled}
                     onChange={(event) => setEqualLength(event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        run('equal-duration', { duration: equalLength });
-                      }
-                    }}
                   />
                   {button('equal-duration', 'Duration', 'Make all durations equal', () =>
                     run('equal-duration', { duration: equalLength })
@@ -711,11 +686,6 @@ export function DataBlockOperatorsPanel({ dataBlock }: { dataBlock: PacketBlock 
                     value={equalVelocity}
                     disabled={disabled}
                     onChange={(event) => setEqualVelocity(event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        run('equal-velocity', { velocity: equalVelocity });
-                      }
-                    }}
                   />
                   {button('equal-velocity', 'Velocity', 'Make all velocities equal', () =>
                     run('equal-velocity', { velocity: equalVelocity })

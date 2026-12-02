@@ -275,30 +275,25 @@ function SequenceRow({
   const formatted = formatSequenceItemValue(item.value);
   const [draft, setDraft] = useState(formatted);
   const [seen, setSeen] = useState(formatted);
-  const [error, setError] = useState<string | null>(null);
   const hint = rowDisplayHint(packet, item, formatted, notation, notationRoot);
 
   if (seen !== formatted) {
     setSeen(formatted);
     setDraft(formatted);
-    setError(null);
   }
 
   function commit() {
     if (draft.trim() === formatted) {
-      setError(null);
       return;
     }
+    // A bad or refused entry shows the last valid value again; nothing is written (W-148).
     const parsed = parseSequenceItemValue(draft, packet, item.value);
     if (!parsed.ok) {
-      setError(parsed.error);
+      setDraft(formatted);
       return;
     }
     const problem = onCommitValue(item.id, parsed.value);
-    setError(problem);
-    if (problem === null) {
-      setDraft(formatSequenceItemValue(parsed.value));
-    }
+    setDraft(problem === null ? formatSequenceItemValue(parsed.value) : formatted);
   }
 
   return (
@@ -319,21 +314,14 @@ function SequenceRow({
           className={classes.rowInput}
           aria-label={`Item ${index + 1} value`}
           value={draft}
-          error={error ?? undefined}
           disabled={disabled}
-          onChange={(event) => {
-            setDraft(event.currentTarget.value);
-            if (error) {
-              setError(null);
-            }
-          }}
+          onChange={(event) => setDraft(event.currentTarget.value)}
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               commit();
             } else if (event.key === 'Escape') {
               setDraft(formatted);
-              setError(null);
             }
           }}
         />

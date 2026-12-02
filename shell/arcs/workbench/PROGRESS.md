@@ -2,14 +2,17 @@
 
 ## Status
 - Arc: workbench, topic `fixes-2` (`arcs/workbench`); previous arc archived as `old/ARC.fixes.md`, `old/PROGRESS.fixes.md`
-- Current milestone: M6 to M9 overnight (human 2026-12-02 01:48: "attempt to complete steps M6 - M9 on your own while I go to bed. I will review them all in the am"; a 6:00 am session timer resumes anything a usage limit stopped)
-- State: M6, M7, M8, M9 built, reviewed and committed overnight; all four at their human checkpoint (listen, look, try)
+- Current milestone: none: PAUSED 2026-12-02 by the human after M13 and M14 (see `HANDOFF.md`)
+- State: M6 to M14 committed and pushed; next M3
 - No gate until the arc's end, and only on the human's yes (GOVERNANCE-14); that gate also covers the ungated M4d to M4g work
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | M7 (2026-12-02, "W-141 M7") | Pulse in the Metronome options popover; double-click Stop to bar 1 | TransportBar.m7 4/4, refusal 3/3; lint, format clean | orchestrator; built without a look (overnight); single-click-while-stopped reading to confirm |
+| M13 commit + PAUSE (2026-12-02, "W-148 M13") | human: "commit and then get to a point where we can pause this arc"; HANDOFF.md rewritten; lock released; pushed, CI read | - | - |
+| M13 follow-up review (2026-12-02) | pass with human check; low: refused loop edits and the Looping toggle now revert silently (asked); `PropertiesObjectTab` Start/Duration still message bad typing (BACKLOG); blur revert untested | - | reviewer, measured in the notification |
+| M13 follow-up build (2026-12-02, uncommitted) | rows 6 to 8: ratio field keeps the cursor; operators panel Enter never runs (6 handlers removed); Notes Properties, Sequence rows, `PropertiesShared` revert bad text (Notes panel `notice` line removed) | radialRatio 7, notesPropertiesPanel 27, contract 15, dataBlockOperatorsPanel 77, PropertiesShared 1 (first four re-run in full by orchestrator); typecheck clean | builder fresh, 120.7k measured, 73 calls |
 | M14 review + commit (2026-12-02, "W-149 M14") | FAIL then fixed by the orchestrator: Rhythm "Convert to Notes" did not copy the subdivision (now does; test); lab chord import untested (test added); `notesPropertiesError` now refuses a subdivision outside 1..32; page ARCHITECTURE.md notes keys updated | notesProperties 21, rhythmPacketEdits 14, labHandoff 6; typecheck exit 0; format clean | reviewer 69.9k measured, 15 calls |
 | M14 build (2026-12-02) | `NotesProperties.subdivision`; every creation path passes the project subdivision; Notes Properties "Time signature" shows `5/4,3` | notesProperties 21, notesPropertiesPanel 28 and objectCreationOps 9 (both re-run by orchestrator); typecheck exit 0; `ArrangerPanel.tsx` +180 bytes | builder fresh, 121.7k measured, 49 calls |
 | M13 review (2026-12-02) | FAIL: `RadialRatioMenu` is an add-and-keep-typing field the builder did not list (asked); W-148 row missing (written); held-Space repeats still opened a focused Select (fixed: repeats stopped at capture; test fails without the fix, checked); three fields keep bad text red instead of reverting (asked); dialog buttons and Space (asked). M14 builder started in parallel (disjoint files) | TransportBar.m7 16; format, lint clean | reviewer 63.3k measured incl. a resume after the 5-hour limit |
@@ -48,7 +51,7 @@
 - M4b (2026-12-01): `src/ui/Kit.tsx` + test, `PositionScrub.tsx` and workbench tests, 6 harmonic-field-lab test files; released after the "W-138 M4b" commit
 
 ## Open questions for human
-- M4b table confirmed ("table looks good"). M6 to M9 added with the human's answers (readout format, Ctrl+click entry, loop and playhead saved, count-in). Open: approve `ARC.md`; the M8 parsing table (before M8); double-click Stop read as "double-click only, bar 1 even with the loop on" (unconfirmed).
+- Refused Notes Properties edits that are not typos revert silently since M13: a short note back, or silent? (`ARC.md` `### M13`)
 
 ## Next action
-The human tries M6 to M9 (morning report in the session; overnight choices to confirm: M7 single click on Stop while stopped does nothing; M8 parsing table on its recommended choices and the 11ch bars box; M9 own storage key, and project open without "restore the transport" still replacing the loop and playhead). Fix what they report, then M3 (look decision first).
+PAUSED. On resume: read `HANDOFF.md`; ask the human to try the M13 follow-up and answer the open question; then M3 (look decision first).

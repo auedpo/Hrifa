@@ -7,6 +7,8 @@
  * host) and `data-chord-scope` (the chord picker frame and any non-Notes host that wants the keyboard
  * workflow). The helper treats the two as one scope.
  */
+import { listen } from '../../lib/core';
+
 export const NOTE_EDITOR_SCOPE = '[data-note-editor-scope]';
 // Not chordSession.ts's own CHORD_SCOPE (its picker frame plus this attribute): only the attribute.
 export const CHORD_SCOPE_ATTR_SELECTOR = '[data-chord-scope]';
@@ -119,6 +121,37 @@ export function installNoPointerFocus(win: Window): { terminate(): void } {
   };
   win.addEventListener('mousedown', onMouseDown, true);
   return { terminate: () => win.removeEventListener('mousedown', onMouseDown, true) };
+}
+
+const ENTER_LEAVES_TYPES = new Set(['text', 'search', 'number', 'url', 'email', 'tel', 'password']);
+
+/**
+ * Enter or Escape in a single-line text field confirms or cancels and LEAVES it (fixes-2 M13; Blender:
+ * "Press Return ... to apply the change"), so Space plays again. The field's own handlers run first
+ * (the target is recorded at capture; the blur is one task later, so a handler's `stopPropagation`
+ * cannot skip it). Not for textareas, contenteditable or IME composition. A field where Enter adds an
+ * item and typing continues opts out with `data-keep-focus-on-enter`.
+ */
+export function installEnterLeavesField(win: Window): { terminate(): void } {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if ((event.key !== 'Enter' && event.key !== 'Escape') || event.isComposing) {
+      return;
+    }
+    const target = event.target;
+    if (
+      !(target instanceof HTMLInputElement) ||
+      !ENTER_LEAVES_TYPES.has((target.type || 'text').toLowerCase()) ||
+      target.hasAttribute('data-keep-focus-on-enter')
+    ) {
+      return;
+    }
+    win.setTimeout(() => {
+      if (target.isConnected && win.document.activeElement === target) {
+        target.blur();
+      }
+    }, 0);
+  };
+  return listen(win, 'keydown', onKeyDown as EventListener, true);
 }
 
 /**
