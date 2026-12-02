@@ -37,13 +37,8 @@ Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same 
 ### M1a: Shared `WorkletVoiceScheduler`: DONE (2026-12-02)
 - `src/lib/audio/worklets/workletVoiceScheduler.ts` + `workletVoiceScheduler.test.ts` (8/8 pass; reviewed PASS).
 
-### M1b: Migrate synth worklets to `WorkletVoiceScheduler`
-- Scope: Refactor `modal.worklet.ts`, `waveguide.worklet.ts`, and `granular.worklet.ts` to delegate scheduling and message handling to `WorkletVoiceScheduler`.
-- Targeted test: `corepack yarn vitest src/lib/audio/worklets/workletVoiceScheduler.test.ts` plus existing worklet synth unit test file(s) identified in C0.
-- Acceptance:
-  - [ ] `modal`, `waveguide`, and `granular` worklets use `WorkletVoiceScheduler` and targeted worklet tests pass
-  - [ ] `DECISIONS.md` row appended for the shared `src/lib/audio/worklets/` scheduler contract
-- Human checkpoint after: optional listening check (ask before playback); otherwise covered by the Arc close 30-Second Etude Test
+### M1b: Migrate synth worklets to `WorkletVoiceScheduler`: DONE (W-150; 2026-12-02)
+- `modal`, `waveguide`, `granular` worklets migrated (`workletVoiceScheduler` 8/8, `workletSynthDsp` 6/6, `workletHost` 3/3; reviewed PASS). Ear check covered by Arc close 30-Second Etude Test.
 
 ### M1c: Scheduled-send mute/solo gating in `audioGraph.ts`
 - Scope: Route scheduled `setParam('send:...', ..., atAudioTime)` in `src/pages/composition-workbench/audio/audioGraph.ts` through effective-gain mute/solo gating (respecting the <1 KiB headroom below 40 KiB; extract helper to a new file under `audio/` if needed). Leave `curveAutomation.ts` dormant.
