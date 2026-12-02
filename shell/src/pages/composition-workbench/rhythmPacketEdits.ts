@@ -659,7 +659,8 @@ export function rhythmBlockToNotesBlock(
   rhythmBlock: PacketBlock,
   fallbackPulse: MusicalDuration,
   meter: string,
-  options: { id: string; name: string; createdAt: string }
+  /** `subdivision`: the project's parts per beat (W-149), copied like the meter; null = sixteenths. */
+  options: { id: string; name: string; createdAt: string; subdivision?: number | null }
 ): PacketBlock {
   const pulse = rhythmPulseLength(rhythmBlock.payload.packet, fallbackPulse);
   const rolled = rhythmPacketToRoll(rhythmBlock.payload.packet, fallbackPulse);
@@ -720,6 +721,7 @@ export function rhythmBlockToNotesBlock(
         loopStart: rationalFromNumber(0),
         loopEnd: cycleLength,
         timeSignature: meter || DEFAULT_TIME_SIGNATURE,
+        subdivision: options.subdivision ?? null,
       }),
     },
   };

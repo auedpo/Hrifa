@@ -25,7 +25,11 @@ import { listen, normalizeWheelDelta } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
 import { transportStore } from '../audio/transportStore';
-import { useArrangerSettings, useCompositionSettingsActions } from '../compositionSettings';
+import {
+  useArrangerSettings,
+  useCompositionSettingsActions,
+  useCompositionSettingsSelector,
+} from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
 import { compareRational, rationalToNumber, type Rational } from '../musicalTime';
@@ -277,6 +281,9 @@ function ArrangerBody() {
     [structuralBlocks]
   );
   const { meter, soloInFront, soloInFrontNow } = useArrangerSettings(anySoloPressed(blocks));
+  const subdivision = useCompositionSettingsSelector(
+    (settings) => settings.transport.subdivision ?? null
+  );
   const step = beatStep(meter);
 
   /** The bands and lanes, from the COMMITTED structural placement only (mix edits never rebuild lanes/previews). */
@@ -1227,6 +1234,7 @@ function ArrangerBody() {
             sceneId: scene?.id ?? null,
             laneId: lane.id,
             meter,
+            subdivision,
             layoutOriginPx: layout.origin,
             pxPerQuarter,
             snapStepQ: gridLevel(parsedMeter, undefined, pxPerQuarter).spacing,

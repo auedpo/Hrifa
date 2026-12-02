@@ -26,6 +26,9 @@ export function ImportLabChordPopover({
   const { addDataBlock, latestDataBlockList } = useDeskActions();
   const { loading, locked } = useDeskStatus();
   const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const subdivision = useCompositionSettingsSelector(
+    (settings) => settings.transport.subdivision ?? null
+  );
   const [opened, setOpened] = useState(false);
   const [chords, setChords] = useState<LabShelfChord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -71,6 +74,7 @@ export function ImportLabChordPopover({
       id: newDataBlockId(),
       frame,
       timeSignature: meter,
+      subdivision,
       durationQuarters: barsLength(meter, 1),
       existingNames: latestDataBlockList()
         .filter(isPacketBlock)

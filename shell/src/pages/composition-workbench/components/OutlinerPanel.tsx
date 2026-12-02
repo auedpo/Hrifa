@@ -66,6 +66,9 @@ function OutlinerBody() {
   const openDataBlock = useOpenDataBlock();
   const { updateSettings } = useCompositionSettingsActions();
   const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const subdivision = useCompositionSettingsSelector(
+    (settings) => settings.transport.subdivision ?? null
+  );
   const soloInFrontNow = useSoloInFrontNow();
   const soloInFront = useSoloInFrontWhen(rows.some((row) => row.solo));
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -124,6 +127,7 @@ function OutlinerBody() {
         addPopulatedObject(list, newSceneEnv(), scene.id, selectedRow?.id ?? null, typeId, {
           duration: barQuarters(meter),
           timeSignature: meter,
+          subdivision,
         })
       )
     );

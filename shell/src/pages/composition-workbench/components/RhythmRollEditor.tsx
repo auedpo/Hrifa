@@ -71,6 +71,9 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
   const { addDataBlock, commitDataBlockEditById, latestDataBlockById } = useDeskActions();
   const { loading, locked } = useDeskStatus();
   const settingsMeter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const settingsSubdivision = useCompositionSettingsSelector(
+    (settings) => settings.transport.subdivision ?? null
+  );
   const settingsPulse = useCompositionSettingsSelector((settings) => settings.transport.pulse);
   const { packet } = dataBlock.payload;
   const session = useDataBlockEditorSession();
@@ -527,6 +530,7 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
       id: `${dataBlock.id}:notes:${Date.now().toString(36)}`,
       name: createdName,
       createdAt: new Date().toISOString(),
+      subdivision: settingsSubdivision,
     });
     addDataBlock(notesBlock);
     setNotice(`Created Notes block "${createdName}" on the desk.`);

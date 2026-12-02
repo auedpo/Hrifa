@@ -66,6 +66,8 @@ export interface BlankRequest {
   /** Length in quarter notes (exact). Types without a length ignore it. */
   length: Rational;
   timeSignature?: string;
+  /** Parts per beat the block inherits from the project (Notes only). */
+  subdivision?: number | null;
 }
 
 /** What the UI resolves into a thumbnail: an id, or an id with options. */

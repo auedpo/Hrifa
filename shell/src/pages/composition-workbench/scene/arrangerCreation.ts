@@ -37,6 +37,8 @@ export function buildLaneCreationHandlers(ctx: {
   sceneId: string | null;
   laneId: string;
   meter: string;
+  /** The project's parts per beat, copied into the new Notes block. */
+  subdivision?: number | null;
   layoutOriginPx: number;
   pxPerQuarter: number;
   snapStepQ: number;
@@ -64,6 +66,7 @@ export function buildLaneCreationHandlers(ctx: {
           start,
           duration,
           timeSignature: ctx.meter,
+          subdivision: ctx.subdivision,
         })
       );
       if (result.ok && result.created[0]) {

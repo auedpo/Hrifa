@@ -21,6 +21,9 @@ export function NewDataBlockPopover({ onCreated }: { onCreated?(dataBlock: Packe
   const { addBlankDataBlock } = useDeskActions();
   const { loading, locked } = useDeskStatus();
   const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const subdivision = useCompositionSettingsSelector(
+    (settings) => settings.transport.subdivision ?? null
+  );
   const [defaults] = useDataBlockDefaults();
   const [opened, setOpened] = useState(false);
   // Only user-creatable types with an editor appear in "New data-block" (generic catch-alls are excluded).
@@ -37,6 +40,7 @@ export function NewDataBlockPopover({ onCreated }: { onCreated?(dataBlock: Packe
   function create() {
     const dataBlock = addBlankDataBlock(typeId, barsLength(meter, defaults.bars), {
       timeSignature: meter,
+      subdivision,
     });
     if (dataBlock) {
       onCreated?.(dataBlock);

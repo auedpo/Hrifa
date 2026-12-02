@@ -133,6 +133,7 @@ export function createAndLinkDataBlock(
   options?: {
     duration?: Rational;
     timeSignature?: string;
+    subdivision?: number | null;
     fitDuration?: boolean;
     context?: AuditionContext;
   }
@@ -153,6 +154,7 @@ export function createAndLinkDataBlock(
     createdAt: env.now,
     length: options?.duration ?? rational(4),
     timeSignature: options?.timeSignature ?? DEFAULT_TIME_SIGNATURE,
+    subdivision: options?.subdivision,
   });
   const withData: StoredDataBlock[] = [...blocks, createdBlock];
   const linked = setPrimaryDataWithFit(withData, objectId, dataId, {
@@ -179,6 +181,7 @@ export function addPopulatedObject(
     start?: Rational;
     duration?: Rational;
     timeSignature?: string;
+    subdivision?: number | null;
     context?: AuditionContext;
   }
 ): SceneOpResult {
@@ -201,6 +204,7 @@ export function addPopulatedObject(
   const linked = createAndLinkDataBlock(currentBlocks, env, objectId, typeId, {
     duration: options?.duration,
     timeSignature: options?.timeSignature,
+    subdivision: options?.subdivision,
     fitDuration: options?.duration === undefined,
     context: options?.context,
   });

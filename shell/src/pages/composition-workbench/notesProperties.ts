@@ -8,7 +8,7 @@ import {
   rationalToNumber,
   type Rational,
 } from './musicalTime';
-import { isValidMeter } from './transport';
+import { isValidMeter, isValidSubdivision } from './transport';
 
 /**
  * The properties every Notes data-block has, none optional: how long it is, where playback starts, whether it
@@ -31,6 +31,8 @@ export interface NotesProperties {
   loopEnd: Rational;
   /** Such as `4/4`. Decides the bar and beat the positions are shown in. */
   timeSignature: string;
+  /** Parts per beat (whole number 1 to 32); null or missing = sixteenths. Not used by the bar math. */
+  subdivision?: number | null;
 }
 
 export const DEFAULT_TIME_SIGNATURE = '4/4';
@@ -171,6 +173,7 @@ export function readNotesProperties(packet: DataPacket): NotesProperties {
     loopStart,
     loopEnd,
     timeSignature,
+    subdivision: isValidSubdivision(props?.subdivision) ? props.subdivision : null,
   };
 }
 
@@ -188,6 +191,9 @@ export function withNotesProperties(packet: DataPacket, properties: NotesPropert
   const nextExtent = rationalToNumber(properties.length);
   const keepGrouping =
     baseFrame?.topology !== 'cyclic' && grouping !== undefined && baseFrame?.extent === nextExtent;
+  // The subdivision key is written only when set, so blocks without one keep their old shape.
+  const { subdivision: _previous, ...storedRest } = stored(packet) ?? {};
+  const subdivision = properties.subdivision ?? null;
   return {
     ...packet,
     frame: {
@@ -203,12 +209,13 @@ export function withNotesProperties(packet: DataPacket, properties: NotesPropert
     metadata: {
       ...packet.metadata,
       notes: {
-        ...stored(packet),
+        ...storedRest,
         start: properties.start,
         loopOn: properties.loopOn,
         loopStart: properties.loopStart,
         loopEnd: properties.loopEnd,
         timeSignature: properties.timeSignature,
+        ...(subdivision === null ? {} : { subdivision }),
       },
     },
   };
@@ -233,6 +240,13 @@ export function notesPropertiesError(properties: NotesProperties): string | null
   const zero = rational(0);
   if (!isValidMeter(properties.timeSignature)) {
     return 'The time signature must be like 4/4: 1 to 32 beats over 1, 2, 4, 8, 16 or 32.';
+  }
+  if (
+    properties.subdivision !== undefined &&
+    properties.subdivision !== null &&
+    !isValidSubdivision(properties.subdivision)
+  ) {
+    return 'The subdivision must be a whole number from 1 to 32 parts per beat, like 4/4,5.';
   }
   if (compareRational(properties.length, zero) <= 0) {
     return 'The total length must be longer than zero.';
@@ -271,7 +285,8 @@ function sameProperties(a: NotesProperties, b: NotesProperties): boolean {
     a.loopOn === b.loopOn &&
     compareRational(a.loopStart, b.loopStart) === 0 &&
     compareRational(a.loopEnd, b.loopEnd) === 0 &&
-    a.timeSignature === b.timeSignature
+    a.timeSignature === b.timeSignature &&
+    (a.subdivision ?? null) === (b.subdivision ?? null)
   );
 }
 

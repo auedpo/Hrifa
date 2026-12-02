@@ -17,6 +17,7 @@ import type { NoteEventValue } from './melodicization';
 import type { DataPacket } from './model';
 import { defaultMusicalTimeline, rational } from './musicalTime';
 import { isNoteItem } from './notesEdits';
+import { readNotesProperties } from './notesProperties';
 
 // 10001/10000 = 10001 / (2^4 * 5^4) = 73 * 137 / (2^4 * 5^4)
 const MONZO_10001_10000 = { '2': -4, '5': -4, '73': 1, '137': 1 };
@@ -187,6 +188,27 @@ describe('Harmonic Field Lab -> Workbench handoff (M3a)', () => {
   });
 
   describe('buildNotesBlockFromLabChord', () => {
+    it('copies the project time signature and subdivision (W-149, M14 review)', () => {
+      const chord: LabShelfChord = {
+        id: 'c2',
+        name: 'Plain',
+        pitches: [{ m: {}, c: 0 }],
+        frame: 'parallel',
+        refHz: REF_HZ_C4,
+        date: '2026-11-27T00:00:00Z',
+        template: null,
+      };
+      const block = buildNotesBlockFromLabChord(chord, {
+        id: 'block-lab-2',
+        createdAt: '2026-11-27T00:00:00Z',
+        timeSignature: '5/4',
+        subdivision: 3,
+      });
+      const properties = readNotesProperties(block.payload.packet);
+      expect(properties.timeSignature).toBe('5/4');
+      expect(properties.subdivision).toBe(3);
+    });
+
     it('builds a valid Notes data-block whose 10001/10000 and 81/80 monzos play end-to-end at Float64 Hz', () => {
       const chord: LabShelfChord = {
         id: 'c1',

@@ -73,6 +73,9 @@ export function PrimaryDataIdRow({
   const ops = useDataBlockOpsActions();
   const openDataBlock = useOpenDataBlock();
   const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const subdivision = useCompositionSettingsSelector(
+    (settings) => settings.transport.subdivision ?? null
+  );
   const lock = (what: string) => objectLock(sel, deskReason, what);
   const unlinkReason =
     lock('data') ?? (effectiveObject?.primaryDataRef ? null : 'Already an Empty.');
@@ -171,6 +174,7 @@ export function PrimaryDataIdRow({
                     createAndLinkDataBlock(list, newSceneEnv(), sharedTargetId, typeId, {
                       duration: barQuarters(meter),
                       timeSignature: meter,
+                      subdivision,
                     })
                   );
                   setMessage(result.ok ? '' : result.error);

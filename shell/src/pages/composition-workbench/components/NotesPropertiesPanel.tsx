@@ -11,7 +11,7 @@ import {
   readNotesProperties,
   type NotesProperties,
 } from '../notesProperties';
-import { isValidMeter } from '../transport';
+import { formatMeterText, parseMeterText } from '../transport';
 import { PositionScrub } from './PositionScrub';
 import classes from './ScenePanels.module.css';
 
@@ -90,6 +90,10 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
   const applies = hasNotesProperties(dataBlock.payload.packet);
   const properties = readNotesProperties(dataBlock.payload.packet);
   const meter = properties.timeSignature;
+  const meterText = formatMeterText({
+    meter,
+    subdivision: properties.subdivision,
+  });
   const disabled = loading || locked;
 
   /** Applies a change; the problem as text when it was refused. */
@@ -226,14 +230,14 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
       </Stack>
       <PropertyField
         label="Time signature"
-        description="for example 4/4 or 7/8"
+        description="for example 4/4 or 7/8,3 (beats per bar over note value, then parts per beat)"
         disabled={disabled}
-        value={meter}
+        value={meterText}
         onCommit={(text) => {
-          const next = text.trim();
-          return isValidMeter(next)
-            ? apply({ timeSignature: next })
-            : 'The time signature must be like 4/4: 1 to 32 beats over 1, 2, 4, 8, 16 or 32.';
+          const next = parseMeterText(text);
+          return next
+            ? apply({ timeSignature: next.meter, subdivision: next.subdivision })
+            : 'The time signature must be like 4/4 or 4/4,3: 1 to 32 beats over 1, 2, 4, 8, 16 or 32, then 1 to 32 parts per beat.';
         }}
       />
       {notice && (

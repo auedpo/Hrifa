@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { PacketBlock } from '../dataBlock';
+import type { StoredDataBlock } from '../dataBlocks/registry';
 import { NOTES_TYPE_ID } from '../dataBlocks/types/notes';
 import { RHYTHM_TYPE_ID } from '../dataBlocks/types/rhythm';
 import { rational } from '../musicalTime';
-import { snappedStartFromLaneEvent } from './arrangerCreation';
+import { readNotesProperties } from '../notesProperties';
+import { buildLaneCreationHandlers, snappedStartFromLaneEvent } from './arrangerCreation';
 import {
   addPopulatedObject,
   createAndLinkDataBlock,
@@ -24,6 +27,75 @@ function makeEnv() {
     now: '2026-11-29T00:00:00Z',
   };
 }
+
+describe('M14: a new Notes block inherits the project subdivision', () => {
+  const base = [sceneBlock('s1', 'root'), collectionBlock('root', ['t1']), trackBlock('t1')];
+  const notesOf = (blocks: readonly { typeId: string }[]) =>
+    readNotesProperties(
+      (blocks.find((b) => b.typeId === NOTES_TYPE_ID) as PacketBlock).payload.packet
+    );
+
+  it('addPopulatedObject copies the meter and the subdivision', () => {
+    const res = addPopulatedObject(base, makeEnv(), 's1', 't1', NOTES_TYPE_ID, {
+      timeSignature: '5/4',
+      subdivision: 3,
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(notesOf(res.blocks)).toMatchObject({ timeSignature: '5/4', subdivision: 3 });
+    }
+  });
+
+  it('createAndLinkDataBlock copies it onto an empty object', () => {
+    const empty = [
+      ...base,
+      objectBlock('o1', { start: 0, duration: 4, primaryDataRef: null, trackRef: { id: 't1' } }),
+    ];
+    const res = createAndLinkDataBlock(empty, makeEnv(), 'o1', NOTES_TYPE_ID, {
+      timeSignature: '5/4',
+      subdivision: 3,
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(notesOf(res.blocks)).toMatchObject({ timeSignature: '5/4', subdivision: 3 });
+    }
+  });
+
+  it('an Arranger lane double-click creates the block with the project subdivision', () => {
+    let list: readonly StoredDataBlock[] = base;
+    const handlers = buildLaneCreationHandlers({
+      writable: true,
+      sceneId: 's1',
+      laneId: 't1',
+      meter: '5/4',
+      subdivision: 3,
+      layoutOriginPx: 0,
+      pxPerQuarter: 64,
+      snapStepQ: 1,
+      newEnv: makeEnv,
+      commit: (fn) => {
+        const result = fn(list);
+        if (result.ok) {
+          list = result.blocks;
+        }
+        return result;
+      },
+      onSelect: () => undefined,
+    });
+    handlers.onDoubleClick({
+      clientX: 70,
+      currentTarget: { getBoundingClientRect: () => ({ left: 0 }) },
+    } as never);
+    expect(notesOf(list)).toMatchObject({ timeSignature: '5/4', subdivision: 3 });
+  });
+
+  it('no project subdivision leaves the block without one', () => {
+    const res = addPopulatedObject(base, makeEnv(), 's1', 't1', NOTES_TYPE_ID, {
+      timeSignature: '5/4',
+    });
+    expect(res.ok && notesOf(res.blocks).subdivision).toBe(null);
+  });
+});
 
 describe('M3: One-step Object + Data-block creation ops', () => {
   it('addPopulatedObject creates an Object + linked Notes block in one atomic result', () => {

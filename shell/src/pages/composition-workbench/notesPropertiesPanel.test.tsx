@@ -184,6 +184,35 @@ describe('the notes properties panel', () => {
     expect(made.loopEnd).toEqual(rational(7, 2));
   });
 
+  it('a new data-block inherits the project meter with its subdivision (5/4,3)', async () => {
+    await open();
+    act(() => settings.updateTransport({ meter: '5/4', subdivision: 3 }));
+    await userEvent.click(screen.getByRole('button', { name: 'New data-block' }));
+    await waitFor(() => expect(desk.dataBlocks).toHaveLength(2));
+    expect(readNotesProperties(desk.dataBlocks[1].payload.packet)).toMatchObject({
+      timeSignature: '5/4',
+      subdivision: 3,
+    });
+  });
+
+  it('the Time signature field shows, sets, clears and refuses the subdivision, undoably', async () => {
+    await open();
+    const box = () => screen.getByRole('textbox', { name: /^Time signature/ });
+    expect(box()).toHaveValue('4/4');
+    await enterMeter('5/4,3');
+    expect(current()).toMatchObject({ timeSignature: '5/4', subdivision: 3 });
+    expect(box()).toHaveValue('5/4,3');
+    await enterMeter('7/8,5');
+    expect(current()).toMatchObject({ timeSignature: '7/8', subdivision: 5 });
+    await enterMeter('7/8');
+    expect(current()).toMatchObject({ timeSignature: '7/8', subdivision: null });
+    act(() => undo());
+    expect(current()).toMatchObject({ timeSignature: '7/8', subdivision: 5 });
+    await enterMeter('a/b');
+    expect(await screen.findByText(/time signature must be like 4\/4/)).toBeVisible();
+    expect(current()).toMatchObject({ timeSignature: '7/8', subdivision: 5 });
+  });
+
   it('every field edits through bars.beats.ticks, each edit its own version and one undo step', async () => {
     await open(legacyDataBlock());
     // Old data-block: defaults on read, the frame's 8 quarters kept.

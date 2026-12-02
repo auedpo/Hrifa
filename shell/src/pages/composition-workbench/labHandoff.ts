@@ -178,6 +178,7 @@ export interface LabNotesBlockOptions {
   createdAt?: string;
   frame?: LabChordFrame;
   timeSignature?: string;
+  subdivision?: number | null;
   existingNames?: readonly string[];
   durationQuarters?: Rational;
 }
@@ -238,6 +239,7 @@ export function buildNotesBlockFromLabChord(
       loopStart: rational(0),
       loopEnd: length,
       timeSignature,
+      subdivision: options.subdivision ?? null,
     }
   );
   return packetBlock(
@@ -248,6 +250,7 @@ export function buildNotesBlockFromLabChord(
       name,
       length,
       timeSignature,
+      subdivision: options.subdivision ?? null,
     },
     packet
   );

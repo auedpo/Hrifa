@@ -85,6 +85,7 @@ export function registerNotesType() {
             loopStart: rational(0),
             loopEnd: request.length,
             timeSignature: request.timeSignature ?? DEFAULT_TIME_SIGNATURE,
+            subdivision: request.subdivision ?? null,
           }
         )
       ),

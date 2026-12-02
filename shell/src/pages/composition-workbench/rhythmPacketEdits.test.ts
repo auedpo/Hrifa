@@ -4,6 +4,7 @@ import { rhythmOperators } from './dataBlockTransformPacks';
 import type { NoteEventValue } from './melodicization';
 import { packet } from './model';
 import { musicalDuration, rationalToNumber } from './musicalTime';
+import { readNotesProperties } from './notesProperties';
 import {
   BARE_RHYTHM_PITCH_MC,
   DEFAULT_RHYTHM_VELOCITY,
@@ -135,6 +136,18 @@ describe('rhythmPacketEdits (M4 Option A)', () => {
       )
     ).toBe(2);
     expect(defaultEditorModeForPacket(notesBlock.payload.packet)).toBe('pitch');
+    expect(readNotesProperties(notesBlock.payload.packet).subdivision).toBeNull();
+
+    // Convert to Notes copies the project's subdivision with the meter (W-149, M14 review).
+    const withSubdivision = rhythmBlockToNotesBlock(genBlock, musicalDuration(1), '5/4', {
+      id: 'notes-copy-2',
+      name: 'Interference · Generator 2 (Notes)',
+      createdAt: '2026-11-27T00:00:00Z',
+      subdivision: 3,
+    });
+    const properties = readNotesProperties(withSubdivision.payload.packet);
+    expect(properties.timeSignature).toBe('5/4');
+    expect(properties.subdivision).toBe(3);
   });
 
   it('keeps row order and default pitches stable when adding a hit to lane 3 (no row jumping)', () => {

@@ -55,6 +55,7 @@ describe('reading notes properties', () => {
       loopStart: rational(0),
       loopEnd: rational(4),
       timeSignature: '4/4',
+      subdivision: null,
     });
     expect(readNotesProperties(packet('events', 'note', []))).toMatchObject({
       length: rational(4),
@@ -111,6 +112,7 @@ describe('reading notes properties', () => {
       loopStart: rational(2),
       loopEnd: rational(6),
       timeSignature: '3/4',
+      subdivision: null,
     });
     const damaged = {
       ...stored,
@@ -131,6 +133,7 @@ describe('reading notes properties', () => {
       loopStart: rational(2),
       loopEnd: rational(8),
       timeSignature: '4/4',
+      subdivision: null,
     });
   });
 
@@ -175,6 +178,46 @@ describe('new data-blocks', () => {
   });
 });
 
+describe('notes subdivision (M14)', () => {
+  const full = {
+    length: rational(8),
+    start: rational(0),
+    loopOn: true,
+    loopStart: rational(0),
+    loopEnd: rational(8),
+    timeSignature: '5/4',
+  };
+  const readWith = (subdivision: unknown) =>
+    readNotesProperties({
+      ...legacy([note('a', 0, 1)], 8),
+      metadata: { notes: { ...full, subdivision } },
+    }).subdivision;
+
+  it('sanitizes the stored value', () => {
+    expect(readNotesProperties(legacy([note('a', 0, 1)], 8)).subdivision).toBe(null);
+    expect(readWith(undefined)).toBe(null);
+    expect(readWith(3)).toBe(3);
+    expect(readWith(0)).toBe(null);
+    expect(readWith(33)).toBe(null);
+    expect(readWith('x')).toBe(null);
+  });
+
+  it('counts as a change, and a cleared one is not stored', () => {
+    const base = withNotesProperties(legacy([note('a', 0, 1)], 8), full);
+    const set = editNotesProperties(base, { subdivision: 3 });
+    expect(set.ok && set.packet !== base).toBe(true);
+    const written = (set as { packet: DataPacket }).packet;
+    expect(readNotesProperties(written).subdivision).toBe(3);
+    const same = editNotesProperties(written, { subdivision: 3 });
+    expect(same.ok && same.packet === written).toBe(true);
+    const cleared = editNotesProperties(written, { subdivision: null });
+    expect(readNotesProperties((cleared as { packet: DataPacket }).packet).subdivision).toBe(null);
+    expect(
+      (cleared as { packet: DataPacket }).packet.metadata?.notes as Record<string, unknown>
+    ).not.toHaveProperty('subdivision');
+  });
+});
+
 describe('editing notes properties', () => {
   const base = withNotesProperties(legacy([note('a', 0, 1)], 8), {
     length: rational(8),
@@ -208,6 +251,9 @@ describe('editing notes properties', () => {
     expect(refused({ start: rational(8) })).toMatch(/inside the data-block/);
     expect(refused({ start: rational(-1) })).toMatch(/inside the data-block/);
     expect(refused({ timeSignature: '4/3' })).toMatch(/time signature/);
+    // A subdivision outside 1..32 is refused, never stored to read back as null (M14 review).
+    expect(refused({ subdivision: 99 })).toMatch(/subdivision/);
+    expect(refused({ subdivision: 0 })).toMatch(/subdivision/);
     expect(notesPropertiesError(readNotesProperties(base))).toBeNull();
   });
 

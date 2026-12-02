@@ -103,7 +103,7 @@ interface DeskContextValue {
   addBlankDataBlock(
     typeId: string,
     length: Rational,
-    options?: { timeSignature?: string }
+    options?: { timeSignature?: string; subdivision?: number | null }
   ): PacketBlock | null;
   removeDataBlock(id: string): void;
   renameDataBlock(id: string, name: string): void;
@@ -441,7 +441,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
     (
       typeId: string,
       length: Rational,
-      options?: { timeSignature?: string }
+      options?: { timeSignature?: string; subdivision?: number | null }
     ): PacketBlock | null => {
       const type = getDataBlockType(typeId);
       if (!type) {
@@ -453,6 +453,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
         name: nextDataBlockName(dataBlocksRef.current),
         length,
         timeSignature: options?.timeSignature,
+        subdivision: options?.subdivision,
       });
       // New data-block creates packet types only; a record type is created by its own flow (O1).
       if (!isPacketBlock(dataBlock)) {

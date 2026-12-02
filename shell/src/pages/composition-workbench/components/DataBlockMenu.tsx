@@ -290,6 +290,9 @@ function NewBlankButton({ onCreated }: { onCreated(dataBlock: PacketBlock): void
   const { addBlankDataBlock } = useDeskActions();
   const { loading, locked } = useDeskStatus();
   const meter = useCompositionSettingsSelector((settings) => settings.transport.meter);
+  const subdivision = useCompositionSettingsSelector(
+    (settings) => settings.transport.subdivision ?? null
+  );
   const [defaults] = useDataBlockDefaults();
   // Only types with an editor start blank: a data-block nobody can edit is not a start.
   const types = creatableDataBlockTypes();
@@ -304,6 +307,7 @@ function NewBlankButton({ onCreated }: { onCreated(dataBlock: PacketBlock): void
       onClick={() => {
         const created = addBlankDataBlock(typeId, barsLength(meter, defaults.bars), {
           timeSignature: meter,
+          subdivision,
         });
         if (created) {
           onCreated(created);
