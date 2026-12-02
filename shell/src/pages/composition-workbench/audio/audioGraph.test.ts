@@ -192,7 +192,8 @@ describe('PersistentAudioGraph & ToneAudioEngine live channels', () => {
     expect(fake.limiters).toHaveLength(1);
     expect(fake.limiters[0].threshold).toBe(-1);
     expect(fake.limiters[0].toDestinationCalled).toBe(true);
-    const masterGain = fake.gains[0];
+    // W-136: master sum (gains[0]) -> master FX -> fader (gains[1]) -> limiter; the fader feeds the limiter.
+    const masterGain = fake.gains[1];
     expect(masterGain.connectedTo).toContain(fake.limiters[0]);
 
     const session = await engine.play({ plan: secondsPlan('preview-src', PREVIEW_BUS_ID) });

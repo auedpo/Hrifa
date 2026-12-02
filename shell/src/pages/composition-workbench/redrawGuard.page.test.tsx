@@ -464,7 +464,9 @@ describe('redraw guard: every panel, every action (M4d)', () => {
       // 3. Add an FX to it: Properties 1, and only the Insert FX list section redraws.
       await measure(
         'add an FX to the return track',
-        () => user.click(screen.getByRole('menuitem', { name: INSERT_FX_REGISTRY.delay.label })),
+        () => {
+          fireEvent.click(screen.getByRole('menuitem', { name: INSERT_FX_REGISTRY.delay.label }));
+        },
         1,
         {
           'insert-fx': 1,

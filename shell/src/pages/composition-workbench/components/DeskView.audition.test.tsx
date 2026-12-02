@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { render, screen, userEvent, waitFor } from '@test-utils';
+import { fireEvent, render, screen, userEvent, waitFor } from '@test-utils';
 import { pitchToMidicents } from '../../../lib/pitch-output/pitch';
 import type { MusicalPerformancePlan, PlaybackRequest } from '../audio/types';
 import { AUDITION_PREFERENCES_KEY } from '../auditionPreferences';
@@ -181,8 +181,11 @@ describe('the desk card Play (R3)', () => {
     await openSettings();
     const offsetSpin = screen.getByLabelText('Offset');
     expect(screen.getByLabelText('Base octave')).toHaveValue(4);
-    await userEvent.click(offsetSpin);
-    const offset = screen.getByRole('textbox', { name: 'Offset' });
+    // Number fields open for typing only on Ctrl+click (W-138); user-event does not carry Ctrl onto pointer events.
+    const press = { button: 0, ctrlKey: true, clientX: 10, clientY: 10, pointerId: 1 };
+    fireEvent.pointerDown(offsetSpin, press);
+    fireEvent.pointerUp(offsetSpin, press);
+    const offset = await screen.findByRole('textbox', { name: 'Offset' });
     await userEvent.clear(offset);
     await userEvent.type(offset, '3{Enter}');
     await userEvent.keyboard('{Escape}');

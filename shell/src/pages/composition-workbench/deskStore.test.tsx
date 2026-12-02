@@ -142,7 +142,9 @@ describe('desk selector store', () => {
     const seen: { target: string | null; selector: boolean; block: boolean; legacy: boolean }[] =
       [];
     let setTarget: (id: string | null) => void = () => undefined;
+    let guardLoading = true;
     function Guard() {
+      guardLoading = useDeskStatus().loading;
       const [target, setTargetState] = useState<string | null>(null);
       setTarget = setTargetState;
       const block = useDeskBlock(target);
@@ -161,10 +163,9 @@ describe('desk selector store', () => {
         <Guard />
       </DeskProvider>
     );
-    await waitFor(() => expect(actionsRef).toBeDefined());
-    await act(async () => {
-      await Promise.resolve();
-    });
+    // An add before the desk has loaded is refused, so wait for THIS provider to finish loading
+    // (the load is async and takes longer on a slow machine).
+    await waitFor(() => expect(guardLoading).toBe(false));
     seen.length = 0;
     act(() => {
       actions().addDataBlock(block('fresh'));

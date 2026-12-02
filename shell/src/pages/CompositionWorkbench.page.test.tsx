@@ -369,7 +369,12 @@ describe('CompositionWorkbenchPage', () => {
     expect(
       screen.queryByRole('button', { name: /Adjust .* route: Identity/ })
     ).not.toBeInTheDocument();
-    expect(screen.getByText('1.1.1.00')).toBeInTheDocument();
+    // The node's own position text; the header's bars readout (W-147) also starts at 1.1.1.00, so it is left out.
+    expect(
+      screen
+        .getAllByText('1.1.1.00')
+        .filter((element) => !element.closest('[aria-label="Position in bars"]'))
+    ).toHaveLength(1);
 
     // Rearranging the canvas never rewires the node tree.
     await user.click(screen.getByRole('button', { name: 'Tidy' }));

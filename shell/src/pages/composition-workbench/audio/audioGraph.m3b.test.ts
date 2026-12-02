@@ -169,11 +169,15 @@ describe('M3b AudioGraph + ToneAudioEngine expansions', () => {
     lastMeter.value = [-14, -12.2];
     expect(engine.getChannelMeterDb('track-1')).toBe(-12.2);
 
+    // Master mute and gain act on the fader, the second Gain made in attach() (W-136: sum -> FX -> fader -> limiter).
+    const masterFader = fake.gains[1];
     engine.setMasterMute(true);
-    expect(fake.gains[0].gain.value).toBe(0);
+    expect(masterFader.gain.value).toBe(0);
     engine.setMasterMute(false);
     engine.setMasterGainDb(-6);
-    expect(fake.gains[0].gain.value).toBeCloseTo(10 ** (-6 / 20), 4);
+    expect(masterFader.gain.value).toBeCloseTo(10 ** (-6 / 20), 4);
+    // The master sum stays at unity: mute and gain never touch it.
+    expect(fake.gains[0].gain.value).toBe(1);
     engine.dispose();
   });
 
