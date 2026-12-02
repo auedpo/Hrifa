@@ -12,7 +12,7 @@
 | Draft (2026-12-01) | `ARC.md` drafted from the fixes arc's open items | - | human: archive, then draft, M4b first |
 
 ## Shared touches (locks taken)
-- `redrawGuard.page.test.tsx` (2026-12-01, comment points at `old/ARC.fixes.md`), released after the archive commit
+- `redrawGuard.page.test.tsx` (2026-12-01, comment points at `old/ARC.fixes.md`), committed 3891aea, released
 
 ## Open questions for human
 - Approve `ARC.md` as drafted? Confirm the M4b scenarios table (Ctrl+drag still scrubs; Cmd+click on Mac).
