@@ -5,7 +5,7 @@ import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { transportStore } from '../audio/transportStore';
 import { ArrangerPanel } from '../components/ArrangerPanel';
 import { mockEngine, mockEngineState } from '../components/sceneEngineMock';
-import { CompositionSettingsProvider } from '../compositionSettings';
+import { CompositionSettingsProvider, STORAGE_KEY } from '../compositionSettings';
 import { DataBlockOpsProvider } from '../dataBlockOps';
 import { DeskProvider, useDeskActions, useDeskStatus, type DeskActions } from '../desk';
 import { seedDesk } from '../deskTestUtils';
@@ -144,6 +144,31 @@ describe('scene playback host (M4d)', () => {
     await setUp('parked');
     expect(screen.getByTestId('arranger-host')).toHaveAttribute('data-parked', 'true');
     await playThenLengthen();
+  });
+
+  it('Space with Metronome on clicks the meter beats on the meter bus (rolling playback)', async () => {
+    mockEngineState.rolling = true;
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ transport: { metronome: true, meter: '4/4', tempo: 120 } })
+    );
+    await setUp('none');
+    act(() => {
+      transportStore.requestToggle();
+    });
+    await waitFor(() => expect(transportStore.getSnapshot().playing).toBe(true));
+    // 2 s at 120 BPM, in 0.25 s steps: the quarter-note beats 0..4 of 4/4.
+    for (let step = 0; step < 8; step += 1) {
+      mockEngineState.audioNow += 0.25;
+      runtimeOf?.activeScheduler?.tick();
+    }
+    const meter = mockEngineState.triggers.filter((call) => call.busId === 'meter');
+    expect(meter.length).toBeGreaterThanOrEqual(4);
+    expect(meter[1].time - meter[0].time).toBeCloseTo(0.5, 5);
+    expect(meter[0].velocity).toBeGreaterThan(0);
+    act(() => {
+      transportStore.requestToggle();
+    });
   });
 
   it('shows playing in the very commit where Play starts (no lag behind the sources)', async () => {

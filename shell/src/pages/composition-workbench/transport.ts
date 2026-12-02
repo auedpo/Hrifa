@@ -163,7 +163,7 @@ interface Click {
 }
 
 /** Downbeats on the metronome's primary voice, other beats on its secondary. */
-function meterClick(set: SoundSet, accented: boolean) {
+export function meterClick(set: SoundSet, accented: boolean) {
   return { ...layerSound(set, accented ? 0 : 1), durationSeconds: accented ? 0.05 : 0.03 };
 }
 

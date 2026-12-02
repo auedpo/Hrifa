@@ -1,6 +1,10 @@
 import { createWorkerTicker, type TickerHandle } from '../../../lib/audio';
+import { pitchFromMidicents } from '../../../lib/pitch-output/pitch';
 import { rationalToNumber, type TempoChange } from '../musicalTime';
+import type { SoundSet } from '../sounds';
+import { COUNT_IN_BUS, METER_BUS, meterClick } from '../transport';
 import { collectAutomationRamps, type AutomationLane } from './curveAutomation';
+import { meterBarQuarters, meterGridBeats, type MeterBeat } from './meterClicks';
 import type { TransportStore } from './transportStore';
 import type {
   ChannelParamPath,
@@ -78,8 +82,26 @@ interface ActiveNote {
   endAudioTime: number;
 }
 
+/** The click settings, read fresh at every scheduled window so a change lands on the next beat. */
+export interface SchedulerClicks {
+  meter: string;
+  metronome: boolean;
+  countIn: boolean;
+  gain: number;
+  sounds: SoundSet;
+}
+
+/** Seconds per quarter note at `quarters` (the tempo in force there). */
+function secondsPerQuarterAt(quarters: number, tempoMap: readonly TempoChange[]): number {
+  const delta = 1e-3;
+  const from = Math.max(0, quarters);
+  return (quartersToSeconds(from + delta, tempoMap) - quartersToSeconds(from, tempoMap)) / delta;
+}
+
 export interface RollingSchedulerDeps {
   store: TransportStore;
+  /** Metronome and count-in settings; null or absent: no clicks. Read on every scheduled window. */
+  getClicks?: () => SchedulerClicks | null;
   getPlan: () => MusicalPerformancePlan | null;
   getAutomations?: () => readonly AutomationLane[];
   getAudioTime: () => number | undefined;
@@ -218,6 +240,7 @@ export class RollingScheduler {
     this.finishAtAudioTime = undefined;
     this.chunks = [];
     this.activeNotes.clear();
+    this.scheduleCountIn(plan, startQ, audioNow);
     this.deps.store.setPlayheadAnchor(null);
     this.deps.store.setPlayheadQuartersSilent(startQ);
     this.deps.store.setPlaying(true);
@@ -409,6 +432,71 @@ export class RollingScheduler {
     return Math.max(0, playheadQ);
   }
 
+  /** Triggers one click. Click notes stay out of `activeNotes`: reconcile cancels notes not in the plan. */
+  private triggerClick(
+    busId: string,
+    clicks: SchedulerClicks,
+    beat: MeterBeat,
+    audioTime: number
+  ): void {
+    const sound = meterClick(clicks.sounds, beat.accented);
+    this.deps.triggerAt(
+      busId,
+      {
+        noteId: `click:${this.generation}:${busId}:${beat.quarters}:${audioTime.toFixed(6)}`,
+        pitch: pitchFromMidicents(sound.pitchMidicents),
+        durationSeconds: sound.durationSeconds,
+        velocity: clicks.gain,
+        instrumentId: sound.instrumentId,
+      },
+      audioTime
+    );
+  }
+
+  /**
+   * Play only: with Count in on, one bar of clicks on the grid beats before `startQ`, then the first window
+   * follows one bar later. A seek or a loop wrap never comes through here.
+   */
+  private scheduleCountIn(plan: MusicalPerformancePlan, startQ: number, audioNow: number): void {
+    const clicks = this.deps.getClicks?.();
+    if (!clicks || !clicks.countIn) {
+      return;
+    }
+    const tempoMap = plan.timebase.timeline.tempoMap;
+    const secPerQuarter = secondsPerQuarterAt(startQ, tempoMap);
+    const barQ = meterBarQuarters(clicks.meter);
+    const firstWindowAudio = audioNow + START_LEAD_SECONDS + barQ * secPerQuarter;
+    for (const beat of meterGridBeats(clicks.meter, startQ - barQ, startQ)) {
+      this.triggerClick(
+        COUNT_IN_BUS,
+        clicks,
+        beat,
+        firstWindowAudio - (startQ - beat.quarters) * secPerQuarter
+      );
+    }
+    this.nextWindowAudioTime = firstWindowAudio;
+  }
+
+  private scheduleClicks(
+    windowStartQ: number,
+    windowEndQ: number,
+    windowAudioStart: number,
+    windowStartSec: number,
+    audioNow: number,
+    tempoMap: readonly TempoChange[]
+  ): void {
+    const clicks = this.deps.getClicks?.();
+    if (!clicks || !clicks.metronome) {
+      return;
+    }
+    for (const beat of meterGridBeats(clicks.meter, windowStartQ, windowEndQ)) {
+      const time = windowAudioStart + (quartersToSeconds(beat.quarters, tempoMap) - windowStartSec);
+      if (time >= audioNow - PAST_EVENT_TOLERANCE_SECONDS) {
+        this.triggerClick(METER_BUS, clicks, beat, time);
+      }
+    }
+  }
+
   private scheduleRange(
     plan: MusicalPerformancePlan,
     windowStartQ: number,
@@ -418,6 +506,14 @@ export class RollingScheduler {
     audioNow: number
   ): void {
     const tempoMap = plan.timebase.timeline.tempoMap;
+    this.scheduleClicks(
+      windowStartQ,
+      windowEndQ,
+      windowAudioStart,
+      windowStartSec,
+      audioNow,
+      tempoMap
+    );
     const { sortedEvents } = getPlanIndex(plan);
     const startIdx = lowerBoundEvents(sortedEvents, windowStartQ);
     for (let i = startIdx; i < sortedEvents.length; i += 1) {

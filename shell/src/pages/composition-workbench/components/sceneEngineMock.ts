@@ -33,7 +33,16 @@ export const mockEngineState = {
   resolvePending() {
     pending.splice(0).forEach((resolve) => resolve());
   },
+  /** True: the mock offers the rolling-scheduler API (`triggerAt` and friends); off, scenes use `play`. */
+  rolling: false,
+  /** The audio clock `getAudioTime` returns while `rolling`. */
+  audioNow: 10,
+  /** Every `triggerAt` call while `rolling`. */
+  triggers: [] as { busId: string; pitchMidicents?: number; velocity: number; time: number }[],
   reset() {
+    this.rolling = false;
+    this.audioNow = 10;
+    this.triggers.length = 0;
     this.played.length = 0;
     this.stopped = 0;
     this.startedAtMs = 1000;
@@ -56,6 +65,19 @@ export const mockEngine = {
     return sessions.size > 0;
   },
   setTransport: () => undefined,
+  get triggerAt() {
+    return mockEngineState.rolling
+      ? (busId: string, event: { velocity: number }, time: number) => {
+          mockEngineState.triggers.push({ busId, velocity: event.velocity, time });
+        }
+      : undefined;
+  },
+  get ensureReady() {
+    return mockEngineState.rolling ? async () => undefined : undefined;
+  },
+  getAudioTime: () => mockEngineState.audioNow,
+  releaseAllChannels: () => undefined,
+  releaseChannel: () => undefined,
   play: async (request: PlaybackRequest) => {
     mockEngineState.played.push(request);
     const sourceId = request.plan.sourceId;

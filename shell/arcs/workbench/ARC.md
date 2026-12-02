@@ -35,21 +35,8 @@ Finish the open fixes from the first fixes arc, in the order the human picks (M4
 
 Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were added on 2026-12-01 (human: "would this be a good point to add ..."); facts below are from reading the code that day.
 
-### M6: Metronome and count-in play during Arranger playback (builder)
-- Today the click is scheduled only by the node-preview path (`useNodePreview.ts`, `audio/performancePlans.ts`, `audio/sessionPlayer.ts`); scene playback (`scene/useScenePlayback.ts`, `rollingScheduler.ts`) never schedules it, so since W-128 (Space and Play play only the Arranger) the metronome is never heard. Count-in has the same gap (human: "yes" to count-in too).
-- Rule: with Metronome on, Arranger playback clicks the meter's beats, accented downbeat, at the click volume, following the playhead (loops, seeks, open-ended empty timeline); Count in one bar plays one bar of clicks before the playhead moves.
-- Checkpoint decisions (human 2026-12-02: "confirmed - A"). 4/4 at 120 BPM, beat 0.5 s; beat = 4/denominator quarters, numerator beats per bar, positions on the absolute bar grid from 0:
-  1. Metronome on, playhead at bar 1 (notes or empty timeline): clicks 1.1 (accent), 1.2, 1.3, 1.4, 2.1 (accent) ... until Stop.
-  2. Loop bars 2 to 3: 2.1 (accent) ... 3.4, then 2.1 (accent) again; no double click at the wrap.
-  3. Playhead at 2.3: first click 2.3 (plain), 2.4, 3.1 (accent); the grid never restarts from the press point. Between beats: first click on the next grid beat.
-  4. Count in on, playhead at 3.1: 4 clicks over 2 s on the count-in bus while the playhead waits at 3.1, then it moves and the music starts.
-  5. Count in on, playhead at 2.3: one bar of clicks on the grid beats in the bar before the start (1.3, 1.4, 2.1 ACCENTED, 2.2), then playback from 2.3 (choice A: accents follow the bar grid).
-  6. Count-in only on Play or Space: not on a loop wrap, not on a seek while playing; Stop during the count-in stops at once, the playhead stays.
-  7. Metronome on/off or volume while playing: takes effect at the next beat (read per scheduled window).
-  8. Count in on, Metronome off: count-in clicks play at the click volume, then no clicks.
-  9. 6/8: six eighth clicks per bar, accent on 1; Pulse does not change the click.
-- Acceptance: [ ] test from Space (not from a node preview): the scheduler emits clicks on the meter's beats; [ ] count-in test; [ ] the human hears it (ask before any sound)
-- Human checkpoint after: yes (listen). Human 2026-12-02 01:48: build M6 to M9 overnight without stopping; review all in the morning.
+### M6: Metronome and count-in play during Arranger playback: BUILT, awaiting the human's listen (W-142; commit "W-142 M6")
+- Scheduler-made clicks on the meter grid; count-in on Play/Space only, accents on the bar grid (choice A); 9 confirmed rows in W-142 and `rollingScheduler.clicks.test.ts`. Human 2026-12-02 01:48: build M6 to M9 overnight, review all in the morning.
 
 ### M7: Pulse into the chevron; double-click Stop returns to bar 1: BUILT, awaiting the human's look (W-141; commit "W-141 M7")
 - Pulse only in the Metronome options popover; double-click Stop = `requestSeek(0)`, also with the loop on; a single click while stopped does nothing (orchestrator's reading, to confirm). `TransportBar.m7.test.tsx` 4/4.
@@ -58,6 +45,7 @@ Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were add
 - Right of the Loop button, two separately clickable readouts of the Arranger playhead: bars `1.3.480` (bar.beat.tick, 960 ticks per beat, beat = the meter's beat, as the metronome counts) and time `00:01:250` (minutes:seconds:milliseconds; minutes grow to 3 digits from 100 minutes). Human: "A ... show 00:00:000 (M:S:MS and then grow the minutes to 3 digits if needed)"; "may as well build ctrl click and parsing now. The displays should be clickably separate for bar input and time input."
 - The text updates from the playhead's timing (`PlayheadAnchor`), written straight to the element, never through React state per frame (redraw guard; frozen `requestAnimationFrame(` ratchet: use the existing playhead frame source).
 - Ctrl+click (Cmd+click on Mac) on either readout opens typing like a number field (M4b); Enter jumps the playhead there (playback continues from there if playing), Esc cancels. Parsing: scenarios table below, confirmed before the build.
+- Overnight decisions (orchestrator, human asleep, TO CONFIRM): the parsing table below is built with every "recommended" choice (`3.5` refused; a single time number is seconds; `1:30:5` = 5 ms). Blur with valid text jumps, with invalid text closes without moving. The readout box copies `.scrub` (rest) and `.scrubInput` (typing) from `src/ui/kit.module.css`, with a fixed width so changing digits never move the header; plain click does nothing.
 - Acceptance: [ ] confirmed parsing table, one test per row; [ ] page test: readouts follow a seek; Ctrl+click, type, Enter moves the playhead; [ ] redraw guard unchanged; [ ] the human has looked
 - Human checkpoint after: yes (try it)
 
@@ -65,6 +53,21 @@ Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were add
 - Today tempo, meter, pulse and metronome are saved with the project (`compositionSettings.transport`); the loop (on/off, start, end) and the playhead live only in memory (`audio/transportStore.ts:50-61`), so a reload resets them to loop off, 0 to 4 quarters, bar 1. Human: "take rec and remember playhead": loop on/off, start and end, and the playhead position, saved with the project like tempo.
 - Written on release or stop, never per frame or per drag move. Old projects: missing fields read as today's defaults (no converter needed).
 - Consumer check (rule 1) written and confirmed before the builder run: TransportBar, `transportStore`, Arranger ruler loop drawing and drag, scene playback (loop), project save and load (`projects.ts` "also restore the transport"), engine `setTransport`.
+- Overnight decision (orchestrator, TO CONFIRM): stored NOT in `compositionSettings.transport` but in its own persisted key under the project prefix, `hrifa.composition-workbench.transport-position.v1` (`createPersistedStore`, FOUNDATION-1). Why: every reader of `settings.transport` (the scene evaluator memo in `useScenePlayback.ts:37`, `engine.setTransport`) would rebuild on each loop or playhead write, and settings writes enter undo history; a playhead is not an undoable edit. The project prefix means project save captures it and project open restores it (`projects.ts:60-90`).
+- Consumer check (overnight, TO CONFIRM):
+
+| Panel or op | Reads | Shows or does after M9 |
+|---|---|---|
+| Header Loop button | coarse `loop.enabled` | lit after a reload when the loop was on |
+| Arranger ruler loop band and drag | coarse `loop` | drawn at the saved start and end; a drag writes once on release (and on cancel), never per move |
+| Scene playback (`RollingScheduler.start`) | `playheadQuarters`, `loop` | Space after a reload starts at the saved playhead and loops the saved region |
+| Arranger playhead line (stopped) | `subscribePlayhead` | at the saved position |
+| M8 readouts | playhead | show the saved position |
+| Stop, double-click Stop, ruler click while stopped | write the playhead | saved once per action (stop, seek), never per frame (`setPlayheadQuartersSilent` never writes) |
+| Project save / open | every key under the prefix | the key rides along; a project saved before M9 has none: loop off 0 to 4, bar 1 |
+| Undo history, `compositionSettings` | - | untouched |
+| `transportStore.reset()` (tests) | - | defaults, no storage read |
+
 - Acceptance: [ ] confirmed consumer table; [ ] test: set a loop and a playhead, reload the settings, both come back; [ ] a loop drag writes once on release
 - Human checkpoint after: yes (try it)
 

@@ -4,7 +4,7 @@ import { volumePercentToGain } from '../audio';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { recordAudioTelemetryEvent, reportAudioUnderrun } from '../audio/audioTelemetryStore';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
-import { RollingScheduler } from '../audio/rollingScheduler';
+import { RollingScheduler, type SchedulerClicks } from '../audio/rollingScheduler';
 import { transportStore, type LoopRegion, type ToggleRegistration } from '../audio/transportStore';
 import { useAuditionSettingsSelector } from '../auditionPreferences';
 import { useCompositionSettingsSelector } from '../compositionSettings';
@@ -229,6 +229,19 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
     runtime.livePlan = nextLivePlan(runtime.livePlan, evaluation);
   }
 
+  // The click settings for the running scheduler, read fresh at every window (a change lands on the next beat).
+  // A transport write redraws the host, as it already did through `useSceneEvaluator`; other settings do not.
+  const clickTransport = useCompositionSettingsSelector((settings) => settings.transport);
+  const clickSounds = useCompositionSettingsSelector((settings) => settings.sounds.metronome);
+  const clicksRef = useRef<SchedulerClicks | null>(null);
+  clicksRef.current = {
+    meter: clickTransport.meter,
+    metronome: clickTransport.metronome,
+    countIn: clickTransport.countIn,
+    gain: volumePercentToGain(clickTransport.metronomeVolume),
+    sounds: clickSounds,
+  };
+
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
   const sessionLive = useSyncExternalStore(
     subscribe,
@@ -301,6 +314,7 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
         const scheduler = new RollingScheduler({
           store: transportStore,
           getPlan: () => runtime.livePlan,
+          getClicks: () => clicksRef.current,
           getAudioTime: () => engine.getAudioTime(),
           triggerAt: (busId, event, audioTime) => engine.triggerAt(busId, event, audioTime),
           releaseAllChannels: () => engine.releaseAllChannels(),
