@@ -12,6 +12,12 @@ Blocks (exit code 2, message on stderr; the tool call does not run):
 Also blocks (GOVERNANCE-16, human 2026-12-01) whole-project checks: `oxlint` or `stylelint` with no file names
 (this includes the `oxlint` / `stylelint` package scripts) and the `lint` / `format:test` package scripts.
 Named files stay allowed: `oxlint -c oxlint.config.mjs src/a.ts`.
+A package script named like a tool (`oxlint`, `stylelint`, `oxfmt`, `prettier`) run through yarn / npm / pnpm / bun
+(incl. `node .yarn/releases/yarn-*.cjs run`) is judged by its own text with the extra arguments added at the end,
+as yarn does: `yarn oxlint src/a.ts` runs `oxlint -c oxlint.config.mjs . src/a.ts`, which is the whole project
+(gap found 2026-12-01, M4b). `npx` / `yarn exec` / `yarn dlx` / `node_modules/.bin/...` run the binary itself.
+Other scripts (`check:<arc>`, `check:fast`, `vitest`) are not followed: a gate lints its own folders on purpose.
+Tests: `python .claude/hooks/test_guard_formatter.py`.
 Allows everything else, for example `oxfmt -c oxfmt.config.mjs --check src/a.ts`, `oxfmt --stdin-filepath a.ts`,
 `corepack yarn check:hfl`, `git status`.
 
@@ -105,14 +111,46 @@ def program_name(token):
     return base
 
 
+YARN_RELEASE = re.compile(r"^yarn-[\d.]+$")  # node .yarn/releases/yarn-4.18.0.cjs run <script>
+TOOL_SCRIPTS = ("oxlint", "stylelint", "oxfmt", "prettier")  # package scripts named like the tool they run
+SCRIPT_RUNNERS = {"yarn", "npm", "pnpm", "bun"}
+BINARY_RUNNERS = {"npx", "bunx", "exec", "dlx"}
+
+
 def effective_program(tokens):
     """Index and name of the first token that is not a wrapper, an env assignment or a PowerShell $env: set."""
     for i, t in enumerate(tokens):
         low = t.lower()
-        if low in WRAPPERS or ENV_ASSIGN.match(t) or low.startswith("$env:"):
+        if low in WRAPPERS or ENV_ASSIGN.match(t) or low.startswith("$env:") or YARN_RELEASE.match(program_name(t)):
             continue
         return i, t
     return None, None
+
+
+def runs_package_script(tokens, idx):
+    """True when the launchers before the program run a package script (yarn x, npm run x), not the binary."""
+    names = [program_name(t) for t in tokens[:idx]]
+    if any(n in BINARY_RUNNERS for n in names):
+        return False
+    return any(n in SCRIPT_RUNNERS or YARN_RELEASE.match(n) for n in names)
+
+
+def package_scripts(cwd):
+    """The `scripts` of the nearest package.json at or above cwd ({} when none is found or it cannot be read)."""
+    d = cwd or os.getcwd()
+    for _ in range(8):
+        p = os.path.join(d, "package.json")
+        if os.path.isfile(p):
+            try:
+                with open(p, encoding="utf8") as f:
+                    return json.load(f).get("scripts") or {}
+            except Exception:
+                return {}
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    return {}
 
 
 REDIRECT = re.compile(r"^(?:\d+|\*|&)?(?:>>?|<)(\S*)$")  # 2>&1  *>&1  2>$null  >out.txt  2>/dev/null  >  <
@@ -154,14 +192,14 @@ def explicit_files_only(args, cwd=""):
     return True
 
 
-def check_segment(segment, cwd=""):
+def check_segment(segment, cwd="", depth=0):
     """Return a reason string when the segment must be blocked, else None."""
     toks = tokens_of(segment)
     # `bash -c "..."`, `powershell -Command "..."`, `cmd /c "..."`: look inside the quoted command text too.
     for i in range(len(toks) - 1):
         if toks[i].lower() in ("-c", "-command", "/c", "/k") and re.search(r"\s", toks[i + 1]):
             for sub in split_command(strip_bodies(toks[i + 1])):
-                inner = check_segment(sub, cwd)
+                inner = check_segment(sub, cwd, depth)
                 if inner:
                     return inner
     idx, prog = effective_program(toks)
@@ -170,6 +208,22 @@ def check_segment(segment, cwd=""):
     name = program_name(prog)
     args = toks[idx + 1:]
     low_args = [a.lower() for a in args]
+
+    # `yarn oxlint <files>` runs the `oxlint` PACKAGE SCRIPT with the files added after its own `.` or glob.
+    if name in TOOL_SCRIPTS and depth < 3 and runs_package_script(toks, idx):
+        body = package_scripts(cwd).get(prog)
+        if body is not None:
+            extra = " ".join(f'"{a}"' if re.search(r"\s", a) else a for a in without_redirects(args))
+            for sub in split_command(body + (" " + extra if extra else "")):
+                inner = check_segment(sub, cwd, depth + 1)
+                if inner and inner.startswith(WHOLE_PROJECT):
+                    return (WHOLE_PROJECT + f"the `{prog}` package script is `{body}`; file names you add go after "
+                            "its own `.` or glob, so it still checks the whole project. Run the tool itself with "
+                            f"named files: `node_modules/.bin/{prog} -c {prog}.config.mjs <files>` (PowerShell: "
+                            f"`node_modules\\.bin\\{prog}.cmd ...`).")
+                if inner:
+                    return inner
+            return None
 
     if name == "format:write" or name.endswith(":write") and name.startswith("format"):
         return "`format:write` rewrites every file in the repo."
