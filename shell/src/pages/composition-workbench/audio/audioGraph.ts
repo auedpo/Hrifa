@@ -3,7 +3,9 @@ import { makeImpulse, DEFAULT_WET_MIX } from '../../../lib/audio/reverb';
 import { safeRampParam } from '../../../lib/audio/safeParam';
 import { MAX_LINEAR_GAIN, dbToLinearGain, type InsertFxSlot } from './audioSchema';
 import { createInsertFxSync, type InsertFxInstance } from './insertFxFactory';
+import { applyInsertDiffs, routeInsertSlotParam, sameInsertStructure } from './insertSlotDiffs';
 import {
+  MASTER_BUS_ID,
   PREVIEW_BUS_ID,
   type ChannelConfig,
   type ChannelParamPath,
@@ -153,56 +155,24 @@ function disposeBusNodes(nodes: BusNodes | undefined) {
   nodes.sendNodes.clear();
 }
 
-function sameInsertStructure(
-  prev: readonly InsertFxSlot[],
-  next: readonly InsertFxSlot[]
-): boolean {
-  if (prev.length !== next.length) {
-    return false;
-  }
-  return prev.every((slot, i) => slot.id === next[i].id && slot.type === next[i].type);
-}
-
-function applyInsertDiffs(
-  nodes: BusNodes,
-  prev: readonly InsertFxSlot[],
-  next: readonly InsertFxSlot[]
-): void {
-  for (let i = 0; i < next.length; i += 1) {
-    const prevSlot = prev[i];
-    const nextSlot = next[i];
-    const instance = nodes.insertInstances[i];
-    if (!instance) {
-      continue;
-    }
-    if (nextSlot.enabled !== prevSlot.enabled) {
-      instance.setEnabled(nextSlot.enabled, DEFAULT_RAMP_SECONDS);
-    }
-    if (nextSlot.mix !== prevSlot.mix && nextSlot.mix !== undefined) {
-      instance.setParam('mix', nextSlot.mix, DEFAULT_RAMP_SECONDS);
-    }
-    for (const [key, value] of Object.entries(nextSlot.params)) {
-      if (prevSlot.params[key] !== value) {
-        instance.setParam(key, value, DEFAULT_RAMP_SECONDS);
-      }
-    }
-  }
-}
-
 /**
  * Persistent DAW-style audio bus hierarchy:
  * - Track ChannelStrip (input -> InsertFx[] -> Panner -> Gain + Meter) -> optional nested GroupBus(es)
- *   -> Master Gain -> Safety Limiter(-1) + Meter -> Destination
+ *   -> Master input (sum) -> Master InsertFx[] -> Master Gain (fader + Mute)
+ *   -> Safety Limiter(-1) + Meter -> Destination
  * - Shared Convolution Reverb send bus (`send:reverb`)
- * - Dedicated Preview bus (`PREVIEW_BUS_ID`) -> Master Gain
+ * - Dedicated Preview bus (`PREVIEW_BUS_ID`) -> Master input
  */
 export class PersistentAudioGraph {
   private tone?: ToneModule;
+  private masterInput?: Gain;
   private masterGain?: Gain;
   private masterLimiter?: Limiter;
   private masterMeter?: Meter;
   private masterGainDb: number | null = 0;
   private masterMuted = false;
+  private masterInserts: InsertFxSlot[] = [];
+  private masterInsertInstances: InsertFxInstance[] = [];
   private soloInFront = false;
   private soloInFrontDimDb = -18;
   private reverbPreset: 'dry' | 'room' | 'hall' = 'dry';
@@ -226,21 +196,31 @@ export class PersistentAudioGraph {
     }
     this.tone = tone;
     const initialMasterLinear = this.masterMuted ? 0 : dbToLinearGain(this.masterGainDb);
+    this.masterInput = new tone.Gain(1);
     this.masterGain = new tone.Gain(clampGain(initialMasterLinear));
     if (typeof tone.Limiter === 'function') {
       this.masterLimiter = new tone.Limiter(-1).toDestination() as Limiter;
-      this.masterGain.connect(this.masterLimiter);
     } else {
       this.masterLimiter = undefined;
-      this.masterGain.toDestination();
     }
     const meterCtor = (
       tone as unknown as { Meter?: new (opts?: { channelCount?: number }) => Meter }
     ).Meter;
     if (typeof meterCtor === 'function') {
       this.masterMeter = new meterCtor({ channelCount: 2 });
-      connectNodes(tone, this.masterLimiter ?? this.masterGain, this.masterMeter);
+      if (this.masterLimiter) {
+        connectNodes(tone, this.masterLimiter, this.masterMeter);
+      }
     }
+    if (this.masterLimiter) {
+      connectNodes(tone, this.masterGain, this.masterLimiter);
+    } else {
+      this.masterGain.toDestination();
+      if (this.masterMeter) {
+        connectNodes(tone, this.masterGain, this.masterMeter);
+      }
+    }
+    this.rewireMasterChain(false);
     this.setupReverbBus(tone);
     this.ensureChannelRecord(PREVIEW_BUS_ID);
     this.groups.forEach((group) => this.materializeGroupNodes(group));
@@ -254,6 +234,11 @@ export class PersistentAudioGraph {
     return this.masterGain;
   }
 
+  /** The master sum point: channels, groups and the reverb return feed this, before the FX. */
+  getMasterInput(): Gain | undefined {
+    return this.masterInput;
+  }
+
   setMasterGainDb(gainDb: number | null, rampSeconds = DEFAULT_RAMP_SECONDS): void {
     this.masterGainDb = gainDb;
     this.applyMasterGain(rampSeconds);
@@ -262,6 +247,26 @@ export class PersistentAudioGraph {
   setMasterMute(muted: boolean, rampSeconds = DEFAULT_RAMP_SECONDS): void {
     this.masterMuted = muted;
     this.applyMasterGain(rampSeconds);
+  }
+
+  /** The master bus's Insert FX: they run after the master sum, before the master fader and limiter. */
+  setMasterInserts(inserts: InsertFxSlot[]): void {
+    const prev = this.masterInserts;
+    const next = inserts.map((s) => ({ ...s, params: { ...s.params } }));
+    this.masterInserts = next;
+    if (!this.tone || !this.masterGain) {
+      return;
+    }
+    if (sameInsertStructure(prev, next) && this.masterInsertInstances.length === next.length) {
+      applyInsertDiffs(
+        { insertInstances: this.masterInsertInstances },
+        prev,
+        next,
+        DEFAULT_RAMP_SECONDS
+      );
+    } else {
+      this.rewireMasterChain(true);
+    }
   }
 
   setReverbPreset(preset: 'dry' | 'room' | 'hall', mix?: number): void {
@@ -373,7 +378,7 @@ export class PersistentAudioGraph {
       return;
     }
     if (sameInsertStructure(prev, next) && record.nodes.insertInstances.length === next.length) {
-      applyInsertDiffs(record.nodes, prev, next);
+      applyInsertDiffs(record.nodes, prev, next, DEFAULT_RAMP_SECONDS);
     } else {
       this.rebuildInsertChain(record.nodes, next, true);
     }
@@ -388,7 +393,7 @@ export class PersistentAudioGraph {
       return;
     }
     if (sameInsertStructure(prev, next) && record.nodes.insertInstances.length === next.length) {
-      applyInsertDiffs(record.nodes, prev, next);
+      applyInsertDiffs(record.nodes, prev, next, DEFAULT_RAMP_SECONDS);
     } else {
       this.rebuildInsertChain(record.nodes, next, true);
     }
@@ -489,6 +494,17 @@ export class PersistentAudioGraph {
     rampSeconds = DEFAULT_RAMP_SECONDS,
     atAudioTime?: number
   ): void {
+    if (busId === MASTER_BUS_ID && paramPath.startsWith('insert:')) {
+      routeInsertSlotParam(
+        this.masterInserts,
+        this.masterInsertInstances,
+        paramPath,
+        value,
+        rampSeconds,
+        atAudioTime
+      );
+      return;
+    }
     const target: ChannelStripRecord | GroupBusRecord =
       this.groups.get(busId) ?? this.channels.get(busId) ?? this.ensureChannelRecord(busId);
 
@@ -594,11 +610,50 @@ export class PersistentAudioGraph {
     }
     this.masterMeter?.dispose();
     this.masterMeter = undefined;
+    this.masterInsertInstances.forEach((ins) => ins.dispose());
+    this.masterInsertInstances = [];
+    this.masterInput?.dispose();
+    this.masterInput = undefined;
     this.masterGain?.dispose();
     this.masterGain = undefined;
     this.masterLimiter?.dispose();
     this.masterLimiter = undefined;
     this.tone = undefined;
+  }
+
+  /** Master input -> master inserts -> Master Gain (the master -> limiter link is made once in attach). */
+  private rewireMasterChain(isLiveRebuild: boolean): void {
+    const tone = this.tone;
+    const master = this.masterGain;
+    const masterInput = this.masterInput;
+    if (!tone || !master || !masterInput) {
+      return;
+    }
+    // Build every next instance before touching the live graph so a bad FX throws atomically.
+    const next: InsertFxInstance[] = [];
+    try {
+      for (const slot of this.masterInserts) {
+        next.push(createInsertFxSync(tone, slot));
+      }
+    } catch (error) {
+      next.forEach((ins) => ins.dispose());
+      throw error;
+    }
+    if (isLiveRebuild) {
+      clickGuardZero(master.gain, tone.now?.());
+    }
+    masterInput.disconnect();
+    this.masterInsertInstances.forEach((ins) => ins.dispose());
+    this.masterInsertInstances = next;
+    let head: unknown = masterInput;
+    for (const instance of next) {
+      connectNodes(tone, head, instance.input);
+      head = instance.output;
+    }
+    connectNodes(tone, head, master);
+    if (isLiveRebuild) {
+      this.applyMasterGain(CLICK_GUARD_SECONDS);
+    }
   }
 
   private applyMasterGain(rampSeconds: number): void {
@@ -610,7 +665,7 @@ export class PersistentAudioGraph {
   }
 
   private setupReverbBus(tone: ToneModule): void {
-    if (!this.masterGain) {
+    if (!this.masterInput) {
       return;
     }
     const input = new tone.Gain(1);
@@ -624,7 +679,7 @@ export class PersistentAudioGraph {
     } else {
       connectNodes(tone, input, wetGain);
     }
-    connectNodes(tone, wetGain, this.masterGain);
+    connectNodes(tone, wetGain, this.masterInput);
     this.reverbNodes = { input, wetGain, convolver };
     this.appliedReverbPreset = null;
     this.applyReverbState(tone, this.reverbNodes);
@@ -820,7 +875,7 @@ export class PersistentAudioGraph {
   }
 
   private connectChannelOutput(record: ChannelStripRecord, isReparent = false): void {
-    if (!record.nodes || !this.masterGain) {
+    if (!record.nodes || !this.masterInput) {
       return;
     }
     if (isReparent) {
@@ -835,12 +890,12 @@ export class PersistentAudioGraph {
     if (targetGroup?.nodes) {
       record.nodes.gain.connect(targetGroup.nodes.input);
     } else {
-      record.nodes.gain.connect(this.masterGain);
+      record.nodes.gain.connect(this.masterInput);
     }
   }
 
   private connectGroupOutput(record: GroupBusRecord, isReparent = false): void {
-    if (!record.nodes || !this.masterGain) {
+    if (!record.nodes || !this.masterInput) {
       return;
     }
     if (isReparent) {
@@ -857,7 +912,7 @@ export class PersistentAudioGraph {
     if (parent?.nodes) {
       record.nodes.gain.connect(parent.nodes.input);
     } else {
-      record.nodes.gain.connect(this.masterGain);
+      record.nodes.gain.connect(this.masterInput);
     }
   }
 

@@ -18,7 +18,7 @@ interface Config {
   raf: Record<string, { max: number; reason: string }>;
   localStorage: Record<string, { max: number; reason: string }>;
   keydown: Record<string, { max: number; reason: string }>;
-  sizes: Record<string, { maxBytes: number; reason: string }>;
+  baseSizes: Record<string, number> | null;
   typography: Record<string, unknown>;
 }
 interface Script {
@@ -27,6 +27,7 @@ interface Script {
   checkAllowlistMetadata(name: string, table: Record<string, unknown>, ids: Set<string>): string[];
   analyzeSource(rel: string, text: string, size: number, config?: Config): Result;
   analyzeImports(rel: string, text: string): string[];
+  baseSizesFromGit(lsTree: string, diff: string): Record<string, number>;
   DEFAULT_CONFIG: Config;
 }
 
@@ -43,7 +44,7 @@ const emptyConfig = (): Config => ({
   raf: {},
   localStorage: {},
   keydown: {},
-  sizes: {},
+  baseSizes: {},
   typography: {},
 });
 const REL = 'src/pages/fixture/audio.ts';
@@ -122,7 +123,6 @@ const f = (c: OfflineAudioContext, d: AudioContextLike) => c instanceof AudioCon
       script.DEFAULT_CONFIG.raf,
       script.DEFAULT_CONFIG.localStorage,
       script.DEFAULT_CONFIG.keydown,
-      script.DEFAULT_CONFIG.sizes,
     ]) {
       expect(script.checkAllowlistMetadata('real', table, ids)).toEqual([]);
     }
@@ -146,24 +146,49 @@ window.addEventListener('keydown', f); document.addEventListener("keydown", g);`
     expect(fresh.violations.filter((v) => v.startsWith('[raw-keydown]'))).toHaveLength(1);
   });
 
-  it('accepts counts at max and warns (not fails) when the max or size ceiling is stale', () => {
+  it('accepts counts at max and warns (not fails) when the max is stale', () => {
     const cfg = emptyConfig();
     cfg.raf[REL] = { max: 3, reason: 'FOUNDATION-2: x' };
-    cfg.sizes[REL] = { maxBytes: 5000, reason: 'FOUNDATION-7: x' };
     const r = script.analyzeSource(REL, 'requestAnimationFrame(a);', 100, cfg);
     expect(r.violations).toEqual([]);
     expect(r.warnings.some((w) => w.includes('lower max from 3 to 1'))).toBe(true);
-    expect(r.warnings.some((w) => w.includes('lower maxBytes to 100'))).toBe(true);
     cfg.raf[REL] = { max: 2, reason: 'FOUNDATION-2: x' };
     const none = script.analyzeSource(REL, 'const a = 1;', 100, cfg);
     expect(none.warnings.some((w) => w.includes('no matches left'))).toBe(true);
   });
 
-  it('rejects a file over its byte ceiling', () => {
-    const cfg = emptyConfig();
-    cfg.sizes[REL] = { maxBytes: 100, reason: 'FOUNDATION-7: x' };
-    const r = script.analyzeSource(REL, 'const a = 1;', 101, cfg);
-    expect(r.violations.some((v) => v.startsWith('[file-size]'))).toBe(true);
+  it('file size: 40 KiB cap unless over the cap at the last commit, then +1024 B per commit', () => {
+    const sizeViolations = (size: number, baseSizes: Record<string, number> | null) => {
+      const cfg = emptyConfig();
+      cfg.baseSizes = baseSizes;
+      return script
+        .analyzeSource(REL, 'const a = 1;', size, cfg)
+        .violations.filter((v) => v.startsWith('[file-size]'));
+    };
+    // New file (no size at the last commit): the 40 KiB cap.
+    expect(sizeViolations(40960, {})).toEqual([]);
+    expect(sizeViolations(40961, {})).toHaveLength(1);
+    // Under the cap at the last commit: still the cap.
+    expect(sizeViolations(41000, { [REL]: 30000 })).toHaveLength(1);
+    // Over the cap at the last commit: frozen, may grow up to 1024 B, and may shrink.
+    expect(sizeViolations(51024, { [REL]: 50000 })).toEqual([]);
+    expect(sizeViolations(51025, { [REL]: 50000 })).toHaveLength(1);
+    expect(sizeViolations(45000, { [REL]: 50000 })).toEqual([]);
+    // No git baseline: over-cap files warn, never fail.
+    expect(sizeViolations(99999, null)).toEqual([]);
+  });
+
+  it('reads sizes at the last commit from git and follows renames', () => {
+    const lsTree = [
+      '100644 blob 3b9089112490c347adbf5d4b4bc1ef4c81d8de15   75591\tsrc/a/Big.tsx',
+      '100644 blob 1b9089112490c347adbf5d4b4bc1ef4c81d8de15    1200\tsrc/a/small.ts',
+    ].join('\n');
+    const diff = ['M\tsrc/a/small.ts', 'R097\tsrc/a/Big.tsx\tsrc/b/Big.tsx'].join('\n');
+    expect(script.baseSizesFromGit(lsTree, diff)).toEqual({
+      'src/a/Big.tsx': 75591,
+      'src/a/small.ts': 1200,
+      'src/b/Big.tsx': 75591,
+    });
   });
 
   it('raw-web-audio: flags create* and new *Node( outside src/lib/audio/, not inside it', () => {

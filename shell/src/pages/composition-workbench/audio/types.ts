@@ -27,6 +27,8 @@ export type {
 } from '../../../lib/audio/playbackTypes';
 
 export const PREVIEW_BUS_ID = 'preview';
+/** The bus id the master's Insert FX parameters are addressed by (`setChannelParam`). */
+export const MASTER_BUS_ID = 'master';
 
 export interface ChannelConfig {
   instrumentId: InstrumentId;
@@ -109,6 +111,7 @@ export interface AudioEngine {
   setMasterGainDb(gainDb: number | null, rampSeconds?: number): void;
   setMasterMute(muted: boolean, rampSeconds?: number): void;
   setSoloInFront?(enabled: boolean, dimDb?: number, rampSeconds?: number): void;
+  setMasterInserts?(inserts: InsertFxSlot[]): void;
   setChannelInserts(busId: string, inserts: InsertFxSlot[]): void;
   setGroupInserts(groupId: string, inserts: InsertFxSlot[]): void;
   setReverbPreset(preset: 'dry' | 'room' | 'hall', mix?: number): void;

@@ -1,34 +1,32 @@
 # DIGEST: workbench fixes arc (builders read this plus their milestone section in `ARC.md`)
 
-Overwritten by the orchestrator at each milestone end. Cap 100 lines. Current milestone: M4e (return tracks are tracks).
+Overwritten by the orchestrator at each milestone end. Cap 100 lines. Current milestone: M4d Properties follow-up (after the M4f + M4g commit).
 
 ## Contracts and shapes
-- A data-block on the desk is a `StoredDataBlock` (`dataBlocks/`): `{ id, typeId, name, payload, ... }`. Scene records use `payload: { kind: 'record', data }`; read them with `sceneDataOf`, `trackDataOf`, `collectionDataOf`, `objectDataOf` (`scene/sceneTypes.ts:213` and around).
-- `SceneData` (`scene/sceneTypes.ts:70-77`): `rootCollectionRef`, `markers`, `masterGainDb`, `masterMute`, `returnBuses?` (M4e removes `returnBuses`).
-- `TrackData` (`scene/sceneTypes.ts:105-115`): mute, color, solo, gainDb, pan, synthPatch, inserts, sends. M4e adds `isReturn?: boolean`; `SceneData` gains `returnsAsTracks?: true` (the migration marker). Validation: `validateTrackData` (`sceneTypes.ts:473`). A Track belongs to exactly one Collection through that Collection's `memberRefs`; its clips are objects whose `ObjectData.trackRef` points at it (W-82).
-- `ReturnBusData` (`sceneTypes.ts:58-68`): id, name, color, gainDb, pan, mute, solo, inserts, `reverbPreset`. Built-in defaults when a scene stores none: `DEFAULT_RETURN_BUSES` (`scene/sceneOps.ts:1333`, ids `reverb`, `delay`).
-- `SendConfig` (`src/lib/audio/audioSchema.ts:120`): `{ id, targetBusId, gainDb, preFader? }`, stored on tracks and collections (`sends`). `validateReturnBusList` at `audioSchema.ts:424`.
-- Scene ops (`scene/sceneOps.ts`) take the block list and return `SceneOpResult` (`done(blocks)` or `fail(message)`); panels commit them through `useSceneActions().commit`.
-- Stored-list migrations are PURE functions on the raw list (loose records in, loose records out), idempotent, run BEFORE validation: `migrateTracks(migrateStoredBlocks(list))` in `deskStore.ts:382,502` and `projects.ts:409`. Pattern to copy: `scene/trackMigration.ts` (helpers `isRecord`, `recordData`, `withData`; deterministic new ids so a second run changes nothing).
-- Audio: tracks are channels, collections and returns are groups (`audio/audioGraph.ts`; `isReturn` on group config, solo rules `:877-912`); `scene/useSceneAudioSync.ts` pushes the scene into the engine (returns at `:85-110`); `audio/offlineBounce.ts` renders the bounce.
+- A data-block on the desk is a `StoredDataBlock` (`dataBlocks/`): `{ id, typeId, name, payload, ... }`. Scene records use `payload: { kind: 'record', data }`; read them with `sceneDataOf`, `trackDataOf`, `collectionDataOf`, `objectDataOf` (`scene/sceneTypes.ts`).
+- `SceneData` (`scene/sceneTypes.ts:70-79`): `rootCollectionRef`, `markers`, `masterGainDb`, `masterMute`, `masterInserts?` (absent = none, W-136), `returnsAsTracks?: true` (W-134 migration marker).
+- `TrackData` (`scene/sceneTypes.ts`): mute, color, solo, gainDb, pan, synthPatch, inserts, sends, `isReturn?` (W-134: return tracks are ordinary Track blocks). A Track belongs to exactly one Collection through its `memberRefs`; its clips are objects whose `ObjectData.trackRef` points at it (W-82).
+- `SendConfig` (`src/lib/audio/audioSchema.ts`): `{ id, targetBusId, gainDb, preFader? }`; `targetBusId` holds a track id; loops refused by `scene/sendGraph.ts`.
+- Master: selection id and engine bus id are both `'master'` (`MASTER_ROW_ID` in `components/ArrangerMasterRow.tsx`, `MASTER_BUS_ID` in `audio/types.ts:31`). Master insert ops: `scene/masterOps.ts` (`readMasterInserts`, `setMasterInserts`, `updateMasterInsertsInList`).
+- Audio chain (W-136): channels, groups, returns, reverb -> master input -> master Insert FX -> master fader (gain, Mute) -> limiter (-1 dB) -> destination (`audio/audioGraph.ts`, `PersistentAudioGraph`). `scene/useSceneAudioSync.ts` pushes the scene (incl. `setMasterInserts`); `audio/offlineBounce.ts` rebuilds the same graph for the bounce.
+- Scene ops (`scene/sceneOps.ts`, `scene/returnTrackOps.ts`, `scene/masterOps.ts`) take the block list and return `SceneOpResult` (`done(blocks)` or `fail(message)`); panels commit them through `useSceneActions().commit`.
+- Stored-list migrations are PURE functions on the raw list, idempotent, run before validation (`deskStore.ts`, `projects.ts`); one simple converter per shape change, no backporting.
+- Redraws (W-131..W-133): desk, settings and session are stores written synchronously at the change; panels select only what they draw (`useDeskSelector`, `useDeskBlock`, `useDeskActions`); parked dock panels skip redraws (`panelParking.ts`, `PanelParkGate.tsx`); audio sync and playback run in always-mounted hosts (`SceneAudioSyncHost`, `scene/ScenePlaybackHost.tsx`).
 
 ## Boundaries
-- Locks (`arcs/LOCKS.md`): this arc holds the workbench folder, `CompositionWorkbench.page.tsx`, `src/lib/core/react.ts`, `src/components/PianoRoll/`, `.githooks/pre-commit`, `scripts/check-boundaries.mjs`, `src/lib/audio/audioSchema.ts`. Any other path outside the workbench folder: STOP and report (builders never take locks).
-- NO node work: never edit `components/*Node.tsx` or node registries (the human: "stop messing with them"). `MixerNode.tsx` does not read returns; leave it.
+- Locks (`arcs/LOCKS.md`): this arc holds the workbench folder, `CompositionWorkbench.page.tsx`, `src/lib/core/react.ts`, `src/components/PianoRoll/`, `.githooks/pre-commit`, `scripts/check-boundaries.mjs`. Any other path: STOP and report (builders never take locks).
+- NO node work: never edit `components/*Node.tsx` or node registries (the human: "stop messing with them").
 - `redrawGuard.page.test.tsx` tables are the orchestrator's contract: never widen a set or edit a table; if a row fails, STOP and report what redrew.
-- Tests: run only the one test file that covers your change, `corepack yarn vitest <file>`; `corepack yarn check:fast <changed source files>` once at the end; `corepack yarn typecheck` once. Never pass a barrel (`index.ts`, `texts.ts`, `ui.tsx`) to `check:fast`. Never run the gate or the whole suite.
+- Tests: run only what the brief allows. Default: the one test file that covers your change, `corepack yarn vitest <file>`; `corepack yarn check:fast <changed source files>` once at the end; `corepack yarn typecheck` once. Never pass a barrel (`index.ts`, `texts.ts`, `ui.tsx`) to `check:fast`. Never run the gate or the whole suite.
 - Environment: before any yarn run, `$env:PATH="$env:USERPROFILE\tools\node-v24.18.1-win-x64;$env:PATH"` (Node 24, not the system 26). LF line endings. Never run `oxfmt` in write mode or `--fix` (a hook blocks it); fix format by hand.
 - American spelling everywhere (color, behavior, center). Plain words in UI text.
 - Every behavior change needs a test that shows it; a UI change also needs a page test (`*.page.test.tsx`).
 
-## Key files (M4e)
-- Types and validation: `scene/sceneTypes.ts`, `src/lib/audio/audioSchema.ts`.
-- Migration: new `scene/returnTrackMigration.ts` (+ test), wired in `deskStore.ts`, `projects.ts`.
-- Ops: `scene/sceneOps.ts` (`createScene:151`, returns `:1333-1436`, `setBusSends`), `components/busCommitHelpers.ts`.
-- Audio: `scene/useSceneAudioSync.ts`, `audio/audioGraph.ts`, `audio/offlineBounce.ts`, `audio/types.ts`.
-- Views: `scene/mixerModel.ts`, `scene/outlinerRows.ts:51`, `scene/sceneViews.ts` (`sceneRows:220`, cut list `:28`), `scene/SceneEvaluationContext.tsx:54-57`.
-- Panels: `components/MixerPanel.tsx` (returns `:640-890`), `components/DeviceChainPanel.tsx` (`:22,47-64`), `components/PropertiesPanel.tsx`, `components/ChannelStripInspector.tsx` (sends `:264-330`).
-- Data: `demoProjects.ts` (4 scenes with `returnBuses`).
+## Key files
+- Arranger: `components/ArrangerPanel.tsx` (pinned bottom section `data-role="arranger-bottom"`: return tracks then `ArrangerMasterRow`), `ArrangerPanel.module.css` (`.bottomSection`), `ArrangerRuler.tsx`.
+- Mixer and inserts: `components/MixerPanel.tsx` (master strip reads `masterInserts`), `components/DeviceChainPanel.tsx` (`master` selected), `components/ChannelStripInspector.tsx` (Properties Master Output, `busId={MASTER_BUS_ID}`).
+- Properties: `components/PropertiesPanel.tsx` (M4d follow-up: one component per sub-tab, hidden tabs unmounted).
+- Guard: `redrawGuard.page.test.tsx`; dev timing tool `hrifaRedrawTimings`.
 
 ## UI work
-Read `shell/UI-RULES.md` sections 1, 3 and 6 only. Reuse the existing Properties controls (`Row`, `Section`, Mantine `Checkbox`/`Select` as already used in `ChannelStripInspector.tsx`); no new styling.
+Read `shell/UI-RULES.md` sections 1, 3 and 6 only. Reuse existing controls (the track row's `VuGainPill` for gains, `Row`, `Section`, Mantine `Checkbox`/`Select` as in `ChannelStripInspector.tsx`); no new styling.

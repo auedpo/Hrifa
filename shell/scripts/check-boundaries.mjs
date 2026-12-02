@@ -4,6 +4,7 @@
 // (`GOVERNANCE-4`), and ratchets for raw Web Audio node construction outside `src/lib/audio/`
 // (`GOVERNANCE-3`), legacy rAF loops, raw localStorage access, and oversized files (`FOUNDATION-8`).
 // Every allowlist or ceiling entry must cite a DECISIONS.md id (e.g. `FOUNDATION-2`).
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,7 @@ const SAFE_PARAM_FILE = 'src/lib/audio/safeParam.ts';
 const FRAME_LOOP_FILE = 'src/lib/core/frameLoop.ts';
 const STORAGE_HOST_FILE = 'src/lib/core/storage.ts';
 const DEFAULT_MAX_FILE_BYTES = 40 * 1024;
+const GROWTH_ALLOWANCE_BYTES = 1024; // GOVERNANCE-15: per-commit growth allowed for a file over the cap
 const PAGES_PREFIX = 'src/pages/';
 const LOW_LAYER_PREFIXES = ['src/ui/', 'src/components/', 'src/theme/'];
 const DND_KIT_HOME = 'src/components/Sortable/';
@@ -343,74 +345,6 @@ const LEGACY_RAW_WEB_AUDIO_ALLOWLIST = {
   },
 };
 
-/** Frozen byte ceilings for existing large files; new non-test files cap at 40 KiB. */
-const LEGACY_FILE_SIZE_CEILINGS = {
-  'src/pages/harmonic-field-lab/texts.ts': {
-    maxBytes: 188139,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/components/PianoRoll/PianoRoll.tsx': {
-    maxBytes: 75596,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/composition-workbench/noteTransforms.ts': {
-    maxBytes: 63048,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/composition-workbench/components/ArrangerPanel.tsx': {
-    maxBytes: 62718,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/harmonic-field-lab/components/RelativeMenu.tsx': {
-    maxBytes: 57525,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/composition-workbench/components/NotesEditor.tsx': {
-    maxBytes: 57959,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/composition-workbench/notesEdits.ts': {
-    maxBytes: 51611,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/ThemeEditor.page.tsx': {
-    maxBytes: 48392,
-    reason: 'FOUNDATION-7: legacy file-size ratchet; CIGREEN-1: +14 B of required curly braces',
-  },
-  'src/components/Stage/dock/DockStage.tsx': {
-    maxBytes: 47375,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/harmonic-field-lab/state/intervalColor.ts': {
-    maxBytes: 46820,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/composition-workbench/scene/sceneOps.ts': {
-    maxBytes: 46817,
-    reason: 'FOUNDATION-7: legacy file-size ratchet; W-134 return tracks (net smaller than before)',
-  },
-  'src/pages/composition-workbench/audio/ToneAudioEngine.ts': {
-    maxBytes: 20347,
-    reason: 'W-113: post-decomposition ceiling for ToneAudioEngine',
-  },
-  'src/components/PianoRoll/VelocityLane.tsx': {
-    maxBytes: 45892,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/composition-workbench/components/MixerPanel.tsx': {
-    maxBytes: 41939,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/harmonic-field-lab/audio/useLabAudio.ts': {
-    maxBytes: 43028,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-  'src/pages/harmonic-field-lab/components/ChordLibrary.tsx': {
-    maxBytes: 42694,
-    reason: 'FOUNDATION-7: legacy file-size ratchet',
-  },
-};
-
 /**
  * Frozen allowlist of legacy non-workbench files with ad-hoc TSX typography (`fw=`, `fontWeight`,
  * `<b>`/`<strong>`, `size="h1..h6"`, `<Text|Title size="xs|lg|xl">`, inline `fontSize`).
@@ -619,22 +553,65 @@ export function checkCountRatchet({ tag, rel, count, table, hint }) {
   return { violations, warnings };
 }
 
-/** Byte ceiling check; a listed ceiling more than 1024 B above the size warns with the new value. */
-export function checkSizeCeiling({ rel, size, table, defaultMax = DEFAULT_MAX_FILE_BYTES }) {
+/**
+ * File size (FOUNDATION-8, amended by GOVERNANCE-15). A file that was over the 40 KiB cap at the last
+ * commit is frozen: it may grow at most GROWTH_ALLOWANCE_BYTES per commit. Every other file (new, or
+ * under the cap at the last commit) is capped at 40 KiB. `baseSizes` maps a path to its size at the
+ * last commit (renames followed); null means no git baseline, and an over-cap file then only warns.
+ */
+export function checkFileSize({ rel, size, baseSizes, cap = DEFAULT_MAX_FILE_BYTES }) {
   const violations = [];
   const warnings = [];
-  const entry = Object.hasOwn(table, rel) ? table[rel] : null;
-  const maxBytes = entry ? entry.maxBytes : defaultMax;
-  if (size > maxBytes) {
+  if (size <= cap) {
+    return { violations, warnings };
+  }
+  if (!baseSizes) {
+    warnings.push(`WARNING [file-size] ${rel} -> ${size} B, no last commit to compare, not checked`);
+    return { violations, warnings };
+  }
+  const base = Object.hasOwn(baseSizes, rel) ? baseSizes[rel] : undefined;
+  if (base === undefined || base <= cap) {
     violations.push(
-      `[file-size] ${rel} -> ${size} B exceeds ceiling ${maxBytes} B (split pure logic or subcomponents; FOUNDATION-8)`
+      `[file-size] ${rel} -> ${size} B exceeds the ${cap} B cap for files under the cap at the last commit (split pure logic or subcomponents; FOUNDATION-8)`
     );
-  } else if (entry && maxBytes - size > 1024) {
-    warnings.push(
-      `WARNING [file-size] ${rel} -> ceiling ${maxBytes} B is more than 1024 B above its size, lower maxBytes to ${size}`
+  } else if (size > base + GROWTH_ALLOWANCE_BYTES) {
+    violations.push(
+      `[file-size] ${rel} -> grew ${size - base} B since the last commit (${base} -> ${size} B); a file over ${cap} B may grow at most ${GROWTH_ALLOWANCE_BYTES} B per commit (GOVERNANCE-15)`
     );
   }
   return { violations, warnings };
+}
+
+/**
+ * Sizes at the last commit keyed by current path, from `git ls-tree -r -l HEAD` and
+ * `git diff -M --name-status HEAD` text (both relative to shell/). A renamed file keeps its old size.
+ */
+export function baseSizesFromGit(lsTreeText, diffText) {
+  const sizes = {};
+  for (const line of lsTreeText.split('\n')) {
+    const m = line.match(/^\d+ blob [0-9a-f]+\s+(\d+)\t(.+)$/);
+    if (m) {
+      sizes[m[2]] = Number(m[1]);
+    }
+  }
+  for (const line of diffText.split('\n')) {
+    const [status, from, to] = line.split('\t');
+    if (status && status.startsWith('R') && to && Object.hasOwn(sizes, from)) {
+      sizes[to] = sizes[from];
+    }
+  }
+  return sizes;
+}
+
+function readBaseSizes() {
+  const git = (args) =>
+    spawnSync('git', args, { cwd: SHELL_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const tree = git(['ls-tree', '-r', '-l', 'HEAD', 'src']);
+  if (tree.status !== 0) {
+    return null;
+  }
+  const diff = git(['diff', '-M', '--name-status', '--relative', 'HEAD', '--', 'src']);
+  return baseSizesFromGit(tree.stdout, diff.status === 0 ? diff.stdout : '');
 }
 
 export const DEFAULT_CONFIG = {
@@ -645,7 +622,7 @@ export const DEFAULT_CONFIG = {
   raf: LEGACY_RAF_ALLOWLIST,
   localStorage: LEGACY_LOCALSTORAGE_ALLOWLIST,
   keydown: LEGACY_KEYDOWN_ALLOWLIST,
-  sizes: LEGACY_FILE_SIZE_CEILINGS,
+  baseSizes: null,
   typography: LEGACY_TYPOGRAPHY_ALLOWLIST,
 };
 
@@ -775,7 +752,7 @@ export function analyzeSource(rel, text, size, config = DEFAULT_CONFIG) {
       );
     }
   }
-  add(checkSizeCeiling({ rel, size, table: config.sizes }));
+  add(checkFileSize({ rel, size, baseSizes: config.baseSizes }));
   return { violations, warnings };
 }
 
@@ -791,19 +768,19 @@ function main() {
     LEGACY_RAF_ALLOWLIST: DEFAULT_CONFIG.raf,
     LEGACY_LOCALSTORAGE_ALLOWLIST: DEFAULT_CONFIG.localStorage,
     LEGACY_KEYDOWN_ALLOWLIST: DEFAULT_CONFIG.keydown,
-    LEGACY_FILE_SIZE_CEILINGS: DEFAULT_CONFIG.sizes,
     LEGACY_TYPOGRAPHY_ALLOWLIST: DEFAULT_CONFIG.typography,
   };
   for (const [name, table] of Object.entries(tables)) {
     violations.push(...checkAllowlistMetadata(name, table, knownIds));
   }
 
+  const config = { ...DEFAULT_CONFIG, baseSizes: readBaseSizes() };
   const files = walkSourceFiles(SRC_ROOT);
   const seen = new Set(files.map((f) => f.rel));
   for (const { full, rel, size } of files) {
     const text = readFileSync(full, 'utf8');
     violations.push(...analyzeImports(rel, text));
-    const r = analyzeSource(rel, text, size);
+    const r = analyzeSource(rel, text, size, config);
     violations.push(...r.violations);
     warnings.push(...r.warnings);
   }

@@ -118,6 +118,7 @@ function createGraphEngineAdapter(graph: PersistentAudioGraph): Partial<AudioEng
       graph.setMasterGainDb(gainDb, rampSeconds),
     setMasterMute: (muted: boolean, rampSeconds?: number) =>
       graph.setMasterMute(muted, rampSeconds),
+    setMasterInserts: (inserts: InsertFxSlot[]) => graph.setMasterInserts(inserts),
     setSoloInFront: (enabled: boolean, dimDb?: number, rampSeconds?: number) =>
       graph.setSoloInFront(enabled, dimDb, rampSeconds),
     setChannelInserts: (busId: string, inserts: InsertFxSlot[]) =>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@test-utils';
+import { fireEvent, render, screen, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInsertFxSlot } from '../audio/audioSchema';
 import { CompositionSettingsProvider } from '../compositionSettings';
@@ -87,5 +87,49 @@ describe('DeviceChainPanel', () => {
     expect(await screen.findByText('Track')).toBeInTheDocument();
     expect(screen.getByTestId('chain-device-ret-reverb-fx')).toBeInTheDocument();
     expect(screen.getAllByText('Reverb').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows the Master chain when the master is selected and edits it (add, reorder, bypass, remove)', async () => {
+    const scene = sceneBlock('s1', 'root');
+    const withMaster = {
+      ...scene,
+      payload: {
+        kind: 'record' as const,
+        data: {
+          ...(scene.payload.data as object),
+          masterInserts: [createInsertFxSlot('m-a', 'filter'), createInsertFxSlot('m-b', 'delay')],
+        },
+      },
+    };
+    await seedDesk([withMaster, collectionBlock('root', [])]);
+    writeSceneSession({ activeSceneId: 's1', selectedId: 'master' });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <DeviceChainPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+
+    expect(await screen.findAllByText('Master')).toHaveLength(2);
+    expect(screen.queryByTestId('device-synth')).toBeNull();
+    const order = () =>
+      screen.getAllByTestId(/^chain-device-/).map((el) => el.getAttribute('data-testid'));
+    expect(order()).toEqual(['chain-device-m-a', 'chain-device-m-b']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Filter right' }));
+    await waitFor(() => expect(order()).toEqual(['chain-device-m-b', 'chain-device-m-a']));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bypass Delay' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('chain-device-m-b')).toHaveAttribute('data-enabled', 'false')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Delay' }));
+    await waitFor(() => expect(order()).toEqual(['chain-device-m-a']));
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Insert FX' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delay' }));
+    await waitFor(() => expect(order()).toHaveLength(2));
   });
 });

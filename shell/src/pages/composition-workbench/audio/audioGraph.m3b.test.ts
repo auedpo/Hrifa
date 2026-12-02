@@ -199,6 +199,36 @@ describe('M3b AudioGraph + ToneAudioEngine expansions', () => {
     engine.dispose();
   });
 
+  it('runs master inserts after the master sum and before the master fader, routing insert params', async () => {
+    const fake = createM3bFakeTone();
+    const engine = new ToneAudioEngine(async () => fake.tone as never);
+    engine.setMasterInserts([createInsertFxSlot('m-fx', 'filter')]);
+    await engine.ensureReady();
+
+    // Creation order in attach(): master input (sum) first, then Master Gain (the fader).
+    const masterInput = fake.gains[0];
+    const masterGain = fake.gains[1];
+    expect(fake.filters).toHaveLength(1);
+    // Master input feeds the insert's input node (not the fader directly).
+    expect(masterInput.connectedTo).toHaveLength(1);
+    const insertInput = masterInput.connectedTo[0];
+    expect(fake.gains).toContain(insertInput);
+    expect(insertInput).not.toBe(masterGain);
+    // The insert chain ends at Master Gain, which feeds the limiter (not a Gain).
+    expect(fake.gains.some((g) => g.connectedTo.includes(masterGain))).toBe(true);
+    expect(masterGain.connectedTo).toHaveLength(1);
+    expect(fake.gains).not.toContain(masterGain.connectedTo[0]);
+
+    engine.setChannelParam('master', 'insert:m-fx:cutoffHz', 880, 0.02, 11.5);
+    expect(fake.filters[0].frequency.linearRampToValueAtTime).toHaveBeenCalledWith(880, 11.5);
+
+    // Clearing the chain reconnects the master input straight to Master Gain.
+    engine.setMasterInserts([]);
+    expect(masterInput.connectedTo).toEqual([masterGain]);
+    expect(masterGain.connectedTo).toHaveLength(1);
+    engine.dispose();
+  });
+
   it('creates FM SynthPatch with exact JI harmonicity and applies expression detuneCents', async () => {
     const fake = createM3bFakeTone();
     const engine = new ToneAudioEngine(async () => fake.tone as never);

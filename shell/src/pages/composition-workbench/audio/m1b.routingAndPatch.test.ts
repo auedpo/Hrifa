@@ -140,7 +140,7 @@ describe('M1b: Return Bus Solo isolation, preFader sends, idempotent gains & pat
     });
     const retOutGain = fake.gains
       .slice(gainsBeforeRet)
-      .find((g) => g.connectedTo.includes(graph.getMasterGain()))!;
+      .find((g) => g.connectedTo.includes(graph.getMasterInput()))!;
 
     const gainsBeforeT1 = fake.gains.length;
     graph.configureChannel('t1', { gain: 0.8, pan: 0, muted: false, solo: false });

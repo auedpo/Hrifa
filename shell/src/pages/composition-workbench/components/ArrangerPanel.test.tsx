@@ -13,6 +13,7 @@ import {
   claveBlock,
   collectionBlock,
   objectBlock,
+  returnTrackBlock,
   sceneBlock,
   trackBlock,
 } from '../scene/sceneTestHelpers';
@@ -84,8 +85,8 @@ describe('the Arranger (O2b)', () => {
     await renderArranger();
     // One row per Track (TK2): the Track's name, not one row per object; the root Collection has no band.
     expect(within(screen.getAllByRole('rowheader')[0]).getByText('Track 1')).toBeInTheDocument();
-    expect(screen.getAllByRole('rowheader')).toHaveLength(1);
-    expect(screen.getAllByRole('row')).toHaveLength(1);
+    expect(screen.getAllByRole('rowheader')).toHaveLength(2);
+    expect(screen.getAllByRole('row')).toHaveLength(2);
     expect(screen.getAllByRole('row')[0]).toHaveAttribute('aria-level', '1');
     expect(screen.getAllByRole('button', { name: /^Block / })).toHaveLength(4);
     expect(leftOf('Lead')).toBe(4 * PIXELS_PER_QUARTER);
@@ -516,7 +517,7 @@ describe('two objects of one collection (W-77)', () => {
     const first = await screen.findByRole('button', { name: 'Block A' }, { timeout: 5000 });
     const second = screen.getByRole('button', { name: 'Block B' });
     // Both objects share the Track's one row.
-    expect(screen.getAllByRole('row')).toHaveLength(1);
+    expect(screen.getAllByRole('row')).toHaveLength(2);
     expect(Number.parseFloat(first.style.left)).toBe(4 * PIXELS_PER_QUARTER);
     expect(Number.parseFloat(second.style.left)).toBe(12 * PIXELS_PER_QUARTER);
     // Dropping B at 7 overlaps A (4 to 8): overlap is allowed, so it lands at 7 and A stays.
@@ -577,5 +578,119 @@ describe('track colors & timeline zoom (Arranger polish)', () => {
 
     fireEvent.doubleClick(ruler);
     await waitFor(() => expect(screen.getByTestId('arranger-zoom').textContent).toBe('100%'));
+  });
+});
+
+describe('the Master row (M4f)', () => {
+  it('is the last row, below a return track; Mute writes masterMute and a click selects the master', async () => {
+    await seedDesk([
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['t1', 'ret']),
+      trackBlock('t1', false, 'Track 1'),
+      returnTrackBlock('ret', 'Reverb'),
+    ]);
+    writeSceneSession({ activeSceneId: 'scene-1', selectedId: null });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <ScenePlaybackHost />
+          <ArrangerPanel />
+          <PropertiesPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    const rows = await screen.findAllByRole('row');
+    const last = rows[rows.length - 1];
+    expect(last.hasAttribute('data-master-row')).toBe(true);
+    expect(rows[rows.length - 2].getAttribute('data-lane')).toBe('ret');
+    expect(within(last).getByText('Master')).toBeTruthy();
+    const mute = within(last).getByRole('button', { name: 'Mute Master' });
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    await userEvent.click(mute);
+    await waitFor(() =>
+      expect(
+        within(screen.getAllByRole('row').at(-1) as HTMLElement)
+          .getByRole('button', { name: 'Unmute Master' })
+          .getAttribute('aria-pressed')
+      ).toBe('true')
+    );
+    await userEvent.click(within(last).getByText('Master'));
+    await waitFor(() =>
+      expect(screen.getAllByRole('row').at(-1)?.getAttribute('aria-selected')).toBe('true')
+    );
+    // The row shows the master gain with the same pill as a track row; Properties shows Master Output.
+    expect(within(last).getByRole('slider', { name: 'Gain Master' })).toBeTruthy();
+    expect(screen.getByLabelText('Master Gain dB')).toBeTruthy();
+  });
+
+  async function renderBottom(blocks: Parameters<typeof seedDesk>[0]) {
+    await seedDesk(blocks);
+    writeSceneSession({ activeSceneId: 'scene-1', selectedId: null });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <ScenePlaybackHost />
+          <ArrangerPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+  }
+
+  it('pins the return tracks and Master in a bottom section, after every ordinary row', async () => {
+    await renderBottom([
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['ret', 't1', 't2']),
+      returnTrackBlock('ret', 'Reverb'),
+      trackBlock('t1', false, 'Track 1'),
+      trackBlock('t2', false, 'Track 2'),
+    ]);
+    const bottom = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-role="arranger-bottom"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    const rows = screen.getAllByRole('row');
+    const inside = within(bottom).getAllByRole('row');
+    expect(inside).toHaveLength(2);
+    expect(inside[0].getAttribute('data-lane')).toBe('ret');
+    expect(inside[1].hasAttribute('data-master-row')).toBe(true);
+    expect(rows.slice(-2)).toEqual(inside);
+    expect(rows.slice(0, -2).map((row) => row.getAttribute('data-lane'))).toEqual(['t1', 't2']);
+  });
+
+  it('an empty scene still shows the Master row and the empty message', async () => {
+    await renderBottom([sceneBlock('scene-1', 'root'), collectionBlock('root', [])]);
+    await screen.findByRole('button', { name: 'Mute Master' });
+    expect(screen.getByText('Nothing in this scene yet.')).toBeTruthy();
+    expect(document.querySelector('[data-role="arranger-bottom"]')).not.toBeNull();
+  });
+
+  it('a clip dragged onto a return-track row lands on that track', async () => {
+    await renderBottom([
+      claveBlock(),
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['t1', 'ret']),
+      trackBlock('t1', false, 'Track 1'),
+      returnTrackBlock('ret', 'Reverb'),
+      objectBlock(
+        'lead',
+        { start: 4, duration: 4, primaryDataRef: { id: 'clave' }, trackRef: { id: 't1' } },
+        'Lead'
+      ),
+    ]);
+    const lead = await screen.findByRole('button', { name: 'Block Lead' });
+    const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-lane="${id}"]`);
+    const rect = (top: number) => () =>
+      ({ top, bottom: top + 40, left: 0, right: 900, width: 900, height: 40 }) as DOMRect;
+    (rowOf('t1') as HTMLElement).getBoundingClientRect = rect(0);
+    (rowOf('ret') as HTMLElement).getBoundingClientRect = rect(100);
+    fireEvent.pointerDown(lead, { button: 0, clientX: 300, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(lead, { clientX: 300, clientY: 120, pointerId: 1 });
+    fireEvent.pointerUp(lead, { button: 0, clientX: 300, clientY: 120, pointerId: 1 });
+    await waitFor(() =>
+      expect(
+        within(rowOf('ret') as HTMLElement).getByRole('button', { name: 'Block Lead' })
+      ).toBeTruthy()
+    );
   });
 });

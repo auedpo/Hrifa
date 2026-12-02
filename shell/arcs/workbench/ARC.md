@@ -23,14 +23,8 @@ Fix the backlog items that can give wrong results or fail silently, chosen by th
 - Acceptance: [ ] `PROGRESS.md` notes the scan result
 - Human checkpoint after: no
 
-### M1: WAV encoder correctness (builder)
-- Facts (2026-12-01 read of `src/lib/audio/wavEncoder.ts`): always a 44-byte header with format 1; no pad byte after odd-sized data; the RIFF and data sizes are `setUint32` with no guard, so a file over 4 GB writes a wrapped (corrupt) size; samples over full scale are clamped with no count, so with Normalize off a loud mix clips silently. The app's bounce is always stereo (`offlineBounce.ts:359-364`), so the pad byte only matters for mono callers.
-- Do: (a) pad byte when the data size is odd (counted in the RIFF size, not the data size); (b) 24-bit (and any count above 2 channels) written as `WAVE_FORMAT_EXTENSIBLE` (fmt size 40, valid bits, channel mask, PCM sub-format GUID); 16-bit stereo stays format 1; (c) refuse over 4 GB with a clear error, before allocating; (d) count clipped samples: a new `encodeWavPcmReport(...)` returns `{ buffer, clippedSamples, peak }` and `encodeWavPcm` stays a thin wrapper (its signature unchanged).
-- Tests (`wavEncoder.test.ts`): byteRate, blockAlign, the EXTENSIBLE fields, negative 24-bit packing (-1 gives `0x800001`, -1/2^23 gives `0xFFFFFF`), the pad byte for 24-bit mono with an odd frame count, the 4 GB refusal (by size math, no huge buffer), the clip count with Normalize off, dither on for 16-bit and off for 24-bit, and identical output for 16-bit stereo before and after (format 1 kept).
-- Acceptance:
-  - [x] the tests above pass; `check:workbench` and `check:foundation` pass (2026-12-01, receipts `2a28849ce9105adb`)
-  - [ ] the human imports a 16-bit and a 24-bit export into Bitwig (and one other player of their choice) and both open and sound right
-- Human checkpoint after: yes (the import test)
+### M1: WAV encoder correctness: DONE (e231231)
+- Pad byte, EXTENSIBLE 24-bit, 4 GB refusal, clip count (`encodeWavPcmReport`); gates passed 2026-12-01 (receipt `2a28849ce9105adb`). The human's Bitwig import test: "the wav thing is good and can be closed" (2026-12-01).
 
 ### M1b: Export dialog says when it clipped (orchestrator thin slice, look)
 - `offlineBounce.ts` passes `clippedSamples` and `peak` on; `ExportWavModal.tsx` shows a plain warning after an export with clipping and Normalize off (wording and place: propose two options to the human with a mock line, then build). Human looks before tests and review.
@@ -115,10 +109,9 @@ Fix the backlog items that can give wrong results or fail silently, chosen by th
 ### M4e: Return tracks are tracks: DONE (W-134; commit "W-134 M4e")
 - Returns are Track blocks with `isReturn` (Reaper model, any track can be a send target, loops refused, Properties "Return" toggle, drawn last / beside Master); new scenes start with none; old projects converted on load (stored returns, plus a built-in default only when a send targets it). Also fixed during the human's test: a soloed return no longer silences other tracks (`mixRouting.ts`), Space runs the playhead on an empty plan (M3 (b)). Human tested: "ITs fine". Committed without the gate on the human's instruction ("no youre not running the tests").
 
-### M4f: Master row in the Arranger (orchestrator thin slice, look; after M4e)
-- Human 2026-12-01: "the arranger should show a master track too? Bitwig and almost every daw i can think of does this." A "Master" row at the very bottom of the Arranger, below the return tracks, with Mute and Gain in its header; clicking it shows Master Output in Properties; it holds no clips. The human looks before tests and review.
-- Acceptance: [ ] the human has looked; [ ] a page test; [ ] gate passes
-- Human checkpoint after: yes (look)
+### M4f: Return tracks and Master pinned at the bottom of the Arranger: DONE (W-135; commit "W-135 W-136 M4f M4g")
+
+### M4g: Master Insert FX, order sum -> FX -> fader -> limiter: DONE (W-136; commit "W-135 W-136 M4f M4g")
 
 ### M5: Honest names for two synth shapes (orchestrator, one file)
 - `WorkletSynthPatchControls.tsx:27-28`: "Square Plate" and "Gamelan Bronze" use invented ratios; relabel "Square Plate (stylized)" and "Gamelan Bronze (stylized)" (human 2026-12-01: "you may call them stylized / invented / synthetic"). Add a `DECISIONS.md` row amending W-117 ("textbook" applies to the other eight).

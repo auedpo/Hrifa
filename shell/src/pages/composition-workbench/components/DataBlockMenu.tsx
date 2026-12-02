@@ -23,7 +23,8 @@ const FAMILY_ICON_PATHS: Record<DataBlockFamily, ReactNode> = {
   time: (
     <>
       <circle cx="8" cy="8" r="5.5" />
-      <path d="M8 2.5V8h5.5" />
+      {/* Hands on half pixels so the 1px strokes render crisp (UI-RULES pixel rule). */}
+      <path d="M8.5 3V8.5H13" />
     </>
   ),
   pitch: (

@@ -9,6 +9,7 @@ describe('syncSceneToAudioEngine', () => {
     const configureChannel = vi.fn();
     const setMasterGainDb = vi.fn();
     const setMasterMute = vi.fn();
+    const setMasterInserts = vi.fn();
     const setGroupInserts = vi.fn();
     const setChannelInserts = vi.fn();
     const setChannelParam = vi.fn();
@@ -22,7 +23,12 @@ describe('syncSceneToAudioEngine', () => {
         ...baseScene,
         payload: {
           kind: 'record' as const,
-          data: { ...(baseScene.payload.data as object), masterGainDb: 1.5, masterMute: true },
+          data: {
+            ...(baseScene.payload.data as object),
+            masterGainDb: 1.5,
+            masterMute: true,
+            masterInserts: [fx],
+          },
         },
       },
       collectionBlock('root', ['grp', 'reverb']),
@@ -66,6 +72,7 @@ describe('syncSceneToAudioEngine', () => {
         configureChannel,
         setMasterGainDb,
         setMasterMute,
+        setMasterInserts,
         setGroupInserts,
         setChannelInserts,
         setChannelParam,
@@ -77,6 +84,7 @@ describe('syncSceneToAudioEngine', () => {
 
     expect(setMasterGainDb).toHaveBeenCalledWith(1.5);
     expect(setMasterMute).toHaveBeenCalledWith(true);
+    expect(setMasterInserts).toHaveBeenCalledWith([fx]);
     const grpCall = configureGroupBus.mock.calls.find((call) => call[0] === 'grp');
     expect(grpCall?.[1]).toMatchObject({
       parentGroupId: null,

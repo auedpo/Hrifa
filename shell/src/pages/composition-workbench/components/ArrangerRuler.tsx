@@ -143,3 +143,44 @@ export function ArrangerRuler({
     </>
   );
 }
+
+/** Bar bands and grid lines for the pinned bottom section, which covers the scene-wide grid layer. */
+export function ArrangerBottomGrid({
+  layout,
+  pxPerQuarter,
+  nameRem,
+  gridLines,
+  barBands,
+}: Pick<ArrangerRulerProps, 'layout' | 'pxPerQuarter' | 'nameRem' | 'gridLines' | 'barBands'>) {
+  return (
+    <div
+      className={classes.bottomGrid}
+      data-testid="arranger-bottom-grid"
+      aria-hidden
+      style={{ left: `${nameRem}rem`, width: layout.width }}
+    >
+      {barBands.map((band) => {
+        const span = layerSpan(layout, band.start * pxPerQuarter, band.width * pxPerQuarter);
+        return span ? (
+          <span
+            key={`band:${band.index}`}
+            className={classes.gridBand}
+            style={{ left: span.left, width: span.width }}
+          />
+        ) : null;
+      })}
+      {gridLines.map((line) => {
+        const span = layerSpan(layout, line.at * pxPerQuarter, 0);
+        return span ? (
+          <span
+            key={`grid:${line.at}:${line.kind}:${line.subdivision ? 'sub' : 'main'}`}
+            className={classes.gridLine}
+            data-kind={line.kind}
+            data-subdivision={line.subdivision ? 'true' : undefined}
+            style={{ left: span.left }}
+          />
+        ) : null;
+      })}
+    </div>
+  );
+}

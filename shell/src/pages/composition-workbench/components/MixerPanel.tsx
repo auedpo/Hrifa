@@ -14,6 +14,7 @@ import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegist
 import { useCompositionSettingsActions, useSoloInFront } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
+import { updateMasterInsertsInList } from '../scene/masterOps';
 import {
   buildSceneMixerSnapshot,
   type MixerStripItem,
@@ -29,7 +30,7 @@ import {
   setSolo,
   toggleSceneSolo,
 } from '../scene/sceneOps';
-import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
+import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
 import {
   updateBusInsertsInList,
   updateBusSendsInList,
@@ -43,6 +44,7 @@ import {
   startMixerPanDrag,
   startMixerSendDrag,
 } from './mixerDrag';
+import { MixerInsertSlots } from './MixerInsertSlots';
 import { MixerVuMeter, type MixerMeterEntry } from './MixerVuMeter';
 import { useMixerView, useSceneActions, useSceneWritable } from './ScenePanels';
 import classes from './MixerPanel.module.css';
@@ -660,60 +662,15 @@ function MixerBody() {
                 >
                   <div className={classes.insertsBox}>
                     <div className={classes.insertsInner}>
-                      {rInserts.map((fx) => (
-                        <button
-                          key={fx.id}
-                          type="button"
-                          className={classes.fxSlot}
-                          data-enabled={String(fx.enabled)}
-                          disabled={!writable}
-                          title="Toggle return insert bypass"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            commit((list) =>
-                              updateReturnInsertsInList(list, scene.id, rb.id, (cur) =>
-                                cur.map((s) => (s.id === fx.id ? { ...s, enabled: !s.enabled } : s))
-                              )
-                            );
-                          }}
-                        >
-                          <span className={classes.fxSlotName}>
-                            {INSERT_FX_REGISTRY[fx.type]?.label ?? fx.type}
-                          </span>
-                          <span className={classes.fxDot} />
-                        </button>
-                      ))}
-                      <Menu withinPortal position="bottom-start">
-                        <Menu.Target>
-                          <button
-                            type="button"
-                            className={classes.fxAdd}
-                            disabled={!writable}
-                            aria-label={`Add insert to ${rb.name}`}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            + Insert
-                          </button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                          {ALL_INSERT_DEFS.map((def) => (
-                            <Menu.Item
-                              key={def.id}
-                              onClick={() => {
-                                const slot = createInsertFxSlot(newDataBlockId(), def.id);
-                                commit((list) =>
-                                  updateReturnInsertsInList(list, scene.id, rb.id, (cur) => [
-                                    ...cur,
-                                    slot,
-                                  ])
-                                );
-                              }}
-                            >
-                              {def.label}
-                            </Menu.Item>
-                          ))}
-                        </Menu.Dropdown>
-                      </Menu>
+                      <MixerInsertSlots
+                        inserts={rInserts}
+                        writable={writable}
+                        kind="return"
+                        ownerName={rb.name}
+                        onChange={(update) =>
+                          commit((list) => updateReturnInsertsInList(list, scene.id, rb.id, update))
+                        }
+                      />
                     </div>
                   </div>
 
@@ -916,6 +873,17 @@ function MixerBody() {
                 >
                   <div className={classes.insertsBox}>
                     <div className={classes.insertsInner}>
+                      <MixerInsertSlots
+                        inserts={sceneDataOf(scene)?.masterInserts ?? []}
+                        writable={writable}
+                        kind="master"
+                        ownerName="Master"
+                        onChange={(update) => {
+                          if (scene) {
+                            commit((list) => updateMasterInsertsInList(list, scene.id, update));
+                          }
+                        }}
+                      />
                       <div
                         className={`${classes.fxSlot} ${classes.fxSlotStatic}`}
                         data-enabled="true"

@@ -176,6 +176,10 @@ export class ToneAudioEngine implements AudioEngine {
     this.graph.setMasterGainDb(gainDb, rampSeconds);
   }
 
+  setMasterInserts(inserts: InsertFxSlot[]): void {
+    this.graph.setMasterInserts(inserts);
+  }
+
   setMasterMute(muted: boolean, rampSeconds?: number): void {
     this.graph.setMasterMute(muted, rampSeconds);
   }

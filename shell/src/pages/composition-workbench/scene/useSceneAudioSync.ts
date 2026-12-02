@@ -168,6 +168,7 @@ export function syncSceneToAudioEngine(
 
   engine.setMasterGainDb?.(scene.masterGainDb === undefined ? 0 : scene.masterGainDb);
   engine.setMasterMute?.(scene.masterMute ?? false);
+  engine.setMasterInserts?.(scene.masterInserts ?? []);
 
   const visited = new Set<string>([rootId]);
 

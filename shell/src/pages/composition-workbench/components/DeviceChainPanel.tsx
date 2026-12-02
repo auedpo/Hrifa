@@ -4,9 +4,11 @@ import { Button, CloseIconButton, DragGrip, MuteButton, ScrubNumber } from '../.
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { createInsertFxSlot, type InsertFxSlot, type SynthPatch } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
+import { MASTER_BUS_ID } from '../audio/types';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
-import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
+import { updateMasterInsertsInList } from '../scene/masterOps';
+import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
 import { updateBusInsertsInList, updateTrackSynthPatchInList } from './busCommitHelpers';
 import { useSceneActions, useSceneWritable, useSelectionBlocks } from './ScenePanels';
 import { defaultPatchForKind, SynthPatchControls } from './SynthPatchControls';
@@ -41,6 +43,14 @@ function DeviceChainBody() {
     const sel = selectedId;
     if (!scene || !sel) {
       return null;
+    }
+    if (sel === MASTER_BUS_ID) {
+      return {
+        kind: 'master' as const,
+        id: MASTER_BUS_ID,
+        name: 'Master',
+        inserts: sceneDataOf(scene)?.masterInserts ?? [],
+      };
     }
     const block = selectedBlock;
     if (!block) {
@@ -92,7 +102,13 @@ function DeviceChainBody() {
     if (!writable) {
       return;
     }
-    commit((list) => updateBusInsertsInList(list, target.id, updater), coalesceKey);
+    commit(
+      (list) =>
+        target.kind === 'master' && scene
+          ? updateMasterInsertsInList(list, scene.id, updater)
+          : updateBusInsertsInList(list, target.id, updater),
+      coalesceKey
+    );
   };
 
   function addInsert(type: InsertFxTypeId) {
@@ -123,7 +139,9 @@ function DeviceChainBody() {
     <section className={classes.panel} aria-label="Device Chain">
       <div className={classes.bar}>
         <div className={classes.targetInfo}>
-          <span className={classes.kindTag}>{target.kind === 'track' ? 'Track' : 'Group'}</span>
+          <span className={classes.kindTag}>
+            {target.kind === 'track' ? 'Track' : target.kind === 'master' ? 'Master' : 'Group'}
+          </span>
           <span className={classes.targetName}>{target.name}</span>
         </div>
         <Menu withinPortal position="bottom-end">

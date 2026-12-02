@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@test-utils';
+import { fireEvent, render, screen, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider } from '../desk';
@@ -89,5 +89,33 @@ describe('DockStage MixerPanel', () => {
     const muteMaster = screen.getByRole('button', { name: 'Mute Master' });
     fireEvent.click(muteMaster);
     expect(muteMaster).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('adds a Master insert from the Master strip and toggles its bypass', async () => {
+    await seedDesk([
+      sceneBlock('s1', 'root'),
+      collectionBlock('root', ['t1']),
+      trackBlock('t1', false, 't1'),
+    ]);
+    writeSceneSession({ activeSceneId: 's1', selectedId: 't1' });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <MixerPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add insert to Master' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delay' }));
+    const slot = await screen.findByTitle('Toggle master insert bypass');
+    expect(slot).toHaveAttribute('data-enabled', 'true');
+    fireEvent.click(slot);
+    await waitFor(() =>
+      expect(screen.getByTitle('Toggle master insert bypass')).toHaveAttribute(
+        'data-enabled',
+        'false'
+      )
+    );
   });
 });

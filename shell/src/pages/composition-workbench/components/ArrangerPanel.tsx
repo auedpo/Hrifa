@@ -116,8 +116,9 @@ import {
   type SharedDrag,
 } from './arrangerController';
 import { ArrangerBlockContent } from './ArrangerLoopOverlay';
+import { ArrangerMasterRow, MASTER_ROW_ID } from './ArrangerMasterRow';
 import { ArrangerPlayhead } from './ArrangerPlayhead';
-import { ArrangerRuler } from './ArrangerRuler';
+import { ArrangerBottomGrid, ArrangerRuler } from './ArrangerRuler';
 import {
   ArrangerBandRow,
   ArrangerBlockLinkBadge,
@@ -288,8 +289,21 @@ function ArrangerBody() {
   const collapsed = useMemo(() => new Set(session.collapsedBands), [session.collapsedBands]);
   /** What is drawn: everything except what sits under a folded band. */
   const shownEntries = useMemo(
-    () => entries.filter((entry) => !entry.ancestors.some((id) => collapsed.has(id))),
-    [entries, collapsed]
+    () =>
+      entries.filter(
+        (entry) =>
+          !entry.ancestors.some((id) => collapsed.has(id)) &&
+          !(entry.kind === 'track' && trackDataOf(byId.get(entry.lane.id))?.isReturn === true)
+      ),
+    [entries, collapsed, byId]
+  );
+  /** Return tracks leave the scrolling list: they are drawn in the bottom section, above Master. */
+  const returnEntries = useMemo(
+    () =>
+      entries.filter(
+        (entry) => entry.kind === 'track' && trackDataOf(byId.get(entry.lane.id))?.isReturn === true
+      ),
+    [entries, byId]
   );
   const laneOf = useMemo(() => {
     const out = new Map<string, string>();
@@ -1079,6 +1093,367 @@ function ArrangerBody() {
   const menuObject = menu ? rows.find((row) => row.id === menu.id) : undefined;
   const zoomPercent = Math.round((pxPerQuarter / PIXELS_PER_QUARTER) * 100);
 
+  function renderEntry(entry: (typeof entries)[number]) {
+    if (entry.kind === 'band') {
+      const { band } = entry;
+      const folded = collapsed.has(band.id);
+      const rawCol = collectionDataOf(byId.get(band.id));
+      const bandGainDb = rawCol?.gainDb === undefined ? 0 : rawCol.gainDb;
+      return (
+        <ArrangerBandRow
+          key={band.id}
+          selected={band.id === session.selectedId}
+          bandRem={BAND_REM}
+          laneWidth={layout.width}
+          band={band}
+          folded={folded}
+          writable={writable}
+          canAcceptDrag={(targetId) =>
+            Boolean(headerDragRef.current && headerDragRef.current !== targetId)
+          }
+          dropPos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
+          onSelect={() => updateSession({ selectedId: band.id })}
+          onDragStart={() => {
+            headerDragRef.current = band.id;
+          }}
+          onDragOverPos={(pos) => setHeaderDrop({ id: band.id, pos })}
+          onDropPos={(pos) => handleHeaderDrop(band.id, pos)}
+          onDragEnd={() => {
+            headerDragRef.current = null;
+            setHeaderDrop(null);
+          }}
+          onToggleFold={() => toggleFold(band.id)}
+          soloInFront={soloInFront}
+          onToggleSolo={(modifiers) => toggleSolo(band.id, modifiers)}
+          onToggleMute={(next) => toggleMute(band.id, next)}
+          gainDb={bandGainDb}
+          onPreviewGainDb={(next) =>
+            engine.setChannelParam?.(band.id, 'gain', dbToLinearGain(next))
+          }
+          onChangeGainDb={(next) => changeGainDb(band.id, next)}
+        />
+      );
+    }
+    const { lane } = entry;
+    const rawTrack = trackDataOf(byId.get(lane.id));
+    const laneGainDb = rawTrack?.gainDb === undefined ? 0 : rawTrack.gainDb;
+    const laneSelected = lane.id === session.selectedId;
+    const subRem = rowDrag && rowDrag.id === lane.id ? rowDrag.rem : rowHeightRem(session, lane.id);
+    const subTop = (sub: number) => `${sub * subRem + BLOCK_GAP_REM}rem`;
+    const subHeight = `${subRem - 2 * BLOCK_GAP_REM}rem`;
+    const touching = touchingByLane.get(lane.id) ?? [];
+    const rightTouched = new Set(touching.map((pair) => pair.leftId));
+    const leftTouched = new Set(touching.map((pair) => pair.rightId));
+    return (
+      <div
+        key={lane.id}
+        ref={(element) => {
+          if (element) {
+            laneEls.current.set(lane.id, element);
+          } else {
+            laneEls.current.delete(lane.id);
+          }
+        }}
+        className={`${classes.row} ${lane.muted ? classes.rowMuted : ''}`}
+        role="row"
+        aria-level={lane.depth + 1}
+        aria-selected={laneSelected}
+        data-lane={lane.id}
+        data-sublanes={lane.subLanes}
+        style={
+          {
+            height: `${subRem * lane.subLanes}rem`,
+            '--track-color': lane.color ? `var(--mark-${lane.color})` : undefined,
+          } as CSSProperties
+        }
+      >
+        <ArrangerLaneHeader
+          lane={lane}
+          writable={writable}
+          canAcceptDrag={(targetId) =>
+            Boolean(headerDragRef.current && headerDragRef.current !== targetId)
+          }
+          dropPos={headerDrop?.id === lane.id ? headerDrop.pos : undefined}
+          colorPopoverOpen={colorTrackId === lane.id}
+          onColorPopoverChange={(opened) => setColorTrackId(opened ? lane.id : null)}
+          onColorToggleClick={() =>
+            setColorTrackId((current) => (current === lane.id ? null : lane.id))
+          }
+          onSelectTrackColor={(color) => {
+            report(editor.commit((list) => setTrackColor(list, lane.id, color)));
+            setColorTrackId(null);
+          }}
+          onSelect={() => updateSession({ selectedId: lane.id })}
+          onDoubleClick={() => {
+            updateSession({ selectedId: lane.id });
+            openDeviceChain?.();
+          }}
+          onDragStart={() => {
+            headerDragRef.current = lane.id;
+          }}
+          onDragOverPos={(pos) => setHeaderDrop({ id: lane.id, pos })}
+          onDropPos={(pos) => handleHeaderDrop(lane.id, pos)}
+          onDragEnd={() => {
+            headerDragRef.current = null;
+            setHeaderDrop(null);
+          }}
+          soloInFront={soloInFront}
+          onToggleSolo={(modifiers) => toggleSolo(lane.id, modifiers)}
+          onToggleMute={(next) => toggleMute(lane.id, next)}
+          gainDb={laneGainDb}
+          onPreviewGainDb={(next) =>
+            engine.setChannelParam?.(lane.id, 'gain', dbToLinearGain(next))
+          }
+          onChangeGainDb={(next) => changeGainDb(lane.id, next)}
+        />
+        <div
+          className={classes.lane}
+          style={{ width: layout.width }}
+          role="gridcell"
+          {...buildLaneCreationHandlers({
+            writable,
+            sceneId: scene?.id ?? null,
+            laneId: lane.id,
+            meter,
+            layoutOriginPx: layout.origin,
+            pxPerQuarter,
+            snapStepQ: gridLevel(parsedMeter, undefined, pxPerQuarter).spacing,
+            newEnv,
+            commit: (fn) => report(editor.commit(fn)),
+            onSelect: (oid) => updateSession({ selectedId: oid }),
+            onOpenDataBlock: openDataBlock ?? undefined,
+          })}
+        >
+          {lane.objects.map((object) => {
+            const item = placed.get(object.id);
+            if (item === undefined) {
+              return null;
+            }
+            const geometry = geometryOf(item);
+            const blockSpan = layerSpan(layout, geometry.left, geometry.width);
+            if (!blockSpan) {
+              return null;
+            }
+            const clipOffset = blockSpan.left + layout.origin - geometry.left;
+            const looping = item.mapping === 'loop';
+            const edgeInfo = looping
+              ? 'Drag to extend the loop. Hold Shift to turn snapping off.'
+              : 'Drag to change the length. Hold Shift to turn snapping off.';
+            const path = previews.get(item.key);
+            const selected = object.id === session.selectedId;
+            const dragged = drag !== null && drag.kind === 'move' && drag.id === object.id;
+            const lifted = dragged && movedAny;
+            const followed = parentNameOf.get(object.id);
+            const share = sharing.get(object.id);
+            const dataName = dataNameOf.get(object.id);
+            const shareText =
+              share === undefined
+                ? ''
+                : `Shares ${byId.get(share.dataId)?.name ?? 'its data'} with ${share.others.length} other ${
+                    share.others.length === 1 ? 'object' : 'objects'
+                  }`;
+            return (
+              <div
+                key={item.key}
+                className={`${classes.block} ${selected ? classes.blockSelected : ''} ${
+                  object.muted ? classes.blockMuted : ''
+                } ${lifted ? classes.blockLifted : ''} ${
+                  tinted.has(object.id) || sharersOfSelected.has(object.id)
+                    ? classes.blockRelated
+                    : ''
+                }`}
+                role="button"
+                aria-label={`Block ${object.name}`}
+                aria-pressed={selected}
+                data-colored={lane.color ? 'true' : undefined}
+                data-muted={object.muted}
+                data-info="Drag to move, also to another track. Drag an edge to change the length. Hold Shift to turn snapping off."
+                style={{
+                  left: blockSpan.left,
+                  width: blockSpan.width,
+                  top: subTop(object.subLane),
+                  height: subHeight,
+                  transform:
+                    lifted && moveExtra
+                      ? `translateY(${moveExtra.y - moveExtra.startY}px)`
+                      : undefined,
+                }}
+                onPointerDown={(event) => begin(event, object.id, item, 'move')}
+                onPointerMove={move}
+                onPointerUp={end}
+                onPointerCancel={cancel}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  updateSession({ selectedId: object.id });
+                  const raw = objectDataOf(byId.get(object.id));
+                  const primaryId = raw
+                    ? resolvedObjectFields(raw, byId).effective.primaryDataRef?.id
+                    : undefined;
+                  if (primaryId) {
+                    openDataBlock?.(primaryId);
+                  }
+                }}
+                onContextMenu={(event) => openMenu(event, object.id)}
+              >
+                <div className={classes.titleBar} data-testid="arranger-title-bar">
+                  <span className={classes.titleText}>
+                    {followed !== undefined && (
+                      <span
+                        className={classes.follows}
+                        data-testid="arranger-follows"
+                        data-info={`Follows ${followed}`}
+                        title={`Follows ${followed}`}
+                      >
+                        ↳
+                      </span>
+                    )}
+                    <span className={classes.blockName} data-testid="arranger-block-name">
+                      {object.name}
+                    </span>
+                    {dataName !== undefined && (
+                      <span className={classes.dataName} data-testid="arranger-data-name">
+                        {dataName}
+                      </span>
+                    )}
+                  </span>
+                  <ArrangerBlockLinkBadge
+                    objectId={object.id}
+                    blocks={blocks}
+                    byId={byId}
+                    share={share}
+                    shareText={shareText}
+                  />
+                </div>
+                <ArrangerBlockContent
+                  blocks={blocks}
+                  sceneId={scene?.id ?? null}
+                  item={item}
+                  muted={object.muted}
+                  looping={looping}
+                  cycleLengthQ={cycleLengths.get(object.id)}
+                  offset={objectDataOf(byId.get(object.id))?.contentOffset}
+                  durationQ={geometry.width / pxPerQuarter}
+                  pixelsPerQuarter={pxPerQuarter}
+                  clipOffsetPx={clipOffset}
+                  clipWidthPx={blockSpan.width}
+                  path={path}
+                  drag={drag}
+                  live={live}
+                />
+                {sharersOfSelected.has(object.id) && (
+                  <span
+                    className={classes.sharedMarker}
+                    data-testid="arranger-shared-marker"
+                    aria-hidden
+                  />
+                )}
+                {childTicks(links, object.id, startPx, geometry.width)
+                  .filter((tick) => tick.x >= clipOffset && tick.x <= clipOffset + blockSpan.width)
+                  .map((tick) => (
+                    <span
+                      key={tick.childId}
+                      className={classes.childTick}
+                      data-testid="arranger-child-tick"
+                      data-info={`Child starts here: ${tick.childName}`}
+                      title={`Child starts here: ${tick.childName}`}
+                      // The block's 1 px border puts its absolute children 1 px right of the
+                      // block's outer left edge: pull the tick back so its line sits on the
+                      // child's first pixel column, where the dashed line also lands.
+                      style={{ left: tick.x - clipOffset - 1 }}
+                    />
+                  ))}
+                {!leftTouched.has(object.id) && (
+                  <span
+                    className={`${classes.edge} ${classes.edgeLeft} ${
+                      looping ? classes.edgeFull : ''
+                    }`}
+                    data-edge="left"
+                    data-info={edgeInfo}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      begin(event, object.id, item, 'resize-left');
+                    }}
+                  />
+                )}
+                {!rightTouched.has(object.id) && (
+                  <span
+                    className={`${classes.edge} ${classes.edgeRight} ${
+                      looping ? classes.edgeFull : ''
+                    }`}
+                    data-edge="right"
+                    data-info={edgeInfo}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      begin(event, object.id, item, 'resize');
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
+          {touching.map((pair) => {
+            const left = lane.objects.find((object) => object.id === pair.leftId);
+            const right = lane.objects.find((object) => object.id === pair.rightId);
+            const rightItem = placed.get(pair.rightId);
+            if (!left || !right || !rightItem) {
+              return null;
+            }
+            const at = geometryOf(rightItem).left;
+            const edgeSpan = layerSpan(layout, at, 0);
+            if (!edgeSpan) {
+              return null;
+            }
+            return (
+              <span
+                key={`${pair.leftId}|${pair.rightId}`}
+                className={classes.sharedEdge}
+                data-shared-edge={`${pair.leftId}|${pair.rightId}`}
+                data-info="Drag to move the edge between these two blocks. Hold Shift to turn snapping off."
+                style={{
+                  left: `calc(${edgeSpan.left}px - 0.325rem)`,
+                  top: subTop(left.subLane),
+                  height: subHeight,
+                }}
+                onPointerDown={(event) =>
+                  beginShared(event, pair.leftId, pair.rightId, left.start, right.end, left.end)
+                }
+                onPointerMove={moveShared}
+                onPointerUp={endShared}
+                onPointerCancel={() => setShared(null)}
+              />
+            );
+          })}
+          {targetLane === lane.id && drag && targetLane !== laneOf.get(drag.id) && (
+            <span className={classes.laneTarget} data-testid="arranger-target-lane" aria-hidden />
+          )}
+          {landing && landingSpan && landing.laneId === lane.id && (
+            <span
+              className={classes.landing}
+              data-testid="arranger-landing"
+              aria-hidden
+              style={{
+                left: landingSpan.left,
+                width: landingSpan.width,
+                top: subTop(0),
+                height: subHeight,
+              }}
+            />
+          )}
+        </div>
+        <span
+          className={classes.rowGrip}
+          data-testid="arranger-row-grip"
+          data-info="Drag to change the height of this track."
+          onPointerDown={(event) => beginRow(event, lane.id, lane.subLanes)}
+          onPointerMove={moveRow}
+          onPointerUp={endRow}
+          onPointerCancel={() => setRowDrag(null)}
+          onClick={(event) => event.stopPropagation()}
+        />
+      </div>
+    );
+  }
+
   return (
     <section className={classes.panel} aria-label="Arranger">
       <ArrangerToolbar
@@ -1134,8 +1509,6 @@ function ArrangerBody() {
         >
           {scene === null ? (
             <Text className={classes.empty}>Choose a scene in the Outliner.</Text>
-          ) : entries.length === 0 ? (
-            <Text className={classes.empty}>Nothing in this scene yet.</Text>
           ) : (
             <div
               className={classes.content}
@@ -1175,388 +1548,12 @@ function ArrangerBody() {
                   style={{ height: vWindow.topSpacerPx }}
                 />
               )}
-              {visibleEntries.map((entry) => {
-                if (entry.kind === 'band') {
-                  const { band } = entry;
-                  const folded = collapsed.has(band.id);
-                  const rawCol = collectionDataOf(byId.get(band.id));
-                  const bandGainDb = rawCol?.gainDb === undefined ? 0 : rawCol.gainDb;
-                  return (
-                    <ArrangerBandRow
-                      key={band.id}
-                      selected={band.id === session.selectedId}
-                      bandRem={BAND_REM}
-                      laneWidth={layout.width}
-                      band={band}
-                      folded={folded}
-                      writable={writable}
-                      canAcceptDrag={(targetId) =>
-                        Boolean(headerDragRef.current && headerDragRef.current !== targetId)
-                      }
-                      dropPos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
-                      onSelect={() => updateSession({ selectedId: band.id })}
-                      onDragStart={() => {
-                        headerDragRef.current = band.id;
-                      }}
-                      onDragOverPos={(pos) => setHeaderDrop({ id: band.id, pos })}
-                      onDropPos={(pos) => handleHeaderDrop(band.id, pos)}
-                      onDragEnd={() => {
-                        headerDragRef.current = null;
-                        setHeaderDrop(null);
-                      }}
-                      onToggleFold={() => toggleFold(band.id)}
-                      soloInFront={soloInFront}
-                      onToggleSolo={(modifiers) => toggleSolo(band.id, modifiers)}
-                      onToggleMute={(next) => toggleMute(band.id, next)}
-                      gainDb={bandGainDb}
-                      onPreviewGainDb={(next) =>
-                        engine.setChannelParam?.(band.id, 'gain', dbToLinearGain(next))
-                      }
-                      onChangeGainDb={(next) => changeGainDb(band.id, next)}
-                    />
-                  );
-                }
-                const { lane } = entry;
-                const rawTrack = trackDataOf(byId.get(lane.id));
-                const laneGainDb = rawTrack?.gainDb === undefined ? 0 : rawTrack.gainDb;
-                const laneSelected = lane.id === session.selectedId;
-                const subRem =
-                  rowDrag && rowDrag.id === lane.id ? rowDrag.rem : rowHeightRem(session, lane.id);
-                const subTop = (sub: number) => `${sub * subRem + BLOCK_GAP_REM}rem`;
-                const subHeight = `${subRem - 2 * BLOCK_GAP_REM}rem`;
-                const touching = touchingByLane.get(lane.id) ?? [];
-                const rightTouched = new Set(touching.map((pair) => pair.leftId));
-                const leftTouched = new Set(touching.map((pair) => pair.rightId));
-                return (
-                  <div
-                    key={lane.id}
-                    ref={(element) => {
-                      if (element) {
-                        laneEls.current.set(lane.id, element);
-                      } else {
-                        laneEls.current.delete(lane.id);
-                      }
-                    }}
-                    className={`${classes.row} ${lane.muted ? classes.rowMuted : ''}`}
-                    role="row"
-                    aria-level={lane.depth + 1}
-                    aria-selected={laneSelected}
-                    data-lane={lane.id}
-                    data-sublanes={lane.subLanes}
-                    style={
-                      {
-                        height: `${subRem * lane.subLanes}rem`,
-                        '--track-color': lane.color ? `var(--mark-${lane.color})` : undefined,
-                      } as CSSProperties
-                    }
-                  >
-                    <ArrangerLaneHeader
-                      lane={lane}
-                      writable={writable}
-                      canAcceptDrag={(targetId) =>
-                        Boolean(headerDragRef.current && headerDragRef.current !== targetId)
-                      }
-                      dropPos={headerDrop?.id === lane.id ? headerDrop.pos : undefined}
-                      colorPopoverOpen={colorTrackId === lane.id}
-                      onColorPopoverChange={(opened) => setColorTrackId(opened ? lane.id : null)}
-                      onColorToggleClick={() =>
-                        setColorTrackId((current) => (current === lane.id ? null : lane.id))
-                      }
-                      onSelectTrackColor={(color) => {
-                        report(editor.commit((list) => setTrackColor(list, lane.id, color)));
-                        setColorTrackId(null);
-                      }}
-                      onSelect={() => updateSession({ selectedId: lane.id })}
-                      onDoubleClick={() => {
-                        updateSession({ selectedId: lane.id });
-                        openDeviceChain?.();
-                      }}
-                      onDragStart={() => {
-                        headerDragRef.current = lane.id;
-                      }}
-                      onDragOverPos={(pos) => setHeaderDrop({ id: lane.id, pos })}
-                      onDropPos={(pos) => handleHeaderDrop(lane.id, pos)}
-                      onDragEnd={() => {
-                        headerDragRef.current = null;
-                        setHeaderDrop(null);
-                      }}
-                      soloInFront={soloInFront}
-                      onToggleSolo={(modifiers) => toggleSolo(lane.id, modifiers)}
-                      onToggleMute={(next) => toggleMute(lane.id, next)}
-                      gainDb={laneGainDb}
-                      onPreviewGainDb={(next) =>
-                        engine.setChannelParam?.(lane.id, 'gain', dbToLinearGain(next))
-                      }
-                      onChangeGainDb={(next) => changeGainDb(lane.id, next)}
-                    />
-                    <div
-                      className={classes.lane}
-                      style={{ width: layout.width }}
-                      role="gridcell"
-                      {...buildLaneCreationHandlers({
-                        writable,
-                        sceneId: scene?.id ?? null,
-                        laneId: lane.id,
-                        meter,
-                        layoutOriginPx: layout.origin,
-                        pxPerQuarter,
-                        snapStepQ: gridLevel(parsedMeter, undefined, pxPerQuarter).spacing,
-                        newEnv,
-                        commit: (fn) => report(editor.commit(fn)),
-                        onSelect: (oid) => updateSession({ selectedId: oid }),
-                        onOpenDataBlock: openDataBlock ?? undefined,
-                      })}
-                    >
-                      {lane.objects.map((object) => {
-                        const item = placed.get(object.id);
-                        if (item === undefined) {
-                          return null;
-                        }
-                        const geometry = geometryOf(item);
-                        const blockSpan = layerSpan(layout, geometry.left, geometry.width);
-                        if (!blockSpan) {
-                          return null;
-                        }
-                        const clipOffset = blockSpan.left + layout.origin - geometry.left;
-                        const looping = item.mapping === 'loop';
-                        const edgeInfo = looping
-                          ? 'Drag to extend the loop. Hold Shift to turn snapping off.'
-                          : 'Drag to change the length. Hold Shift to turn snapping off.';
-                        const path = previews.get(item.key);
-                        const selected = object.id === session.selectedId;
-                        const dragged =
-                          drag !== null && drag.kind === 'move' && drag.id === object.id;
-                        const lifted = dragged && movedAny;
-                        const followed = parentNameOf.get(object.id);
-                        const share = sharing.get(object.id);
-                        const dataName = dataNameOf.get(object.id);
-                        const shareText =
-                          share === undefined
-                            ? ''
-                            : `Shares ${byId.get(share.dataId)?.name ?? 'its data'} with ${share.others.length} other ${
-                                share.others.length === 1 ? 'object' : 'objects'
-                              }`;
-                        return (
-                          <div
-                            key={item.key}
-                            className={`${classes.block} ${selected ? classes.blockSelected : ''} ${
-                              object.muted ? classes.blockMuted : ''
-                            } ${lifted ? classes.blockLifted : ''} ${
-                              tinted.has(object.id) || sharersOfSelected.has(object.id)
-                                ? classes.blockRelated
-                                : ''
-                            }`}
-                            role="button"
-                            aria-label={`Block ${object.name}`}
-                            aria-pressed={selected}
-                            data-colored={lane.color ? 'true' : undefined}
-                            data-muted={object.muted}
-                            data-info="Drag to move, also to another track. Drag an edge to change the length. Hold Shift to turn snapping off."
-                            style={{
-                              left: blockSpan.left,
-                              width: blockSpan.width,
-                              top: subTop(object.subLane),
-                              height: subHeight,
-                              transform:
-                                lifted && moveExtra
-                                  ? `translateY(${moveExtra.y - moveExtra.startY}px)`
-                                  : undefined,
-                            }}
-                            onPointerDown={(event) => begin(event, object.id, item, 'move')}
-                            onPointerMove={move}
-                            onPointerUp={end}
-                            onPointerCancel={cancel}
-                            onDoubleClick={(event) => {
-                              event.stopPropagation();
-                              updateSession({ selectedId: object.id });
-                              const raw = objectDataOf(byId.get(object.id));
-                              const primaryId = raw
-                                ? resolvedObjectFields(raw, byId).effective.primaryDataRef?.id
-                                : undefined;
-                              if (primaryId) {
-                                openDataBlock?.(primaryId);
-                              }
-                            }}
-                            onContextMenu={(event) => openMenu(event, object.id)}
-                          >
-                            <div className={classes.titleBar} data-testid="arranger-title-bar">
-                              <span className={classes.titleText}>
-                                {followed !== undefined && (
-                                  <span
-                                    className={classes.follows}
-                                    data-testid="arranger-follows"
-                                    data-info={`Follows ${followed}`}
-                                    title={`Follows ${followed}`}
-                                  >
-                                    ↳
-                                  </span>
-                                )}
-                                <span
-                                  className={classes.blockName}
-                                  data-testid="arranger-block-name"
-                                >
-                                  {object.name}
-                                </span>
-                                {dataName !== undefined && (
-                                  <span
-                                    className={classes.dataName}
-                                    data-testid="arranger-data-name"
-                                  >
-                                    {dataName}
-                                  </span>
-                                )}
-                              </span>
-                              <ArrangerBlockLinkBadge
-                                objectId={object.id}
-                                blocks={blocks}
-                                byId={byId}
-                                share={share}
-                                shareText={shareText}
-                              />
-                            </div>
-                            <ArrangerBlockContent
-                              blocks={blocks}
-                              sceneId={scene?.id ?? null}
-                              item={item}
-                              muted={object.muted}
-                              looping={looping}
-                              cycleLengthQ={cycleLengths.get(object.id)}
-                              offset={objectDataOf(byId.get(object.id))?.contentOffset}
-                              durationQ={geometry.width / pxPerQuarter}
-                              pixelsPerQuarter={pxPerQuarter}
-                              clipOffsetPx={clipOffset}
-                              clipWidthPx={blockSpan.width}
-                              path={path}
-                              drag={drag}
-                              live={live}
-                            />
-                            {sharersOfSelected.has(object.id) && (
-                              <span
-                                className={classes.sharedMarker}
-                                data-testid="arranger-shared-marker"
-                                aria-hidden
-                              />
-                            )}
-                            {childTicks(links, object.id, startPx, geometry.width)
-                              .filter(
-                                (tick) =>
-                                  tick.x >= clipOffset && tick.x <= clipOffset + blockSpan.width
-                              )
-                              .map((tick) => (
-                                <span
-                                  key={tick.childId}
-                                  className={classes.childTick}
-                                  data-testid="arranger-child-tick"
-                                  data-info={`Child starts here: ${tick.childName}`}
-                                  title={`Child starts here: ${tick.childName}`}
-                                  // The block's 1 px border puts its absolute children 1 px right of the
-                                  // block's outer left edge: pull the tick back so its line sits on the
-                                  // child's first pixel column, where the dashed line also lands.
-                                  style={{ left: tick.x - clipOffset - 1 }}
-                                />
-                              ))}
-                            {!leftTouched.has(object.id) && (
-                              <span
-                                className={`${classes.edge} ${classes.edgeLeft} ${
-                                  looping ? classes.edgeFull : ''
-                                }`}
-                                data-edge="left"
-                                data-info={edgeInfo}
-                                onPointerDown={(event) => {
-                                  event.stopPropagation();
-                                  begin(event, object.id, item, 'resize-left');
-                                }}
-                              />
-                            )}
-                            {!rightTouched.has(object.id) && (
-                              <span
-                                className={`${classes.edge} ${classes.edgeRight} ${
-                                  looping ? classes.edgeFull : ''
-                                }`}
-                                data-edge="right"
-                                data-info={edgeInfo}
-                                onPointerDown={(event) => {
-                                  event.stopPropagation();
-                                  begin(event, object.id, item, 'resize');
-                                }}
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                      {touching.map((pair) => {
-                        const left = lane.objects.find((object) => object.id === pair.leftId);
-                        const right = lane.objects.find((object) => object.id === pair.rightId);
-                        const rightItem = placed.get(pair.rightId);
-                        if (!left || !right || !rightItem) {
-                          return null;
-                        }
-                        const at = geometryOf(rightItem).left;
-                        const edgeSpan = layerSpan(layout, at, 0);
-                        if (!edgeSpan) {
-                          return null;
-                        }
-                        return (
-                          <span
-                            key={`${pair.leftId}|${pair.rightId}`}
-                            className={classes.sharedEdge}
-                            data-shared-edge={`${pair.leftId}|${pair.rightId}`}
-                            data-info="Drag to move the edge between these two blocks. Hold Shift to turn snapping off."
-                            style={{
-                              left: `calc(${edgeSpan.left}px - 0.325rem)`,
-                              top: subTop(left.subLane),
-                              height: subHeight,
-                            }}
-                            onPointerDown={(event) =>
-                              beginShared(
-                                event,
-                                pair.leftId,
-                                pair.rightId,
-                                left.start,
-                                right.end,
-                                left.end
-                              )
-                            }
-                            onPointerMove={moveShared}
-                            onPointerUp={endShared}
-                            onPointerCancel={() => setShared(null)}
-                          />
-                        );
-                      })}
-                      {targetLane === lane.id && drag && targetLane !== laneOf.get(drag.id) && (
-                        <span
-                          className={classes.laneTarget}
-                          data-testid="arranger-target-lane"
-                          aria-hidden
-                        />
-                      )}
-                      {landing && landingSpan && landing.laneId === lane.id && (
-                        <span
-                          className={classes.landing}
-                          data-testid="arranger-landing"
-                          aria-hidden
-                          style={{
-                            left: landingSpan.left,
-                            width: landingSpan.width,
-                            top: subTop(0),
-                            height: subHeight,
-                          }}
-                        />
-                      )}
-                    </div>
-                    <span
-                      className={classes.rowGrip}
-                      data-testid="arranger-row-grip"
-                      data-info="Drag to change the height of this track."
-                      onPointerDown={(event) => beginRow(event, lane.id, lane.subLanes)}
-                      onPointerMove={moveRow}
-                      onPointerUp={endRow}
-                      onPointerCancel={() => setRowDrag(null)}
-                      onClick={(event) => event.stopPropagation()}
-                    />
-                  </div>
-                );
-              })}
+              {visibleEntries.map(renderEntry)}
+              {shownEntries.length === 0 && (
+                <Text className={classes.empty}>
+                  {returnEntries.length === 0 ? 'Nothing in this scene yet.' : 'No tracks yet.'}
+                </Text>
+              )}
               {vWindow.bottomSpacerPx > 0 && (
                 <div
                   aria-hidden="true"
@@ -1564,6 +1561,22 @@ function ArrangerBody() {
                   style={{ height: vWindow.bottomSpacerPx }}
                 />
               )}
+              <div className={classes.bottomSection} data-role="arranger-bottom">
+                <ArrangerBottomGrid
+                  layout={layout}
+                  pxPerQuarter={pxPerQuarter}
+                  nameRem={NAME_REM}
+                  gridLines={gridLines}
+                  barBands={barBands}
+                />
+                {returnEntries.map(renderEntry)}
+                <ArrangerMasterRow
+                  sceneId={scene.id}
+                  selected={session.selectedId === MASTER_ROW_ID}
+                  laneWidth={layout.width}
+                  onSelect={() => updateSession({ selectedId: MASTER_ROW_ID })}
+                />
+              </div>
               <ArrangerRelationLines
                 connectors={connectors}
                 nameRem={NAME_REM}
@@ -1588,7 +1601,7 @@ function ArrangerBody() {
           {gridBadge}
         </span>
       </div>
-      {layout.windowed && scene !== null && entries.length > 0 && (
+      {layout.windowed && scene !== null && (
         <div className={classes.hscrollWrap}>
           <HorizontalScrollbar
             range={scrollRange(lanePx, visibleLaneWidth)}

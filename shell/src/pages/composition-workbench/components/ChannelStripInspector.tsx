@@ -25,7 +25,7 @@ import {
   type SynthPatch,
 } from '../audio/audioSchema';
 import { INSERT_FX_REGISTRY, type InsertFxTypeId } from '../audio/insertFxRegistry';
-import type { AudioEngine } from '../audio/types';
+import { MASTER_BUS_ID, type AudioEngine } from '../audio/types';
 import {
   useSoloInFrontNow,
   useSoloInFrontWhen,
@@ -33,6 +33,7 @@ import {
 } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { newDataBlockId } from '../desk';
+import { updateMasterInsertsInList } from '../scene/masterOps';
 import { DEFAULT_SEND_BUSES } from '../scene/mixerModel';
 import { setTrackReturn } from '../scene/returnTrackOps';
 import {
@@ -79,40 +80,51 @@ export function MasterChannelInspector({
 }) {
   const masterGainDb = scene.masterGainDb === undefined ? 0 : scene.masterGainDb;
   return (
-    <Section heading="Master Output" collapsible defaultOpen>
-      <Row name="Master Mute">
-        <MuteButton
-          label="Mute Master"
-          pressed={scene.masterMute ?? false}
-          disabled={disabled}
-          onToggle={(next) => apply((list) => setMasterMute(list, sceneId, next))}
-        />
-      </Row>
-      <Row name="Master Gain">
-        <ScrubNumber
-          aria-label="Master Gain dB"
-          value={masterGainDb}
-          range={[GAIN_DB_MIN, GAIN_DB_MAX]}
-          step={0.1}
-          defaultValue={0}
-          detent={{ value: 0, threshold: 0.5 }}
-          suffix=" dB"
-          disabled={disabled}
-          placeholder="-∞"
-          onPreview={
-            engine
-              ? (value) => engine.setMasterGainDb?.(value < GAIN_DB_MIN ? null : value)
-              : undefined
-          }
-          onChange={(value) =>
-            apply(
-              (list) => setMasterGainDb(list, sceneId, value < GAIN_DB_MIN ? null : value),
-              'master:gain'
-            )
-          }
-        />
-      </Row>
-    </Section>
+    <>
+      <Section heading="Master Output" collapsible defaultOpen>
+        <Row name="Master Mute">
+          <MuteButton
+            label="Mute Master"
+            pressed={scene.masterMute ?? false}
+            disabled={disabled}
+            onToggle={(next) => apply((list) => setMasterMute(list, sceneId, next))}
+          />
+        </Row>
+        <Row name="Master Gain">
+          <ScrubNumber
+            aria-label="Master Gain dB"
+            value={masterGainDb}
+            range={[GAIN_DB_MIN, GAIN_DB_MAX]}
+            step={0.1}
+            defaultValue={0}
+            detent={{ value: 0, threshold: 0.5 }}
+            suffix=" dB"
+            disabled={disabled}
+            placeholder="-∞"
+            onPreview={
+              engine
+                ? (value) => engine.setMasterGainDb?.(value < GAIN_DB_MIN ? null : value)
+                : undefined
+            }
+            onChange={(value) =>
+              apply(
+                (list) => setMasterGainDb(list, sceneId, value < GAIN_DB_MIN ? null : value),
+                'master:gain'
+              )
+            }
+          />
+        </Row>
+      </Section>
+      <InsertFxSection
+        inserts={scene.masterInserts ?? []}
+        busId={MASTER_BUS_ID}
+        disabled={disabled}
+        engine={engine}
+        update={(updater, key) =>
+          apply((list) => updateMasterInsertsInList(list, sceneId, updater), key)
+        }
+      />
+    </>
   );
 }
 
@@ -222,6 +234,121 @@ function InsertFxItemCard({
   );
 }
 
+/** The Insert FX section (Add Insert, cards with bypass, drag-reorder, remove, params) for any bus. */
+export function InsertFxSection({
+  inserts,
+  busId,
+  disabled,
+  engine,
+  update,
+}: {
+  inserts: InsertFxSlot[];
+  /** The id the engine addresses the chain by (a track or group id, or `master`). */
+  busId: string;
+  disabled: boolean;
+  engine?: AudioEngine | null;
+  update: (updater: (current: InsertFxSlot[]) => InsertFxSlot[], coalesceKey?: string) => void;
+}) {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ index: number; side: 'before' | 'after' } | null>(
+    null
+  );
+
+  function updateInsertParam(slotId: string, key: string, value: number) {
+    update(
+      (cur) =>
+        cur.map((s) => (s.id === slotId ? { ...s, params: { ...s.params, [key]: value } } : s)),
+      `${busId}:ins:${slotId}:${key}`
+    );
+  }
+
+  function reorderInsert(fromIndex: number, toIndex: number) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) {
+      return;
+    }
+    update((cur) => {
+      if (fromIndex >= cur.length || toIndex >= cur.length) {
+        return cur;
+      }
+      const next = [...cur];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  }
+
+  return (
+    <Section
+      heading="Insert FX"
+      collapsible
+      defaultOpen
+      aside={
+        inserts.length > 0 ? (
+          <span className={classes.asideSummary}>{inserts.length}</span>
+        ) : undefined
+      }
+    >
+      <Row name="Add Insert">
+        <Select
+          className={classes.grow}
+          aria-label="Add Insert FX"
+          size="xs"
+          placeholder="+ Select FX"
+          value={null}
+          disabled={disabled}
+          data={INSERT_ADD_OPTIONS}
+          onChange={(value) => {
+            if (!value) {
+              return;
+            }
+            const slot = createInsertFxSlot(newDataBlockId(), value as InsertFxTypeId);
+            update((cur) => [...cur, slot]);
+          }}
+        />
+      </Row>
+      <div className={classes.cards}>
+        {inserts.map((slot, index) => (
+          <InsertFxItemCard
+            key={slot.id}
+            slot={slot}
+            index={index}
+            busId={busId}
+            disabled={disabled}
+            engine={engine}
+            dropSide={dropTarget?.index === index ? dropTarget.side : undefined}
+            onDragStart={() => setDragIndex(index)}
+            onDragOver={(side) => {
+              if (dragIndex !== null && dragIndex !== index) {
+                setDropTarget({ index, side });
+              }
+            }}
+            onDrop={() => {
+              if (dragIndex !== null && dropTarget) {
+                let to = dropTarget.side === 'after' ? dropTarget.index + 1 : dropTarget.index;
+                if (dragIndex < to) {
+                  to -= 1;
+                }
+                reorderInsert(dragIndex, to);
+              }
+              setDragIndex(null);
+              setDropTarget(null);
+            }}
+            onDragEnd={() => {
+              setDragIndex(null);
+              setDropTarget(null);
+            }}
+            onToggleBypass={(muted) =>
+              update((cur) => cur.map((s) => (s.id === slot.id ? { ...s, enabled: !muted } : s)))
+            }
+            onRemove={() => update((cur) => cur.filter((s) => s.id !== slot.id))}
+            onParamChange={(key, value) => updateInsertParam(slot.id, key, value)}
+          />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 /**
  * Inspector sections for a selected Track or Collection:
  * - Solo/Mute (combined row), Gain (-60..+6 dB / -∞), Pan (-1..+1)
@@ -262,10 +389,6 @@ export function ChannelStripInspector({
   const settingsCtx = useOptionalCompositionSettingsActions();
   const soloInFrontNow = useSoloInFrontNow();
   const soloInFront = useSoloInFrontWhen(Boolean((track ?? collection)?.solo));
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ index: number; side: 'before' | 'after' } | null>(
-    null
-  );
   const bus = track ?? collection;
   if (!bus) {
     return null;
@@ -278,33 +401,6 @@ export function ChannelStripInspector({
   const patch: SynthPatch = track?.synthPatch ?? defaultPreset;
   const returnBuses =
     scene && returns ? returns : DEFAULT_SEND_BUSES.map((b) => ({ id: b.id, name: b.label }));
-
-  function updateInsertParam(slotId: string, key: string, value: number) {
-    apply(
-      (list) =>
-        updateBusInsertsInList(list, busId, (cur) =>
-          cur.map((s) => (s.id === slotId ? { ...s, params: { ...s.params, [key]: value } } : s))
-        ),
-      `${busId}:ins:${slotId}:${key}`
-    );
-  }
-
-  function reorderInsert(fromIndex: number, toIndex: number) {
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) {
-      return;
-    }
-    apply((list) =>
-      updateBusInsertsInList(list, busId, (cur) => {
-        if (fromIndex >= cur.length || toIndex >= cur.length) {
-          return cur;
-        }
-        const next = [...cur];
-        const [moved] = next.splice(fromIndex, 1);
-        next.splice(toIndex, 0, moved);
-        return next;
-      })
-    );
-  }
 
   function updateSendPct(targetBusId: string, pct: number) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
@@ -470,82 +566,15 @@ export function ChannelStripInspector({
         </Section>
       )}
 
-      <Section
-        heading="Insert FX"
-        collapsible
-        defaultOpen
-        aside={
-          inserts.length > 0 ? (
-            <span className={classes.asideSummary}>{inserts.length}</span>
-          ) : undefined
+      <InsertFxSection
+        inserts={inserts}
+        busId={busId}
+        disabled={disabled}
+        engine={engine}
+        update={(updater, key) =>
+          apply((list) => updateBusInsertsInList(list, busId, updater), key)
         }
-      >
-        <Row name="Add Insert">
-          <Select
-            className={classes.grow}
-            aria-label="Add Insert FX"
-            size="xs"
-            placeholder="+ Select FX"
-            value={null}
-            disabled={disabled}
-            data={INSERT_ADD_OPTIONS}
-            onChange={(value) => {
-              if (!value) {
-                return;
-              }
-              const slot = createInsertFxSlot(newDataBlockId(), value as InsertFxTypeId);
-              apply((list) => updateBusInsertsInList(list, busId, (cur) => [...cur, slot]));
-            }}
-          />
-        </Row>
-        <div className={classes.cards}>
-          {inserts.map((slot, index) => (
-            <InsertFxItemCard
-              key={slot.id}
-              slot={slot}
-              index={index}
-              busId={busId}
-              disabled={disabled}
-              engine={engine}
-              dropSide={dropTarget?.index === index ? dropTarget.side : undefined}
-              onDragStart={() => setDragIndex(index)}
-              onDragOver={(side) => {
-                if (dragIndex !== null && dragIndex !== index) {
-                  setDropTarget({ index, side });
-                }
-              }}
-              onDrop={() => {
-                if (dragIndex !== null && dropTarget) {
-                  let to = dropTarget.side === 'after' ? dropTarget.index + 1 : dropTarget.index;
-                  if (dragIndex < to) {
-                    to -= 1;
-                  }
-                  reorderInsert(dragIndex, to);
-                }
-                setDragIndex(null);
-                setDropTarget(null);
-              }}
-              onDragEnd={() => {
-                setDragIndex(null);
-                setDropTarget(null);
-              }}
-              onToggleBypass={(muted) =>
-                apply((list) =>
-                  updateBusInsertsInList(list, busId, (cur) =>
-                    cur.map((s) => (s.id === slot.id ? { ...s, enabled: !muted } : s))
-                  )
-                )
-              }
-              onRemove={() =>
-                apply((list) =>
-                  updateBusInsertsInList(list, busId, (cur) => cur.filter((s) => s.id !== slot.id))
-                )
-              }
-              onParamChange={(key, value) => updateInsertParam(slot.id, key, value)}
-            />
-          ))}
-        </div>
-      </Section>
+      />
 
       <Section
         heading="Sends"

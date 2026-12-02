@@ -22,3 +22,5 @@ Adding or removing your own row needs no lock on this file; any session may `git
 | ../.githooks/pre-commit, scripts/check-boundaries.mjs | workbench | 2026-12-01 | M4d: enforce the redraw guard (hook runs redrawGuard.page.test; boundary rule bans whole-desk/whole-session reads in panels) |
 | src/pages/CompositionWorkbench.page.tsx | workbench | 2026-12-01 | M4d: page-fed panels (canvas, desk, node detail, editor, inspector) must not redraw on every page render |
 | src/components/PianoRoll/ | workbench | 2026-12-01 | M4d part 4: PianoRoll renders a second time with identical props (only the workbench uses it) |
+| WORKFLOW.md, CLAUDE.md, .claude/settings.json, .claude/hooks/guard_gate.py, ../.claude/settings.json | workbench | 2026-12-01 | GOVERNANCE-14: gate only at arc end with the human's permission (rule, hook, allow list) |
+| src/lib/core/boundaries.test.ts | workbench | 2026-12-01 | GOVERNANCE-15: file-size rule tests (script already locked above) |

@@ -72,6 +72,8 @@ export interface SceneData {
   markers: unknown[];
   masterGainDb?: number | null;
   masterMute?: boolean;
+  /** Insert FX on the master bus, run before the master gain and limiter (absent = none). */
+  masterInserts?: InsertFxSlot[];
   /** Set once the scene's returns are Track blocks (`isReturn`); the migration skips such a scene. */
   returnsAsTracks?: true;
 }
@@ -432,6 +434,10 @@ function validateSceneData(data: unknown): string | null {
   }
   if (data.masterMute !== undefined && typeof data.masterMute !== 'boolean') {
     return 'Scene master mute must be a boolean.';
+  }
+  const masterInsertsErr = validateInsertFxList(data.masterInserts);
+  if (masterInsertsErr) {
+    return masterInsertsErr;
   }
   if (data.returnsAsTracks !== undefined && data.returnsAsTracks !== true) {
     return 'Scene returnsAsTracks must be true when present.';
