@@ -17,4 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/pages/composition-workbench/ | workbench | 2026-12-02 | fixes-2 M6 to M9 (metronome, transport header, readout, saved loop and playhead) |
