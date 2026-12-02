@@ -483,7 +483,6 @@
 
 .strip[data-dragging="true"] .vuPair {
   border-color: var(--accent);
-  cursor: none;
 }
 
 .unityRule {
@@ -605,7 +604,6 @@
 
 .strip[data-dragging="true"] .dbFooterRow {
   background: color-mix(in srgb, var(--accent) 16%, var(--panel-header));
-  cursor: none;
 }
 
 .dbFooterFill {

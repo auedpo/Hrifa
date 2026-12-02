@@ -594,3 +594,38 @@ describe('M6 collapsible Section, SectionGroup, propertySplit Row, and ActionGly
     expect(screen.getByTestId('grip-h')).toHaveAttribute('data-axis', 'horizontal');
   });
 });
+
+describe('ScrubNumber held wheel ends with every kind of press end (M10)', () => {
+  it('pointercancel, lostpointercapture and unmount each remove the wheel listener', () => {
+    const wheelFree = (el: Element) =>
+      fireEvent(
+        el,
+        new WheelEvent('wheel', { deltaY: -100, deltaMode: 0, bubbles: true, cancelable: true })
+      );
+    const ends: Array<(el: Element, unmount: () => void) => void> = [
+      (el) => fireEvent.pointerCancel(el, { pointerId: 5 }),
+      (el) => fireEvent.lostPointerCapture(el, { pointerId: 5 }),
+      (_el, unmount) => unmount(),
+    ];
+    for (const end of ends) {
+      const onPreview = vi.fn();
+      const onChange = vi.fn();
+      const { unmount } = render(
+        <KitScope>
+          <ScrubNumber aria-label="Held" value={0} onChange={onChange} onPreview={onPreview} />
+        </KitScope>
+      );
+      const spin = screen.getByRole('spinbutton', { name: 'Held' });
+      fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 5 });
+      expect(wheelFree(spin)).toBe(false); // held: prevented
+      end(spin, unmount);
+      onPreview.mockClear(); // the end itself may revert; what follows must change nothing
+      onChange.mockClear();
+      expect(wheelFree(spin)).toBe(true); // ended: not prevented
+      expect(wheelFree(document.body)).toBe(true);
+      expect(onPreview).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+});

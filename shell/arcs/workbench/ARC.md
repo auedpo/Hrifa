@@ -40,6 +40,19 @@ Finish the open fixes from the first fixes arc, in the order the human picks (M4
   - Wheel and drag in one press both count (+3 notches plus a small drag).
   - Release after a wheel is not a click (never opens typing). Escape while held undoes the hold, as it undoes a drag.
 - Checkpoint decision (human 2026-12-02, after trying hold-and-wheel: "okay, works. if the mouse can['t] be warped back - can we at least show it on drag so the user has some sense of where it is?"): the pointer stays VISIBLE while dragging (the scrub cursor). The `cursor: none` while dragging copied Bitwig, which warps the pointer back; a page cannot. Remove it in `src/ui/kit.module.css` (ScrubNumber, PositionScrub), `MixerPanel.module.css:486,608`, `VuGainPill.module.css:28`; at M10's close rewrite the rule in `src/theme/THEMING.md:96` and the `semantic.ts:11` comment (theme lock).
+- Step (a) DONE (commit "M10 (a)", human: "that works"; "its what opendaw does too"). Held-wheel step sizes for (b), the orchestrator's pick from each control's arrow-key step (the human may change them after trying): gain (Mixer, Arranger pill) 1 dB, Shift 0.1 dB, below the minimum to -inf like the down arrow; pan and send 1%, Shift 0.1%; Start/Duration one step of the part pressed (bar, beat, tick), Shift ignored (parts do not split).
+- Step (b) DONE (W-139; commit "W-139 M10 a b"); human: "m10 a/b work".
+- **Step (c): Shift = 5 times finer, everywhere** (human 2026-12-02: "rather than making shift be a fixed value it should make it so that the distance required to move the same 1 'unit' should be about 5 times greater. that would mean shift plus mousewheel would be 1/5 the adjustment. for sends I don't think that we need to store decimal %, for anything that does have decimal precision I think that would be beneficial. This includes volumes and parameters."; table confirmed "this looks good", "put this as m10c"). One factor `SHIFT_FINE = 0.2` exported from `src/ui/heldWheel.ts`, used by every scrubber's drag AND held wheel (today: ScrubNumber and PositionScrub 0.1, Mixer gain 0.08/0.3, pill 0.06/0.28).
+  | Control | Stored as | Plain notch | Shift notch | Shift drag |
+  |---|---|---|---|---|
+  | Tempo (and every ScrubNumber with a whole-number `step`) | whole units | 1 step | 1 step every 5 notches | 5x the distance per step |
+  | Start, Duration | bars, beats, ticks | 1 part | 1 part every 5 notches | 5x the distance |
+  | Send | whole % | 1% | 1% every 5 notches | 5x the distance |
+  | Pan | whole % | 1% | 1% every 5 notches | 5x the distance |
+  | Gain (Mixer, Arranger pill) | 0.05 dB grid | 1 dB | 0.2 dB | 5x the distance |
+  | ScrubNumber with a decimal `step` (synth, FX, other parameters) | its decimals | 1 step | 1/5 step | 5x the distance, 1/5-step resolution |
+  - Whole or decimal comes from the field's own `step` (orchestrator, 2026-12-02: same results as the table without marking each field; an explicit override only if a field turns out wrong). Whole-unit fields count Shift notches as exact fifths (an integer counter, never rounded floats) and release a unit at five.
+  - Arrow keys are not scrubbing and stay as they are.
 - Steps: (a) orchestrator thin slice on `ScrubNumber`, the human tries it on Tempo; (b) builder moves `PositionScrub`, `mixerDrag.ts` and `VuGainPill.tsx` onto the same rule through one shared helper.
 - Acceptance: [ ] the human tried the slice; [ ] a test per control: held wheel steps and previews, release commits once, unheld wheel does nothing, Escape reverts, the panel does not scroll; no pointer lock anywhere; [ ] the human tried all five
 - Human checkpoint after: yes (after (a) and after (b))

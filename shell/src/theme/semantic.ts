@@ -8,7 +8,8 @@ type Variables = Record<string, string>;
 /**
  * `--cursor-scrub`: the pointer over a box that changes its number by dragging (the normal arrow with
  * a small up-down arrow beside it, as in Bitwig). 26px image, click point at the arrow tip (4, 2);
- * falls back to `ns-resize` if the image does not load. While dragging, controls set `cursor: none`.
+ * falls back to `ns-resize` if the image does not load. It stays visible while dragging: never `cursor: none`
+ * (W-139: a page cannot warp the pointer back to the press point as Bitwig does, so a hidden pointer is lost).
  */
 const CURSOR_SCRUB =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 32 32'%3E%3Cpath d='M5 3v17l4.3-4 3 6.8 2.6-1.2-3-6.6H18z' fill='%23111' stroke='%23fff' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M24 5l-3.2 4h2.4v8h-2.4l3.2 4 3.2-4h-2.4V9h2.4z' fill='%23111' stroke='%23fff' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E\") 4 2, ns-resize";

@@ -1,4 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import { listenHeldWheel } from '../../../ui/heldWheel';
 import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
 
 const DB_SPAN = GAIN_DB_MAX - GAIN_DB_MIN;
@@ -16,6 +17,45 @@ export function formatMixerPan(pan: number): string {
   }
   const pct = Math.round(Math.abs(pan) * 100);
   return pan < 0 ? `${pct}% L` : `${pct}% R`;
+}
+
+/**
+ * Ends a press whose element may unmount mid-press (M10 review: a strip removed by Ctrl+Z while held never
+ * gets its own pointerup or lostpointercapture, which left the held-wheel listener swallowing every wheel).
+ * Bubble phase, so a normal release reaches the strip's own handler first and commits; this one only cleans up.
+ */
+function onReleaseAnywhere(pointerId: number, end: () => void): () => void {
+  const onEnd = (ev: PointerEvent) => {
+    if (ev.pointerId === pointerId) {
+      end();
+    }
+  };
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
+  return () => {
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+  };
+}
+
+/**
+ * One held-wheel step of a gain (M10): 1 dB per notch, 0.1 dB with Shift, on the 0.05 dB grid. Down past the
+ * minimum gives -inf (`null`); up from -inf gives the minimum (the pill's arrow keys use 0.25 dB with Shift and
+ * add a step from the minimum; the wheel follows the M10 decision instead).
+ */
+export function stepGainDb(db: number | null, notches: number, fine: boolean): number | null {
+  const delta = fine ? 0.1 : 1;
+  let next = db;
+  for (let index = 0; index < Math.abs(notches); index += 1) {
+    if (notches > 0) {
+      next =
+        next === null ? GAIN_DB_MIN : Math.min(GAIN_DB_MAX, Math.round((next + delta) * 20) / 20);
+    } else if (next !== null) {
+      const lower = next - delta;
+      next = lower < GAIN_DB_MIN ? null : Math.round(lower * 20) / 20;
+    }
+  }
+  return next;
 }
 
 function snapGainDb(rawDb: number): number | null {
@@ -112,7 +152,21 @@ export function startMixerGainDrag(
     }
   };
 
+  // Held wheel (M10): each notch steps the gain while the button is down; wheel and drag both count.
+  const stopWheel = listenHeldWheel((notches, fine) => {
+    const next = stepGainDb(lastSnapped, notches, fine);
+    moved = true;
+    currentDb = next === null ? GAIN_DB_MIN - 0.5 : next;
+    if (next !== lastSnapped) {
+      lastSnapped = next;
+      applyGainDom(stripEl, next);
+      onPreview(next);
+    }
+  });
+
   const cleanup = () => {
+    stopWheel();
+    stopStray();
     if (stripEl) {
       delete stripEl.dataset.dragging;
     }
@@ -160,6 +214,12 @@ export function startMixerGainDrag(
   target.addEventListener('pointercancel', onCancel);
   target.addEventListener('lostpointercapture', onUp);
   window.addEventListener('keydown', onKeyDown, true);
+  const stopStray = onReleaseAnywhere(event.pointerId, () => {
+    if (!finished) {
+      finished = true;
+      cleanup();
+    }
+  });
 }
 
 function applyPanDom(panRowEl: HTMLElement | null, trackEl: HTMLElement, pan: number) {
@@ -214,7 +274,24 @@ export function startMixerPanDrag(
     }
   };
 
+  // Held wheel (M10): 1% per notch, 0.1% with Shift; wheel and drag both count.
+  const stopWheel = listenHeldWheel((notches, fine) => {
+    const next = Math.max(
+      -1,
+      Math.min(1, Math.round((lastSnapped + (notches * (fine ? 0.1 : 1)) / 100) * 1000) / 1000)
+    );
+    moved = true;
+    current = next;
+    if (next !== lastSnapped) {
+      lastSnapped = next;
+      applyPanDom(panRowEl, target, next);
+      onPreview(next);
+    }
+  });
+
   const cleanup = () => {
+    stopWheel();
+    stopStray();
     target.removeEventListener('pointermove', onMove);
     target.removeEventListener('pointerup', onUp);
     target.removeEventListener('pointercancel', onCancel);
@@ -259,6 +336,12 @@ export function startMixerPanDrag(
   target.addEventListener('pointercancel', onCancel);
   target.addEventListener('lostpointercapture', onUp);
   window.addEventListener('keydown', onKeyDown, true);
+  const stopStray = onReleaseAnywhere(event.pointerId, () => {
+    if (!finished) {
+      finished = true;
+      cleanup();
+    }
+  });
 }
 
 function applySendDom(sendBarEl: HTMLElement, pct: number) {
@@ -317,7 +400,24 @@ export function startMixerSendDrag(
     }
   };
 
+  // Held wheel (M10): 1% per notch, 0.1% with Shift; wheel and drag both count.
+  const stopWheel = listenHeldWheel((notches, fine) => {
+    const next = Math.max(
+      0,
+      Math.min(100, Math.round((lastRounded + notches * (fine ? 0.1 : 1)) * 10) / 10)
+    );
+    moved = true;
+    current = next;
+    if (next !== lastRounded) {
+      lastRounded = next;
+      applySendDom(target, next);
+      onPreview(next);
+    }
+  });
+
   const cleanup = () => {
+    stopWheel();
+    stopStray();
     delete target.dataset.dragging;
     target.removeEventListener('pointermove', onMove);
     target.removeEventListener('pointerup', onUp);
@@ -367,4 +467,10 @@ export function startMixerSendDrag(
   target.addEventListener('pointercancel', onCancel);
   target.addEventListener('lostpointercapture', onUp);
   window.addEventListener('keydown', onKeyDown, true);
+  const stopStray = onReleaseAnywhere(event.pointerId, () => {
+    if (!finished) {
+      finished = true;
+      cleanup();
+    }
+  });
 }

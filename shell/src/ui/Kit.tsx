@@ -30,6 +30,7 @@ import {
 } from '@mantine/core';
 import { Data } from '../components/Data/Data';
 import { normalizeWheelDelta, wheelDeltaToSteps } from '../lib/core';
+import { listenHeldWheel } from './heldWheel';
 import { ChevronDownGlyph } from './Icons';
 import { useTipDelay } from './settings';
 import { DEFAULT_DENSITY, TIP_WIDTH, tokenStyle, type Density } from './tokens';
@@ -392,9 +393,6 @@ export function NumberField({
  * - Pass `range={[min, max]}` for a genuinely bounded range (draws the `--accent` fill bar, unipolar or bipolar from 0).
  * - Pass `clamp={[min, max]}` for a safety clamp without a fill bar.
  */
-/** A held-wheel notch (M10): a mouse notch normalizes to at least this; trackpad deltas add up to it. */
-const HELD_WHEEL_NOTCH_PX = 32;
-
 export function ScrubNumber({
   value,
   onChange,
@@ -462,8 +460,6 @@ export function ScrubNumber({
     accumNorm: number;
     /** Held-wheel steps (M10): one notch is exactly one step (a tenth with Shift), added to the drag's steps. */
     wheelSteps: number;
-    /** Trackpad wheel pixels not yet worth a notch. */
-    wheelRemainder: number;
     pointerId: number;
     /** The press became a drag or a held-wheel change (so its release is not a click). */
     moved: boolean;
@@ -710,33 +706,17 @@ export function ScrubNumber({
           accumSteps: 0,
           accumNorm: isLog ? valueToNorm(numValue) : 0,
           wheelSteps: 0,
-          wheelRemainder: 0,
           pointerId: e.pointerId,
           moved: false,
           stopWheel: () => undefined,
         };
         // Held wheel (M10, human 2026-12-02): while the button is down, each notch steps the value and the
         // panel does not scroll. Native and non-passive, because React's onWheel is passive (no preventDefault).
-        const onHeldWheel = (we: WheelEvent) => {
+        hold.stopWheel = listenHeldWheel((notches, fine) => {
           if (dragRef.current !== hold) {
             return;
           }
-          we.preventDefault();
-          we.stopPropagation();
-          const up = -normalizeWheelDelta(we).dy; // wheel up increases
-          let notches: number;
-          if (Math.abs(up) >= HELD_WHEEL_NOTCH_PX) {
-            notches = Math.sign(up);
-            hold.wheelRemainder = 0;
-          } else {
-            hold.wheelRemainder += up;
-            notches = Math.trunc(hold.wheelRemainder / HELD_WHEEL_NOTCH_PX);
-            hold.wheelRemainder -= notches * HELD_WHEEL_NOTCH_PX;
-          }
-          if (notches === 0) {
-            return;
-          }
-          const steps = notches * (we.shiftKey ? 0.1 : 1);
+          const steps = notches * (fine ? 0.1 : 1);
           hold.moved = true;
           setDragging(true);
           if (isLog) {
@@ -744,10 +724,8 @@ export function ScrubNumber({
           } else {
             hold.wheelSteps += steps;
           }
-          emitScrub(hold, we.shiftKey);
-        };
-        window.addEventListener('wheel', onHeldWheel, { passive: false, capture: true });
-        hold.stopWheel = () => window.removeEventListener('wheel', onHeldWheel, { capture: true });
+          emitScrub(hold, fine);
+        });
         dragRef.current = hold;
       }}
       onPointerMove={(e) => {

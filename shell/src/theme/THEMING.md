@@ -93,7 +93,7 @@ or smaller inline SVG with a fallback keyword. The cursor reference mock is
 
 | Role | Use | Fallback |
 | --- | --- | --- |
-| `--cursor-scrub` | a box whose number changes by dragging (arrow plus small up-down arrow); hide the pointer while dragging with `cursor: none` | `ns-resize` |
+| `--cursor-scrub` | a box whose number changes by dragging (arrow plus small up-down arrow); it stays visible while dragging, never `cursor: none` (W-139: a page cannot warp the pointer back as Bitwig does) | `ns-resize` |
 
 ## One accent, many categories
 

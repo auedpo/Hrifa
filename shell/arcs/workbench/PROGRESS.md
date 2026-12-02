@@ -14,16 +14,19 @@
 | M4b build (2026-12-01, uncommitted) | `Kit.tsx:760`, `PositionScrub.tsx:200` open typing only on Ctrl/Meta; table rows tested; 11 test files moved | 11 files green, run singly (Kit 18/18 re-run by orchestrator); typecheck clean; lint 0 errors, format clean on 13 files (orchestrator) | builder fresh, 99.9k tokens measured (self-reported ~60k), 31 calls; one whole-project lint from the orchestrator's wrong brief line (`yarn oxlint` script appends `.`) |
 | M4b review (2026-12-01) | FAIL: 2 helpers still plain-clicked (`notesPropertiesPanel.test.tsx:136`, `HarmonicFieldLab.audio.test.tsx:335`; the scan missed helpers taking the field as a parameter), 2 stale comments, no Ctrl+double-click row; all fixed by the orchestrator | notesPropertiesPanel 26/26 (12 failed before), HFL.audio 20/20, Kit 18/18; lint 0 errors, format clean | reviewer 53k measured. Wider scan found no other helper |
 | M4b closed (2026-12-01, "W-138 M4b") | human tried it: "yes, that works" | no gate (arc end) | - |
+| M10 (b) build (2026-12-02, uncommitted) | shared `src/ui/heldWheel.ts`; PositionScrub, Mixer gain/pan/send, VuGainPill on the held wheel; 3 `cursor: none` removed; theme docs rewritten (orchestrator) | heldWheel 4, PositionScrub 19, mixerDrag 7 (re-run by orchestrator), VuGainPill 5, Kit 18; typecheck clean; lint/format/stylelint clean | builder fresh, 121.8k measured (self-reported ~100k), 42 calls |
+| M10 (b) committed (2026-12-02, "W-139 M10 a b") | W-139; shell ARCHITECTURE.md row for `heldWheel.ts`; theme docs | no gate (arc end) | human: "m10 a/b work" |
+| M10 (b) review (2026-12-02) | FAIL: PositionScrub had no pointercancel/lostpointercapture (held-wheel listener leaked, page wheel dead); mixer drags leaked when the strip unmounts mid-press; end paths untested; Shift on a send is lost on release (rounded to whole %), Shift on pan does not move its label. Leaks and comments fixed by the orchestrator; end-path tests by the same builder (resumed) | Kit 19, PositionScrub 20, mixerDrag 11 (re-run by orchestrator), VuGainPill 6; typecheck clean; lint, format clean on all 11 M10 files (orchestrator) | reviewer 63.8k; builder resume 133k measured (self-reported ~30k: a resume re-reads its context); builder total ~255k, next builder fresh |
 | M10 (a) (2026-12-02, "M10 (a)") | ScrubNumber: pointer lock tried and dropped (Chrome's Esc notice, no flag), hold-and-wheel (1 notch = 1 step), pointer visible while dragging; the edge lock that ended drags removed | Kit 18/18; typecheck, lint, format, stylelint clean | orchestrator; human: "okay, works", "that works" |
 | GOVERNANCE-17 (2026-12-01, cf55b77, 5010ea4) | formatter hook follows tool-named package scripts (`yarn oxlint <files>` = whole project) | hook test 29/29; the old hook fails 7 | human: "no you'll fix the hooks gap now" |
 
 ## Shared touches (locks taken)
 - `redrawGuard.page.test.tsx` (2026-12-01, comment points at `old/ARC.fixes.md`), committed 3891aea, released
-- M10 (2026-12-01, held): `src/ui/Kit.tsx` + test
+- M10 (2026-12-01, held): `src/ui/` (Kit, kit.module.css, new heldWheel), workbench `components/` scrubbers, `src/theme/THEMING.md` + `semantic.ts` comment (edited, uncommitted)
 - M4b (2026-12-01): `src/ui/Kit.tsx` + test, `PositionScrub.tsx` and workbench tests, 6 harmonic-field-lab test files; released after the "W-138 M4b" commit
 
 ## Open questions for human
 - M4b table confirmed ("table looks good"). M6 to M9 added with the human's answers (readout format, Ctrl+click entry, loop and playhead saved, count-in). Open: approve `ARC.md`; the M8 parsing table (before M8); double-click Stop read as "double-click only, bar 1 even with the loop on" (unconfirmed).
 
 ## Next action
-M10 (b) builder running (shared `src/ui/heldWheel.ts`; `PositionScrub`, `mixerDrag.ts`, `VuGainPill.tsx`; pointer visible); then reviewer, the human tries all five, theme docs (THEMING.md:96, semantic.ts:11), W row, M10 commit.
+M10 (c) builder (fresh): Shift = 5x finer on every scrubber (ARC M10 table); then reviewer, the human tries Shift, M10 close (W row amending W-139, collapse ARC, release locks); then M6.

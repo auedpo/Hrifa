@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { subscribeFrame } from '../../../lib/core';
+import { listenHeldWheel } from '../../../ui/heldWheel';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
 import {
@@ -14,6 +15,7 @@ import {
   resetMeterClip,
   stepMeterChannel,
 } from './meterBallistics';
+import { stepGainDb } from './mixerDrag';
 import classes from './VuGainPill.module.css';
 
 const DB_SPAN = GAIN_DB_MAX - GAIN_DB_MIN;
@@ -57,7 +59,10 @@ export function VuGainPill({
     lastGainDb: number | null;
     currentDb: number;
     moved: boolean;
+    stopWheel: () => void;
   } | null>(null);
+
+  useEffect(() => () => dragRef.current?.stopWheel(), []);
   const barLRef = useRef<HTMLDivElement>(null);
   const barRRef = useRef<HTMLDivElement>(null);
   const peakLRef = useRef<HTMLDivElement>(null);
@@ -118,6 +123,7 @@ export function VuGainPill({
       event.preventDefault();
       event.stopPropagation();
       const revertTo = dragRef.current.startGainDb;
+      dragRef.current.stopWheel();
       dragRef.current = null;
       setDragging(false);
       setPreviewGainDb(undefined);
@@ -140,13 +146,35 @@ export function VuGainPill({
     event.currentTarget.setPointerCapture?.(event.pointerId);
     setDragging(true);
     const startDb = gainDb === null ? GAIN_DB_MIN - 0.5 : gainDb;
-    dragRef.current = {
+    dragRef.current?.stopWheel();
+    const hold: NonNullable<typeof dragRef.current> = {
       lastY: event.clientY,
       startGainDb: gainDb,
       lastGainDb: gainDb,
       currentDb: startDb,
       moved: false,
+      stopWheel: () => undefined,
     };
+    // Held wheel (M10): each notch steps 1 dB (Shift 0.1 dB) while the button is down; previewed like the
+    // drag and committed once on release; wheel and drag in one press both count.
+    hold.stopWheel = listenHeldWheel((notches, fine) => {
+      if (dragRef.current !== hold) {
+        return;
+      }
+      const next = stepGainDb(hold.lastGainDb, notches, fine);
+      hold.moved = true;
+      hold.currentDb = next === null ? GAIN_DB_MIN - 0.5 : next;
+      if (next !== hold.lastGainDb) {
+        hold.lastGainDb = next;
+        if (onPreview) {
+          setPreviewGainDb(next);
+          onPreview(next);
+        } else {
+          onChange(next);
+        }
+      }
+    });
+    dragRef.current = hold;
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -183,6 +211,7 @@ export function VuGainPill({
       return;
     }
     dragRef.current = null;
+    current.stopWheel();
     setDragging(false);
     setPreviewGainDb(undefined);
     if (onPreview && current.moved && current.lastGainDb !== current.startGainDb) {
@@ -196,6 +225,7 @@ export function VuGainPill({
       return;
     }
     dragRef.current = null;
+    current.stopWheel();
     setDragging(false);
     setPreviewGainDb(undefined);
     if (onPreview && current.moved) {

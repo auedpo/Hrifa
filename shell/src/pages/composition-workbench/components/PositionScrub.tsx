@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { listen } from '../../../lib/core';
+import { listenHeldWheel } from '../../../ui/heldWheel';
 import {
   formatLength,
   formatPosition,
@@ -77,7 +79,16 @@ export function PositionScrub({
     start: Rational;
     part: TimePart;
     moved: boolean;
+    /** Held-wheel notches so far (wheel up is +1); they add to the drag's steps. */
+    notches: number;
+    /** Steps from the drag alone, so a wheel notch after a drag keeps the drag's steps. */
+    dragCount: number;
+    /** The last value written (starts at the value the hold began at). */
+    last: Rational;
+    stopHold: () => void;
   } | null>(null);
+
+  useEffect(() => () => dragRef.current?.stopHold(), []);
 
   useEffect(() => {
     if (editing && inputRef.current) {
@@ -164,13 +175,57 @@ export function PositionScrub({
           const hit = (event.target as HTMLElement).closest?.('[data-part]');
           const part = (hit?.getAttribute('data-part') as TimePart | null) ?? lastPart;
           setLastPart(part);
-          dragRef.current = {
+          dragRef.current?.stopHold();
+          const hold: NonNullable<typeof dragRef.current> = {
             startX: event.clientX,
             startY: event.clientY,
             start: value,
             part,
             moved: false,
+            notches: 0,
+            dragCount: 0,
+            last: value,
+            stopHold: () => undefined,
           };
+          // Held wheel (M10): while the button is down each notch steps the part pressed, one step each,
+          // cumulative from the value the hold began at; Shift is ignored (parts do not split). Each step
+          // is committed, as the drag's steps are. Escape undoes the hold.
+          const write = () => {
+            const next = stepBy(hold.start, hold.part, hold.dragCount + hold.notches);
+            if (compareRational(next, hold.last) !== 0) {
+              hold.last = next;
+              onCommit(next);
+            }
+          };
+          const stopNotches = listenHeldWheel((notches) => {
+            if (dragRef.current !== hold) {
+              return;
+            }
+            hold.moved = true;
+            setDragging(true);
+            hold.notches += notches;
+            write();
+          });
+          const onEscape = (key: KeyboardEvent) => {
+            if (key.key !== 'Escape' || dragRef.current !== hold) {
+              return;
+            }
+            key.preventDefault();
+            key.stopPropagation();
+            dragRef.current = null;
+            hold.stopHold();
+            setDragging(false);
+            if (compareRational(hold.start, hold.last) !== 0) {
+              onCommit(hold.start);
+            }
+          };
+          // `listen` (FOUNDATION-3: no raw keydown listeners); the hold owns it and ends it in stopHold.
+          const escape = listen(window, 'keydown', (key) => onEscape(key as KeyboardEvent), true);
+          hold.stopHold = () => {
+            stopNotches();
+            escape.terminate();
+          };
+          dragRef.current = hold;
         }}
         onPointerMove={(event) => {
           const drag = dragRef.current;
@@ -184,15 +239,31 @@ export function PositionScrub({
           }
           drag.moved = true;
           setDragging(true);
-          const count = Math.round(((dx + dy) / PIXELS_PER_STEP) * (event.shiftKey ? 0.1 : 1));
-          const next = stepBy(drag.start, drag.part, count);
-          if (compareRational(next, value) !== 0) {
+          drag.dragCount = Math.round(((dx + dy) / PIXELS_PER_STEP) * (event.shiftKey ? 0.1 : 1));
+          const next = stepBy(drag.start, drag.part, drag.dragCount + drag.notches);
+          if (compareRational(next, drag.last) !== 0) {
+            drag.last = next;
             onCommit(next);
           }
+        }}
+        onPointerCancel={() => {
+          // Every way a press ends stops its held wheel (M10 review: without these, a cancelled press left
+          // the window listener on, so every wheel on the page stepped this field).
+          const drag = dragRef.current;
+          dragRef.current = null;
+          drag?.stopHold();
+          setDragging(false);
+        }}
+        onLostPointerCapture={() => {
+          const drag = dragRef.current;
+          dragRef.current = null;
+          drag?.stopHold();
+          setDragging(false);
         }}
         onPointerUp={(event) => {
           const drag = dragRef.current;
           dragRef.current = null;
+          drag?.stopHold();
           setDragging(false);
           if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
             event.currentTarget.releasePointerCapture(event.pointerId);

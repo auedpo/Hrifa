@@ -194,3 +194,88 @@ describe('PositionScrub text entry', () => {
     expect(shown()).toBe('1.1.1.00');
   });
 });
+
+describe('PositionScrub held wheel (M10)', () => {
+  const press = (name: string) =>
+    fireEvent.pointerDown(part(name), { button: 0, clientX: 100, clientY: 50 });
+  const wheelOn = (deltaY: number) => {
+    const event = new WheelEvent('wheel', { deltaY, deltaMode: 0, cancelable: true });
+    fireEvent(window, event);
+    return event;
+  };
+
+  it('steps the part pressed by one per notch, commits each, and prevents scrolling', () => {
+    const onCommit = vi.fn();
+    render(<Harness start={at('1.1.1.00')} onCommit={onCommit} />);
+    press('beat');
+    expect(wheelOn(-100).defaultPrevented).toBe(true);
+    expect(shown()).toBe('1.2.1.00');
+    wheelOn(-100);
+    expect(shown()).toBe('1.3.1.00');
+    wheelOn(100);
+    expect(shown()).toBe('1.2.1.00');
+    expect(onCommit).toHaveBeenCalledTimes(3);
+    fireEvent.pointerUp(spin(), { button: 0, ctrlKey: true });
+    // a release after a wheel is not a click: typing never opens
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(wheelOn(-100).defaultPrevented).toBe(false);
+  });
+
+  it('does nothing without the button held and never locks the pointer', () => {
+    const onCommit = vi.fn();
+    const lock = vi.fn();
+    Element.prototype.requestPointerLock = lock;
+    render(<Harness start={at('1.1.1.00')} onCommit={onCommit} />);
+    expect(wheelOn(-100).defaultPrevented).toBe(false);
+    press('bar');
+    fireEvent.pointerMove(spin(), { clientX: 130, clientY: 50 });
+    expect(lock).not.toHaveBeenCalled();
+    expect(onCommit).toHaveBeenCalled();
+  });
+
+  it('wheel and drag in one press both count', () => {
+    render(<Harness start={at('1.1.1.00')} onCommit={vi.fn()} />);
+    press('bar');
+    wheelOn(-100);
+    wheelOn(-100);
+    expect(shown()).toBe('3.1.1.00');
+    fireEvent.pointerMove(spin(), { clientX: 106, clientY: 50 });
+    expect(shown()).toBe('4.1.1.00');
+  });
+
+  it('Escape while held restores the start value', () => {
+    render(<Harness start={at('1.1.1.00')} onCommit={vi.fn()} />);
+    press('bar');
+    wheelOn(-100);
+    expect(shown()).toBe('2.1.1.00');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(shown()).toBe('1.1.1.00');
+    expect(wheelOn(-100).defaultPrevented).toBe(false);
+  });
+});
+
+describe('PositionScrub held wheel ends with every kind of press end (M10)', () => {
+  it('pointercancel, lostpointercapture and unmount each remove the wheel listener', () => {
+    const free = () =>
+      fireEvent(
+        document.body,
+        new WheelEvent('wheel', { deltaY: -100, deltaMode: 0, bubbles: true, cancelable: true })
+      );
+    const ends: Array<(unmount: () => void) => void> = [
+      () => fireEvent.pointerCancel(spin(), { pointerId: 3 }),
+      () => fireEvent(spin(), new Event('lostpointercapture', { bubbles: true })),
+      (unmount) => unmount(),
+    ];
+    for (const end of ends) {
+      const onCommit = vi.fn();
+      const { unmount } = render(<Harness start={at('1.1.1.00')} onCommit={onCommit} />);
+      fireEvent.pointerDown(part('bar'), { button: 0, clientX: 100, clientY: 50, pointerId: 3 });
+      expect(free()).toBe(false);
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      end(unmount);
+      expect(free()).toBe(true);
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
+});
