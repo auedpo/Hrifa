@@ -32,4 +32,4 @@
 - M4b table confirmed ("table looks good"). M6 to M9 added with the human's answers (readout format, Ctrl+click entry, loop and playhead saved, count-in). Open: approve `ARC.md`; the M8 parsing table (before M8); double-click Stop read as "double-click only, bar 1 even with the loop on" (unconfirmed).
 
 ## Next action
-M6 (metronome and count-in in Arranger playback): scout the scene scheduler and the preview click path, then a builder brief (fresh builder).
+Read `HANDOFF.md` (2026-12-02), then M6: scout the scene scheduler and the preview click path, then a fresh builder.
