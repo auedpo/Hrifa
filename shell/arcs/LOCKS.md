@@ -17,4 +17,5 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/ui/Kit.tsx, src/ui/Kit.test.tsx, src/ui/kit.module.css | workbench | 2026-12-01 | M10 (a): ScrubNumber hold-and-wheel, no pointer lock; the pointer stays visible while dragging |
+| src/ui/Kit.tsx, src/ui/Kit.test.tsx, src/ui/kit.module.css, src/ui/heldWheel.ts (+ test, new) | workbench | 2026-12-01 | M10: hold-and-wheel through one shared helper, no pointer lock, pointer visible while dragging |
+| src/pages/composition-workbench/components/ (PositionScrub, mixerDrag.ts, MixerPanel.module.css, VuGainPill and their tests) | workbench | 2026-12-02 | M10 (b): the other scrubbers move onto the shared held wheel |
