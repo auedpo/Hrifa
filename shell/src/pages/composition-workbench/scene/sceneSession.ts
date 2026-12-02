@@ -21,6 +21,12 @@ export interface SceneSession {
   arrangerZoom: number;
   /** Properties "Used by" table open (L5): the viewer's, default folded. */
   usersOpen: boolean;
+  /**
+   * The play start follows the selected clip's start (fixes-2 M11 row 8; W-146): the viewer's, default on. Clicks
+   * on empty timeline space always move it ("DAW law"); this switch covers only clips. A toolbar button will
+   * flip this same value.
+   */
+  playStartFollowsSelection: boolean;
   /** The open Properties tab (U6): the viewer's. A tab that does not apply to the selection is not shown (see `resolvePropertiesTab`). */
   propertiesTab: PropertiesTab;
   /** The last tab chosen while an object, and while a collection, was selected (U6). */
@@ -73,6 +79,7 @@ const EMPTY: SceneSession = {
   collapsedBands: [],
   arrangerZoom: PIXELS_PER_QUARTER,
   usersOpen: false,
+  playStartFollowsSelection: true,
   propertiesTab: 'object',
   lastObjectTab: 'object',
   lastCollectionTab: 'collection',
@@ -127,6 +134,7 @@ export function readSceneSession(): SceneSession {
         : [],
       arrangerZoom: clampArrangerZoom(parsed.arrangerZoom as number),
       usersOpen: parsed.usersOpen === true,
+      playStartFollowsSelection: parsed.playStartFollowsSelection !== false,
       propertiesTab: tabOr(parsed.propertiesTab, 'object'),
       lastObjectTab: tabOr(parsed.lastObjectTab, 'object'),
       lastCollectionTab: tabOr(parsed.lastCollectionTab, 'collection'),

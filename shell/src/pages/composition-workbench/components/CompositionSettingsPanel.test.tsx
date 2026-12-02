@@ -2,6 +2,7 @@ import { render, screen, userEvent, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompositionSettingsProvider, useCompositionSettings } from '../compositionSettings';
 import { resetHistory } from '../history';
+import { readSceneSession } from '../scene/sceneSession';
 import { CompositionSettingsPanel } from './CompositionSettingsPanel';
 
 vi.mock('../audio/AudioEngineProvider', () => ({
@@ -68,5 +69,16 @@ describe('pitch set control', () => {
     await user.click(screen.getAllByLabelText('Preset')[0]);
     expect(await screen.findAllByRole('option')).toHaveLength(1);
     expect(screen.getByRole('option', { name: 'Chromatic' })).toBeInTheDocument();
+  });
+});
+
+describe('Arranger settings (W-146)', () => {
+  it('"Follows selection" is on by default and the click stores the viewer preference', async () => {
+    renderPanel();
+    const toggle = screen.getByRole('button', { name: 'Follows selection' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(toggle);
+    expect(readSceneSession().playStartFollowsSelection).toBe(false);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
   });
 });

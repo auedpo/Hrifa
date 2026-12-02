@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Autocomplete, Group, Popover, Stack, Text, Tooltip } from '@mantine/core';
 import { commandRouter } from '../../../lib/commands';
 import { listen, Terminator } from '../../../lib/core';
-import { ActionIcon, ChevronDownGlyph, ScrubNumber, Select, Switch } from '../../../ui';
+import {
+  ActionIcon,
+  ChevronDownGlyph,
+  ScrubNumber,
+  SegmentedField,
+  Select,
+  Switch,
+} from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { usePlaybackRuntimeFor } from '../audio/playbackRuntime';
 import { transportStore } from '../audio/transportStore';
@@ -12,10 +19,13 @@ import {
 } from '../compositionSettings';
 import { useHistory } from '../history';
 import { installNoPointerFocus, shouldYieldSpaceToControl } from '../inputScope';
+import { usePositionFormat, writePositionFormat } from '../positionFormatPreference';
 import { useRegisteredPreview } from '../previewRegistry';
 import {
   MAX_TEMPO,
   MIN_TEMPO,
+  formatMeterText,
+  parseMeterText,
   transportMeterOptions,
   transportPulseOptions,
   type TransportSettings,
@@ -136,7 +146,6 @@ function MetronomeIcon() {
   );
 }
 
-const meterData = transportMeterOptions.map((value) => ({ value, label: value }));
 const pulseData = transportPulseOptions.map(({ value, label }) => ({
   value,
   label: `Pulse = ${label.toLowerCase()}`,
@@ -149,16 +158,66 @@ interface TransportFieldProps {
   inPopover?: boolean;
 }
 
+/**
+ * The Meter box: pick a meter from the list, or type `4/4` or `4/4,5` (meter, then parts per
+ * beat) and press Enter. Text that is not a meter goes back to the current one (no error dialog).
+ */
 function MeterSelect({ transport, update, inPopover = false }: TransportFieldProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const commit = (text: string) => {
+    const parsed = parseMeterText(text);
+    if (parsed) {
+      update(parsed);
+    }
+    setDraft(null);
+  };
+  // Enter or a pick confirms and leaves the box (Blender: "Press Return ... to apply the change"), so Space plays
+  // again. After a pick Mantine still calls onChange with the label, so the leave waits one task; the blur then
+  // commits that same value again, which records nothing.
+  const leave = () => {
+    setTimeout(() => inputRef.current?.blur(), 0);
+  };
   return (
-    <Select
-      w={76}
+    <Autocomplete
+      ref={inputRef}
+      w={96}
       aria-label="Meter"
-      data={meterData}
-      value={transport.meter}
-      allowDeselect={false}
-      onChange={(value) => value && update({ meter: value })}
+      data={transportMeterOptions}
+      // Every meter stays listed whatever is typed: the list is for picking, the text for `4/4,5` (M12 review).
+      filter={({ options }) => options}
+      value={draft ?? formatMeterText(transport)}
+      onChange={setDraft}
+      onOptionSubmit={(value) => {
+        commit(value);
+        leave();
+      }}
+      onBlur={() => draft !== null && commit(draft)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          if (draft !== null) {
+            commit(draft);
+          }
+          leave();
+        } else if (event.key === 'Escape') {
+          setDraft(null);
+          leave();
+        }
+      }}
       comboboxProps={{ withinPortal: !inPopover }}
+    />
+  );
+}
+
+/** Ticks or Subdivision for the bars readout: the viewer's choice, not the project's. */
+function PositionFormatToggle() {
+  const format = usePositionFormat();
+  return (
+    <SegmentedField
+      aria-label="Position format"
+      data={['Ticks', 'Subdivision']}
+      value={format === 'ticks' ? 'Ticks' : 'Subdivision'}
+      onChange={(value) => writePositionFormat(value === 'Ticks' ? 'ticks' : 'subdivision')}
     />
   );
 }
@@ -495,6 +554,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
             <Stack gap={6} hiddenFrom="sm">
               <MeterSelect transport={transport} update={updateTransport} inPopover />
             </Stack>
+            <PositionFormatToggle />
             <PulseSelect transport={transport} update={updateTransport} />
             <Text c="dimmed">
               The click marks the meter's beats, accenting each downbeat. One rhythm pulse lasts one{' '}

@@ -5,6 +5,7 @@ import { transportStore } from '../audio/transportStore';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider } from '../desk';
 import { resetHistory } from '../history';
+import { writePositionFormat } from '../positionFormatPreference';
 import { mockEngineState } from './sceneEngineMock';
 import { TransportBar } from './TransportBar';
 
@@ -18,6 +19,7 @@ beforeEach(() => {
   resetHistory();
   mockEngineState.reset();
   transportStore.reset();
+  writePositionFormat('subdivision');
 });
 
 function renderBar() {
@@ -37,6 +39,65 @@ describe('M7: Pulse in the metronome options', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Metronome options' }));
     await waitFor(() => expect(screen.getByText('Count in one bar')).toBeInTheDocument());
     expect(screen.getAllByLabelText('Pulse value').length).toBeGreaterThan(0);
+  });
+});
+
+describe('M12: Meter box and Position format', () => {
+  const meterBox = () => screen.getAllByLabelText('Meter')[0];
+
+  it('typing 4/4,5 sets the subdivision, 4/4 clears it, bad text reverts', async () => {
+    renderBar();
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), '4/4,5{Enter}');
+    expect(meterBox()).toHaveValue('4/4,5');
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), 'junk');
+    await userEvent.tab();
+    expect(meterBox()).toHaveValue('4/4,5');
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), '4/4{Enter}');
+    expect(meterBox()).toHaveValue('4/4');
+  });
+
+  it('Enter confirms and leaves the box, so Space plays again (M12 review, human 2026-12-02)', async () => {
+    renderBar();
+    const toggle = vi.spyOn(transportStore, 'requestToggle');
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), '4/4,5{Enter}');
+    await waitFor(() => expect(document.activeElement).not.toBe(meterBox()));
+    await userEvent.keyboard(' ');
+    expect(toggle).toHaveBeenCalledTimes(1);
+    toggle.mockRestore();
+  });
+
+  it('the list shows every meter whatever is typed; a pick sets it and leaves the box', async () => {
+    renderBar();
+    await userEvent.clear(meterBox());
+    await userEvent.type(meterBox(), '4/4,5{Enter}');
+    await userEvent.click(meterBox());
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      '2/4',
+      '3/4',
+      '4/4',
+      '5/4',
+      '6/8',
+      '7/8',
+      '9/8',
+      '12/8',
+    ]);
+    await userEvent.click(screen.getByRole('option', { name: '3/4' }));
+    await waitFor(() => expect(document.activeElement).not.toBe(meterBox()));
+    expect(meterBox()).toHaveValue('3/4');
+  });
+
+  it('the Position format toggle switches the readout', async () => {
+    renderBar();
+    act(() => transportStore.requestSeek(2.5));
+    expect(screen.getByLabelText('Position in bars')).toHaveTextContent('1.3.3.00');
+    await userEvent.click(screen.getByRole('button', { name: 'Metronome options' }));
+    await userEvent.click(await screen.findByText('Ticks'));
+    expect(screen.getByLabelText('Position in bars')).toHaveTextContent('1.3.480');
   });
 });
 

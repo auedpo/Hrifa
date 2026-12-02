@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type MouseEvent, type PointerEvent } from 'react';
 import { transportStore } from '../audio/transportStore';
 import { rationalToNumber, type Rational } from '../musicalTime';
+import { readSceneSession } from './sceneSession';
 
 /** A press that moves this far (px) is a drag, not a click. */
 const CLICK_SLOP_PX = 4;
@@ -34,6 +35,11 @@ export function useArrangerPlayStart(
     }
     // First sight of a selection restored on mount: the remembered play start stays.
     if (previous.id === selectedId && previous.start === null) {
+      return;
+    }
+    // "Play start follows selection" off (W-146): clips only select. Read here, not subscribed: a flip redraws
+    // nothing, and turning it back on moves nothing until the next selection or start change.
+    if (!readSceneSession().playStartFollowsSelection) {
       return;
     }
     transportStore.requestPlayStart(clipStart);

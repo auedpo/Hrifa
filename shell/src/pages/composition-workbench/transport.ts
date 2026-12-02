@@ -31,6 +31,8 @@ export interface TransportSettings {
   tempo: number;
   /** "numerator/denominator", e.g. "4/4" or "7/8". */
   meter: string;
+  /** Parts per beat of the Subdivision readout (whole number 1 to 32); null = sixteenths. */
+  subdivision?: number | null;
   /** How long one rhythm pulse lasts, as a key of transportPulseOptions. */
   pulse: string;
   metronome: boolean;
@@ -43,6 +45,7 @@ export interface TransportSettings {
 export const defaultTransportSettings: TransportSettings = {
   tempo: 120,
   meter: '4/4',
+  subdivision: null,
   pulse: '1/4',
   metronome: false,
   metronomeVolume: 30,
@@ -83,6 +86,43 @@ export function isValidMeter(value: unknown): value is string {
 export function parseMeter(meter: string) {
   const [numerator, denominator] = (isValidMeter(meter) ? meter : '4/4').split('/').map(Number);
   return { numerator, denominator };
+}
+
+export const MAX_SUBDIVISION = 32;
+
+export function isValidSubdivision(value: unknown): value is number {
+  return (
+    typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_SUBDIVISION
+  );
+}
+
+/** Parts per beat: the chosen subdivision, else sixteenths (16 / denominator, at least 1). */
+export function subdivisionParts(meter: string, subdivision: number | null | undefined): number {
+  if (isValidSubdivision(subdivision)) {
+    return subdivision;
+  }
+  return Math.max(1, Math.floor(16 / parseMeter(meter).denominator));
+}
+
+/** The Meter box text: `4/4` or `4/4,5` (meter plus parts per beat); null when it is not valid. */
+export function parseMeterText(text: string): { meter: string; subdivision: number | null } | null {
+  const match = /^\s*(\d+\/\d+)\s*(?:,\s*(\d+))?\s*$/.exec(text);
+  if (!match || !isValidMeter(match[1])) {
+    return null;
+  }
+  if (match[2] === undefined) {
+    return { meter: match[1], subdivision: null };
+  }
+  const subdivision = Number(match[2]);
+  return isValidSubdivision(subdivision) ? { meter: match[1], subdivision } : null;
+}
+
+export function formatMeterText(
+  settings: Pick<TransportSettings, 'meter' | 'subdivision'>
+): string {
+  return settings.subdivision == null
+    ? settings.meter
+    : `${settings.meter},${settings.subdivision}`;
 }
 
 export function transportPulse(settings: Pick<TransportSettings, 'pulse'>) {

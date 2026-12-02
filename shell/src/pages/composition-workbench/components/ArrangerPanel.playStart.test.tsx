@@ -162,6 +162,24 @@ describe('M11 row 8: the play start follows the selected clip', () => {
     expect(startOf()).toBe(9);
   });
 
+  it('"Play start follows selection" off: clips only select; a lane click still moves it (W-146)', async () => {
+    await renderArranger();
+    act(() => writeSceneSession({ playStartFollowsSelection: false }));
+    press(block('B'), 100);
+    fireEvent.pointerUp(block('B'), { button: 0, clientX: 100, clientY: 20, pointerId: 1 });
+    await waitFor(() => expect(block('B')).toHaveAttribute('aria-pressed', 'true'));
+    expect(startOf()).toBe(0);
+    // Moving the selected clip does not move it either.
+    const leftBefore = block('B').style.left;
+    press(block('B'), 100);
+    release(block('B'), 100 + 30);
+    await waitFor(() => expect(block('B').style.left).not.toBe(leftBefore));
+    expect(startOf()).toBe(0);
+    // DAW law: a click on the timeline always moves the play start.
+    laneClick(cellOf('te'), 3);
+    expect(startOf()).toBe(3);
+  });
+
   it('a ruler click wins until the selection or the clip start changes', async () => {
     await renderArranger();
     press(block('A'), 100);

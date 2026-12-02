@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/ | workbench | 2026-12-02 | fixes-2 M11, M12, W-146, then M13 (Enter leaves typed fields) |

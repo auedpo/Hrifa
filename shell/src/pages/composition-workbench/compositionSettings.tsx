@@ -29,6 +29,7 @@ import { defaultSoundSettings, sanitizeSoundSettings, type SoundSettings } from 
 import {
   defaultTransportSettings,
   isValidMeter,
+  isValidSubdivision,
   MAX_TEMPO,
   MIN_TEMPO,
   transportPulseOptions,
@@ -224,6 +225,7 @@ function sanitizeTransport(raw: unknown): TransportSettings {
   return {
     tempo,
     meter: isValidMeter(candidate.meter) ? candidate.meter : fallback.meter,
+    subdivision: isValidSubdivision(candidate.subdivision) ? candidate.subdivision : null,
     pulse: transportPulseOptions.some((option) => option.value === candidate.pulse)
       ? (candidate.pulse as string)
       : fallback.pulse,

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, userEvent } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { transportStore } from '../audio/transportStore';
 import { CompositionSettingsProvider, useCompositionSettingsActions } from '../compositionSettings';
+import { writePositionFormat } from '../positionFormatPreference';
 import { PositionReadout } from './PositionReadout';
 import { mockEngineState } from './sceneEngineMock';
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   localStorage.clear();
   mockEngineState.reset();
   transportStore.reset();
+  writePositionFormat('ticks');
 });
 
 function renderReadout() {
@@ -89,7 +91,7 @@ describe('M8 position readout', () => {
   it('invalid Enter keeps it open and marked, and does not move', async () => {
     renderReadout();
     await ctrlClick(bars());
-    await userEvent.keyboard('3.5{Enter}');
+    await userEvent.keyboard('3.0{Enter}');
     expect(bars().tagName).toBe('INPUT');
     expect(bars()).toHaveAttribute('aria-invalid', 'true');
     expect(transportStore.getSnapshot().playheadQuarters).toBe(0);
@@ -131,5 +133,27 @@ describe('M8 position readout', () => {
     await userEvent.keyboard('2{Enter}');
     expect(transportStore.getSnapshot().playheadQuarters).toBe(4);
     expect(bars().tagName).toBe('BUTTON');
+  });
+});
+
+describe('M12 readout format', () => {
+  it('shows bar.beat.sub.percent by default and follows the preference live', () => {
+    renderReadout();
+    writePositionFormat('subdivision');
+    act(() => transportStore.requestSeek(2.5));
+    expect(bars()).toHaveTextContent('1.3.3.00');
+    act(() => writePositionFormat('ticks'));
+    expect(bars()).toHaveTextContent('1.3.480');
+  });
+
+  it('typing follows the shown format and carries', async () => {
+    renderReadout();
+    await ctrlClick(bars());
+    await userEvent.keyboard('1.5{Enter}');
+    expect(transportStore.getSnapshot().playheadQuarters).toBe(4);
+    act(() => writePositionFormat('subdivision'));
+    await ctrlClick(bars());
+    await userEvent.keyboard('1.2.5{Enter}');
+    expect(transportStore.getSnapshot().playheadQuarters).toBe(2);
   });
 });

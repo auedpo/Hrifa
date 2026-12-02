@@ -21,6 +21,7 @@ import {
 import { PITCH_SET_PRESETS, togglePitch, type PitchSetPreset } from '../chordInput/pitchSet';
 import { projectPitchSetFromPreset, useCompositionSettings } from '../compositionSettings';
 import { pitchClassName } from '../pitch';
+import { useSceneSessionSelector, writeSceneSession } from '../scene/sceneSession';
 import { AudioOutputControl } from './AudioOutputControl';
 import { SoundSetEditor } from './SoundControls';
 import classes from './CompositionSettingsPanel.module.css';
@@ -115,6 +116,29 @@ export function CompositionSettingsPanel({ onClose }: { onClose(): void }) {
   );
 }
 
+/** The viewer's Arranger habits (`sceneSession`, never project data or undo); its own component so only it redraws. */
+function ArrangerSettingsSection() {
+  const follows = useSceneSessionSelector((session) => session.playStartFollowsSelection);
+  return (
+    <Section heading="Arranger">
+      <Row name="Play start">
+        <Tip
+          as="control"
+          term="Follows selection"
+          text="Selecting a clip, or moving it or its left edge, moves the play start to the clip's start. Off, clips only select. A click on empty timeline space always moves the play start."
+        >
+          <Toggle
+            pressed={follows}
+            onPressedChange={(next) => writeSceneSession({ playStartFollowsSelection: next })}
+          >
+            Follows selection
+          </Toggle>
+        </Tip>
+      </Row>
+    </Section>
+  );
+}
+
 /** The settings sections alone (no panel chrome): the right pull-up panel and Properties' Scene tab render these. */
 export function CompositionSettingsSections() {
   const { settings, updateSettings } = useCompositionSettings();
@@ -196,6 +220,7 @@ export function CompositionSettingsSections() {
           </Tip>
         </Row>
       </Section>
+      <ArrangerSettingsSection />
       <AudioOutputControl />
       <Section heading="Mixer solo">
         <Row name="Solo in front">

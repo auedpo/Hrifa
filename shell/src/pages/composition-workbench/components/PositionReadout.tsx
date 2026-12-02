@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { transportStore } from '../audio/transportStore';
 import { useCompositionSettingsStore } from '../compositionSettings';
+import { positionFormatStore } from '../positionFormatPreference';
 import {
   formatBars,
   formatTime,
@@ -27,7 +28,7 @@ const KINDS: Record<
 > = {
   bars: {
     label: 'Position in bars',
-    info: 'Show the playhead as bar.beat.tick. Ctrl+click to type a position and press Enter to jump there.',
+    info: 'Show the playhead as bar.beat.sub.percent (or bar.beat.tick, set in Metronome options). Ctrl+click to type a position and press Enter to jump there.',
     className: classes.bars,
     format: formatBars,
     parse: parseBars,
@@ -57,14 +58,18 @@ function Readout({ kind }: { kind: Kind }) {
   const [invalid, setInvalid] = useState(false);
   const doneRef = useRef(false);
 
+  const settingsNow = useCallback((): PositionSettings => {
+    const { tempo, meter, subdivision } = settingsStore.get().transport;
+    return { tempo, meter, subdivision, format: positionFormatStore.get() };
+  }, [settingsStore]);
+
   useLayoutEffect(() => {
     const element = textRef.current;
     if (!element) {
       return undefined;
     }
     const paint = (q: number) => {
-      const { tempo, meter } = settingsStore.get().transport;
-      const text = spec.format(q, { tempo, meter });
+      const text = spec.format(q, settingsNow());
       if (element.textContent !== text) {
         element.textContent = text;
       }
@@ -87,13 +92,15 @@ function Readout({ kind }: { kind: Kind }) {
     const unsubCoarse = transportStore.subscribeCoarse(follow);
     const unsubPlayhead = transportStore.subscribePlayhead(paintStatic);
     const unsubSettings = settingsStore.subscribe(paintStatic);
+    const unsubFormat = positionFormatStore.subscribe(paintStatic);
     return () => {
       frame?.terminate();
       unsubCoarse();
       unsubPlayhead();
       unsubSettings.terminate();
+      unsubFormat.terminate();
     };
-  }, [engine, settingsStore, spec, editing]);
+  }, [engine, settingsStore, spec, editing, settingsNow]);
 
   useEffect(() => {
     if (editing) {
@@ -101,11 +108,6 @@ function Readout({ kind }: { kind: Kind }) {
       inputRef.current?.select();
     }
   }, [editing]);
-
-  const settingsNow = (): PositionSettings => {
-    const { tempo, meter } = settingsStore.get().transport;
-    return { tempo, meter };
-  };
 
   /** Jump and close when the text is valid; otherwise mark it (Enter) or close without moving (blur). */
   const finish = (reason: 'enter' | 'blur') => {

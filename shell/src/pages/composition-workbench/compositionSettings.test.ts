@@ -47,6 +47,20 @@ describe('composition settings', () => {
     expect(result.current.settings).toEqual(defaultCompositionSettings);
   });
 
+  it('keeps a transport subdivision from 1 to 32 and reads a bad or missing one as null (M12)', () => {
+    const read = (transport: object) => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ transport }));
+      return renderHook(() => useCompositionSettings(), { wrapper }).result.current.settings
+        .transport.subdivision;
+    };
+    expect(read({ subdivision: 5 })).toBe(5);
+    expect(read({ subdivision: 32 })).toBe(32);
+    expect(read({ subdivision: 33 })).toBeNull();
+    expect(read({ subdivision: 2.5 })).toBeNull();
+    expect(read({ subdivision: 'x' })).toBeNull();
+    expect(read({})).toBeNull();
+  });
+
   it('colors notes by scale degree: off by default, persisted, sanitized, absent from old blobs', () => {
     expect(defaultCompositionSettings.colorByScaleDegree).toBe(false);
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ edo: 19 }));

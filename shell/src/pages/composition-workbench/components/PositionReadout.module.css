@@ -35,7 +35,7 @@
 
 /* Fixed widths in ch so changing digits never move the header. */
 .bars {
-  width: 11ch;
+  width: 13ch;
 }
 
 .time {
