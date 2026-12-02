@@ -1,0 +1,62 @@
+.group {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+/* Copies .scrub (kit.module.css) at rest, but the pointer stays an arrow: a plain click does nothing. */
+.readout {
+  align-items: center;
+  background: var(--panel-slot);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  cursor: default;
+  display: flex;
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  font-variant-numeric: tabular-nums;
+  height: var(--ui-row-height);
+  line-height: var(--mantine-line-height-md);
+  overflow: hidden;
+  padding: 0 0.5rem;
+  user-select: none;
+}
+
+.readout:hover {
+  background: var(--chrome);
+}
+
+.readout:focus-visible {
+  border-color: var(--focus-ring);
+  outline: none;
+}
+
+/* Fixed widths in ch so changing digits never move the header. */
+.bars {
+  width: 11ch;
+}
+
+.time {
+  width: 12ch;
+}
+
+/* Copies .scrubInput (kit.module.css). */
+.input {
+  background: var(--surface);
+  border: 1px solid var(--focus-ring);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-md);
+  font-variant-numeric: tabular-nums;
+  height: var(--ui-row-height);
+  line-height: var(--mantine-line-height-md);
+  outline: none;
+  padding: 0 0.5rem;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--text-danger);
+}

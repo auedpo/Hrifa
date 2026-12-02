@@ -20,6 +20,7 @@ import {
   transportPulseOptions,
   type TransportSettings,
 } from '../transport';
+import { PositionReadout } from './PositionReadout';
 import { VolumeControl } from './VolumeControl';
 
 function PlayIcon() {
@@ -412,6 +413,9 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           <LoopIcon />
         </ActionIcon>
       </Tooltip>
+      <Group gap={0} wrap="nowrap" visibleFrom="sm">
+        <PositionReadout />
+      </Group>
       <ScrubNumber
         style={{ width: 92 }}
         aria-label="Tempo"

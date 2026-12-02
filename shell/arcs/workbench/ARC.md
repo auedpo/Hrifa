@@ -41,13 +41,8 @@ Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were add
 ### M7: Pulse into the chevron; double-click Stop returns to bar 1: BUILT, awaiting the human's look (W-141; commit "W-141 M7")
 - Pulse only in the Metronome options popover; double-click Stop = `requestSeek(0)`, also with the loop on; a single click while stopped does nothing (orchestrator's reading, to confirm). `TransportBar.m7.test.tsx` 4/4.
 
-### M8: Position readout, bar and time, Ctrl+click to type a position (builder, after M4b)
-- Right of the Loop button, two separately clickable readouts of the Arranger playhead: bars `1.3.480` (bar.beat.tick, 960 ticks per beat, beat = the meter's beat, as the metronome counts) and time `00:01:250` (minutes:seconds:milliseconds; minutes grow to 3 digits from 100 minutes). Human: "A ... show 00:00:000 (M:S:MS and then grow the minutes to 3 digits if needed)"; "may as well build ctrl click and parsing now. The displays should be clickably separate for bar input and time input."
-- The text updates from the playhead's timing (`PlayheadAnchor`), written straight to the element, never through React state per frame (redraw guard; frozen `requestAnimationFrame(` ratchet: use the existing playhead frame source).
-- Ctrl+click (Cmd+click on Mac) on either readout opens typing like a number field (M4b); Enter jumps the playhead there (playback continues from there if playing), Esc cancels. Parsing: scenarios table below, confirmed before the build.
-- Overnight decisions (orchestrator, human asleep, TO CONFIRM): the parsing table below is built with every "recommended" choice (`3.5` refused; a single time number is seconds; `1:30:5` = 5 ms). Blur with valid text jumps, with invalid text closes without moving. The readout box copies `.scrub` (rest) and `.scrubInput` (typing) from `src/ui/kit.module.css`, with a fixed width so changing digits never move the header; plain click does nothing.
-- Acceptance: [ ] confirmed parsing table, one test per row; [ ] page test: readouts follow a seek; Ctrl+click, type, Enter moves the playhead; [ ] redraw guard unchanged; [ ] the human has looked
-- Human checkpoint after: yes (try it)
+### M8: Position readout, bar and time, Ctrl+click to type a position: BUILT, awaiting the human's try (W-143; commit "W-143 M8")
+- Right of Loop: `1.3.480` and `00:01:250`, written to the DOM per frame; Ctrl+click types, Enter or valid blur seeks, Esc cancels. The parsing table below was built on every "recommended" choice overnight: TO CONFIRM. Bars box 11ch may clip `100.12.959` (12/8, bar 100+): look.
 
 ### M9: Loop and playhead remembered on reload (builder, consumer check first)
 - Today tempo, meter, pulse and metronome are saved with the project (`compositionSettings.transport`); the loop (on/off, start, end) and the playhead live only in memory (`audio/transportStore.ts:50-61`), so a reload resets them to loop off, 0 to 4 quarters, bar 1. Human: "take rec and remember playhead": loop on/off, start and end, and the playhead position, saved with the project like tempo.

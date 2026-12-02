@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { render, screen, userEvent, waitFor } from '@test-utils';
+import { fireEvent, render, screen, userEvent, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { transportStore } from '../audio/transportStore';
 import { CompositionSettingsProvider } from '../compositionSettings';
@@ -37,6 +37,26 @@ describe('M7: Pulse in the metronome options', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Metronome options' }));
     await waitFor(() => expect(screen.getByText('Count in one bar')).toBeInTheDocument());
     expect(screen.getAllByLabelText('Pulse value').length).toBeGreaterThan(0);
+  });
+});
+
+describe('M8: the position readout in the header keeps Space for playback', () => {
+  it('a plain click takes no focus and Space still toggles; in the open field Space types', async () => {
+    renderBar();
+    const toggle = vi.spyOn(transportStore, 'requestToggle');
+    const bars = screen.getByLabelText('Position in bars');
+    await userEvent.click(bars);
+    expect(document.activeElement).not.toBe(bars);
+    await userEvent.keyboard(' ');
+    expect(toggle).toHaveBeenCalledTimes(1);
+    // Ctrl+click opens typing (user-event does not carry Ctrl onto pointer events).
+    fireEvent.pointerDown(bars, { ctrlKey: true });
+    fireEvent.pointerUp(bars, { ctrlKey: true });
+    const input = await screen.findByRole('textbox', { name: 'Position in bars' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '3 2');
+    expect(input).toHaveValue('3 2');
+    expect(toggle).toHaveBeenCalledTimes(1);
   });
 });
 
