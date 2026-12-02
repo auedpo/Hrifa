@@ -24,6 +24,11 @@ export class PlaybackRuntime {
     return sceneId !== null && this.startingRequests.has(sceneId);
   }
 
+  /** Any start still loading (the header Stop then cancels it instead of going to bar 1). */
+  hasAnyStarting(): boolean {
+    return this.startingRequests.size > 0;
+  }
+
   beginRequest(sceneId: string): number {
     this.requestCounter += 1;
     const request = this.requestCounter;

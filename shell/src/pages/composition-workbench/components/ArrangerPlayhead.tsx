@@ -82,20 +82,45 @@ export function ArrangerPlayhead({
       };
     }
 
-    const updateStatic = () => {
-      // The store is the truth, also at bar 1 (0): the line moves there at once (M7 fix).
-      applyQuarters(transportStore.getSnapshot().playheadQuarters);
+    // Stopped: the moving line is hidden; the play start marker shows the place (fixes-2 M11).
+    applyQuarters(null);
+    return undefined;
+  }, [engine, settingsStore, startedAt, isPlaying, pxPerQuarter, origin, timelineWidth]);
+
+  // The play start marker: always at the play start, playing or not, moved imperatively.
+  const startRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const element = startRef.current;
+    if (!element) {
+      return undefined;
+    }
+    const place = () => {
+      const x = transportStore.getSnapshot().playStartQuarters * pxRef.current - originRef.current;
+      if (x < 0 || x > widthRef.current) {
+        element.style.visibility = 'hidden';
+      } else {
+        element.style.visibility = 'visible';
+        element.style.transform = `translate3d(${x}px, 0, 0)`;
+      }
     };
-    updateStatic();
-    const unsub = transportStore.subscribePlayhead(updateStatic);
+    place();
+    const unsub = transportStore.subscribePlayhead(place);
     return () => {
       unsub();
     };
-  }, [engine, settingsStore, startedAt, isPlaying, pxPerQuarter, origin, timelineWidth]);
+  }, [pxPerQuarter, origin, timelineWidth]);
 
   return (
-    <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden>
-      <span className={classes.playheadCap} />
-    </span>
+    <>
+      <span
+        ref={startRef}
+        data-testid="arranger-play-start"
+        className={classes.playStart}
+        aria-hidden
+      >
+        <span className={classes.playheadCap} />
+      </span>
+      <span ref={ref} data-testid="arranger-playhead" className={classes.playhead} aria-hidden />
+    </>
   );
 }

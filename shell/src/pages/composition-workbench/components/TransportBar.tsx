@@ -197,6 +197,9 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
   const playing = enginePlaying || coarseTransport.playing;
   const playRefusal = playing ? null : coarseTransport.refusal;
   const playRefused = playRefusal !== null;
+  const playInfo = playing
+    ? 'Pause playback and keep the place: the next Play continues from here.'
+    : 'Play the Arranger from the play start.';
   const playSelected = useRegisteredPreview(selectedInstanceId);
   const { undo, redo, canUndo, canRedo } = useHistory();
 
@@ -220,13 +223,34 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
     // human 2026-12-01: "DAW law is that spacebar start arranger playback"); Shift+Space plays nodes.
     transportStore.requestToggle();
   }, []);
+  // The Stop button: stops (back to the play start); clicked again while nothing plays or loads, goes to bar 1
+  // (Bitwig's Global Stop). A click that cancels a loading start only cancels (M11 review).
+  const stopButton = useCallback(() => {
+    const idle =
+      !transportStore.getCoarseSnapshot().playing && !engine.playing && !runtime.hasAnyStarting();
+    if (idle) {
+      transportStore.requestSeek(0);
+      return;
+    }
+    stopTransport();
+  }, [engine, runtime, stopTransport]);
+  // Pause keeps the place: the play start moves to the playhead, then it stops (fixes-2 M11).
+  const pauseTransport = useCallback(() => {
+    runtime.clearAllRequests();
+    transportStore.requestPause();
+    engine.stopAll();
+  }, [engine, runtime]);
   const toggleTransport = useCallback(() => {
-    if (engine.playing || transportStore.getCoarseSnapshot().playing) {
+    if (transportStore.getCoarseSnapshot().playing) {
       stopTransport();
+    } else if (engine.playing) {
+      // A node preview is running: Space ends it and leaves the play start alone.
+      runtime.clearAllRequests();
+      engine.stopAll();
     } else {
       startTransport();
     }
-  }, [engine, stopTransport, startTransport]);
+  }, [engine, runtime, stopTransport, startTransport]);
 
   // Space ALWAYS toggles playback (only a field in text entry keeps it), Shift+Space auditions the
   // selected node, and Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z / Ctrl+Y drive workbench undo/redo from anywhere.
@@ -286,6 +310,18 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           },
         },
         {
+          id: 'workbench.transport.pause',
+          label: 'Pause Arranger',
+          scope: 'global',
+          chords: [{ code: 'Space', ctrl: true }],
+          allowInInputs: true,
+          when: (event) => !shouldYieldSpaceToControl(event.target),
+          run: () => {
+            consumedSpaceKeyDown = true;
+            pauseTransport();
+          },
+        },
+        {
           id: 'workbench.preview.toggle',
           label: 'Play / Stop Selected Node',
           scope: 'global',
@@ -329,7 +365,7 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
       ])
     );
     return () => bag.terminate();
-  }, [engine, toggleTransport, playSelected, undo, redo]);
+  }, [engine, toggleTransport, pauseTransport, playSelected, undo, redo]);
 
   return (
     <Group gap={6} wrap="nowrap" role="toolbar" aria-label="Transport">
@@ -359,13 +395,11 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           </ActionIcon>
         </Tooltip>
       </Group>
-      <Tooltip
-        label={playing ? 'Playing (Space to stop)' : (playRefusal ?? 'Play arranger (Space)')}
-      >
+      <Tooltip label={playing ? 'Pause (Ctrl+Space)' : (playRefusal ?? 'Play arranger (Space)')}>
         <ActionIcon
           disabled={playRefused}
           title={playRefused ? (playRefusal ?? undefined) : undefined}
-          data-info={playRefused ? (playRefusal ?? undefined) : undefined}
+          data-info={playRefusal ?? playInfo}
           variant={playing ? 'filled' : 'default'}
           size="sm"
           aria-label="Play"
@@ -380,7 +414,9 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
               : undefined
           }
           onClick={() => {
-            if (!playing) {
+            if (playing) {
+              pauseTransport();
+            } else {
               startTransport();
             }
           }}
@@ -388,15 +424,13 @@ export function TransportBar({ selectedInstanceId }: { selectedInstanceId: strin
           <PlayIcon />
         </ActionIcon>
       </Tooltip>
-      <Tooltip label="Stop playback (Space); double-click to return to bar 1">
+      <Tooltip label="Stop and return to the play start (Space); click again to go to bar 1">
         <ActionIcon
           variant="default"
           size="sm"
           aria-label="Stop"
-          data-info="Stop playback. Double-click to return the playhead to bar 1, also with the loop on."
-          onClick={stopTransport}
-          // The first click of the pair has already stopped; the second goes back to bar 1 (M7).
-          onDoubleClick={() => transportStore.requestSeek(0)}
+          data-info="Stop playback and return to the play start. Click again while stopped to go to bar 1, also with the loop on."
+          onClick={stopButton}
         >
           <StopIcon />
         </ActionIcon>

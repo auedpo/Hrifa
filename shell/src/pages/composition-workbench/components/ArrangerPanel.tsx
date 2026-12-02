@@ -92,6 +92,7 @@ import {
 } from '../scene/sceneTypes';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
+import { useArrangerPlayStart } from '../scene/useArrangerPlayStart';
 import { useSceneEvaluationSlice, useScenePreviewSlice } from '../scene/useScenePlayback';
 import { isValidMeter, parseMeter } from '../transport';
 import {
@@ -314,6 +315,7 @@ function ArrangerBody() {
 
   /** Each object's placement. */
   const placed = useMemo(() => buildPlacedObjects(lanes, structuralById), [lanes, structuralById]);
+  const playStart = useArrangerPlayStart(session.selectedId, placed, snappedQuartersAt);
 
   /**
    * Each object's note preview as one SVG path, from the committed placement. It reads the evaluation
@@ -733,6 +735,20 @@ function ArrangerBody() {
     commitProgrammaticScroll(nextScroll);
   }
 
+  /** The time under a pointer x, snapped to the grid step (Shift = no snap): the ruler click and the lane click. */
+  function snappedQuartersAt(clientX: number, shiftKey: boolean): number {
+    const scroller = scrollerRef.current;
+    const box = scroller?.getBoundingClientRect();
+    const inset = NAME_REM * rem;
+    const visibleWidth = Math.max(0, (scroller?.clientWidth || viewportWidth) - inset);
+    const clickPx = Math.min(visibleWidth, Math.max(0, clientX - (box?.left ?? 0) - inset));
+    const currentScroll = clampScrollLeft(liveScrollLeftRef.current, lanePx, visibleLaneWidth);
+    const rawQuarters = Math.max(0, (currentScroll + clickPx) / pxPerQuarter);
+    const stepQ = rationalToNumber(step);
+    const snapped = shiftKey ? rawQuarters : Math.round(rawQuarters / stepQ) * stepQ;
+    return Math.max(0, snapped);
+  }
+
   function endRulerZoom(event: PointerEvent<HTMLElement>) {
     const active = zoomDragRef.current;
     if (!active) {
@@ -741,16 +757,7 @@ function ArrangerBody() {
     const moved = Math.hypot(event.clientX - active.startX, event.clientY - active.startY);
     zoomDragRef.current = null;
     if (moved < 4) {
-      const scroller = scrollerRef.current;
-      const box = scroller?.getBoundingClientRect();
-      const inset = NAME_REM * rem;
-      const visibleWidth = Math.max(0, (scroller?.clientWidth || viewportWidth) - inset);
-      const clickPx = Math.min(visibleWidth, Math.max(0, event.clientX - (box?.left ?? 0) - inset));
-      const currentScroll = clampScrollLeft(liveScrollLeftRef.current, lanePx, visibleLaneWidth);
-      const rawQuarters = Math.max(0, (currentScroll + clickPx) / pxPerQuarter);
-      const stepQ = rationalToNumber(step);
-      const seekQuarters = event.shiftKey ? rawQuarters : Math.round(rawQuarters / stepQ) * stepQ;
-      playback.seek(Math.max(0, seekQuarters));
+      playback.seek(snappedQuartersAt(event.clientX, event.shiftKey));
       setLiveZoom(null);
       return;
     }
@@ -1517,7 +1524,10 @@ function ArrangerBody() {
           ) : (
             <div
               className={classes.content}
+              role="presentation"
               style={{ width: `calc(${NAME_REM}rem + ${layout.width}px)` }}
+              onPointerDownCapture={playStart.onPointerDownCapture}
+              onClick={playStart.onClick}
             >
               <ArrangerRuler
                 layout={layout}

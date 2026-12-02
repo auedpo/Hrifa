@@ -65,27 +65,68 @@ describe('M7: double-click Stop returns to bar 1', () => {
     renderBar();
     act(() => {
       transportStore.setLoop({ enabled: true, startQuarters: 4, endQuarters: 12 });
-      transportStore.setPlayheadQuarters(8);
+      transportStore.requestSeek(8);
     });
     await userEvent.dblClick(screen.getByRole('button', { name: 'Stop' }));
     expect(transportStore.getSnapshot().playheadQuarters).toBe(0);
   });
+});
 
-  it('a single click while stopped leaves the playhead where it is', async () => {
-    renderBar();
-    act(() => transportStore.setPlayheadQuarters(8));
-    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
-    expect(transportStore.getSnapshot().playheadQuarters).toBe(8);
-  });
-
-  it('while playing, a double-click stops and goes to bar 1', async () => {
-    renderBar();
+describe('M11: Space stops back to the play start; Pause keeps the place', () => {
+  const startPlaying = (playStart: number, playhead: number) => {
     act(() => {
-      transportStore.setPlayheadQuarters(6);
+      transportStore.requestSeek(playStart);
       transportStore.setPlaying(true);
+      transportStore.setPlayheadQuartersSilent(playhead);
     });
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Stop' }));
+  };
+  const ctrlSpace = (target: Window | Element) =>
+    fireEvent.keyDown(target, { code: 'Space', key: ' ', ctrlKey: true });
+
+  it('the header Play while playing pauses: the play start moves to the playhead', async () => {
+    renderBar();
+    startPlaying(2, 4.5);
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(transportStore.getSnapshot().playing).toBe(false);
+    expect(transportStore.getSnapshot().playheadQuarters).toBe(4.5);
+    expect(transportStore.getSnapshot().playStartQuarters).toBe(4.5);
+  });
+
+  it('Ctrl+Space pauses', async () => {
+    renderBar();
+    startPlaying(2, 4.5);
+    ctrlSpace(window);
+    expect(transportStore.getSnapshot().playing).toBe(false);
+    expect(transportStore.getSnapshot().playStartQuarters).toBe(4.5);
+  });
+
+  it('Space stops and returns the playhead to the play start', async () => {
+    renderBar();
+    startPlaying(2, 4.5);
+    await userEvent.keyboard(' ');
+    expect(transportStore.getSnapshot().playing).toBe(false);
+    expect(transportStore.getSnapshot().playheadQuarters).toBe(2);
+    expect(transportStore.getSnapshot().playStartQuarters).toBe(2);
+  });
+
+  it('Stop while playing returns to the play start; Stop again goes to bar 1', async () => {
+    renderBar();
+    startPlaying(2, 4.5);
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(transportStore.getSnapshot().playheadQuarters).toBe(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
     expect(transportStore.getSnapshot().playheadQuarters).toBe(0);
+    expect(transportStore.getSnapshot().playStartQuarters).toBe(0);
+  });
+
+  it('Ctrl+Space typed in an open text field types and does not pause', async () => {
+    renderBar();
+    startPlaying(2, 4.5);
+    const bars = screen.getByLabelText('Position in bars');
+    fireEvent.pointerDown(bars, { ctrlKey: true });
+    fireEvent.pointerUp(bars, { ctrlKey: true });
+    const input = await screen.findByRole('textbox', { name: 'Position in bars' });
+    ctrlSpace(input);
+    expect(transportStore.getSnapshot().playing).toBe(true);
   });
 });

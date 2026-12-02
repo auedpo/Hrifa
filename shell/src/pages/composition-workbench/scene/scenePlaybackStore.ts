@@ -43,13 +43,17 @@ export function scenePlayingNow(
   return engine.clock?.(sceneId) !== undefined;
 }
 
-/** Moves the playhead, and the running scheduler when this scene is the one playing. */
+/**
+ * A user seek (the Arranger ruler): moves the play start and the playhead, and the running scheduler when this
+ * scene is the one playing (fixes-2 M11).
+ */
 export function seekScene(
   engine: AudioEngine | null,
   runtime: PlaybackRuntime,
   sceneId: string | null,
   quarters: number
 ): void {
+  transportStore.setPlayStartQuarters(quarters);
   if (
     engine !== null &&
     engineSupportsRolling(engine) &&

@@ -12,6 +12,8 @@ export interface LoopRegion {
 export interface TransportSnapshot {
   playing: boolean;
   playheadQuarters: number;
+  /** Where Play starts and Stop returns to (fixes-2 M11); equals the playhead while stopped. */
+  playStartQuarters: number;
   loop: LoopRegion;
   activeSceneId: string | null;
 }
@@ -59,6 +61,7 @@ const defaultLoop = (): LoopRegion => ({
 const defaultSnapshot = (): TransportSnapshot => ({
   playing: false,
   playheadQuarters: 0,
+  playStartQuarters: 0,
   loop: defaultLoop(),
   activeSceneId: null,
 });
@@ -107,6 +110,7 @@ export class TransportStore {
     this.store.set((prev) => ({
       ...prev,
       playheadQuarters: saved.playheadQuarters,
+      playStartQuarters: saved.playheadQuarters,
       loop: { ...saved.loop },
     }));
     this.syncCoarse();
@@ -120,7 +124,8 @@ export class TransportStore {
     if (!this.position || isReloading()) {
       return;
     }
-    const { loop, playheadQuarters } = this.store.get();
+    // The stored `playheadQuarters` field holds the PLAY START (where Space returns to), not the moving playhead.
+    const { loop, playStartQuarters: playheadQuarters } = this.store.get();
     const saved = this.position.get();
     if (
       saved.playheadQuarters === playheadQuarters &&
@@ -237,7 +242,12 @@ export class TransportStore {
     return true;
   }
 
+  /**
+   * A USER seek (ruler click, typed position, editor ruler, Stop while stopped): the play start and the playhead
+   * both go there. The scheduler's own seek and loop wrap call `setPlayheadQuarters` and never move the play start.
+   */
   requestSeek(quarters: number): void {
+    this.setPlayStartQuarters(quarters);
     if (this.controller) {
       this.controller.seek(quarters);
     } else {
@@ -245,12 +255,55 @@ export class TransportStore {
     }
   }
 
+  /**
+   * Stop while playing: the playhead returns to the play start (fixes-2 M11). While stopped it does nothing:
+   * "Stop again goes to bar 1" belongs to the Stop button alone (`TransportBar`), never to the Export dialog
+   * or a cancelled start, which also call this (M11 review).
+   */
   requestStop(): void {
+    if (!this.store.get().playing) {
+      return;
+    }
     if (this.controller) {
       this.controller.stop();
     } else {
       this.setPlaying(false);
     }
+    this.setPlayheadQuarters(this.store.get().playStartQuarters);
+  }
+
+  /** Pause: stop where the playhead is, and the play start moves there (fixes-2 M11). */
+  requestPause(): void {
+    const snap = this.store.get();
+    if (!snap.playing) {
+      return;
+    }
+    this.store.set({ ...snap, playStartQuarters: snap.playheadQuarters });
+    this.requestStop();
+  }
+
+  /**
+   * A lane click or a clip selection (fixes-2 M11 rows 7 to 9): while stopped it is a seek (play start and
+   * playhead); while playing only the play start moves, playback goes on and the next stop returns there.
+   */
+  requestPlayStart(quarters: number): void {
+    if (!this.store.get().playing) {
+      this.requestSeek(quarters);
+      return;
+    }
+    this.setPlayStartQuarters(quarters);
+    this.saveNow();
+  }
+
+  /** Moves the play start marker only; the caller moves the playhead (a seek does both). */
+  setPlayStartQuarters(quarters: number): void {
+    const prev = this.store.get();
+    const next = sanitizeQuarters(quarters, prev.playStartQuarters);
+    if (prev.playStartQuarters === next) {
+      return;
+    }
+    this.store.set({ ...prev, playStartQuarters: next });
+    this.notifyPlayhead();
   }
 
   setPlayheadAnchor(anchor: PlayheadAnchor | null): void {

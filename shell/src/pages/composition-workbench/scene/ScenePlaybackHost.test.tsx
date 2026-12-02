@@ -171,6 +171,26 @@ describe('scene playback host (M4d)', () => {
     });
   });
 
+  it('reaching the end of the piece returns to the play start, like Space (M11 review)', async () => {
+    mockEngineState.rolling = true;
+    await setUp('none');
+    act(() => transportStore.requestSeek(1));
+    act(() => {
+      transportStore.requestToggle();
+    });
+    await waitFor(() => expect(transportStore.getSnapshot().playing).toBe(true));
+    // The piece is 4 quarters (2 s at 120 BPM); from quarter 1 it ends after 1.5 s. Run 3 s.
+    act(() => {
+      for (let step = 0; step < 12; step += 1) {
+        mockEngineState.audioNow += 0.25;
+        runtimeOf?.activeScheduler?.tick();
+      }
+    });
+    await waitFor(() => expect(transportStore.getSnapshot().playing).toBe(false));
+    expect(transportStore.getSnapshot().playheadQuarters).toBe(1);
+    expect(transportStore.getSnapshot().playStartQuarters).toBe(1);
+  });
+
   it('shows playing in the very commit where Play starts (no lag behind the sources)', async () => {
     await setUp('none');
     seen.length = 0;

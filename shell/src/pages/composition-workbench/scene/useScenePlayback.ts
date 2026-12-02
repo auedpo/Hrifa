@@ -324,6 +324,8 @@ export function useScenePlayback(sceneId: string | null, evaluation: Evaluation)
           openEnded: !hasSound,
           onComplete: () => {
             transportStore.registerController(null);
+            // Reaching the end is a stop like Space: back to the play start (M11 rows 1 and 6, M11 review).
+            transportStore.setPlayheadQuarters(transportStore.getSnapshot().playStartQuarters);
             setNote('Preview complete.');
           },
         });

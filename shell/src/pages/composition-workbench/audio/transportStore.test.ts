@@ -41,6 +41,87 @@ describe('transportStore playback owner (AUDITFIXES-6)', () => {
   });
 });
 
+describe('transportStore play start (fixes-2 M11)', () => {
+  /** A controller like the scheduler's: its seek moves only the playhead, its stop ends playback. */
+  const withController = () => {
+    const store = new TransportStore();
+    store.registerController({
+      seek: (q) => store.setPlayheadQuarters(q),
+      stop: () => store.setPlaying(false),
+    });
+    return store;
+  };
+  const playFrom = (store: TransportStore) => {
+    store.setPlaying(true);
+  };
+
+  it('row 1: stop while playing returns the playhead to the play start', () => {
+    const store = withController();
+    store.requestSeek(2);
+    playFrom(store);
+    store.setPlayheadQuartersSilent(4.5);
+    store.requestStop();
+    expect(store.getSnapshot().playing).toBe(false);
+    expect(store.getSnapshot().playheadQuarters).toBe(2);
+    expect(store.getSnapshot().playStartQuarters).toBe(2);
+  });
+
+  it('row 2: pause stops where it is and moves the play start there', () => {
+    const store = withController();
+    store.requestSeek(2);
+    playFrom(store);
+    store.setPlayheadQuartersSilent(4.5);
+    store.requestPause();
+    expect(store.getSnapshot().playing).toBe(false);
+    expect(store.getSnapshot().playheadQuarters).toBe(4.5);
+    expect(store.getSnapshot().playStartQuarters).toBe(4.5);
+    playFrom(store);
+    store.setPlayheadQuartersSilent(6);
+    store.requestStop();
+    expect(store.getSnapshot().playheadQuarters).toBe(4.5);
+  });
+
+  it('row 3: a plain stop while stopped moves nothing (Export, a cancelled start); bar 1 is the Stop button', () => {
+    const store = withController();
+    store.requestSeek(3);
+    store.requestStop();
+    expect(store.getSnapshot().playheadQuarters).toBe(3);
+    expect(store.getSnapshot().playStartQuarters).toBe(3);
+  });
+
+  it('row 4: a user seek moves both, while playing too', () => {
+    const store = withController();
+    store.requestSeek(2);
+    playFrom(store);
+    store.requestSeek(5);
+    expect(store.getSnapshot().playStartQuarters).toBe(5);
+    expect(store.getSnapshot().playheadQuarters).toBe(5);
+    store.requestStop();
+    expect(store.getSnapshot().playheadQuarters).toBe(5);
+  });
+
+  it('row 5: the scheduler own seek or loop wrap never moves the play start', () => {
+    const store = withController();
+    store.requestSeek(2);
+    playFrom(store);
+    store.setPlayheadQuarters(3);
+    store.setPlayheadQuartersSilent(2.5);
+    expect(store.getSnapshot().playStartQuarters).toBe(2);
+    store.requestStop();
+    expect(store.getSnapshot().playheadQuarters).toBe(2);
+  });
+
+  it('notifies the playhead listeners when the play start moves', () => {
+    const store = new TransportStore();
+    let calls = 0;
+    store.subscribePlayhead(() => {
+      calls += 1;
+    });
+    store.setPlayStartQuarters(4);
+    expect(calls).toBe(1);
+  });
+});
+
 describe('transportStore remembers the loop and playhead (fixes-2 M9)', () => {
   const makePair = (storage = memoryStorage()) => {
     const writes: string[] = [];
@@ -60,7 +141,7 @@ describe('transportStore remembers the loop and playhead (fixes-2 M9)', () => {
     const first = new TransportStore(createSavedTransportPositionStore(storage));
     first.toggleLoop();
     first.setLoop({ startQuarters: 2, endQuarters: 6 });
-    first.setPlayheadQuarters(3.5);
+    first.requestSeek(3.5);
     first.saveNow();
 
     const second = new TransportStore(createSavedTransportPositionStore(storage));
@@ -81,6 +162,8 @@ describe('transportStore remembers the loop and playhead (fixes-2 M9)', () => {
   it('the per-frame playhead and loop edits write nothing; stop writes once', () => {
     const { storage, writes } = makePair();
     const store = new TransportStore(createSavedTransportPositionStore(storage));
+    store.requestSeek(2);
+    expect(writes).toHaveLength(1);
     store.setPlaying(true);
     for (let i = 1; i <= 100; i += 1) {
       store.setPlayheadQuartersSilent(i / 10);
@@ -88,12 +171,25 @@ describe('transportStore remembers the loop and playhead (fixes-2 M9)', () => {
     for (let i = 1; i <= 5; i += 1) {
       store.setLoop({ endQuarters: 4 + i });
     }
-    expect(writes).toHaveLength(0);
-    store.setPlaying(false);
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0] ?? '{}')).toMatchObject({ playheadQuarters: 10 });
-    store.setPlaying(false);
-    expect(writes).toHaveLength(1);
+    // The stop ends with the play start saved (2), not the stop point (10): nothing new to write.
+    store.requestStop();
+    expect(writes).toHaveLength(2);
+    expect(JSON.parse(writes[1] ?? '{}')).toMatchObject({ playheadQuarters: 2 });
+  });
+
+  it('M11 row 6: a pause saves the place it stopped at, a Space-stop the play start', () => {
+    const { storage, writes } = makePair();
+    const store = new TransportStore(createSavedTransportPositionStore(storage));
+    store.requestSeek(2);
+    store.setPlaying(true);
+    store.setPlayheadQuartersSilent(4.5);
+    store.requestStop();
+    expect(JSON.parse(writes[writes.length - 1] ?? '{}')).toMatchObject({ playheadQuarters: 2 });
+    store.setPlaying(true);
+    store.setPlayheadQuartersSilent(4.5);
+    store.requestPause();
+    expect(JSON.parse(writes[writes.length - 1] ?? '{}')).toMatchObject({ playheadQuarters: 4.5 });
   });
 
   it('writes nothing while a project open reloads the page (M9 review)', () => {
