@@ -23,12 +23,12 @@ describe('VuGainPill held wheel (M10)', () => {
     press();
     expect(wheel(-100).defaultPrevented).toBe(true);
     expect(onPreview).toHaveBeenLastCalledWith(1);
-    wheel(-100, { shiftKey: true });
-    expect(onPreview).toHaveBeenLastCalledWith(1.1);
+    wheel(-100, { shiftKey: true }); // M10 (c): a Shift notch is 0.2 dB
+    expect(onPreview).toHaveBeenLastCalledWith(1.2);
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.pointerUp(pill());
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(1.1);
+    expect(onChange).toHaveBeenCalledWith(1.2);
     expect(wheel(-100).defaultPrevented).toBe(false);
   });
 
@@ -116,5 +116,27 @@ describe('VuGainPill held wheel ends with every kind of press end (M10)', () => 
       expect(onChange).not.toHaveBeenCalled();
       unmount();
     }
+  });
+});
+
+describe('VuGainPill Shift drag (M10 c)', () => {
+  it('needs 5 times the distance: 10 px plain = 50 px with Shift', () => {
+    const plainPreview = vi.fn();
+    const first = render(
+      <VuGainPill busId="t" label="Lead" gainDb={0} onPreview={plainPreview} onChange={vi.fn()} />
+    );
+    press();
+    fireEvent.pointerMove(pill(), { clientX: 10, clientY: 90 });
+    const plainDb = plainPreview.mock.calls.at(-1)?.[0] as number;
+    fireEvent.pointerUp(pill());
+    first.unmount();
+    const finePreview = vi.fn();
+    render(
+      <VuGainPill busId="t" label="Lead" gainDb={0} onPreview={finePreview} onChange={vi.fn()} />
+    );
+    press();
+    fireEvent.pointerMove(pill(), { clientX: 10, clientY: 50, shiftKey: true });
+    expect(finePreview.mock.calls.at(-1)?.[0]).toBe(plainDb);
+    fireEvent.pointerUp(pill());
   });
 });

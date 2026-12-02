@@ -198,8 +198,8 @@ describe('PositionScrub text entry', () => {
 describe('PositionScrub held wheel (M10)', () => {
   const press = (name: string) =>
     fireEvent.pointerDown(part(name), { button: 0, clientX: 100, clientY: 50 });
-  const wheelOn = (deltaY: number) => {
-    const event = new WheelEvent('wheel', { deltaY, deltaMode: 0, cancelable: true });
+  const wheelOn = (deltaY: number, shiftKey = false) => {
+    const event = new WheelEvent('wheel', { deltaY, deltaMode: 0, cancelable: true, shiftKey });
     fireEvent(window, event);
     return event;
   };
@@ -219,6 +219,27 @@ describe('PositionScrub held wheel (M10)', () => {
     // a release after a wheel is not a click: typing never opens
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(wheelOn(-100).defaultPrevented).toBe(false);
+  });
+
+  it('M10 (c): 5 Shift notches step the part once; 4 change nothing', () => {
+    render(<Harness start={at('1.1.1.00')} onCommit={vi.fn()} />);
+    press('beat');
+    for (let index = 0; index < 4; index += 1) {
+      wheelOn(-100, true);
+    }
+    expect(shown()).toBe('1.1.1.00');
+    wheelOn(-100, true);
+    expect(shown()).toBe('1.2.1.00');
+  });
+
+  it('M10 (c): a Shift drag needs 5 times the distance (6 px per part plain, 30 px with Shift)', () => {
+    render(<Harness start={at('1.1.1.00')} onCommit={vi.fn()} />);
+    press('bar');
+    fireEvent.pointerMove(spin(), { clientX: 106, clientY: 50, shiftKey: true });
+    expect(shown()).toBe('1.1.1.00');
+    // 20 px: 20 / 6 x 0.2 = 0.67 rounds to one part; the old 0.1 factor gave 0.33, rounding to none.
+    fireEvent.pointerMove(spin(), { clientX: 120, clientY: 50, shiftKey: true });
+    expect(shown()).toBe('2.1.1.00');
   });
 
   it('does nothing without the button held and never locks the pointer', () => {

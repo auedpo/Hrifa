@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { listen } from '../../../lib/core';
-import { listenHeldWheel } from '../../../ui/heldWheel';
+import { createFifthsCounter, listenHeldWheel, SHIFT_FINE } from '../../../ui/heldWheel';
 import {
   formatLength,
   formatPosition,
@@ -188,8 +188,9 @@ export function PositionScrub({
             stopHold: () => undefined,
           };
           // Held wheel (M10): while the button is down each notch steps the part pressed, one step each,
-          // cumulative from the value the hold began at; Shift is ignored (parts do not split). Each step
-          // is committed, as the drag's steps are. Escape undoes the hold.
+          // cumulative from the value the hold began at; Shift counts fifths (M10 c: 5 notches = one part).
+          // Each step is committed, as the drag's steps are. Escape undoes the hold.
+          const wholeWheel = createFifthsCounter();
           const write = () => {
             const next = stepBy(hold.start, hold.part, hold.dragCount + hold.notches);
             if (compareRational(next, hold.last) !== 0) {
@@ -197,13 +198,13 @@ export function PositionScrub({
               onCommit(next);
             }
           };
-          const stopNotches = listenHeldWheel((notches) => {
+          const stopNotches = listenHeldWheel((notches, fine) => {
             if (dragRef.current !== hold) {
               return;
             }
             hold.moved = true;
             setDragging(true);
-            hold.notches += notches;
+            hold.notches += wholeWheel(notches, fine);
             write();
           });
           const onEscape = (key: KeyboardEvent) => {
@@ -239,7 +240,9 @@ export function PositionScrub({
           }
           drag.moved = true;
           setDragging(true);
-          drag.dragCount = Math.round(((dx + dy) / PIXELS_PER_STEP) * (event.shiftKey ? 0.1 : 1));
+          drag.dragCount = Math.round(
+            ((dx + dy) / PIXELS_PER_STEP) * (event.shiftKey ? SHIFT_FINE : 1)
+          );
           const next = stepBy(drag.start, drag.part, drag.dragCount + drag.notches);
           if (compareRational(next, drag.last) !== 0) {
             drag.last = next;

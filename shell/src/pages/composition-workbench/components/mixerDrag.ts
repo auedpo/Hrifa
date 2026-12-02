@@ -1,5 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { listenHeldWheel } from '../../../ui/heldWheel';
+import { createFifthsCounter, listenHeldWheel, SHIFT_FINE } from '../../../ui/heldWheel';
 import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
 
 const DB_SPAN = GAIN_DB_MAX - GAIN_DB_MIN;
@@ -39,12 +39,12 @@ function onReleaseAnywhere(pointerId: number, end: () => void): () => void {
 }
 
 /**
- * One held-wheel step of a gain (M10): 1 dB per notch, 0.1 dB with Shift, on the 0.05 dB grid. Down past the
+ * One held-wheel step of a gain (M10): 1 dB per notch, 0.2 dB with Shift (M10 c), on the 0.05 dB grid. Down past the
  * minimum gives -inf (`null`); up from -inf gives the minimum (the pill's arrow keys use 0.25 dB with Shift and
  * add a step from the minimum; the wheel follows the M10 decision instead).
  */
 export function stepGainDb(db: number | null, notches: number, fine: boolean): number | null {
-  const delta = fine ? 0.1 : 1;
+  const delta = fine ? SHIFT_FINE : 1;
   let next = db;
   for (let index = 0; index < Math.abs(notches); index += 1) {
     if (notches > 0) {
@@ -141,7 +141,7 @@ export function startMixerGainDrag(
     const dy = lastY - ev.clientY;
     lastY = ev.clientY;
     moved = true;
-    const rate = ev.shiftKey ? 0.08 : 0.3;
+    const rate = 0.3 * (ev.shiftKey ? SHIFT_FINE : 1);
     currentDb = Math.max(GAIN_DB_MIN - 1, Math.min(GAIN_DB_MAX, currentDb + dy * rate));
     const detented = !ev.shiftKey && Math.abs(currentDb) <= 0.45 ? 0 : currentDb;
     const next = snapGainDb(detented);
@@ -264,7 +264,7 @@ export function startMixerPanDrag(
     const dx = ev.clientX - lastX;
     lastX = ev.clientX;
     moved = true;
-    const mult = ev.shiftKey ? 0.2 : 1;
+    const mult = ev.shiftKey ? SHIFT_FINE : 1;
     current = Math.max(-1, Math.min(1, current + (dx / 70) * 2 * mult));
     const snapped = !ev.shiftKey && Math.abs(current) <= 0.05 ? 0 : Math.round(current * 100) / 100;
     if (snapped !== lastSnapped) {
@@ -274,11 +274,12 @@ export function startMixerPanDrag(
     }
   };
 
-  // Held wheel (M10): 1% per notch, 0.1% with Shift; wheel and drag both count.
+  // Held wheel (M10 c): 1% per notch, 5 Shift notches per 1% (whole percent only); wheel and drag both count.
+  const wholeWheel = createFifthsCounter();
   const stopWheel = listenHeldWheel((notches, fine) => {
     const next = Math.max(
       -1,
-      Math.min(1, Math.round((lastSnapped + (notches * (fine ? 0.1 : 1)) / 100) * 1000) / 1000)
+      Math.min(1, Math.round((lastSnapped + wholeWheel(notches, fine) / 100) * 100) / 100)
     );
     moved = true;
     current = next;
@@ -390,7 +391,7 @@ export function startMixerSendDrag(
     const dx = ev.clientX - lastX;
     lastX = ev.clientX;
     moved = true;
-    const mult = ev.shiftKey ? 0.2 : 1;
+    const mult = ev.shiftKey ? SHIFT_FINE : 1;
     current = Math.max(0, Math.min(100, current + (dx / 70) * 100 * mult));
     const rounded = Math.max(0, Math.min(100, Math.round(current)));
     if (rounded !== lastRounded) {
@@ -400,12 +401,10 @@ export function startMixerSendDrag(
     }
   };
 
-  // Held wheel (M10): 1% per notch, 0.1% with Shift; wheel and drag both count.
+  // Held wheel (M10 c): 1% per notch, 5 Shift notches per 1% (whole percent only); wheel and drag both count.
+  const wholeWheel = createFifthsCounter();
   const stopWheel = listenHeldWheel((notches, fine) => {
-    const next = Math.max(
-      0,
-      Math.min(100, Math.round((lastRounded + notches * (fine ? 0.1 : 1)) * 10) / 10)
-    );
+    const next = Math.max(0, Math.min(100, Math.round(lastRounded + wholeWheel(notches, fine))));
     moved = true;
     current = next;
     if (next !== lastRounded) {

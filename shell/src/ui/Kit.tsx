@@ -29,8 +29,7 @@ import {
   type ButtonProps,
 } from '@mantine/core';
 import { Data } from '../components/Data/Data';
-import { normalizeWheelDelta, wheelDeltaToSteps } from '../lib/core';
-import { listenHeldWheel } from './heldWheel';
+import { createFifthsCounter, createNotchCounter, listenHeldWheel, SHIFT_FINE } from './heldWheel';
 import { ChevronDownGlyph } from './Icons';
 import { useTipDelay } from './settings';
 import { DEFAULT_DENSITY, TIP_WIDTH, tokenStyle, type Density } from './tokens';
@@ -386,7 +385,7 @@ export function NumberField({
 
 /**
  * Blender `wcol_num`-style scrubbable numeric control:
- * - At rest / hover: raised `--panel-slot` fill; drag horizontally or vertically to scrub (Shift for 0.1x).
+ * - At rest / hover: raised `--panel-slot` fill; drag horizontally or vertically to scrub (Shift for 0.2x, M10 c).
  * - Ctrl+click (Cmd+click on Mac) without drag: switches to recessed `--panel-well` text entry with `--focus-ring`.
  *   A plain click, Enter and Space never open it (M4b, UI-RULES §3).
  * - Double-click: resets to `defaultValue` when provided.
@@ -458,7 +457,7 @@ export function ScrubNumber({
     lastValue: number;
     accumSteps: number;
     accumNorm: number;
-    /** Held-wheel steps (M10): one notch is exactly one step (a tenth with Shift), added to the drag's steps. */
+    /** Held-wheel steps (M10): one notch is one step (a fifth with Shift), added to the drag's steps. */
     wheelSteps: number;
     pointerId: number;
     /** The press became a drag or a held-wheel change (so its release is not a click). */
@@ -475,8 +474,13 @@ export function ScrubNumber({
   const max = bounds?.[1];
   const isLog = scale === 'log' && range !== undefined && range[0] > 0 && range[1] > range[0];
 
-  const roundToStep = (n: number, fine: boolean) => {
-    const unit = step * (fine ? 0.1 : 1);
+  const wholeStep = Number.isInteger(step);
+  /** Shift + wheel on a Tab-focused whole-step field (M10 c): notches and fifths kept across wheel events. */
+  const focusWheel = useRef({ notches: createNotchCounter(), fifths: createFifthsCounter() });
+  /** Rounds to `step * factor` decimals (factor 1 = the step itself). */
+  const roundToStep = (n: number, factor: number) => {
+    // toPrecision drops float noise: 0.05 * 0.2 is 0.010000000000000002, which would count 6 decimals.
+    const unit = Number((step * factor).toPrecision(12));
     const decimals = Math.max(0, (String(unit).split('.')[1] ?? '').length);
     return Number(n.toFixed(Math.min(6, decimals)));
   };
@@ -653,11 +657,19 @@ export function ScrubNumber({
 
   /** Turns a press's accumulated drag and wheel steps into a value, previewed (or committed) when it changes. */
   const emitScrub = (d: NonNullable<typeof dragRef.current>, fine: boolean) => {
+    // M10 (c): whole-step fields stay whole; decimal fields move in fifths of a step with Shift.
+    const fineDecimal = fine && !wholeStep;
+    const dragSteps = fineDecimal
+      ? Math.round(d.accumSteps / SHIFT_FINE) * SHIFT_FINE
+      : Math.round(d.accumSteps);
     const next = isLog
       ? applyDetent(clampValue(roundLogValue(normToValue(d.accumNorm))), fine)
       : applyDetent(
           clampValue(
-            roundToStep(d.startValue + (Math.round(d.accumSteps) + d.wheelSteps) * step, fine)
+            roundToStep(
+              d.startValue + (dragSteps + d.wheelSteps) * step,
+              fineDecimal ? SHIFT_FINE : 1
+            )
           ),
           fine
         );
@@ -696,6 +708,7 @@ export function ScrubNumber({
         }
         e.currentTarget.setPointerCapture?.(e.pointerId);
         dragRef.current?.stopWheel();
+        const wholeWheel = createFifthsCounter();
         const hold: NonNullable<typeof dragRef.current> = {
           startX: e.clientX,
           startY: e.clientY,
@@ -716,13 +729,17 @@ export function ScrubNumber({
           if (dragRef.current !== hold) {
             return;
           }
-          const steps = notches * (fine ? 0.1 : 1);
           hold.moved = true;
           setDragging(true);
           if (isLog) {
-            hold.accumNorm = Math.max(0, Math.min(1, hold.accumNorm + steps / 30));
+            hold.accumNorm = Math.max(
+              0,
+              Math.min(1, hold.accumNorm + (notches * (fine ? SHIFT_FINE : 1)) / 30)
+            );
+          } else if (wholeStep) {
+            hold.wheelSteps += wholeWheel(notches, fine);
           } else {
-            hold.wheelSteps += steps;
+            hold.wheelSteps += notches * (fine ? SHIFT_FINE : 1);
           }
           emitScrub(hold, fine);
         });
@@ -743,7 +760,7 @@ export function ScrubNumber({
         const inc = e.clientX - d.lastX + (d.lastY - e.clientY);
         d.lastX = e.clientX;
         d.lastY = e.clientY;
-        const factor = e.shiftKey ? 0.1 : 1;
+        const factor = e.shiftKey ? SHIFT_FINE : 1;
         if (isLog) {
           d.accumNorm = Math.max(0, Math.min(1, d.accumNorm + (inc * factor) / 180));
         } else {
@@ -803,6 +820,10 @@ export function ScrubNumber({
           onChange(d.lastValue);
         }
       }}
+      onBlur={() => {
+        // A new focus starts with no leftover notch pixels or Shift fifths (M10 c review).
+        focusWheel.current = { notches: createNotchCounter(), fifths: createFifthsCounter() };
+      }}
       onWheel={(e) => {
         if (
           disabled ||
@@ -813,21 +834,36 @@ export function ScrubNumber({
         ) {
           return;
         }
-        const { dy } = normalizeWheelDelta(e.nativeEvent);
-        const steps = wheelDeltaToSteps(dy, e.shiftKey);
-        if (steps === 0) {
+        // Counts notches exactly like the held wheel (M10 c review: the old delta-based count made a Chrome
+        // notch 1.6 steps here, so Shift was about 10x finer, not 5x). One notch = one step; Shift = 1/5,
+        // and a whole-step field releases one unit per 5 Shift notches, never a fraction.
+        const notches = focusWheel.current.notches(e.nativeEvent);
+        if (notches === 0) {
           return;
         }
         e.preventDefault();
         e.stopPropagation();
+        const fine = e.shiftKey;
         let next: number;
         if (isLog) {
-          const nextNorm = Math.max(0, Math.min(1, valueToNorm(numValue) + steps / 30));
-          next = applyDetent(clampValue(roundLogValue(normToValue(nextNorm))), e.shiftKey);
+          const delta = (notches * (fine ? SHIFT_FINE : 1)) / 30;
+          const nextNorm = Math.max(0, Math.min(1, valueToNorm(numValue) + delta));
+          next = applyDetent(clampValue(roundLogValue(normToValue(nextNorm))), fine);
+        } else if (wholeStep) {
+          const units = focusWheel.current.fifths(notches, fine);
+          if (units === 0) {
+            return;
+          }
+          next = applyDetent(clampValue(roundToStep(numValue + units * step, 1)), fine);
         } else {
           next = applyDetent(
-            clampValue(roundToStep(numValue + steps * step, e.shiftKey)),
-            e.shiftKey
+            clampValue(
+              roundToStep(
+                numValue + notches * step * (fine ? SHIFT_FINE : 1),
+                fine ? SHIFT_FINE : 1
+              )
+            ),
+            fine
           );
         }
         if (next !== value) {
@@ -845,12 +881,14 @@ export function ScrubNumber({
           return;
         }
         // Space and Enter do not open text entry (human 2026-12-01); Space must reach the transport.
+        // Arrow keys are not scrubbing: their Shift tenth is left alone (M10 c).
+        const arrowFactor = e.shiftKey ? 0.1 : 1;
         if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
           e.preventDefault();
-          onChange(clampValue(roundToStep(numValue + step * (e.shiftKey ? 0.1 : 1), e.shiftKey)));
+          onChange(clampValue(roundToStep(numValue + step * arrowFactor, arrowFactor)));
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
           e.preventDefault();
-          onChange(clampValue(roundToStep(numValue - step * (e.shiftKey ? 0.1 : 1), e.shiftKey)));
+          onChange(clampValue(roundToStep(numValue - step * arrowFactor, arrowFactor)));
         }
       }}
       {...labelProps}

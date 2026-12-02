@@ -30,34 +30,10 @@ Finish the open fixes from the first fixes arc, in the order the human picks (M4
 ### M4b: Number fields open for typing only on Ctrl+click: DONE (W-138; commit "W-138 M4b")
 - `ScrubNumber` (`Kit.tsx`) and `PositionScrub` open typing only on Ctrl+click or Cmd+click without movement; plain click, Enter and Space never; Ctrl+drag scrubs; double-click resets. Human tried it: "yes, that works".
 
-### M10: Scrubbers keep the cursor where the drag began (thin slice on ScrubNumber, then the rest)
-- Human 2026-12-01: "my physical mouse position still moves when i let go on mouse up ... can this be fixed so the mouse remains in its mouse down spot? ... the click+drag stops when I drag up and my mouse goes out of the window onto the address bar - bad".
-- Today only `ScrubNumber` (`src/ui/Kit.tsx:709-719`) uses pointer lock, and only within 16 px of the window edge; `PositionScrub`, `mixerDrag.ts` (Mixer gain, pan, send) and `VuGainPill.tsx` (Arranger gain) only capture the pointer, so the cursor travels and the drag stops at the browser's edge. A page cannot move the cursor; pointer lock is the only way.
-- Checkpoint decisions (human 2026-12-01, "1 - A, 2 - all none left out, 3 - now"): the lock starts when the drag passes the 3 px threshold (plain click, Ctrl+click and double-click never hide the cursor; on release the cursor is back within 3 px of the press); every scrubber, none left out (`ScrubNumber` on every page, `PositionScrub`, Mixer gain/pan/send, Arranger gain pill), through one shared helper; done now, before M6.
-- Checkpoint decisions (human 2026-12-02, after trying the lock slice: "yuck.. it does show a huge 'to show your' cursor pop"; no Chrome flag turns that notice off): NO pointer lock at all, and keep the bug fix (the old edge lock ended the drag, because locking releases capture and `onLostPointerCapture` took that for the end; with no lock, capture carries a drag over the address bar until the screen edge). Instead, hold-and-wheel: "1 - a, 2 yes, 3 - recommended yes, 4 - a w/ keep bug fix":
-  - While the mouse button is HELD on a scrubber, each wheel notch steps the value (up increases, Shift fine); the panel does not scroll (a native non-passive listener, React's `onWheel` is passive). A wheel without the button held scrolls as before. Not "arm on click".
-  - One undo step per hold, like a drag: preview while held, one commit on release (fields with a preview path; fields without one commit per step, as their drags do today).
-  - Wheel and drag in one press both count (+3 notches plus a small drag).
-  - Release after a wheel is not a click (never opens typing). Escape while held undoes the hold, as it undoes a drag.
-- Checkpoint decision (human 2026-12-02, after trying hold-and-wheel: "okay, works. if the mouse can['t] be warped back - can we at least show it on drag so the user has some sense of where it is?"): the pointer stays VISIBLE while dragging (the scrub cursor). The `cursor: none` while dragging copied Bitwig, which warps the pointer back; a page cannot. Remove it in `src/ui/kit.module.css` (ScrubNumber, PositionScrub), `MixerPanel.module.css:486,608`, `VuGainPill.module.css:28`; at M10's close rewrite the rule in `src/theme/THEMING.md:96` and the `semantic.ts:11` comment (theme lock).
-- Step (a) DONE (commit "M10 (a)", human: "that works"; "its what opendaw does too"). Held-wheel step sizes for (b), the orchestrator's pick from each control's arrow-key step (the human may change them after trying): gain (Mixer, Arranger pill) 1 dB, Shift 0.1 dB, below the minimum to -inf like the down arrow; pan and send 1%, Shift 0.1%; Start/Duration one step of the part pressed (bar, beat, tick), Shift ignored (parts do not split).
-- Step (b) DONE (W-139; commit "W-139 M10 a b"); human: "m10 a/b work".
-- **Step (c): Shift = 5 times finer, everywhere** (human 2026-12-02: "rather than making shift be a fixed value it should make it so that the distance required to move the same 1 'unit' should be about 5 times greater. that would mean shift plus mousewheel would be 1/5 the adjustment. for sends I don't think that we need to store decimal %, for anything that does have decimal precision I think that would be beneficial. This includes volumes and parameters."; table confirmed "this looks good", "put this as m10c"). One factor `SHIFT_FINE = 0.2` exported from `src/ui/heldWheel.ts`, used by every scrubber's drag AND held wheel (today: ScrubNumber and PositionScrub 0.1, Mixer gain 0.08/0.3, pill 0.06/0.28).
-  | Control | Stored as | Plain notch | Shift notch | Shift drag |
-  |---|---|---|---|---|
-  | Tempo (and every ScrubNumber with a whole-number `step`) | whole units | 1 step | 1 step every 5 notches | 5x the distance per step |
-  | Start, Duration | bars, beats, ticks | 1 part | 1 part every 5 notches | 5x the distance |
-  | Send | whole % | 1% | 1% every 5 notches | 5x the distance |
-  | Pan | whole % | 1% | 1% every 5 notches | 5x the distance |
-  | Gain (Mixer, Arranger pill) | 0.05 dB grid | 1 dB | 0.2 dB | 5x the distance |
-  | ScrubNumber with a decimal `step` (synth, FX, other parameters) | its decimals | 1 step | 1/5 step | 5x the distance, 1/5-step resolution |
-  - Whole or decimal comes from the field's own `step` (orchestrator, 2026-12-02: same results as the table without marking each field; an explicit override only if a field turns out wrong). Whole-unit fields count Shift notches as exact fifths (an integer counter, never rounded floats) and release a unit at five.
-  - Arrow keys are not scrubbing and stay as they are.
-- Steps: (a) orchestrator thin slice on `ScrubNumber`, the human tries it on Tempo; (b) builder moves `PositionScrub`, `mixerDrag.ts` and `VuGainPill.tsx` onto the same rule through one shared helper.
-- Acceptance: [ ] the human tried the slice; [ ] a test per control: held wheel steps and previews, release commits once, unheld wheel does nothing, Escape reverts, the panel does not scroll; no pointer lock anywhere; [ ] the human tried all five
-- Human checkpoint after: yes (after (a) and after (b))
+### M10: Scrubbers keep the cursor where the drag began: DONE (W-139, W-140; commits "M10 (a)", "W-139 M10 a b", "W-140 M10 c")
+- No pointer lock (Chrome's Esc notice; the old edge lock also ended drags); hold the button and turn the wheel on every scrubber; pointer visible while dragging; Shift 5x finer for drag and wheel (`SHIFT_FINE`, whole units stay whole). Human: "that works", "m10 a/b work", Shift "feels okay for now but will definitely need to be revisited" (`BACKLOG.md`).
 
-Order (human 2026-12-01): M10, M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were added on 2026-12-01 (human: "would this be a good point to add ..."); facts below are from reading the code that day.
+Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were added on 2026-12-01 (human: "would this be a good point to add ..."); facts below are from reading the code that day.
 
 ### M6: Metronome and count-in play during Arranger playback (builder)
 - Today the click is scheduled only by the node-preview path (`useNodePreview.ts`, `audio/performancePlans.ts`, `audio/sessionPlayer.ts`); scene playback (`scene/useScenePlayback.ts`, `rollingScheduler.ts`) never schedules it, so since W-128 (Space and Play play only the Arranger) the metronome is never heard. Count-in has the same gap (human: "yes" to count-in too).

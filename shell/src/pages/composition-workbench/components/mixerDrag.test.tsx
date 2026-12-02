@@ -38,9 +38,9 @@ function strip() {
 }
 
 describe('stepGainDb', () => {
-  it('steps 1 dB, 0.1 dB fine, to -inf below the minimum, and up from -inf to the minimum', () => {
+  it('steps 1 dB, 0.2 dB fine (M10 c), to -inf below the minimum, and up from -inf to the minimum', () => {
     expect(stepGainDb(0, 1, false)).toBe(1);
-    expect(stepGainDb(0, -1, true)).toBe(-0.1);
+    expect(stepGainDb(0, -1, true)).toBe(-0.2);
     expect(stepGainDb(GAIN_DB_MIN, -1, false)).toBeNull();
     expect(stepGainDb(null, 1, false)).toBe(GAIN_DB_MIN);
     expect(stepGainDb(null, -1, false)).toBeNull();
@@ -56,12 +56,12 @@ describe('mixer gain drag, held wheel', () => {
     startMixerGainDrag(down(target), { writable: true, startGainDb: 0, onPreview, onCommit });
     expect(wheel(-100).defaultPrevented).toBe(true);
     expect(onPreview).toHaveBeenLastCalledWith(1);
-    wheel(-100, { shiftKey: true });
-    expect(onPreview).toHaveBeenLastCalledWith(1.1);
+    wheel(-100, { shiftKey: true }); // M10 (c): a Shift notch is 0.2 dB
+    expect(onPreview).toHaveBeenLastCalledWith(1.2);
     expect(onCommit).not.toHaveBeenCalled();
     up(target);
     expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(onCommit).toHaveBeenCalledWith(1.1);
+    expect(onCommit).toHaveBeenCalledWith(1.2);
     expect(wheel(-100).defaultPrevented).toBe(false);
   });
 
@@ -113,18 +113,23 @@ describe('mixer gain drag, held wheel', () => {
 });
 
 describe('mixer pan drag, held wheel', () => {
-  it('steps 1% per notch (0.1% fine), commits once, drag adds, Escape reverts', () => {
+  it('steps 1% per notch (5 Shift notches = 1%), commits once, drag adds, Escape reverts', () => {
     const target = strip();
     const onPreview = vi.fn();
     const onCommit = vi.fn();
     startMixerPanDrag(down(target), { writable: true, initialPan: 0, onPreview, onCommit });
     expect(wheel(-100).defaultPrevented).toBe(true);
     expect(onPreview).toHaveBeenLastCalledWith(0.01);
+    // M10 (c): 4 Shift notches change nothing (never a stored fraction), the 5th is one whole percent
+    for (let index = 0; index < 4; index += 1) {
+      wheel(-100, { shiftKey: true });
+    }
+    expect(onPreview).toHaveBeenLastCalledWith(0.01);
     wheel(-100, { shiftKey: true });
-    expect(onPreview).toHaveBeenLastCalledWith(0.011);
+    expect(onPreview).toHaveBeenLastCalledWith(0.02);
     up(target);
     expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(onCommit).toHaveBeenCalledWith(0.011);
+    expect(onCommit).toHaveBeenCalledWith(0.02);
 
     const second = strip();
     const preview2 = vi.fn();
@@ -151,11 +156,17 @@ describe('mixer send drag, held wheel', () => {
     startMixerSendDrag(down(target), { writable: true, initialPct: 20, onPreview, onCommit });
     expect(wheel(-100).defaultPrevented).toBe(true);
     expect(onPreview).toHaveBeenLastCalledWith(21);
+    // M10 (c): 4 Shift notches change nothing, the 5th is one whole percent
+    onPreview.mockClear();
+    for (let index = 0; index < 4; index += 1) {
+      wheel(-100, { shiftKey: true });
+    }
+    expect(onPreview).not.toHaveBeenCalled();
     wheel(-100, { shiftKey: true });
-    expect(onPreview).toHaveBeenLastCalledWith(21.1);
+    expect(onPreview).toHaveBeenLastCalledWith(22);
     up(target);
     expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(onCommit).toHaveBeenCalledWith(21.1);
+    expect(onCommit).toHaveBeenCalledWith(22);
 
     const second = strip();
     const preview2 = vi.fn();
@@ -238,5 +249,85 @@ describe('mixer held wheel ends with every kind of press end (M10)', () => {
     expect(free()).toBe(true);
     expect(pan).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('Shift drag needs 5 times the distance (M10 c)', () => {
+  const shiftMove = (el: HTMLElement, clientX: number, clientY: number) =>
+    el.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY, shiftKey: true }));
+
+  it('gain: 10 px plain = 50 px with Shift', () => {
+    const plain = strip();
+    const plainPreview = vi.fn();
+    startMixerGainDrag(down(plain), {
+      writable: true,
+      startGainDb: 0,
+      onPreview: plainPreview,
+      onCommit: vi.fn(),
+    });
+    move(plain, 100, 90);
+    expect(plainPreview).toHaveBeenLastCalledWith(3);
+    up(plain);
+    const fine = strip();
+    const finePreview = vi.fn();
+    startMixerGainDrag(down(fine), {
+      writable: true,
+      startGainDb: 0,
+      onPreview: finePreview,
+      onCommit: vi.fn(),
+    });
+    shiftMove(fine, 100, 50);
+    expect(finePreview).toHaveBeenLastCalledWith(3);
+    up(fine);
+  });
+
+  it('pan: 7 px plain = 35 px with Shift', () => {
+    const plain = strip();
+    const plainPreview = vi.fn();
+    startMixerPanDrag(down(plain), {
+      writable: true,
+      initialPan: 0.5,
+      onPreview: plainPreview,
+      onCommit: vi.fn(),
+    });
+    move(plain, 107, 100);
+    expect(plainPreview).toHaveBeenLastCalledWith(0.7);
+    up(plain);
+    const fine = strip();
+    const finePreview = vi.fn();
+    startMixerPanDrag(down(fine), {
+      writable: true,
+      initialPan: 0.5,
+      onPreview: finePreview,
+      onCommit: vi.fn(),
+    });
+    shiftMove(fine, 135, 100);
+    expect(finePreview).toHaveBeenLastCalledWith(0.7);
+    up(fine);
+  });
+
+  it('send: 7 px plain = 35 px with Shift', () => {
+    const plain = strip();
+    const plainPreview = vi.fn();
+    startMixerSendDrag(down(plain), {
+      writable: true,
+      initialPct: 20,
+      onPreview: plainPreview,
+      onCommit: vi.fn(),
+    });
+    move(plain, 107, 100);
+    expect(plainPreview).toHaveBeenLastCalledWith(30);
+    up(plain);
+    const fine = strip();
+    const finePreview = vi.fn();
+    startMixerSendDrag(down(fine), {
+      writable: true,
+      initialPct: 20,
+      onPreview: finePreview,
+      onCommit: vi.fn(),
+    });
+    shiftMove(fine, 135, 100);
+    expect(finePreview).toHaveBeenLastCalledWith(30);
+    up(fine);
   });
 });

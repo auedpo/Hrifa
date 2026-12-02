@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { subscribeFrame } from '../../../lib/core';
-import { listenHeldWheel } from '../../../ui/heldWheel';
+import { listenHeldWheel, SHIFT_FINE } from '../../../ui/heldWheel';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
 import {
@@ -155,7 +155,7 @@ export function VuGainPill({
       moved: false,
       stopWheel: () => undefined,
     };
-    // Held wheel (M10): each notch steps 1 dB (Shift 0.1 dB) while the button is down; previewed like the
+    // Held wheel (M10): each notch steps 1 dB (Shift 0.2 dB, M10 c) while the button is down; previewed like the
     // drag and committed once on release; wheel and drag in one press both count.
     hold.stopWheel = listenHeldWheel((notches, fine) => {
       if (dragRef.current !== hold) {
@@ -185,7 +185,7 @@ export function VuGainPill({
     const dy = current.lastY - event.clientY;
     current.lastY = event.clientY;
     current.moved = true;
-    const rate = event.shiftKey ? 0.06 : 0.28;
+    const rate = 0.28 * (event.shiftKey ? SHIFT_FINE : 1);
     const candidate = current.currentDb + dy * rate;
     current.currentDb = Math.max(GAIN_DB_MIN - 1, Math.min(GAIN_DB_MAX, candidate));
     const snappedDb =

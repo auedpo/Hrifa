@@ -15,6 +15,9 @@
 | M4b review (2026-12-01) | FAIL: 2 helpers still plain-clicked (`notesPropertiesPanel.test.tsx:136`, `HarmonicFieldLab.audio.test.tsx:335`; the scan missed helpers taking the field as a parameter), 2 stale comments, no Ctrl+double-click row; all fixed by the orchestrator | notesPropertiesPanel 26/26 (12 failed before), HFL.audio 20/20, Kit 18/18; lint 0 errors, format clean | reviewer 53k measured. Wider scan found no other helper |
 | M4b closed (2026-12-01, "W-138 M4b") | human tried it: "yes, that works" | no gate (arc end) | - |
 | M10 (b) build (2026-12-02, uncommitted) | shared `src/ui/heldWheel.ts`; PositionScrub, Mixer gain/pan/send, VuGainPill on the held wheel; 3 `cursor: none` removed; theme docs rewritten (orchestrator) | heldWheel 4, PositionScrub 19, mixerDrag 7 (re-run by orchestrator), VuGainPill 5, Kit 18; typecheck clean; lint/format/stylelint clean | builder fresh, 121.8k measured (self-reported ~100k), 42 calls |
+| M10 closed (2026-12-02, "W-140 M10 c") | W-140; ARC M10 collapsed; BACKLOG "Revisit scrubber feel" | no gate (arc end) | human: "it feels okay for now but will definitely need to be revisited" |
+| M10 (c) review (2026-12-02) | pass with human check: 2 Shift-drag tests also passed under the old factor (now 20 px, which tells them apart); the focused wheel counted delta for plain and notches for Shift (Shift ~10x there): now notches for both, one notch = one step; the 5 hard-coded twice (now from SHIFT_FINE); focused counters reset on blur. `roundToStep` decimals unchanged for literal steps (1, 0.5, 0.05, 0.01, 0.001). Other pages' tests do no Shift scrubbing | Kit 23, heldWheel 4, PositionScrub 22; typecheck, lint, format clean | reviewer 62.2k measured; fixes by the orchestrator. `wheelDeltaToSteps` (lib/core) now has no caller |
+| M10 (c) build (2026-12-02, uncommitted) | `SHIFT_FINE = 0.2` everywhere; fifths counter for whole units; orchestrator added the focused-wheel Shift, `createNotchCounter`, and a `roundToStep` float-noise fix (0.05 x 0.2 counted 6 decimals) | Kit 23, heldWheel 4, PositionScrub 22, mixerDrag 14, VuGainPill 7; typecheck, lint, format clean | builder fresh, 109.3k measured (self-reported ~70k), 31 calls |
 | M10 (b) committed (2026-12-02, "W-139 M10 a b") | W-139; shell ARCHITECTURE.md row for `heldWheel.ts`; theme docs | no gate (arc end) | human: "m10 a/b work" |
 | M10 (b) review (2026-12-02) | FAIL: PositionScrub had no pointercancel/lostpointercapture (held-wheel listener leaked, page wheel dead); mixer drags leaked when the strip unmounts mid-press; end paths untested; Shift on a send is lost on release (rounded to whole %), Shift on pan does not move its label. Leaks and comments fixed by the orchestrator; end-path tests by the same builder (resumed) | Kit 19, PositionScrub 20, mixerDrag 11 (re-run by orchestrator), VuGainPill 6; typecheck clean; lint, format clean on all 11 M10 files (orchestrator) | reviewer 63.8k; builder resume 133k measured (self-reported ~30k: a resume re-reads its context); builder total ~255k, next builder fresh |
 | M10 (a) (2026-12-02, "M10 (a)") | ScrubNumber: pointer lock tried and dropped (Chrome's Esc notice, no flag), hold-and-wheel (1 notch = 1 step), pointer visible while dragging; the edge lock that ended drags removed | Kit 18/18; typecheck, lint, format, stylelint clean | orchestrator; human: "okay, works", "that works" |
@@ -22,11 +25,11 @@
 
 ## Shared touches (locks taken)
 - `redrawGuard.page.test.tsx` (2026-12-01, comment points at `old/ARC.fixes.md`), committed 3891aea, released
-- M10 (2026-12-01, held): `src/ui/` (Kit, kit.module.css, new heldWheel), workbench `components/` scrubbers, `src/theme/THEMING.md` + `semantic.ts` comment (edited, uncommitted)
+- M10 (2026-12-01 to 12-02): `src/ui/` (Kit, kit.module.css, heldWheel), workbench `components/` scrubbers, `src/theme/THEMING.md` + `semantic.ts`, shell `ARCHITECTURE.md` row; released after "W-140 M10 c"
 - M4b (2026-12-01): `src/ui/Kit.tsx` + test, `PositionScrub.tsx` and workbench tests, 6 harmonic-field-lab test files; released after the "W-138 M4b" commit
 
 ## Open questions for human
 - M4b table confirmed ("table looks good"). M6 to M9 added with the human's answers (readout format, Ctrl+click entry, loop and playhead saved, count-in). Open: approve `ARC.md`; the M8 parsing table (before M8); double-click Stop read as "double-click only, bar 1 even with the loop on" (unconfirmed).
 
 ## Next action
-M10 (c) builder (fresh): Shift = 5x finer on every scrubber (ARC M10 table); then reviewer, the human tries Shift, M10 close (W row amending W-139, collapse ARC, release locks); then M6.
+M6 (metronome and count-in in Arranger playback): scout the scene scheduler and the preview click path, then a builder brief (fresh builder).

@@ -460,12 +460,13 @@ describe('ScrubNumber', () => {
     onChange.mockClear();
     fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 11 });
     fireEvent.pointerMove(spin, { clientX: 26, clientY: 50, pointerId: 11 }); // 0
-    fireEvent.pointerMove(spin, { clientX: 62, clientY: 50, shiftKey: true, pointerId: 11 }); // fine off-zero (0.05 inside 0.08 threshold)
-    expect(onPreview).toHaveBeenLastCalledWith(0.05);
+    fireEvent.pointerMove(spin, { clientX: 62, clientY: 50, shiftKey: true, pointerId: 11 }); // fine off-zero (inside the 0.08 threshold)
+    // M10 (c): +6 steps at 0.2 = +1.2 steps, from -4: -2.8 steps of 0.05 = 0.06
+    expect(onPreview).toHaveBeenLastCalledWith(0.06);
     fireEvent.pointerUp(spin, { button: 0, clientX: 62, clientY: 50, pointerId: 11 });
 
     // M10 (human 2026-12-02): never a pointer lock (Chrome's Esc notice); a wheel while the button is held
-    // steps the value: one notch = one step (a tenth with Shift), preview while held, one commit on release.
+    // steps the value: one notch = one step (a fifth with Shift, M10 c), preview while held, one commit on release.
     const reqLock = vi.fn();
     Object.defineProperty(spin, 'requestPointerLock', { value: reqLock, configurable: true });
     /** Dispatches a wheel event on the field; returns true when the page would scroll (not prevented). */
@@ -504,9 +505,9 @@ describe('ScrubNumber', () => {
     expect(onPreview).not.toHaveBeenCalled();
 
     onChange.mockClear();
-    press(15); // Shift: a tenth of a step per notch; Escape undoes the hold
+    press(15); // Shift: a fifth of a step per notch (M10 c); Escape undoes the hold
     wheel(-100, true);
-    expect(onPreview).toHaveBeenLastCalledWith(0.205);
+    expect(onPreview).toHaveBeenLastCalledWith(0.21);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onPreview).toHaveBeenLastCalledWith(0.2);
     expect(spin).not.toHaveAttribute('data-dragging');
@@ -537,7 +538,29 @@ describe('ScrubNumber', () => {
     expect(onChange).not.toHaveBeenCalled();
     spin.focus();
     fireEvent.wheel(spin, { deltaY: -48, deltaMode: 0 });
-    expect(onChange).toHaveBeenCalledWith(0.24);
+    // M10 (c): the focused wheel counts notches like the held wheel: one notch = one step (was 0.24 from
+    // the old delta count, 0.88 of a step); with Shift one notch = 1/5 step (0.2 + 0.01).
+    expect(onChange).toHaveBeenCalledWith(0.25);
+    fireEvent.wheel(spin, { deltaY: -48, deltaMode: 0, shiftKey: true });
+    expect(onChange).toHaveBeenLastCalledWith(0.21);
+  });
+
+  it('M10 (c): Shift + wheel on a focused whole-step field moves one unit per 5 notches', () => {
+    const onChange = vi.fn();
+    render(
+      <KitScope>
+        <ScrubNumber aria-label="Tempo" value={120} onChange={onChange} />
+      </KitScope>
+    );
+    const spin = screen.getByRole('spinbutton', { name: 'Tempo' });
+    spin.focus();
+    for (let notch = 0; notch < 4; notch += 1) {
+      fireEvent.wheel(spin, { deltaY: -100, deltaMode: 0, shiftKey: true });
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.wheel(spin, { deltaY: -100, deltaMode: 0, shiftKey: true });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(121);
   });
 });
 
@@ -627,5 +650,59 @@ describe('ScrubNumber held wheel ends with every kind of press end (M10)', () =>
       expect(onChange).not.toHaveBeenCalled();
       unmount();
     }
+  });
+});
+
+describe('ScrubNumber Shift is 5 times finer (M10 c)', () => {
+  const mount = (step: number, value: number, onPreview = vi.fn()) => {
+    render(
+      <KitScope>
+        <ScrubNumber
+          aria-label="Fine"
+          value={value}
+          range={[0, 1000]}
+          step={step}
+          onPreview={onPreview}
+          onChange={vi.fn()}
+        />
+      </KitScope>
+    );
+    return { spin: screen.getByRole('spinbutton', { name: 'Fine' }), onPreview };
+  };
+  const wheelShift = (shiftKey: boolean) =>
+    fireEvent(
+      window,
+      new WheelEvent('wheel', { deltaY: -100, deltaMode: 0, shiftKey, cancelable: true })
+    );
+
+  it('whole step: 4 Shift notches change nothing, the 5th is +1', () => {
+    const { spin, onPreview } = mount(1, 100);
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
+    for (let index = 0; index < 4; index += 1) {
+      wheelShift(true);
+    }
+    expect(onPreview).not.toHaveBeenCalled();
+    wheelShift(true);
+    expect(onPreview).toHaveBeenLastCalledWith(101);
+    fireEvent.pointerUp(spin, { button: 0, pointerId: 1 });
+  });
+
+  it('whole step: a Shift drag needs 5 x 6 px per step (20 px is +1; the old 1/10 factor gave 0)', () => {
+    const { spin, onPreview } = mount(1, 100);
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 2 });
+    fireEvent.pointerMove(spin, { clientX: 62, clientY: 50, shiftKey: true, pointerId: 2 });
+    expect(onPreview).not.toHaveBeenCalled();
+    // 20 px: 20 / 6 x 0.2 = 0.67 rounds to +1; with the old 0.1 it was 0.33, rounding to 0.
+    fireEvent.pointerMove(spin, { clientX: 70, clientY: 50, shiftKey: true, pointerId: 2 });
+    expect(onPreview).toHaveBeenLastCalledWith(101);
+    fireEvent.pointerUp(spin, { button: 0, pointerId: 2 });
+  });
+
+  it('decimal step 0.05: a Shift notch is +0.01', () => {
+    const { spin, onPreview } = mount(0.05, 1);
+    fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId: 3 });
+    wheelShift(true);
+    expect(onPreview).toHaveBeenLastCalledWith(1.01);
+    fireEvent.pointerUp(spin, { button: 0, pointerId: 3 });
   });
 });
