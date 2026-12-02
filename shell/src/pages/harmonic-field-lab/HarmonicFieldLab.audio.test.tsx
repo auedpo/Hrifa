@@ -175,8 +175,12 @@ describe('loading an impulse', () => {
     expect((stored(KEY_SETTINGS) as { reverb: { preset: string } }).reverb.preset).toBe('custom');
     key('z');
     const c = contexts.at(-1)!;
+    // The loaded impulse replaces the Hall one a moment later (decode and store finish on later timers); a slow
+    // machine (CI) can still see Hall's 2.8 s buffer here, so wait for the swap instead of reading it at once.
+    await waitFor(() =>
+      expect((c.convolvers.at(-1)!.buffer as FakeBuffer).length).toBe(Math.round(2.4 * 48000))
+    );
     expect((c.convolvers.at(-1)!.buffer as FakeBuffer).numberOfChannels).toBe(2);
-    expect((c.convolvers.at(-1)!.buffer as FakeBuffer).length).toBe(Math.round(2.4 * 48000));
     // the impulse is kept in IndexedDB (row 7), so no "this visit only" note
     expect(screen.queryByText(/Used for this visit only/)).toBeNull();
     expect((await storedRecord())?.name).toBe('room.wav');
