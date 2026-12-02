@@ -17,6 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/ui/Kit.tsx, src/ui/Kit.test.tsx | workbench | 2026-12-01 | M4b: number fields open for typing only on Ctrl+click (every page) |
-| src/pages/composition-workbench/ (PositionScrub.tsx and the tests that click number fields to type) | workbench | 2026-12-01 | M4b: Ctrl+click opens typing; tests move from plain click |
-| src/pages/harmonic-field-lab/ test files: HarmonicFieldLab.live/.library/.shelf.test.tsx, components/ChordLibrary.test.tsx, components/genusOdd.ui.test.tsx | workbench | 2026-12-01 | M4b: tests move from plain click to Ctrl+click (no active lab arc) |
