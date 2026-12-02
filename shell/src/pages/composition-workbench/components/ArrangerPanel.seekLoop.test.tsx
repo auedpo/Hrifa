@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SAVED_TRANSPORT_POSITION_KEY } from '../audio/savedTransportPosition';
 import { transportStore } from '../audio/transportStore';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import { DeskProvider } from '../desk';
@@ -97,6 +98,11 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
       clientY: 2,
       pointerId: 2,
     });
+    // Mid-drag the live loop moved but nothing new was saved; the write comes on release.
+    expect(transportStore.getSnapshot().loop.endQuarters).toBe(6);
+    expect(JSON.parse(localStorage.getItem(SAVED_TRANSPORT_POSITION_KEY) ?? '{}')).toMatchObject({
+      loop: { endQuarters: 4 },
+    });
     fireEvent.pointerUp(loopBand, {
       button: 0,
       clientX: 6 * PIXELS_PER_QUARTER - 2,
@@ -104,6 +110,9 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
       pointerId: 2,
     });
     expect(transportStore.getSnapshot().loop.endQuarters).toBe(6);
+    expect(JSON.parse(localStorage.getItem(SAVED_TRANSPORT_POSITION_KEY) ?? '{}')).toMatchObject({
+      loop: { enabled: true, startQuarters: 0, endQuarters: 6 },
+    });
 
     // Spacebar starts playback from the timeline grid
     fireEvent.keyDown(scroller, { key: ' ', code: 'Space' });
@@ -253,6 +262,8 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
     expect(screen.getAllByRole('rowheader').map((el) => el.textContent)).toEqual([
       expect.stringContaining('Alpha'),
       expect.stringContaining('Beta'),
+      // The Master row is pinned to the bottom edge (W-135, W-136) and never moves in a reorder.
+      expect.stringContaining('Master'),
     ]);
 
     fireEvent.dragStart(betaHeader);
@@ -263,6 +274,7 @@ describe('Arranger ruler seek, loop region, and Spacebar play/pause', () => {
       const headers = screen.getAllByRole('rowheader');
       expect(headers[0].textContent).toContain('Beta');
       expect(headers[1].textContent).toContain('Alpha');
+      expect(headers.at(-1)?.textContent).toContain('Master');
     });
   });
 });

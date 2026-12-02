@@ -1,4 +1,7 @@
 import { createStore } from '../../../lib/core';
+import type { PersistedStore } from '../../../lib/core/store';
+import { isReloading } from '../reloading';
+import { savedTransportPosition, type SavedTransportPosition } from './savedTransportPosition';
 
 export interface LoopRegion {
   enabled: boolean;
@@ -88,6 +91,47 @@ export class TransportStore {
   private controller: TransportController | null = null;
   private owners: ToggleOwner[] = [];
   private refusal: string | null = null;
+
+  /**
+   * Where the loop and the playhead are remembered (fixes-2 M9). Only the app's own store has one; a
+   * store made without it (tests) never touches storage.
+   */
+  constructor(private readonly position?: PersistedStore<SavedTransportPosition>) {}
+
+  /** Reads the remembered loop and playhead into this store; called once when the page mounts, before the first play. */
+  hydrateSaved(): void {
+    if (!this.position) {
+      return;
+    }
+    const saved = this.position.reload();
+    this.store.set((prev) => ({
+      ...prev,
+      playheadQuarters: saved.playheadQuarters,
+      loop: { ...saved.loop },
+    }));
+    this.syncCoarse();
+    this.notifyPlayhead();
+  }
+
+  /** Writes the loop and playhead when they differ from what is saved. Never called per frame or per drag move. */
+  saveNow(): void {
+    // While a project open reloads the page, a stop here would write the old project's loop over the opened one's
+    // (M9 review; like every other workbench writer).
+    if (!this.position || isReloading()) {
+      return;
+    }
+    const { loop, playheadQuarters } = this.store.get();
+    const saved = this.position.get();
+    if (
+      saved.playheadQuarters === playheadQuarters &&
+      saved.loop.enabled === loop.enabled &&
+      saved.loop.startQuarters === loop.startQuarters &&
+      saved.loop.endQuarters === loop.endQuarters
+    ) {
+      return;
+    }
+    this.position.set({ loop: { ...loop }, playheadQuarters });
+  }
 
   /** The playback owner (the Arranger's scene playback; AUDITFIXES-6). */
   private activeOwner(): ToggleOwner | undefined {
@@ -236,6 +280,9 @@ export class TransportStore {
     }
     this.syncCoarse();
     this.notifyPlayhead();
+    if (!playing) {
+      this.saveNow();
+    }
   }
 
   /**
@@ -258,10 +305,12 @@ export class TransportStore {
     this.anchor = null;
     if (prev.playheadQuarters === next) {
       this.notifyPlayhead();
+      this.saveNow();
       return;
     }
     this.store.set({ ...prev, playheadQuarters: next });
     this.notifyPlayhead();
+    this.saveNow();
   }
 
   setLoop(patch: Partial<LoopRegion>): void {
@@ -294,6 +343,7 @@ export class TransportStore {
 
   toggleLoop(): void {
     this.setLoop({ enabled: !this.store.get().loop.enabled });
+    this.saveNow();
   }
 
   setActiveSceneId(activeSceneId: string | null): void {
@@ -314,8 +364,10 @@ export class TransportStore {
   }
 }
 
-export function createTransportStore(): TransportStore {
-  return new TransportStore();
+export function createTransportStore(
+  position?: PersistedStore<SavedTransportPosition>
+): TransportStore {
+  return new TransportStore(position);
 }
 
-export const transportStore = new TransportStore();
+export const transportStore = new TransportStore(savedTransportPosition);

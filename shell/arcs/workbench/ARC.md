@@ -44,11 +44,8 @@ Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were add
 ### M8: Position readout, bar and time, Ctrl+click to type a position: BUILT, awaiting the human's try (W-143; commit "W-143 M8")
 - Right of Loop: `1.3.480` and `00:01:250`, written to the DOM per frame; Ctrl+click types, Enter or valid blur seeks, Esc cancels. The parsing table below was built on every "recommended" choice overnight: TO CONFIRM. Bars box 11ch may clip `100.12.959` (12/8, bar 100+): look.
 
-### M9: Loop and playhead remembered on reload (builder, consumer check first)
-- Today tempo, meter, pulse and metronome are saved with the project (`compositionSettings.transport`); the loop (on/off, start, end) and the playhead live only in memory (`audio/transportStore.ts:50-61`), so a reload resets them to loop off, 0 to 4 quarters, bar 1. Human: "take rec and remember playhead": loop on/off, start and end, and the playhead position, saved with the project like tempo.
-- Written on release or stop, never per frame or per drag move. Old projects: missing fields read as today's defaults (no converter needed).
-- Consumer check (rule 1) written and confirmed before the builder run: TransportBar, `transportStore`, Arranger ruler loop drawing and drag, scene playback (loop), project save and load (`projects.ts` "also restore the transport"), engine `setTransport`.
-- Overnight decision (orchestrator, TO CONFIRM): stored NOT in `compositionSettings.transport` but in its own persisted key under the project prefix, `hrifa.composition-workbench.transport-position.v1` (`createPersistedStore`, FOUNDATION-1). Why: every reader of `settings.transport` (the scene evaluator memo in `useScenePlayback.ts:37`, `engine.setTransport`) would rebuild on each loop or playhead write, and settings writes enter undo history; a playhead is not an undoable edit. The project prefix means project save captures it and project open restores it (`projects.ts:60-90`).
+### M9: Loop and playhead remembered on reload: BUILT, awaiting the human's try (W-144; commit "W-144 M9")
+- Own persisted key under the project prefix, not `compositionSettings` (overnight choice, TO CONFIRM: why in W-144). Written on stop, seek, Loop toggle, loop-drag release. Open: opening a project with "also restore the transport" off still replaces the loop and playhead.
 - Consumer check (overnight, TO CONFIRM):
 
 | Panel or op | Reads | Shows or does after M9 |
@@ -63,7 +60,6 @@ Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were add
 | Undo history, `compositionSettings` | - | untouched |
 | `transportStore.reset()` (tests) | - | defaults, no storage read |
 
-- Acceptance: [ ] confirmed consumer table; [ ] test: set a loop and a playhead, reload the settings, both come back; [ ] a loop drag writes once on release
 - Human checkpoint after: yes (try it)
 
 ### M3: Arranger always present; playback messages and loading state (orchestrator thin slice, look)

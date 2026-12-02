@@ -3,13 +3,15 @@
 ## Status
 - Arc: workbench, topic `fixes-2` (`arcs/workbench`); previous arc archived as `old/ARC.fixes.md`, `old/PROGRESS.fixes.md`
 - Current milestone: M6 to M9 overnight (human 2026-12-02 01:48: "attempt to complete steps M6 - M9 on your own while I go to bed. I will review them all in the am"; a 6:00 am session timer resumes anything a usage limit stopped)
-- State: M7 built and committed (awaiting look); M6 building (builder, fresh)
+- State: M6, M7, M8, M9 built, reviewed and committed overnight; all four at their human checkpoint (listen, look, try)
 - No gate until the arc's end, and only on the human's yes (GOVERNANCE-14); that gate also covers the ungated M4d to M4g work
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | M7 (2026-12-02, "W-141 M7") | Pulse in the Metronome options popover; double-click Stop to bar 1 | TransportBar.m7 4/4, refusal 3/3; lint, format clean | orchestrator; built without a look (overnight); single-click-while-stopped reading to confirm |
+| M9 review + commit (2026-12-02, "W-144 M9") | FAIL then fixed by the orchestrator: no write while a project open reloads (`isReloading()`), hydration in a layout effect (no first paint of the defaults), a saved loop under 1/16 quarter reads as the default span; tests added. Open, low: the saved cache outlives `localStorage.clear()` in tests (order-dependent, not failing) | transportStore 8, savedTransportPosition 6, ScenePlaybackHost 4, ArrangerPanel.seekLoop 4; typecheck exit 0; format, lint clean | reviewer 63.5k measured, 26 calls |
+| M9 build (2026-12-02) | `audio/savedTransportPosition.ts` (own persisted key under the project prefix), `transportStore` writes on stop, seek, Loop toggle; `endLoopDrag` writes once; hydrate in `ScenePlaybackHost` | savedTransportPosition 5, transportStore 7, ArrangerPanel.seekLoop 4 (re-run by orchestrator); typecheck, boundaries, format clean | builder fresh, 99.5k measured, 23 calls. The reorder test there failed at HEAD too (W-136 Master row, ungated M4g): fixed by the orchestrator |
 | M8 review + commit (2026-12-02, "W-143 M8") | pass with human check; fixed by the orchestrator: rounding-edge and negative tests, first paint in a layout effect, a header test (plain click takes no focus, Space plays; Space types in the field) | transportPosition 19, PositionReadout 10, TransportBar.m7 5; format, lint clean | reviewer 60.3k measured, 15 calls |
 | M8 build (2026-12-02) | `transportPosition.ts` (format, parse), `components/PositionReadout.tsx` beside Loop; every table row on its "recommended" choice | transportPosition 18, PositionReadout 10, redrawGuard 4 (unchanged); typecheck, lint, format, stylelint clean | builder fresh, 102.0k measured, 27 calls |
 | M6 review + commit (2026-12-02, "W-142 M6") | pass with human check (listen); fixed by the orchestrator: beat edges compared in beats at both ends (6/8 and x/2 dropped or doubled a click a hair past a beat; new test), a wrong comment, the M9 acceptance line the orchestrator's ARC edit had dropped. Open, low: `start()` twice would double a count-in (unreachable today) | meterClicks 7, rollingScheduler.clicks 13; format, lint clean | reviewer 81.6k measured, 31 calls |
@@ -38,4 +40,4 @@
 - M4b table confirmed ("table looks good"). M6 to M9 added with the human's answers (readout format, Ctrl+click entry, loop and playhead saved, count-in). Open: approve `ARC.md`; the M8 parsing table (before M8); double-click Stop read as "double-click only, bar 1 even with the loop on" (unconfirmed).
 
 ## Next action
-M6 builder running (brief: scheduler-generated clicks via a `getClicks` dep, count-in in `start()`); then review, commit, then M8 (parsing table: recommended choices adopted overnight, to confirm), then M9 (consumer check written, adopted overnight, to confirm).
+The human tries M6 to M9 (morning report in the session; overnight choices to confirm: M7 single click on Stop while stopped does nothing; M8 parsing table on its recommended choices and the 11ch bars box; M9 own storage key, and project open without "restore the transport" still replacing the loop and playhead). Fix what they report, then M3 (look decision first).

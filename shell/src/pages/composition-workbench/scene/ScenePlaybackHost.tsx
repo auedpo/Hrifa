@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
+import { transportStore } from '../audio/transportStore';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { useDeskSelector } from '../desk';
 import { useOptionalSceneEvaluationContext } from './SceneEvaluationContext';
@@ -18,6 +19,11 @@ const NO_BLOCKS: readonly StoredDataBlock[] = [];
  * it shows through `usePlaybackView`, which derives it from the transport, the engine and the runtime.
  */
 export function ScenePlaybackHost() {
+  // The remembered loop and playhead come back once, when the page mounts and before the first play (M9). A layout
+  // effect, so the Loop button, loop band, playhead and readouts never paint the defaults first (UI-RULES 1).
+  useLayoutEffect(() => {
+    transportStore.hydrateSaved();
+  }, []);
   let hasEngine = true;
   try {
     // useContext is the only hook inside, so a throw here leaves the hook order unchanged.

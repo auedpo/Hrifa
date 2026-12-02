@@ -24,6 +24,7 @@ import { layerSpan, timelineLayout } from '../../../components/PianoRoll/timelin
 import { listen, normalizeWheelDelta } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { dbToLinearGain } from '../audio/audioSchema';
+import { transportStore } from '../audio/transportStore';
 import { useArrangerSettings, useCompositionSettingsActions } from '../compositionSettings';
 import { EnsureDataBlockOps } from '../dataBlockOps';
 import { newDataBlockId } from '../desk';
@@ -824,7 +825,11 @@ function ArrangerBody() {
   }
 
   function endLoopDrag() {
-    loopDragRef.current = null;
+    // Release, cancel and lost capture all land here; only the first of them after a drag writes (M9).
+    if (loopDragRef.current) {
+      loopDragRef.current = null;
+      transportStore.saveNow();
+    }
   }
 
   function cancelRulerZoom() {
