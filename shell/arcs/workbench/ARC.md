@@ -1,9 +1,9 @@
 # ARC: Workbench fixes, part 2: number fields, Arranger and playback messages, previews, rhythm edits (`arcs/workbench`, topic `fixes-2`)
 
-Rules: `shell/WORKFLOW.md`. Status: DRAFT (2026-12-01), awaiting the human's approval. Continues `old/ARC.fixes.md` (archived at 150 lines after M4d, W-137); milestone ids are kept so `DECISIONS.md` and `BACKLOG.md` references still match.
+Rules: `shell/WORKFLOW.md`. Status: APPROVED by the human 2026-12-01 ("yes go ahead"), with M6 to M9 added. Continues `old/ARC.fixes.md` (archived at 150 lines after M4d, W-137); milestone ids are kept so `DECISIONS.md` and `BACKLOG.md` references still match.
 
 ## Goal
-Finish the open fixes from the first fixes arc, in the order the human picks (M4b first, human 2026-12-01): number fields open for typing only on Ctrl+click; the Arranger always present and playback messages shown; Shift+Space and Desk previews through the selected track; a clip warning after a WAV export; rhythm edits that keep every hit, rest and tie; honest labels for two synth shapes.
+Finish the open fixes from the first fixes arc, in the order the human picks (M4b first, human 2026-12-01): number fields open for typing only on Ctrl+click; the metronome and count-in in Arranger playback; a tidier header transport (Pulse in the chevron, double-click Stop to bar 1, a bar and time readout you can type into); loop and playhead remembered on reload; the Arranger always present and playback messages shown; Shift+Space and Desk previews through the selected track; a clip warning after a WAV export; rhythm edits that keep every hit, rest and tie; honest labels for two synth shapes.
 
 ## Carried over (say it at every checkpoint)
 - The first fixes arc closed WITHOUT its end gate (GOVERNANCE-14 moved the gate to the arc's end; M4d, M4e, M4f, M4g were committed ungated). This arc's end gate covers that work: `check:workbench` and `check:foundation` (M1's `wavEncoder`), plus the consumer gates of M4b. Asked once, at this arc's end, on the human's yes.
@@ -30,7 +30,7 @@ Finish the open fixes from the first fixes arc, in the order the human picks (M4
 ### M4b: Number fields open for typing only on Ctrl+click (builder) — FIRST
 - Human 2026-12-01: "no enter should not open them. only ctrl+click opens a number field." Recorded in `UI-RULES.md` §3. Applies to every `ScrubNumber` (`src/ui/Kit.tsx:406`, every page) and `PositionScrub` (`components/PositionScrub.tsx`). No focus on click is already DONE (W-129, `installNoPointerFocus`); M4b only moves text entry from plain click to Ctrl+click (Cmd+click on Mac: Ctrl+click there is the context menu).
 - Today: text entry opens on a pointer-up without movement (`Kit.tsx:760`, `PositionScrub.tsx:200`), with or without Ctrl. The only Ctrl+click in `Kit.tsx` (line 222) is on a collapsible section heading (opens that section alone): no clash.
-- Scenarios (to confirm with this draft):
+- Scenarios (confirmed by the human 2026-12-01: "table looks good"):
 
 | On a number field | Today | After M4b |
 |---|---|---|
@@ -44,6 +44,34 @@ Finish the open fixes from the first fixes arc, in the order the human picks (M4
 
 - Consumers: workbench, harmonic-field-lab, interval-placement, affine-focus, raga-explorer, segment-tangent-construction, radial-growth-tree, UI showcase. Tests that plain-click to type move to Ctrl+click (about 40 uses; exact list from C0). `DECISIONS.md` W row (shared component).
 - Acceptance: [ ] Kit test: Ctrl+click opens, plain click / Enter / Space do not, Ctrl+drag scrubs; [ ] PositionScrub test, same rows; [ ] moved tests pass, run one file at a time; [ ] consumer gates at the arc's end
+- Human checkpoint after: yes (try it)
+
+Order (human 2026-12-01): M4b, M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were added on 2026-12-01 (human: "would this be a good point to add ..."); facts below are from reading the code that day.
+
+### M6: Metronome and count-in play during Arranger playback (builder)
+- Today the click is scheduled only by the node-preview path (`useNodePreview.ts`, `audio/performancePlans.ts`, `audio/sessionPlayer.ts`); scene playback (`scene/useScenePlayback.ts`, `rollingScheduler.ts`) never schedules it, so since W-128 (Space and Play play only the Arranger) the metronome is never heard. Count-in has the same gap (human: "yes" to count-in too).
+- Rule: with Metronome on, Arranger playback clicks the meter's beats, accented downbeat, at the click volume, following the playhead (loops, seeks, open-ended empty timeline); Count in one bar plays one bar of clicks before the playhead moves.
+- Acceptance: [ ] test from Space (not from a node preview): the scheduler emits clicks on the meter's beats; [ ] count-in test; [ ] the human hears it (ask before any sound)
+- Human checkpoint after: yes (listen)
+
+### M7: Pulse into the chevron; double-click Stop returns to bar 1 (orchestrator, `TransportBar.tsx`, look)
+- The "Pulse = ..." `Select` (186 px, `TransportBar.tsx:416`) moves into the existing "Metronome options" chevron popover (`TransportBar.tsx:429`) at every width; Meter stays in the header. Human: "move the giant gaudy pulse menu to a chevron drop down next to the metro."
+- Double-click Stop: the first click stops (as today), the second moves the playhead to bar 1 (`transportStore.seek(0)`), even with the loop on. A single Stop click while stopped does nothing (human's words "double clicking stop"; orchestrator's reading, unconfirmed: say so at the checkpoint).
+- Acceptance: [ ] the human has looked; [ ] page test: Pulse is in the chevron; double-click Stop puts the playhead at 0
+- Human checkpoint after: yes (look)
+
+### M8: Position readout, bar and time, Ctrl+click to type a position (builder, after M4b)
+- Right of the Loop button, two separately clickable readouts of the Arranger playhead: bars `1.3.480` (bar.beat.tick, 960 ticks per beat, beat = the meter's beat, as the metronome counts) and time `00:01:250` (minutes:seconds:milliseconds; minutes grow to 3 digits from 100 minutes). Human: "A ... show 00:00:000 (M:S:MS and then grow the minutes to 3 digits if needed)"; "may as well build ctrl click and parsing now. The displays should be clickably separate for bar input and time input."
+- The text updates from the playhead's timing (`PlayheadAnchor`), written straight to the element, never through React state per frame (redraw guard; frozen `requestAnimationFrame(` ratchet: use the existing playhead frame source).
+- Ctrl+click (Cmd+click on Mac) on either readout opens typing like a number field (M4b); Enter jumps the playhead there (playback continues from there if playing), Esc cancels. Parsing: scenarios table below, confirmed before the build.
+- Acceptance: [ ] confirmed parsing table, one test per row; [ ] page test: readouts follow a seek; Ctrl+click, type, Enter moves the playhead; [ ] redraw guard unchanged; [ ] the human has looked
+- Human checkpoint after: yes (try it)
+
+### M9: Loop and playhead remembered on reload (builder, consumer check first)
+- Today tempo, meter, pulse and metronome are saved with the project (`compositionSettings.transport`); the loop (on/off, start, end) and the playhead live only in memory (`audio/transportStore.ts:50-61`), so a reload resets them to loop off, 0 to 4 quarters, bar 1. Human: "take rec and remember playhead": loop on/off, start and end, and the playhead position, saved with the project like tempo.
+- Written on release or stop, never per frame or per drag move. Old projects: missing fields read as today's defaults (no converter needed).
+- Consumer check (rule 1) written and confirmed before the builder run: TransportBar, `transportStore`, Arranger ruler loop drawing and drag, scene playback (loop), project save and load (`projects.ts` "also restore the transport"), engine `setTransport`.
+- Acceptance: [ ] confirmed consumer table; [ ] test: set a loop and a playhead, reload the settings, both come back; [ ] a loop drag writes once on release
 - Human checkpoint after: yes (try it)
 
 ### M3: Arranger always present; playback messages and loading state (orchestrator thin slice, look)
@@ -73,6 +101,23 @@ Finish the open fixes from the first fixes arc, in the order the human picks (M4
 - `WorkletSynthPatchControls.tsx:27-28`: "Square Plate (stylized)", "Gamelan Bronze (stylized)" (human 2026-12-01). `DECISIONS.md` row amending W-117.
 - Acceptance: [ ] labels changed; [ ] the one test that queries them (if any) passes
 - Human checkpoint after: no
+
+### M8 parsing scenarios (draft, to confirm)
+Meter 4/4, 120 BPM. "Refused" means the field stays open, marked as an error, and the playhead does not move.
+
+| Readout | Typed | Jumps to | Note |
+|---|---|---|---|
+| bar | `3` | 3.1.0 | missing parts are the start |
+| bar | `3.2` | 3.2.0 | |
+| bar | `3.2.240` | 3.2.240 | |
+| bar | `3.5` (only 4 beats) | refused | recommended; the other choice is carry to 4.1.0 |
+| bar | `0` or `-1` | refused | bars start at 1 |
+| time | `90` | 01:30:000 | a single number is seconds (recommended; the other choice is minutes) |
+| time | `1:30` | 01:30:000 | |
+| time | `1:30:250` | 01:30:250 | |
+| time | `1:30:5` | 01:30:005 | the last part counts milliseconds as written (recommended; the other choice is 01:30:500, read as a decimal) |
+| time | `1:30.25` | 01:30:250 | a dot means decimal seconds |
+| either | letters, empty | refused | |
 
 ## Stop-and-ask conditions
 - A rhythm scenario has two plausible answers: show both with the packet, never pick.
