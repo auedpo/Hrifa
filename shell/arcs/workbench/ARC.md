@@ -31,18 +31,11 @@ Tighten the Composition Workbench core composing and transform loop (Horizon 1 o
 
 Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same `PROGRESS.md` log line records the command and pass/fail counts (or quotes the human's answer); arc-end ticks also require a passing receipt in `arcs/workbench/RECEIPTS.md`.
 
-### C0: Context scan (orchestrator)
-- Read `shell/ARCHITECTURE.md` (Recipes + audio/workbench sections), `DECISIONS.md` (by grep: `src/lib/audio`, modifiers, worklets, latest `W-` rows), `BACKLOG.md`, other arcs' Status, and `arcs/LOCKS.md`. List cross-page importers of `src/lib/audio/` and `src/pages/composition-workbench/`.
-- Acceptance:
-  - [ ] `PROGRESS.md` notes the scan result (other arcs, locks, cross-page importers, relevant decisions/backlog)
-- Human checkpoint after: no
+### C0: Context scan: DONE (2026-12-02)
+- Recorded in `PROGRESS.md`: no locks, no conflicting arcs, cross-page importers mapped, next decision ID `W-150`.
 
-### M1a: Shared `WorkletVoiceScheduler` (pure module + tests)
-- Scope: Create `src/lib/audio/worklets/workletVoiceScheduler.ts` (fixed-capacity / in-place-compacted queue, sub-block sample-accurate slicing at `Math.round((ev.atTime - currentTime) * sampleRate)`, `cancelFuture` dropping only queued future events without stopping active voices) and `workletVoiceScheduler.test.ts`.
-- Targeted test: `corepack yarn vitest src/lib/audio/worklets/workletVoiceScheduler.test.ts`
-- Acceptance:
-  - [ ] `workletVoiceScheduler.test.ts` passes: sub-block sample-accurate dispatch, queue backing array reference is identical across `process()` calls (no per-block array allocation), and `cancelFuture` preserves active sounding voices
-- Human checkpoint after: no
+### M1a: Shared `WorkletVoiceScheduler`: DONE (2026-12-02)
+- `src/lib/audio/worklets/workletVoiceScheduler.ts` + `workletVoiceScheduler.test.ts` (8/8 pass; reviewed PASS).
 
 ### M1b: Migrate synth worklets to `WorkletVoiceScheduler`
 - Scope: Refactor `modal.worklet.ts`, `waveguide.worklet.ts`, and `granular.worklet.ts` to delegate scheduling and message handling to `WorkletVoiceScheduler`.
