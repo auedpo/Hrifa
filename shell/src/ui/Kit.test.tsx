@@ -427,7 +427,7 @@ describe('ScrubNumber', () => {
     expect(onChange).toHaveBeenCalledWith(-20);
   });
 
-  it('applies magnetic detent during normal drag, bypasses with Shift, cleans up on lostpointercapture, engages edge pointerLock, and steps focused wheel', () => {
+  it('applies magnetic detent during normal drag, bypasses with Shift, cleans up on lostpointercapture, locks the pointer for the whole drag, and steps focused wheel', () => {
     const onPreview = vi.fn();
     const onChange = vi.fn();
     render(
@@ -464,30 +464,72 @@ describe('ScrubNumber', () => {
     expect(onPreview).toHaveBeenLastCalledWith(0.05);
     fireEvent.pointerUp(spin, { button: 0, clientX: 62, clientY: 50, pointerId: 11 });
 
-    // Edge pointerLock engages near viewport border and releases on pointerup
-    let lockedEl: Element | null = null;
-    const reqLock = vi.fn(() => {
-      lockedEl = spin;
-    });
-    const exitLock = vi.fn(() => {
-      lockedEl = null;
-    });
+    // M10 (human 2026-12-02): never a pointer lock (Chrome's Esc notice); a wheel while the button is held
+    // steps the value: one notch = one step (a tenth with Shift), preview while held, one commit on release.
+    const reqLock = vi.fn();
     Object.defineProperty(spin, 'requestPointerLock', { value: reqLock, configurable: true });
-    Object.defineProperty(document, 'pointerLockElement', {
-      get: () => lockedEl,
-      configurable: true,
-    });
-    Object.defineProperty(document, 'exitPointerLock', { value: exitLock, configurable: true });
-    try {
-      fireEvent.pointerDown(spin, { button: 0, clientX: 20, clientY: 50, pointerId: 12 });
-      fireEvent.pointerMove(spin, { clientX: 4, clientY: 50, pointerId: 12 });
-      expect(reqLock).toHaveBeenCalledTimes(1);
-      fireEvent.pointerUp(spin, { button: 0, clientX: 4, clientY: 50, pointerId: 12 });
-      expect(exitLock).toHaveBeenCalled();
-    } finally {
-      delete (document as unknown as Record<string, unknown>).pointerLockElement;
-      delete (document as unknown as Record<string, unknown>).exitPointerLock;
-    }
+    /** Dispatches a wheel event on the field; returns true when the page would scroll (not prevented). */
+    const wheel = (deltaY: number, shiftKey = false) =>
+      fireEvent(
+        spin,
+        new WheelEvent('wheel', { deltaY, deltaMode: 0, shiftKey, bubbles: true, cancelable: true })
+      );
+    const press = (pointerId: number) =>
+      fireEvent.pointerDown(spin, { button: 0, clientX: 50, clientY: 50, pointerId });
+    const release = (pointerId: number, init: Record<string, unknown> = {}) =>
+      fireEvent.pointerUp(spin, { button: 0, clientX: 50, clientY: 50, pointerId, ...init });
+
+    onPreview.mockClear();
+    onChange.mockClear();
+    press(13); // a drag far from any edge never locks
+    fireEvent.pointerMove(spin, { clientX: 62, clientY: 50, pointerId: 13 });
+    expect(onPreview).toHaveBeenLastCalledWith(0.3);
+    release(13);
+    expect(onChange).toHaveBeenLastCalledWith(0.3);
+
+    onPreview.mockClear();
+    onChange.mockClear();
+    press(14); // held wheel: Chrome notch (deltaY 100) = one step, the panel does not scroll
+    expect(wheel(-100)).toBe(false);
+    expect(onPreview).toHaveBeenLastCalledWith(0.25);
+    expect(wheel(-100)).toBe(false);
+    expect(onPreview).toHaveBeenLastCalledWith(0.3);
+    expect(onChange).not.toHaveBeenCalled();
+    release(14, { ctrlKey: true }); // one commit; a release after the wheel is not a click
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(0.3);
+    expect(screen.queryByRole('textbox', { name: 'Pan' })).toBeNull();
+    onPreview.mockClear();
+    expect(wheel(-100)).toBe(true); // released: the wheel scrolls again and changes nothing
+    expect(onPreview).not.toHaveBeenCalled();
+
+    onChange.mockClear();
+    press(15); // Shift: a tenth of a step per notch; Escape undoes the hold
+    wheel(-100, true);
+    expect(onPreview).toHaveBeenLastCalledWith(0.205);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onPreview).toHaveBeenLastCalledWith(0.2);
+    expect(spin).not.toHaveAttribute('data-dragging');
+    release(15);
+    expect(onChange).not.toHaveBeenCalled();
+
+    press(16); // trackpad: small deltas add up to one notch (32 px)
+    wheel(-10);
+    wheel(-10);
+    wheel(-10);
+    expect(onPreview).toHaveBeenLastCalledWith(0.2);
+    wheel(-10);
+    expect(onPreview).toHaveBeenLastCalledWith(0.25);
+    release(16);
+    expect(onChange).toHaveBeenLastCalledWith(0.25);
+
+    press(17); // wheel and drag in one press both count: +1 notch, then +2 drag steps
+    wheel(-100);
+    fireEvent.pointerMove(spin, { clientX: 62, clientY: 50, pointerId: 17 });
+    expect(onPreview).toHaveBeenLastCalledWith(0.35);
+    release(17);
+    expect(onChange).toHaveBeenLastCalledWith(0.35);
+    expect(reqLock).not.toHaveBeenCalled();
 
     // Wheel adjusts value only when focused (with adaptive coarse normalization)
     onChange.mockClear();

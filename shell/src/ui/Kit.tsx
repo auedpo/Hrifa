@@ -392,17 +392,8 @@ export function NumberField({
  * - Pass `range={[min, max]}` for a genuinely bounded range (draws the `--accent` fill bar, unipolar or bipolar from 0).
  * - Pass `clamp={[min, max]}` for a safety clamp without a fill bar.
  */
-const EDGE_LOCK_MARGIN_PX = 16;
-
-function releaseScrubPointerLock(el: HTMLDivElement | null): void {
-  if (el && typeof document !== 'undefined' && document.pointerLockElement === el) {
-    try {
-      document.exitPointerLock?.();
-    } catch {
-      // Ignore pointer lock exit errors in headless/sandboxed hosts.
-    }
-  }
-}
+/** A held-wheel notch (M10): a mouse notch normalizes to at least this; trackpad deltas add up to it. */
+const HELD_WHEEL_NOTCH_PX = 32;
 
 export function ScrubNumber({
   value,
@@ -413,7 +404,6 @@ export function ScrubNumber({
   step = 1,
   defaultValue,
   detent,
-  pointerLock = true,
   prefix = '',
   suffix = '',
   scale = 'linear',
@@ -439,8 +429,6 @@ export function ScrubNumber({
   defaultValue?: number;
   /** Magnetic snap target during non-Shift drags (e.g. `0` for pan/gain unity). */
   detent?: { value: number; threshold?: number };
-  /** Engage pointer lock when scrubbing near viewport edges so continuous drags never hit screen bounds. */
-  pointerLock?: boolean;
   prefix?: string;
   suffix?: string;
   /** Perceptual drag & fill mapping (`'log'` uses positive `range` bounds). */
@@ -472,8 +460,15 @@ export function ScrubNumber({
     lastValue: number;
     accumSteps: number;
     accumNorm: number;
+    /** Held-wheel steps (M10): one notch is exactly one step (a tenth with Shift), added to the drag's steps. */
+    wheelSteps: number;
+    /** Trackpad wheel pixels not yet worth a notch. */
+    wheelRemainder: number;
     pointerId: number;
+    /** The press became a drag or a held-wheel change (so its release is not a click). */
     moved: boolean;
+    /** Removes this press's held-wheel listener (M10); called wherever a press ends. */
+    stopWheel: () => void;
   } | null>(null);
   const ctxLabelProps = useFieldLabel(ariaLabel);
   const labelId = useId();
@@ -543,7 +538,7 @@ export function ScrubNumber({
     return range[0] + u * (range[1] - range[0]);
   };
 
-  useEffect(() => () => releaseScrubPointerLock(scrubRef.current), []);
+  useEffect(() => () => dragRef.current?.stopWheel(), []);
 
   useEffect(() => {
     if (editing && inputRef.current) {
@@ -556,17 +551,15 @@ export function ScrubNumber({
     if (!dragging) {
       return undefined;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !dragRef.current) {
+    const revert = () => {
+      const d = dragRef.current;
+      if (!d) {
         return;
       }
-      e.preventDefault();
-      e.stopPropagation();
-      const d = dragRef.current;
       dragRef.current = null;
+      d.stopWheel();
       setDragging(false);
       setPreviewValue(null);
-      releaseScrubPointerLock(scrubRef.current);
       if (scrubRef.current?.hasPointerCapture?.(d.pointerId)) {
         scrubRef.current.releasePointerCapture(d.pointerId);
       }
@@ -576,6 +569,14 @@ export function ScrubNumber({
       } else {
         onChange(revertVal);
       }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !dragRef.current) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      revert();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
@@ -654,6 +655,28 @@ export function ScrubNumber({
     }
   }
 
+  /** Turns a press's accumulated drag and wheel steps into a value, previewed (or committed) when it changes. */
+  const emitScrub = (d: NonNullable<typeof dragRef.current>, fine: boolean) => {
+    const next = isLog
+      ? applyDetent(clampValue(roundLogValue(normToValue(d.accumNorm))), fine)
+      : applyDetent(
+          clampValue(
+            roundToStep(d.startValue + (Math.round(d.accumSteps) + d.wheelSteps) * step, fine)
+          ),
+          fine
+        );
+    if (next === d.lastValue) {
+      return;
+    }
+    d.lastValue = next;
+    if (onPreview) {
+      setPreviewValue(next);
+      onPreview(next);
+    } else {
+      onChange(next);
+    }
+  };
+
   const formattedText = displayValue !== null && format ? format(displayValue) : undefined;
 
   const scrubEl = (
@@ -676,7 +699,8 @@ export function ScrubNumber({
           return;
         }
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        dragRef.current = {
+        dragRef.current?.stopWheel();
+        const hold: NonNullable<typeof dragRef.current> = {
           startX: e.clientX,
           startY: e.clientY,
           lastX: e.clientX,
@@ -685,71 +709,77 @@ export function ScrubNumber({
           lastValue: numValue,
           accumSteps: 0,
           accumNorm: isLog ? valueToNorm(numValue) : 0,
+          wheelSteps: 0,
+          wheelRemainder: 0,
           pointerId: e.pointerId,
           moved: false,
+          stopWheel: () => undefined,
         };
+        // Held wheel (M10, human 2026-12-02): while the button is down, each notch steps the value and the
+        // panel does not scroll. Native and non-passive, because React's onWheel is passive (no preventDefault).
+        const onHeldWheel = (we: WheelEvent) => {
+          if (dragRef.current !== hold) {
+            return;
+          }
+          we.preventDefault();
+          we.stopPropagation();
+          const up = -normalizeWheelDelta(we).dy; // wheel up increases
+          let notches: number;
+          if (Math.abs(up) >= HELD_WHEEL_NOTCH_PX) {
+            notches = Math.sign(up);
+            hold.wheelRemainder = 0;
+          } else {
+            hold.wheelRemainder += up;
+            notches = Math.trunc(hold.wheelRemainder / HELD_WHEEL_NOTCH_PX);
+            hold.wheelRemainder -= notches * HELD_WHEEL_NOTCH_PX;
+          }
+          if (notches === 0) {
+            return;
+          }
+          const steps = notches * (we.shiftKey ? 0.1 : 1);
+          hold.moved = true;
+          setDragging(true);
+          if (isLog) {
+            hold.accumNorm = Math.max(0, Math.min(1, hold.accumNorm + steps / 30));
+          } else {
+            hold.wheelSteps += steps;
+          }
+          emitScrub(hold, we.shiftKey);
+        };
+        window.addEventListener('wheel', onHeldWheel, { passive: false, capture: true });
+        hold.stopWheel = () => window.removeEventListener('wheel', onHeldWheel, { capture: true });
+        dragRef.current = hold;
       }}
       onPointerMove={(e) => {
         const d = dragRef.current;
         if (disabled || !d) {
           return;
         }
-        const locked =
-          typeof document !== 'undefined' && document.pointerLockElement === scrubRef.current;
-        if (!d.moved && !locked && Math.hypot(e.clientX - d.startX, d.startY - e.clientY) < 3) {
+        // No pointer lock (M10, human 2026-12-02: Chrome's "Press Esc to show your cursor" notice). Pointer
+        // capture keeps the drag going outside the window, over the address bar, until the screen edge.
+        if (!d.moved && Math.hypot(e.clientX - d.startX, d.startY - e.clientY) < 3) {
           return;
         }
         d.moved = true;
         setDragging(true);
-        const inc = locked
-          ? e.movementX - e.movementY
-          : e.clientX - d.lastX + (d.lastY - e.clientY);
+        const inc = e.clientX - d.lastX + (d.lastY - e.clientY);
         d.lastX = e.clientX;
         d.lastY = e.clientY;
-        if (
-          !locked &&
-          pointerLock &&
-          typeof window !== 'undefined' &&
-          (e.clientX <= EDGE_LOCK_MARGIN_PX ||
-            e.clientX >= window.innerWidth - EDGE_LOCK_MARGIN_PX ||
-            e.clientY <= EDGE_LOCK_MARGIN_PX ||
-            e.clientY >= window.innerHeight - EDGE_LOCK_MARGIN_PX)
-        ) {
-          try {
-            Promise.resolve(e.currentTarget.requestPointerLock?.()).catch(() => undefined);
-          } catch {
-            // Ignore pointer lock rejection when unpermitted.
-          }
-        }
         const factor = e.shiftKey ? 0.1 : 1;
-        let next: number;
         if (isLog) {
           d.accumNorm = Math.max(0, Math.min(1, d.accumNorm + (inc * factor) / 180));
-          next = applyDetent(clampValue(roundLogValue(normToValue(d.accumNorm))), e.shiftKey);
         } else {
           // ~6px per step for crisp incremental control (right or up increases)
           d.accumSteps += (inc / 6) * factor;
-          next = applyDetent(
-            clampValue(roundToStep(d.startValue + Math.round(d.accumSteps) * step, e.shiftKey)),
-            e.shiftKey
-          );
         }
-        if (next !== d.lastValue) {
-          d.lastValue = next;
-          if (onPreview) {
-            setPreviewValue(next);
-            onPreview(next);
-          } else {
-            onChange(next);
-          }
-        }
+        emitScrub(d, e.shiftKey);
       }}
       onPointerUp={(e) => {
         const d = dragRef.current;
         dragRef.current = null;
+        d?.stopWheel();
         setDragging(false);
         setPreviewValue(null);
-        releaseScrubPointerLock(scrubRef.current);
         if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
         }
@@ -767,9 +797,9 @@ export function ScrubNumber({
       onPointerCancel={(e) => {
         const d = dragRef.current;
         dragRef.current = null;
+        d?.stopWheel();
         setDragging(false);
         setPreviewValue(null);
-        releaseScrubPointerLock(scrubRef.current);
         if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
         }
@@ -788,9 +818,9 @@ export function ScrubNumber({
           return;
         }
         dragRef.current = null;
+        d.stopWheel();
         setDragging(false);
         setPreviewValue(null);
-        releaseScrubPointerLock(scrubRef.current);
         if (!disabled && d.moved && onPreview && d.lastValue !== d.startValue) {
           onChange(d.lastValue);
         }
@@ -799,6 +829,7 @@ export function ScrubNumber({
         if (
           disabled ||
           editing ||
+          dragRef.current || // a held wheel is handled by the press's own listener (M10)
           typeof document === 'undefined' ||
           document.activeElement !== scrubRef.current
         ) {

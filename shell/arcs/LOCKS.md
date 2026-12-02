@@ -17,3 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/ui/Kit.tsx, src/ui/Kit.test.tsx, src/ui/kit.module.css | workbench | 2026-12-01 | M10 (a): ScrubNumber hold-and-wheel, no pointer lock; the pointer stays visible while dragging |

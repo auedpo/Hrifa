@@ -315,10 +315,10 @@
   outline: none;
 }
 
-/* Bitwig hides the pointer while a value is dragged, so it never covers the number. */
-.scrub[data-dragging="true"] {
-  cursor: none;
-}
+/*
+ * The pointer stays visible while a value is dragged (M10, human 2026-12-02). Bitwig hides it, but Bitwig warps
+ * it back to the press point on release; a web page cannot, so a hidden pointer leaves the user lost.
+ */
 
 .scrubFill {
   background: color-mix(in srgb, var(--accent) 26%, transparent);
