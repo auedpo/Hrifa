@@ -29,3 +29,21 @@ export function setNodeCommitProbe(next: NodeCommitProbe | null): void {
 export function noteNodeCommit(nodeId: string): void {
   nodeProbe?.(nodeId);
 }
+
+type SectionCommitProbe = (sectionId: string) => void;
+
+let sectionProbe: SectionCommitProbe | null = null;
+
+/**
+ * Installs (or with null, removes) the Properties section commit counter (M4d follow-up). Each Properties section
+ * wraps itself in a `Profiler` that calls `noteSectionCommit(id)`; ids: `channel-strip`, `sends`, `insert-fx`, and
+ * `insert-fx-card:<slotId>` for each Insert FX card; and each Mixer strip, `mixer-strip:<busId>` (the master strip:
+ * `mixer-strip:master`). `redrawGuard.page.test.tsx` counts them.
+ */
+export function setSectionCommitProbe(next: SectionCommitProbe | null): void {
+  sectionProbe = next;
+}
+
+export function noteSectionCommit(sectionId: string): void {
+  sectionProbe?.(sectionId);
+}

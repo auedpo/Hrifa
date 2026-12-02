@@ -1,34 +1,15 @@
-# HANDOFF: workbench fixes arc (2026-12-01, night)
+# HANDOFF: workbench fixes arc (2026-12-01, after the M4d close)
 
-For the orchestrator of a fresh session started in `shell/`. Read `shell/WORKFLOW.md` first, then this file, then `ARC.md` sections "### M4f", "### M4g" and "### M4d", then `PROGRESS.md`. The human's plan for the resume: (1) close out this segment, (2) then M4d. **No tests of any kind until the close-out is complete** (human: "we will not run tests until that is completed too").
+For the orchestrator of a fresh session started in `shell/`. Read `shell/WORKFLOW.md`, then this file, then `PROGRESS.md`.
+
+## Standing rules (all enforced by hooks)
+- GOVERNANCE-14: the gate (`check:<arc>`) runs ONLY at the END of the arc and ONLY on the human's explicit yes. Hook `.claude/hooks/guard_gate.py` asks.
+- GOVERNANCE-15: a file over 40 KiB at `HEAD` may grow 1 KiB per commit; every other file is capped at 40 KiB.
+- GOVERNANCE-16: no whole-project lint or format check; name the files literally (the hook cannot see a `$files` variable).
+- After an edit: run only the one test file that covers it.
 
 ## State
-- Committed: `ec94abd` (W-134 M4e, return tracks are tracks; Space runs on an empty plan), `23a3039` (audioSchema lock released). Not pushed.
-- UNCOMMITTED on disk, all of it wanted (never discard, never `git checkout`): the M4f + M4g batch, the `time` icon fix, M1 closed in `ARC.md`, the icon item removed from `BACKLOG.md`. Files: `components/ArrangerMasterRow.tsx` (new), `ArrangerPanel.tsx`, `ArrangerPanel.module.css`, `ArrangerRuler.tsx`, `ArrangerPanel.test.tsx`, `DataBlockMenu.tsx`, `ChannelStripInspector.tsx` (+ test), `MixerPanel.tsx` (+ test), `DeviceChainPanel.tsx` (+ test), `scene/masterOps.ts` (+ test, new), `scene/sceneTypes.ts`, `scene/useSceneAudioSync.ts` (+ test), `audio/audioGraph.ts`, `audio/audioGraph.m3b.test.ts`, `audio/ToneAudioEngine.ts`, `audio/offlineBounce.ts`, `audio/types.ts` (all under `src/pages/composition-workbench/`), plus `BACKLOG.md`, `arcs/workbench/ARC.md`, `PROGRESS.md`, this file. `git status --short -- .` from `shell/` lists them.
-- The human LOOKED at M4f + M4g: "Otherwise everything looks good". Built: return tracks and then Master pinned at the bottom edge of the Arranger (Bitwig), Master row with Mute and the track `VuGainPill`, empty scene shows the ruler and Master; master Insert FX in Properties' Master Output, the Mixer master strip ("+ Insert", slot click = bypass, like return strips) and the Device chain with `master` selected; `SceneData.masterInserts`, `MASTER_BUS_ID = 'master'`.
-- M1 CLOSED: the human's Bitwig import test passed ("the wav thing is good and can be closed"). M1b (clip warning in the export dialog) is still OPEN: not part of that.
-- `time` icon: hands moved to half pixels (`DataBlockMenu.tsx:23-29`); human: "Moving them would be fine".
+- M4d closed: commit "W-137 M4d" (not pushed). No locks held. Gate not run for this arc (it runs once, at the end).
 
-## Close-out (in this order, nothing else first)
-1. **Master FX order switch** (human: "yes, that should be switched"; ARC M4g checkpoint decision). Built today: master fader -> FX -> limiter. Wanted: master sum -> master FX -> master fader and Mute -> limiter (Bitwig, Ableton). In `audio/audioGraph.ts` add a master input node, retarget the about five connections that feed `masterGain` today (channels, groups, returns, preview, reverb) to it, chain input -> inserts -> `masterGain` -> limiter; an empty chain connects input -> `masterGain`. One builder run, about 60k cap, one concern, named files (`audioGraph.ts`, `audioGraph.m3b.test.ts`, `ToneAudioEngine.ts` only if needed). The builder UPDATES the test for the new order but RUNS NOTHING (the human's no-tests rule); the one gate below covers it.
-2. **NO gate (GOVERNANCE-14, 2026-12-01):** the gate runs only at the END of the arc, and only when the human explicitly says yes. Superseded: the "one gate" step that was here.
-3. **Paperwork before the commit:** collapse ARC M4f and M4g to one DONE line each (no ticked boxes: the commit hook refuses a ticked box without a gate receipt; the M3 "empty-timeline" box stays unticked as "BUILT, no gate yet"); `DECISIONS.md` rows W-135 (return tracks and Master pinned at the bottom of the Arranger; Master row) and W-136 (master Insert FX, order FX -> fader -> limiter); refresh `DIGEST.md` (masterInserts, `MASTER_BUS_ID`, `masterOps.ts`, the bottom section in `ArrangerPanel.tsx`); a line in `docs/` only where a page covers the Arranger or the Mixer (grep first; none covered returns in M4e).
-4. **One commit** of the batch, path-scoped (`git add -- <paths>` and `git commit -- <paths>`, message ends with `Agent: claude-code` and the Co-Authored-By line). The pre-commit hook runs the redraw guard automatically (about 30 s): that is the hook, not an extra test run.
-
-## Then: M4d Properties follow-up (ARC.md M4d)
-- The 5 guard rows the human confirmed (ARC M4d, "evening" checkpoint decision; rows 1 to 3 aimed at a RETURN TRACK now that returns are tracks): (1) click a return track's strip in the Mixer: Properties exactly 1 commit, showing that track; (2) open its '+ Insert' menu: Properties 0; (3) add an FX to it: Properties 1 and only the Insert FX list section redraws (per-section counters); (4) object selected, Scene tab showing, edit that object: Properties 0; (5) Object tab showing, change Master Gain: Properties 0.
-- The human's rule: every Properties sub-tab (scene, collection, track, object, data, modifiers) is its own component subscribing only to its own data; a tab not showing is not mounted and never redraws.
-- Measured before (human, `hrifaRedrawTimings`): selecting a return strip redrew Properties 25 times (217 ms); adding an FX rebuilt it whole (109 ms). Re-measure: ask the human to run the same steps with `hrifaRedrawTimings(true)` after the fix.
-- Orchestrator writes the guard rows itself first (`redrawGuard.page.test.tsx`), keeps a copy, diffs it after every builder; builders never widen a row.
-- M4d close: release the M4d locks in `arcs/LOCKS.md` (workbench folder, `src/lib/core/react.ts`, `.githooks/pre-commit` + `scripts/check-boundaries.mjs`, the entry file, `src/components/PianoRoll/`) after the commit; replace this HANDOFF; record in `shell/ARCHITECTURE.md` "Who consumes what" that the workbench reads the dock's `data-parked` mark (`panelParking.ts`, `PanelParkGate.tsx`).
-
-## Still open after M4d (tell the human what each new item pushes back)
-M3 (a) the Arranger always present and Space with no scene at all, (c) start errors and where playback messages go (look); M4b Ctrl+click number fields; M1b clip warning (look); M2 rhythm edits (scenarios table first); M4 Shift+Space plays the open data-block via the selected track's sound or a soft triangle; M5 "(stylized)" labels. `ARC.md` is near its 150-line cap: archive and restart the arc when it passes it.
-
-## Hard rules from tonight (the human was furious at each)
-- **No gate or test run before the human has tested.** Order: build, (review), HUMAN TESTS, fixes (one test file each), then ONE gate, then the commit. Related milestones the human tests together are one batch: one gate, one commit.
-- **Never park a stated rule silently.** If something the human decided is filed under a later milestone, say so in that reply; when a new item jumps the queue, say what it pushes back. ("Space always plays" sat unbuilt in M3 and the human hit it.)
-- **Minimal migration.** One simple converter per stored-shape change; no backporting refinements; no invented defaults for new projects (new scenes start with plain tracks only).
-- **Name the right reference component in briefs.** The M4f brief named Properties' `ScrubNumber` for the Master gain instead of the track row's `VuGainPill`; the builder followed it.
-- From earlier: NO node work (`components/*Node.tsx`); guards, not docs; every UI brief requires a page test; sound and look decisions go to the human; ask before any sound; builders on budgets with named files.
-- Cost tonight: about 1.3M agent tokens (M4e about 790k with one review, M4f about 130k, M4g 168k, over its 120k cap).
+## Open items (for the new arc)
+M3 (a) Arranger always present / Space with no scene, (c) playback messages (look); M4b Ctrl+click number fields; M1b clip warning (look); M2 rhythm edits (scenarios first); M4 Shift+Space plays the open data-block; M5 "(stylized)" labels. Backlog: Arranger/Outliner row-level redraws (Arranger 29 ms, Outliner 14 ms on a strip click), ms targets, the searchable Preset select's second commit.

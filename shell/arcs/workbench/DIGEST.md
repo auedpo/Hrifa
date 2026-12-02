@@ -1,6 +1,6 @@
 # DIGEST: workbench fixes arc (builders read this plus their milestone section in `ARC.md`)
 
-Overwritten by the orchestrator at each milestone end. Cap 100 lines. Current milestone: M4d Properties follow-up (after the M4f + M4g commit).
+Overwritten by the orchestrator at each milestone end. Cap 100 lines. M4d closed (W-137); the arc is to be archived and restarted for the remaining items.
 
 ## Contracts and shapes
 - A data-block on the desk is a `StoredDataBlock` (`dataBlocks/`): `{ id, typeId, name, payload, ... }`. Scene records use `payload: { kind: 'record', data }`; read them with `sceneDataOf`, `trackDataOf`, `collectionDataOf`, `objectDataOf` (`scene/sceneTypes.ts`).
@@ -11,7 +11,7 @@ Overwritten by the orchestrator at each milestone end. Cap 100 lines. Current mi
 - Audio chain (W-136): channels, groups, returns, reverb -> master input -> master Insert FX -> master fader (gain, Mute) -> limiter (-1 dB) -> destination (`audio/audioGraph.ts`, `PersistentAudioGraph`). `scene/useSceneAudioSync.ts` pushes the scene (incl. `setMasterInserts`); `audio/offlineBounce.ts` rebuilds the same graph for the bounce.
 - Scene ops (`scene/sceneOps.ts`, `scene/returnTrackOps.ts`, `scene/masterOps.ts`) take the block list and return `SceneOpResult` (`done(blocks)` or `fail(message)`); panels commit them through `useSceneActions().commit`.
 - Stored-list migrations are PURE functions on the raw list, idempotent, run before validation (`deskStore.ts`, `projects.ts`); one simple converter per shape change, no backporting.
-- Redraws (W-131..W-133): desk, settings and session are stores written synchronously at the change; panels select only what they draw (`useDeskSelector`, `useDeskBlock`, `useDeskActions`); parked dock panels skip redraws (`panelParking.ts`, `PanelParkGate.tsx`); audio sync and playback run in always-mounted hosts (`SceneAudioSyncHost`, `scene/ScenePlaybackHost.tsx`).
+- Redraws (W-131..W-133, W-137): desk, settings and session are stores written synchronously at the change; panels select only what they draw (`useDeskSelector`, `useDeskBlock`, `useDeskActions`); parked dock panels skip redraws (`panelParking.ts`, `PanelParkGate.tsx`, reading the dock's `data-parked`); audio sync and playback run in always-mounted hosts (`SceneAudioSyncHost`, `scene/ScenePlaybackHost.tsx`). Sections count commits through `noteSectionCommit` (`layout/panelProbe.ts`): `channel-strip`, `sends`, `synth`, `insert-fx`, `insert-fx-card:<slotId>`, `mixer-strip:<busId>`.
 
 ## Boundaries
 - Locks (`arcs/LOCKS.md`): this arc holds the workbench folder, `CompositionWorkbench.page.tsx`, `src/lib/core/react.ts`, `src/components/PianoRoll/`, `.githooks/pre-commit`, `scripts/check-boundaries.mjs`. Any other path: STOP and report (builders never take locks).
@@ -24,8 +24,9 @@ Overwritten by the orchestrator at each milestone end. Cap 100 lines. Current mi
 
 ## Key files
 - Arranger: `components/ArrangerPanel.tsx` (pinned bottom section `data-role="arranger-bottom"`: return tracks then `ArrangerMasterRow`), `ArrangerPanel.module.css` (`.bottomSection`), `ArrangerRuler.tsx`.
-- Mixer and inserts: `components/MixerPanel.tsx` (master strip reads `masterInserts`), `components/DeviceChainPanel.tsx` (`master` selected), `components/ChannelStripInspector.tsx` (Properties Master Output, `busId={MASTER_BUS_ID}`).
-- Properties: `components/PropertiesPanel.tsx` (M4d follow-up: one component per sub-tab, hidden tabs unmounted).
+- Mixer and inserts: `components/MixerPanel.tsx` (panel), `components/MixerStrips.tsx` (memoized track, return and master strips; master reads `masterInserts`), `components/DeviceChainPanel.tsx` (`master` selected), `components/ChannelStripInspector.tsx` (Properties Master Output, `busId={MASTER_BUS_ID}`, memoized sections).
+- Properties: `components/PropertiesPanel.tsx` is the shell; one component per sub-tab (`Properties{Object,Data,Modifiers,Collection,Scene}Tab.tsx`), hidden tabs unmounted; shared bits in `PropertiesShared.tsx`, `PropertiesDataRow.tsx`, `propertiesTarget.ts`, `propertiesObjectData.ts`.
+- Mantine `Select` with a changing value: pass a controlled `searchValue` (else a second commit, W-137).
 - Guard: `redrawGuard.page.test.tsx`; dev timing tool `hrifaRedrawTimings`.
 
 ## UI work

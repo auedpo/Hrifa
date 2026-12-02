@@ -9,6 +9,9 @@ Blocks (exit code 2, message on stderr; the tool call does not run):
   - format:write (a yarn / npm script)
   - stylelint or oxlint with any --fix flag
   - prettier with --write or -w
+Also blocks (GOVERNANCE-16, human 2026-12-01) whole-project checks: `oxlint` or `stylelint` with no file names
+(this includes the `oxlint` / `stylelint` package scripts) and the `lint` / `format:test` package scripts.
+Named files stay allowed: `oxlint -c oxlint.config.mjs src/a.ts`.
 Allows everything else, for example `oxfmt -c oxfmt.config.mjs --check src/a.ts`, `oxfmt --stdin-filepath a.ts`,
 `corepack yarn check:hfl`, `git status`.
 
@@ -29,6 +32,7 @@ import re
 import sys
 
 ALLOW_EXPLICIT_FILES = True  # human, 2026-11-16: formatting named files is fine; directories, globs and no path are not
+WHOLE_PROJECT = "[whole-project] "  # marks a GOVERNANCE-16 block (whole-project lint or format check)
 
 # Words that only launch another program; skipped to find the program that really runs.
 WRAPPERS = {
@@ -135,7 +139,7 @@ def explicit_files_only(args, cwd=""):
     # option values (the argument after -c / --config) are not positional paths
     skip = set()
     for i, a in enumerate(args):
-        if a in ("-c", "--config") and i + 1 < len(args):
+        if a in ("-c", "--config", "-f", "--format", "--tsconfig") and i + 1 < len(args):
             skip.add(args[i + 1])
     positional = [a for a in positional if a not in skip]
     if not positional:
@@ -182,7 +186,16 @@ def check_segment(segment, cwd=""):
     if name in ("stylelint", "oxlint"):
         if any(a == "--fix" or a.startswith("--fix-") or a.startswith("--fix=") for a in low_args):
             return f"`{name} --fix` rewrites files."
+        if any(a in ("--help", "-h", "--version", "-v") for a in low_args):
+            return None
+        if not explicit_files_only(args, cwd):
+            return (WHOLE_PROJECT + f"`{name}` with no file names checks the whole project (the `{name}` "
+                    f"package script passes `.` or a glob). Name the files: `{name} -c {name}.config.mjs <files>`.")
         return None
+    if name in ("lint", "format:test"):
+        return (WHOLE_PROJECT + f"the `{name}` package script checks every file in the project. Name the files: "
+                "`oxlint -c oxlint.config.mjs <files>`, `oxfmt -c oxfmt.config.mjs --check <files>`, "
+                "or `corepack yarn check:fast <files>`.")
     if name == "prettier":
         if "--write" in low_args or "-w" in low_args:
             return "`prettier --write` rewrites files."
@@ -201,6 +214,13 @@ def main():
     cwd = data.get("cwd") or ""
     for segment in split_command(strip_bodies(command)):
         reason = check_segment(segment, cwd)
+        if reason and reason.startswith(WHOLE_PROJECT):
+            sys.stderr.write(
+                "Blocked by guard_formatter.py (.claude/hooks): " + reason[len(WHOLE_PROJECT):] + "\n"
+                "Rule GOVERNANCE-16 (human, 2026-12-01): no whole-project lint or format check from an agent; "
+                "194 such runs cost about 29 minutes when the named files take 0.5 s. CI still runs them.\n"
+            )
+            return 2
         if reason:
             sys.stderr.write(
                 "Blocked by guard_formatter.py (.claude/hooks): " + reason + "\n"

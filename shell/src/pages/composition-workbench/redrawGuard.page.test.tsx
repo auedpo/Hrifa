@@ -13,12 +13,19 @@ import { act, fireEvent, render, screen, userEvent, waitFor } from '@test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeDocker, makeStore, makeWorkspace } from '../../lib/stage';
 import { CompositionWorkbenchPage } from '../CompositionWorkbench.page';
+import { createInsertFxSlot } from './audio/audioSchema';
+import { INSERT_FX_REGISTRY } from './audio/insertFxRegistry';
+import { defaultPatchForKind } from './components/SynthPatchControls';
 import type { useCompositionSettingsActions } from './compositionSettings';
 import type { CompositionNodeInstance } from './compositionWorkspace';
 import type { DeskActions } from './desk';
 import { seedDesk } from './deskTestUtils';
 import { resetHistory } from './history';
-import { setNodeCommitProbe, setPanelCommitProbe } from './layout/panelProbe';
+import {
+  setNodeCommitProbe,
+  setPanelCommitProbe,
+  setSectionCommitProbe,
+} from './layout/panelProbe';
 import { COUNTED_PANEL_IDS, WORKBENCH_KINDS } from './layout/workbenchPanels';
 import {
   ARRANGER_PANEL,
@@ -36,7 +43,7 @@ import {
   WORKBENCH_PANEL_IDS,
 } from './layout/workbenchWorkspaces';
 import { rational } from './musicalTime';
-import { setBusSends, toggleSceneSolo } from './scene/sceneOps';
+import { setBusSends, setMasterGainDb, toggleSceneSolo } from './scene/sceneOps';
 import { writeSceneSession } from './scene/sceneSession';
 import {
   claveBlock,
@@ -329,6 +336,194 @@ describe('redraw guard: every panel, every action (M4d)', () => {
       }
     }
     expect(failures, 'panels that redrew outside the allowed set').toEqual([]);
+  }, 60_000);
+
+  /*
+   * PROPERTIES ROWS (M4d follow-up, set by the orchestrator 2026-12-01; rows confirmed by the human: "Yes, as
+   * written", rows 1 to 3 aimed at a return track after M4e). THE NUMBERS ARE THE CONTRACT: never edit a row.
+   * Measured before the fix (human, `hrifaRedrawTimings`): a return strip click redrew Properties 25 times
+   * (217 ms); adding an FX rebuilt all of Properties (109 ms). Every Properties sub-tab is its own component that
+   * reads only its own data; a tab not showing is not mounted and never redraws. Section ids: see `panelProbe.ts`.
+   */
+  it('Properties redraws exactly as the confirmed rows say', async () => {
+    const sections = new Map<string, number>();
+    setSectionCommitProbe((id) => sections.set(id, (sections.get(id) ?? 0) + 1));
+    try {
+      await seedDesk([
+        claveBlock(),
+        sceneBlock('s1', 'root'),
+        collectionBlock('root', ['t1', 't2', 's1:return:reverb']),
+        returnTrackBlock('s1:return:reverb', 'Reverb', {
+          inserts: [createInsertFxSlot('fx-old', 'filter')],
+          // A different synth engine from t1 (blank = preset), as in the human's browser trace: the Synth
+          // section's Engine select changes value on row 1 (Mantine Select's second commit, found 2026-12-01).
+          synthPatch: defaultPatchForKind('subtractive'),
+        }),
+        trackBlock('t1', false, 'Track One'),
+        // A strip no row touches: the Mixer rows require it to stay still.
+        trackBlock('t2', false, 'Track Two'),
+        objectBlock(
+          'o1',
+          { start: 0, duration: 4, primaryDataRef: { id: 'clave' }, trackRef: { id: 't1' } },
+          'Lead'
+        ),
+      ]);
+      writeSceneSession({ activeSceneId: 's1', selectedId: 't1' });
+      localStorage.setItem(compositionStateKeys.workspaces, JSON.stringify(everyPanelWorkspace()));
+      const user = userEvent.setup();
+      render(<CompositionWorkbenchPage />);
+      await waitFor(() => expect(held.desk).toBeDefined());
+      await waitFor(() => expect(commits.get(PROPERTIES_PANEL)).toBeGreaterThan(0));
+      await settle();
+      await settle();
+
+      const desk = () => held.desk as DeskActions;
+      const editDesk = (edit: (list: ReturnType<DeskActions['latestDataBlockList']>) => unknown) =>
+        act(() => {
+          const list = desk().latestDataBlockList();
+          desk().applyDataBlockList(edit(list) as Parameters<DeskActions['applyDataBlockList']>[0]);
+        });
+      const propertiesCommits = () => commits.get(PROPERTIES_PANEL) ?? 0;
+
+      const failures: string[] = [];
+      const measure = async (
+        action: string,
+        run: () => void | Promise<void>,
+        expectProperties: number,
+        expectSections?: Record<string, number | readonly [min: number, max: number]>,
+        expectMixer?: readonly [min: number, max: number]
+      ) => {
+        const before = propertiesCommits();
+        const mixerBefore = commits.get(MIXER_PANEL) ?? 0;
+        const sectionsBefore = new Map(sections);
+        await run();
+        await settle();
+        const got = propertiesCommits() - before;
+        if (got !== expectProperties) {
+          failures.push(
+            `${action}: Properties redrew ${got} time(s), expected ${expectProperties}`
+          );
+        }
+        if (expectMixer) {
+          const mixer = (commits.get(MIXER_PANEL) ?? 0) - mixerBefore;
+          if (mixer < expectMixer[0] || mixer > expectMixer[1]) {
+            failures.push(
+              `${action}: Mixer redrew ${mixer} time(s), expected ${expectMixer[0]} to ${expectMixer[1]}`
+            );
+          }
+        }
+        for (const [id, want] of Object.entries(expectSections ?? {})) {
+          const gotSection = (sections.get(id) ?? 0) - (sectionsBefore.get(id) ?? 0);
+          const [min, max] = typeof want === 'number' ? [want, want] : want;
+          if (gotSection < min || gotSection > max) {
+            failures.push(
+              `${action}: section ${id} redrew ${gotSection} time(s), expected ${min === max ? min : `${min} to ${max}`}`
+            );
+          }
+        }
+      };
+
+      // 1. Click the return track's strip in the Mixer: Properties exactly 1, showing that track.
+      await measure(
+        'click the return strip in the Mixer',
+        () => {
+          const strip = document.querySelector('[data-kind="return"]');
+          if (!strip) {
+            throw new Error('no return strip in the Mixer');
+          }
+          fireEvent.click(strip);
+        },
+        1,
+        // Mixer (human 2026-12-01, "yes we can do the recommended guard 3 rows"): only the two strips whose
+        // highlight changes redraw (browser before: the whole Mixer, 47.7 to 51.6 ms).
+        {
+          'mixer-strip:t1': 1,
+          'mixer-strip:s1:return:reverb': 1,
+          'mixer-strip:t2': 0,
+          'mixer-strip:master': 0,
+        },
+        [1, 1]
+      );
+      expect(
+        screen.getByRole('tabpanel', { name: 'collection properties' }).querySelector('input')
+          ?.value,
+        'Properties shows the clicked return track'
+      ).toBe('Reverb');
+
+      // 2. Open its '+ Insert' menu: Properties 0.
+      await measure(
+        "open the return strip's + Insert menu",
+        () => user.click(screen.getByRole('button', { name: 'Add insert to Reverb' })),
+        0,
+        // Mixer: the menu's own commits (Mantine Menu: open state, position, focus, transition) are frozen at the
+        // measured 6 as a ceiling (human 2026-12-01, "ok take option 1"); no other strip may redraw.
+        { 'mixer-strip:t1': 0, 'mixer-strip:t2': 0, 'mixer-strip:master': 0 },
+        [1, 6]
+      );
+
+      // 3. Add an FX to it: Properties 1, and only the Insert FX list section redraws.
+      await measure(
+        'add an FX to the return track',
+        () => user.click(screen.getByRole('menuitem', { name: INSERT_FX_REGISTRY.delay.label })),
+        1,
+        {
+          'insert-fx': 1,
+          'insert-fx-card:fx-old': 0,
+          'channel-strip': 0,
+          sends: 0,
+          // Mixer: only the return strip that got the FX redraws (browser before: 8 commits, 57.2 ms). Its
+          // count includes the closing Mantine Menu; frozen at the measured 4 as a ceiling (option 1).
+          'mixer-strip:s1:return:reverb': [1, 4],
+          'mixer-strip:t1': 0,
+          'mixer-strip:t2': 0,
+          'mixer-strip:master': 0,
+        },
+        [1, 4]
+      );
+
+      // 4. Object selected, Scene tab showing, edit that object: Properties 0.
+      await act(async () => {
+        writeSceneSession({ selectedId: 'o1', propertiesTab: 'scene' });
+      });
+      await settle();
+      await measure(
+        'edit the selected object while the Scene tab shows',
+        () =>
+          editDesk((list) =>
+            list.map((block) =>
+              block.id === 'o1' && block.payload.kind === 'record'
+                ? {
+                    ...block,
+                    payload: {
+                      ...block.payload,
+                      data: { ...(block.payload.data as object), start: 2 },
+                    },
+                  }
+                : block
+            )
+          ),
+        0
+      );
+
+      // 5. Object tab showing, change Master Gain: Properties 0.
+      await act(async () => {
+        writeSceneSession({ propertiesTab: 'object' });
+      });
+      await settle();
+      await measure(
+        'change Master Gain while the Object tab shows',
+        () =>
+          editDesk((list) => {
+            const result = setMasterGainDb(list, 's1', -6);
+            return result.ok ? result.blocks : list;
+          }),
+        0
+      );
+
+      expect(failures, 'Properties rows').toEqual([]);
+    } finally {
+      setSectionCommitProbe(null);
+    }
   }, 60_000);
 });
 

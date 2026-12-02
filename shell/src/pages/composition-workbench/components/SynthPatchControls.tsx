@@ -187,6 +187,9 @@ export function defaultPatchForKind(kind: SynthPatch['kind']): SynthPatch {
   }
 }
 
+/** The Engine select's shown text is controlled from the patch, so its own search changes are dropped. */
+const ignoreSearchChange = () => {};
+
 /**
  * Shared track synthesizer patch editor used identically by `ChannelStripInspector` (Properties panel)
  * and `DeviceChainPanel` (dock chain) with live `onPreview` and functional patch updates.
@@ -211,6 +214,7 @@ export function SynthPatchControls({
   onCommitPatch: (updater: (current: SynthPatch) => SynthPatch, coalesceKey?: string) => void;
 }) {
   const prefix = compact ? 'Chain ' : '';
+  const kindOptions = compact ? COMPACT_SYNTH_KIND_OPTIONS : SYNTH_KIND_OPTIONS;
   const fmtHz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} Hz`);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sfLoading, setSfLoading] = useState(false);
@@ -284,8 +288,12 @@ export function SynthPatchControls({
           size="xs"
           allowDeselect={false}
           disabled={disabled}
-          data={compact ? COMPACT_SYNTH_KIND_OPTIONS : SYNTH_KIND_OPTIONS}
+          data={kindOptions}
           value={patch.kind}
+          // The shown text is controlled: Mantine's Select otherwise copies the new label into its own state
+          // in an effect after every value change, a second commit of the whole Synth section (M4d row 1).
+          searchValue={kindOptions.find((option) => option.value === patch.kind)?.label ?? ''}
+          onSearchChange={ignoreSearchChange}
           onChange={(value) => {
             if (value) {
               const nextPatch = defaultPatchForKind(value as SynthPatch['kind']);
