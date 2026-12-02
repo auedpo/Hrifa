@@ -386,7 +386,8 @@ export function NumberField({
 /**
  * Blender `wcol_num`-style scrubbable numeric control:
  * - At rest / hover: raised `--panel-slot` fill; drag horizontally or vertically to scrub (Shift for 0.1x).
- * - Single-click without drag (or Enter): switches to recessed `--panel-well` text entry with `--focus-ring`.
+ * - Ctrl+click (Cmd+click on Mac) without drag: switches to recessed `--panel-well` text entry with `--focus-ring`.
+ *   A plain click, Enter and Space never open it (M4b, UI-RULES §3).
  * - Double-click: resets to `defaultValue` when provided.
  * - Pass `range={[min, max]}` for a genuinely bounded range (draws the `--accent` fill bar, unipolar or bipolar from 0).
  * - Pass `clamp={[min, max]}` for a safety clamp without a fill bar.
@@ -757,7 +758,7 @@ export function ScrubNumber({
             if (onPreview && d.lastValue !== d.startValue) {
               onChange(d.lastValue);
             }
-          } else if (e.detail < 2) {
+          } else if (e.detail < 2 && (e.ctrlKey || e.metaKey)) {
             setDraft(value === null ? '' : String(value));
             setEditing(true);
           }

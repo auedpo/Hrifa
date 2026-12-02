@@ -417,7 +417,7 @@ describe('CompositionWorkbenchPage', () => {
     // The field is a scrub box: a click without a drag opens text entry.
     const scrub = screen.getByRole('spinbutton', { name: 'Pitch route transposition' });
     fireEvent.pointerDown(scrub, { button: 0, clientX: 10 });
-    fireEvent.pointerUp(scrub, { button: 0, clientX: 10 });
+    fireEvent.pointerUp(scrub, { button: 0, clientX: 10, ctrlKey: true });
     const transpose = await screen.findByRole('textbox', { name: 'Pitch route transposition' });
     fireEvent.change(transpose, { target: { value: '2' } });
     fireEvent.keyDown(transpose, { key: 'Enter' });

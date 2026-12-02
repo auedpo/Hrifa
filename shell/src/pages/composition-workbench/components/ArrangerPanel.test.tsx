@@ -115,7 +115,7 @@ describe('the Arranger (O2b)', () => {
     // Start is a scrub box: a click without a drag opens text entry (bar 3, beat 1, tick 1 = 8 quarters).
     const start = await screen.findByRole('spinbutton', { name: 'Start' });
     fireEvent.pointerDown(start, { button: 0, clientX: 10 });
-    fireEvent.pointerUp(start, { button: 0, clientX: 10 });
+    fireEvent.pointerUp(start, { button: 0, clientX: 10, ctrlKey: true });
     const input = await screen.findByRole('textbox', { name: 'Start' });
     fireEvent.change(input, { target: { value: '3.1.1.00' } });
     fireEvent.keyDown(input, { key: 'Enter' });

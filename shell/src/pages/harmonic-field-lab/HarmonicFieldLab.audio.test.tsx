@@ -331,8 +331,8 @@ describe('Partials and Rolloff boxes in the Sound settings popover (A1b)', () =>
   const spin = (name: 'Partials' | 'Rolloff') => screen.getByRole('spinbutton', { name });
   const type = (name: 'Partials' | 'Rolloff', v: string) => {
     const s = spin(name);
-    fireEvent.pointerDown(s, { button: 0, clientX: 0 });
-    fireEvent.pointerUp(s, { button: 0, clientX: 0 });
+    fireEvent.pointerDown(s, { button: 0, clientX: 0, ctrlKey: true });
+    fireEvent.pointerUp(s, { button: 0, clientX: 0, ctrlKey: true });
     const input = screen.getByRole('textbox', { name });
     fireEvent.change(input, { target: { value: v } });
     fireEvent.blur(input);

@@ -208,12 +208,63 @@ describe('ScrubNumber', () => {
     expect(onChange).toHaveBeenCalledWith(5);
 
     fireEvent.pointerDown(spin, { button: 0, clientX: 10 });
-    fireEvent.pointerUp(spin, { button: 0, clientX: 10 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 10, ctrlKey: true });
     const input = screen.getByRole('textbox', { name: 'Rotate' });
     fireEvent.change(input, { target: { value: '7' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onChange).toHaveBeenCalledWith(7);
     expect(screen.getByRole('spinbutton', { name: 'Rotate' })).toBeInTheDocument();
+  });
+
+  it('opens typing only on Ctrl+click or Meta+click, never on plain click, Enter or Space', () => {
+    const onChange = vi.fn();
+    render(
+      <KitScope>
+        <ScrubNumber
+          aria-label="Pan"
+          value={4}
+          clamp={[-10, 10]}
+          defaultValue={0}
+          onChange={onChange}
+        />
+      </KitScope>
+    );
+    const spin = screen.getByRole('spinbutton', { name: 'Pan' });
+    const none = () => expect(screen.queryByRole('textbox', { name: 'Pan' })).toBeNull();
+
+    fireEvent.pointerDown(spin, { button: 0, clientX: 10, pointerId: 1 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 10, pointerId: 1 });
+    none();
+    fireEvent.keyDown(spin, { key: 'Enter' });
+    fireEvent.keyDown(spin, { key: ' ' });
+    none();
+
+    // Ctrl+drag scrubs and does not open typing.
+    fireEvent.pointerDown(spin, {
+      button: 0,
+      clientX: 50,
+      clientY: 50,
+      pointerId: 2,
+      ctrlKey: true,
+    });
+    fireEvent.pointerMove(spin, { clientX: 50, clientY: 32, pointerId: 2, ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith(7);
+    fireEvent.pointerUp(spin, { button: 0, clientX: 50, clientY: 32, pointerId: 2, ctrlKey: true });
+    none();
+
+    // Double-click still resets.
+    fireEvent.doubleClick(spin);
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    none();
+
+    // The second click of a Ctrl+double-click (detail 2) does not open typing either.
+    fireEvent.pointerDown(spin, { button: 0, clientX: 10, pointerId: 4, ctrlKey: true });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 10, pointerId: 4, ctrlKey: true, detail: 2 });
+    none();
+
+    fireEvent.pointerDown(spin, { button: 0, clientX: 10, pointerId: 3 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 10, pointerId: 3, metaKey: true });
+    expect(screen.getByRole('textbox', { name: 'Pan' })).toBeInTheDocument();
   });
 
   it('draws a bipolar fill from zero for signed ranges and unipolar from 0% otherwise', () => {
@@ -326,7 +377,7 @@ describe('ScrubNumber', () => {
 
     // Single click still edits raw numeric value
     fireEvent.pointerDown(spin, { button: 0, clientX: 10, clientY: 10, pointerId: 2 });
-    fireEvent.pointerUp(spin, { button: 0, clientX: 10, clientY: 10, pointerId: 2 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 10, clientY: 10, pointerId: 2, ctrlKey: true });
     const input = screen.getByRole('textbox', { name: 'Cutoff' }) as HTMLInputElement;
     expect(input.value).toBe('600');
   });

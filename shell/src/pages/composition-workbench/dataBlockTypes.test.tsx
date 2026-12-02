@@ -283,7 +283,9 @@ describe('the New data-block control', () => {
     );
     await user.click(screen.getByRole('button', { name: 'New data-block defaults' }));
     const barsSpin = await screen.findByRole('spinbutton', { name: 'Length (bars)' });
+    await user.keyboard('{Control>}');
     await user.click(barsSpin);
+    await user.keyboard('{/Control}');
     const bars = await screen.findByRole('textbox', { name: 'Length (bars)' });
     await user.clear(bars);
     await user.type(bars, '3{Enter}');

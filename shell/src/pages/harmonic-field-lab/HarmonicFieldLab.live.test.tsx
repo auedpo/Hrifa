@@ -64,7 +64,7 @@ describe('live generation', () => {
   const openScrub = (container: { getByRole: typeof screen.getByRole }, name: string) => {
     const spin = container.getByRole('spinbutton', { name });
     fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-    fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
     return container.getByRole('textbox', { name });
   };
   const setScrub = async (name: string, v: string) => {
@@ -268,7 +268,7 @@ describe('live selection', () => {
     {
       const spin = bar.getByRole('spinbutton', { name: 'Max odd limit' });
       fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-      fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
       const box = bar.getByRole('textbox', { name: 'Max odd limit' });
       fireEvent.change(box, { target: { value: '5' } });
       fireEvent.blur(box);
@@ -281,7 +281,7 @@ describe('live selection', () => {
     {
       const spin = bar.getByRole('spinbutton', { name: 'Equal divisions' });
       fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-      fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
       const box = bar.getByRole('textbox', { name: 'Equal divisions' });
       fireEvent.change(box, { target: { value: '4' } });
       fireEvent.blur(box);
@@ -346,7 +346,7 @@ describe('live selection', () => {
     {
       const spin = within(strip).getByRole('spinbutton', { name: 'Odd limit' });
       fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-      fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
       const box = within(strip).getByRole('textbox', { name: 'Odd limit' });
       fireEvent.change(box, { target: { value: '5' } });
       fireEvent.blur(box);
@@ -359,7 +359,7 @@ describe('live selection', () => {
     {
       const spin = within(strip).getByRole('spinbutton', { name: 'Divisions of the repeat' });
       fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-      fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
       const box = within(strip).getByRole('textbox', { name: 'Divisions of the repeat' });
       fireEvent.change(box, { target: { value: '19' } });
       fireEvent.blur(box);
@@ -723,7 +723,7 @@ describe('sound', () => {
     type(await screen.findByRole('combobox', { name: 'Wave' }), 'harmonic');
     const hzSpin = screen.getByRole('spinbutton', { name: '1/1 Hz' });
     fireEvent.pointerDown(hzSpin, { button: 0, clientX: 0 });
-    fireEvent.pointerUp(hzSpin, { button: 0, clientX: 0 });
+    fireEvent.pointerUp(hzSpin, { button: 0, clientX: 0, ctrlKey: true });
     const hzBox = screen.getByRole('textbox', { name: '1/1 Hz' });
     fireEvent.change(hzBox, { target: { value: '220' } });
     fireEvent.blur(hzBox);
@@ -805,7 +805,7 @@ describe('typing, storage and other windows', () => {
     render(<HarmonicFieldLabPage />);
     const spin = screen.getByRole('spinbutton', { name: 'Starting harmonic' });
     fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-    fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
     const h = screen.getByRole('textbox', { name: 'Starting harmonic' });
     type(h, '1');
     type(h, '16');

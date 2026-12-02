@@ -58,7 +58,7 @@ function drag(name: string, steps: number) {
 
 function type(text: string) {
   fireEvent.pointerDown(spin(), { button: 0, clientX: 10 });
-  fireEvent.pointerUp(spin(), { button: 0, clientX: 10 });
+  fireEvent.pointerUp(spin(), { button: 0, clientX: 10, ctrlKey: true });
   const input = screen.getByRole('textbox', { name: 'Start' });
   fireEvent.change(input, { target: { value: text } });
   fireEvent.keyDown(input, { key: 'Enter' });
@@ -108,6 +108,31 @@ describe('PositionScrub drags', () => {
 });
 
 describe('PositionScrub text entry', () => {
+  it('opens typing only on Ctrl+click or Meta+click, never on plain click, Enter or Space', () => {
+    const onCommit = vi.fn();
+    render(<Harness start={at('2.1.1.00')} onCommit={onCommit} />);
+    const none = () => expect(screen.queryByRole('textbox', { name: 'Start' })).toBeNull();
+    fireEvent.pointerDown(spin(), { button: 0, clientX: 10, pointerId: 1 });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 10, pointerId: 1 });
+    none();
+    fireEvent.keyDown(spin(), { key: 'Enter' });
+    fireEvent.keyDown(spin(), { key: ' ' });
+    none();
+    // Ctrl+drag scrubs and does not open typing.
+    fireEvent.pointerDown(part('bar'), { button: 0, clientX: 100, clientY: 50, ctrlKey: true });
+    fireEvent.pointerMove(spin(), { clientX: 106, clientY: 50, ctrlKey: true });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 106, clientY: 50, ctrlKey: true });
+    expect(shown()).toBe('3.1.1.00');
+    none();
+    // Double-click still resets.
+    fireEvent.doubleClick(spin());
+    expect(onCommit).toHaveBeenLastCalledWith(rational(0));
+    none();
+    fireEvent.pointerDown(spin(), { button: 0, clientX: 10 });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 10, metaKey: true });
+    expect(screen.getByRole('textbox', { name: 'Start' })).toBeInTheDocument();
+  });
+
   it('a bare 2 is 2.1.1.00 and 1.3.5 is 1.4.1.00', () => {
     const onCommit = vi.fn();
     render(<Harness start={at('1.1.1.00')} onCommit={onCommit} />);
@@ -141,14 +166,14 @@ describe('PositionScrub text entry', () => {
     render(<Harness start={rational(1, 3)} onCommit={onCommit} />);
     expect(shown()).toBe('1.1.2.33');
     fireEvent.pointerDown(spin(), { button: 0, clientX: 10 });
-    fireEvent.pointerUp(spin(), { button: 0, clientX: 10 });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 10, ctrlKey: true });
     const input = screen.getByRole('textbox', { name: 'Start' });
     expect(input).toHaveValue('1.1.2.33');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onCommit).not.toHaveBeenCalled();
     // Blur does the same.
     fireEvent.pointerDown(spin(), { button: 0, clientX: 10 });
-    fireEvent.pointerUp(spin(), { button: 0, clientX: 10 });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 10, ctrlKey: true });
     fireEvent.blur(screen.getByRole('textbox', { name: 'Start' }));
     expect(onCommit).not.toHaveBeenCalled();
     expect(shown()).toBe('1.1.2.33');
@@ -159,7 +184,7 @@ describe('PositionScrub text entry', () => {
     render(<Harness start={rational(1, 3)} onCommit={onCommit} />);
     expect(spin().parentElement?.getAttribute('data-info')).toBe('Start help. = 1/12n');
     fireEvent.pointerDown(spin(), { button: 0, clientX: 10 });
-    fireEvent.pointerUp(spin(), { button: 0, clientX: 10 });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 10, ctrlKey: true });
     const input = screen.getByRole('textbox', { name: 'Start' });
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.keyDown(input, { key: 'Escape' });

@@ -34,7 +34,7 @@ const wholeNoteRatio = (value: Rational) => {
  * A time (a Start or a Duration) as a scrub box in `BARs.BEATs.TICKs.%`. Same look and gestures as
  * `ScrubNumber` (shared `kit.module.css` classes): the part under the pointer at pointer-down sets the
  * step for that drag; every step is computed from the value the drag began at (no drift) and committed
- * on its own. A click without movement (or Enter) opens text entry, which accepts the same text as
+ * on its own. A Ctrl+click (Cmd+click on Mac) without movement opens text entry, which accepts the same text as
  * `parsePosition` / `parseLength`, ratios included; text equal to what is shown commits nothing, so a
  * field only writes back when it is edited. Double-click resets to `defaultValue`. Arrow keys step the
  * part last used (the bar until a part has been pressed).
@@ -197,7 +197,13 @@ export function PositionScrub({
           if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
             event.currentTarget.releasePointerCapture(event.pointerId);
           }
-          if (!disabled && drag && !drag.moved && event.detail < 2) {
+          if (
+            !disabled &&
+            drag &&
+            !drag.moved &&
+            event.detail < 2 &&
+            (event.ctrlKey || event.metaKey)
+          ) {
             open();
           }
         }}

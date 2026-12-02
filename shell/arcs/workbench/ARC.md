@@ -27,26 +27,10 @@ Finish the open fixes from the first fixes arc, in the order the human picks (M4
 - Acceptance: [ ] `PROGRESS.md` notes the scan result
 - Human checkpoint after: no
 
-### M4b: Number fields open for typing only on Ctrl+click (builder) — FIRST
-- Human 2026-12-01: "no enter should not open them. only ctrl+click opens a number field." Recorded in `UI-RULES.md` §3. Applies to every `ScrubNumber` (`src/ui/Kit.tsx:406`, every page) and `PositionScrub` (`components/PositionScrub.tsx`). No focus on click is already DONE (W-129, `installNoPointerFocus`); M4b only moves text entry from plain click to Ctrl+click (Cmd+click on Mac: Ctrl+click there is the context menu).
-- Today: text entry opens on a pointer-up without movement (`Kit.tsx:760`, `PositionScrub.tsx:200`), with or without Ctrl. The only Ctrl+click in `Kit.tsx` (line 222) is on a collapsible section heading (opens that section alone): no clash.
-- Scenarios (confirmed by the human 2026-12-01: "table looks good"):
+### M4b: Number fields open for typing only on Ctrl+click: DONE (W-138; commit "W-138 M4b")
+- `ScrubNumber` (`Kit.tsx`) and `PositionScrub` open typing only on Ctrl+click or Cmd+click without movement; plain click, Enter and Space never; Ctrl+drag scrubs; double-click resets. Human tried it: "yes, that works".
 
-| On a number field | Today | After M4b |
-|---|---|---|
-| Plain click, no drag | opens typing | nothing (no focus, no typing) |
-| Ctrl+click (Cmd+click on Mac), no drag | opens typing | opens typing |
-| Drag / Shift+drag | scrubs / fine scrub | unchanged |
-| Ctrl+drag | scrubs | scrubs (only a Ctrl+click without movement opens typing) |
-| Double-click | resets to default | unchanged |
-| Enter or Space | nothing (W-129) | unchanged (Space plays, W-127) |
-| Ctrl+click on a section heading | opens that section alone | unchanged (not a number field) |
-
-- Consumers: workbench, harmonic-field-lab, interval-placement, affine-focus, raga-explorer, segment-tangent-construction, radial-growth-tree, UI showcase. Tests that plain-click to type move to Ctrl+click (about 40 uses; exact list from C0). `DECISIONS.md` W row (shared component).
-- Acceptance: [ ] Kit test: Ctrl+click opens, plain click / Enter / Space do not, Ctrl+drag scrubs; [ ] PositionScrub test, same rows; [ ] moved tests pass, run one file at a time; [ ] consumer gates at the arc's end
-- Human checkpoint after: yes (try it)
-
-Order (human 2026-12-01): M4b, M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were added on 2026-12-01 (human: "would this be a good point to add ..."); facts below are from reading the code that day.
+Order (human 2026-12-01): M6, M7, M8, M9, M3, M4, M1b, M2, M5. M6 to M9 were added on 2026-12-01 (human: "would this be a good point to add ..."); facts below are from reading the code that day.
 
 ### M6: Metronome and count-in play during Arranger playback (builder)
 - Today the click is scheduled only by the node-preview path (`useNodePreview.ts`, `audio/performancePlans.ts`, `audio/sessionPlayer.ts`); scene playback (`scene/useScenePlayback.ts`, `rollingScheduler.ts`) never schedules it, so since W-128 (Space and Play play only the Arranger) the metronome is never heard. Count-in has the same gap (human: "yes" to count-in too).

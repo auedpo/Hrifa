@@ -202,7 +202,7 @@ describe('chord shelf UI', () => {
     fireEvent.mouseEnter(a);
     const spin = screen.getAllByRole('spinbutton')[0];
     fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-    fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: '4' });
     expect(running()).toHaveLength(0);
     fireEvent.mouseLeave(a);
@@ -443,7 +443,7 @@ describe('chord shelf UI', () => {
     fireEvent.keyDown(window, { key: '=', code: 'Equal', altKey: true });
     const spin = screen.getAllByRole('spinbutton')[0];
     fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-    fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+    fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: '=', code: 'Equal' });
     expect(within(rail()).getByRole('tab', { name: /^Shelf/ }).textContent).toMatch(/2 chords/);
   });

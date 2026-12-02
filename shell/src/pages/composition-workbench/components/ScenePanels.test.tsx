@@ -103,7 +103,7 @@ describe('the Outliner and Properties panels (O2a)', () => {
     const scrub = async (name: string, text: string) => {
       const spin = screen.getByRole('spinbutton', { name });
       fireEvent.pointerDown(spin, { button: 0, clientX: 10 });
-      fireEvent.pointerUp(spin, { button: 0, clientX: 10 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 10, ctrlKey: true });
       const input = await screen.findByRole('textbox', { name });
       fireEvent.change(input, { target: { value: text } });
       fireEvent.keyDown(input, { key: 'Enter' });
@@ -138,7 +138,7 @@ describe('the Outliner and Properties panels (O2a)', () => {
     await waitFor(() => expect(spin()).toHaveAttribute('aria-valuetext', '3.1.1.00'));
 
     fireEvent.pointerDown(spin(), { button: 0, clientX: 10 });
-    fireEvent.pointerUp(spin(), { button: 0, clientX: 10 });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 10, ctrlKey: true });
     const input = await screen.findByRole('textbox', { name: 'Start' });
     fireEvent.change(input, { target: { value: '1/4n' } });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -161,7 +161,7 @@ describe('the Outliner and Properties panels (O2a)', () => {
     await waitFor(() => expect(spin()).toHaveAttribute('aria-valuetext', '2.0.0.00'));
 
     fireEvent.pointerDown(spin(), { button: 0, clientX: 10 });
-    fireEvent.pointerUp(spin(), { button: 0, clientX: 10 });
+    fireEvent.pointerUp(spin(), { button: 0, clientX: 10, ctrlKey: true });
     const input = await screen.findByRole('textbox', { name: 'Duration' });
     fireEvent.change(input, { target: { value: '3' } });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -432,7 +432,7 @@ describe('the Modifiers section of Properties (O3-ii)', () => {
     const editPeriod = async (text: string) => {
       const spin = screen.getByRole('spinbutton', { name: 'Period of Snap to Pitch Set' });
       fireEvent.pointerDown(spin, { button: 0, clientX: 10 });
-      fireEvent.pointerUp(spin, { button: 0, clientX: 10 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 10, ctrlKey: true });
       const input = await screen.findByRole('textbox', { name: 'Period of Snap to Pitch Set' });
       fireEvent.change(input, { target: { value: text } });
       fireEvent.keyDown(input, { key: 'Enter' });

@@ -62,7 +62,7 @@ const oddBox = () => {
   openGear();
   const spin = screen.getByRole('spinbutton', { name: 'Odd limit' });
   fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-  fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+  fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
   return screen.getByRole('textbox', { name: 'Odd limit' });
 };
 const typeInto = async (box: HTMLElement, text: string) => {

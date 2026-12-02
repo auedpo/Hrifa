@@ -28,7 +28,7 @@ const rowNames = () =>
 const setDivisions = async (v: string) => {
   const spin = screen.getByRole('spinbutton', { name: 'Divisions' });
   fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-  fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+  fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
   const box = screen.getByRole('textbox', { name: 'Divisions' });
   fireEvent.change(box, { target: { value: v } });
   fireEvent.blur(box);

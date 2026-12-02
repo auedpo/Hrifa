@@ -130,10 +130,10 @@ const loopField = (name: 'Start' | 'Length') =>
   });
 const looping = () => screen.getByRole('button', { name: 'Looping' });
 
-/** Opens a scrub box's text entry (a click without movement) and returns the text box. */
+/** Opens a scrub box's text entry (a Ctrl+click without movement) and returns the text box. */
 function openEntry(box: HTMLElement) {
-  fireEvent.pointerDown(box, { button: 0, clientX: 10, pointerId: 1 });
-  fireEvent.pointerUp(box, { button: 0, clientX: 10, pointerId: 1 });
+  fireEvent.pointerDown(box, { button: 0, clientX: 10, pointerId: 1, ctrlKey: true });
+  fireEvent.pointerUp(box, { button: 0, clientX: 10, pointerId: 1, ctrlKey: true });
   return screen.getByRole('textbox', { name: box.getAttribute('aria-label')! });
 }
 

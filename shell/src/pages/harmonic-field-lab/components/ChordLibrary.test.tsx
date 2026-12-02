@@ -228,7 +228,7 @@ describe('state kept by the lab (rows 16 to 20)', () => {
     search(dialog, 'minor triad');
     const cardMinSpin = within(dialog).getByRole('spinbutton', { name: 'Cardinality min' });
     fireEvent.pointerDown(cardMinSpin, { button: 0, clientX: 0 });
-    fireEvent.pointerUp(cardMinSpin, { button: 0, clientX: 0 });
+    fireEvent.pointerUp(cardMinSpin, { button: 0, clientX: 0, ctrlKey: true });
     const cardMinInput = within(dialog).getByRole('textbox', { name: 'Cardinality min' });
     fireEvent.change(cardMinInput, { target: { value: '3' } });
     fireEvent.blur(cardMinInput);
@@ -452,7 +452,7 @@ describe('search and filters', () => {
     const num = (name: string, v: string) => {
       const spin = within(dialog).getByRole('spinbutton', { name });
       fireEvent.pointerDown(spin, { button: 0, clientX: 0 });
-      fireEvent.pointerUp(spin, { button: 0, clientX: 0 });
+      fireEvent.pointerUp(spin, { button: 0, clientX: 0, ctrlKey: true });
       const input = within(dialog).getByRole('textbox', { name });
       fireEvent.change(input, { target: { value: v } });
       fireEvent.blur(input);
