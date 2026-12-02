@@ -555,12 +555,7 @@ export class PersistentAudioGraph {
         lastAppliedGain: existing?.lastAppliedGain,
       };
       target.sends.set(sendId, state);
-      if (atAudioTime !== undefined) {
-        state.lastAppliedGain = level;
-        this.applySendNodeGain(target, sendId, level, rampSeconds, atAudioTime);
-      } else {
-        this.recomputeSendForBus(target, sendId, state, rampSeconds);
-      }
+      this.recomputeSendForBus(target, sendId, state, rampSeconds, atAudioTime);
       return;
     }
     if (paramPath.startsWith('insert:')) {
@@ -1174,11 +1169,12 @@ export class PersistentAudioGraph {
     target: ChannelStripRecord | GroupBusRecord,
     sendId: string,
     state: SendState,
-    rampSeconds: number
+    rampSeconds: number,
+    atAudioTime?: number
   ): void {
     const anyTrackOrGroupSolo = this.hasTrackOrGroupSolo();
     const effective = this.computeSendEffectiveGain(target, state, anyTrackOrGroupSolo);
-    this.applySendEffectiveGain(target, sendId, state, effective, rampSeconds);
+    this.applySendEffectiveGain(target, sendId, state, effective, rampSeconds, atAudioTime);
   }
 
   private applyBusPan(
@@ -1198,13 +1194,15 @@ export class PersistentAudioGraph {
     sendId: string,
     state: SendState,
     effective: number,
-    rampSeconds: number
+    rampSeconds: number,
+    atAudioTime?: number
   ): void {
     if (!target.nodes || !this.tone) {
       return;
     }
     const existingNode = target.nodes.sendNodes.get(sendId);
     if (
+      atAudioTime === undefined &&
       existingNode &&
       state.lastAppliedGain !== undefined &&
       Math.abs(state.lastAppliedGain - effective) <= 1e-6
@@ -1212,7 +1210,7 @@ export class PersistentAudioGraph {
       return;
     }
     state.lastAppliedGain = effective;
-    this.applySendNodeGain(target, sendId, effective, rampSeconds);
+    this.applySendNodeGain(target, sendId, effective, rampSeconds, atAudioTime);
   }
 
   private applySendNodeGain(

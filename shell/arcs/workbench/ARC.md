@@ -40,12 +40,8 @@ Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same 
 ### M1b: Migrate synth worklets to `WorkletVoiceScheduler`: DONE (W-150; 2026-12-02)
 - `modal`, `waveguide`, `granular` worklets migrated (`workletVoiceScheduler` 8/8, `workletSynthDsp` 6/6, `workletHost` 3/3; reviewed PASS). Ear check covered by Arc close 30-Second Etude Test.
 
-### M1c: Scheduled-send mute/solo gating in `audioGraph.ts`
-- Scope: Route scheduled `setParam('send:...', ..., atAudioTime)` in `src/pages/composition-workbench/audio/audioGraph.ts` through effective-gain mute/solo gating (respecting the <1 KiB headroom below 40 KiB; extract helper to a new file under `audio/` if needed). Leave `curveAutomation.ts` dormant.
-- Targeted test: `corepack yarn vitest src/pages/composition-workbench/audio/audioGraph.test.ts`
-- Acceptance:
-  - [ ] `audioGraph.test.ts` regression test proves scheduled `send:` updates respect channel mute and solo (verified to fail without the fix)
-- Human checkpoint after: no (covered by Arc close 30-Second Etude Test if not listened to earlier)
+### M1c: Scheduled-send mute/solo gating in `audioGraph.ts`: DONE (2026-12-02)
+- `audioGraph.ts` + `audioGraph.test.ts` (8/8 pass, under 40 KiB, `curveAutomation.ts` untouched; reviewed PASS).
 
 ### M2a: Contrapuntal clip modifiers — definitions, math & scenario tests (no UI)
 - Scope:

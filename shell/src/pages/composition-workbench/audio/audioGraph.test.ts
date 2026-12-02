@@ -17,6 +17,12 @@ function createPersistentFakeTone() {
       rampTo: vi.fn((val: number, _time?: number) => {
         this.gain.value = val;
       }),
+      setValueAtTime: vi.fn((val: number, _time: number) => {
+        this.gain.value = val;
+      }),
+      linearRampToValueAtTime: vi.fn((val: number, _time: number) => {
+        this.gain.value = val;
+      }),
     };
     input = {};
     connectedTo: unknown[] = [];
@@ -444,6 +450,66 @@ describe('PersistentAudioGraph & ToneAudioEngine live channels', () => {
     droneA.stop();
     expect(droneA.active).toBe(false);
     expect(droneB.active).toBe(true);
+
+    engine.dispose();
+  });
+
+  it('gates scheduled send automation through mute and solo state while preserving atAudioTime when audible', async () => {
+    const fake = createPersistentFakeTone();
+    const engine = new ToneAudioEngine(async () => fake.tone as never);
+
+    engine.configureGroupBus('R', { gain: 0.9, isReturn: true });
+    engine.configureChannel('A', { gain: 1 });
+    engine.configureChannel('B', { gain: 0.65 });
+    engine.setChannelParam('A', 'send:R', 0.25);
+    await engine.ensureReady();
+
+    const sendAR = fake.gains.find((g) => g.value === 0.25);
+    expect(sendAR).toBeDefined();
+    if (!sendAR) {
+      return;
+    }
+
+    // 1. Muted channel: scheduled send must apply 0 (never bleed level), then restore on unmute
+    engine.setChannelParam('A', 'mute', true);
+    expect(sendAR.gain.value).toBe(0);
+
+    sendAR.gain.linearRampToValueAtTime.mockClear();
+    engine.setChannelParam('A', 'send:R', 0.6, 0.02, 12.5);
+    expect(sendAR.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 12.5);
+    expect(sendAR.gain.value).toBe(0);
+
+    engine.setChannelParam('A', 'mute', false);
+    expect(sendAR.gain.value).toBeCloseTo(0.6);
+
+    // 2. Another track soloed: non-soloed channel's scheduled send must apply 0 (never bleed)
+    engine.setChannelParam('B', 'solo', true);
+    expect(sendAR.gain.value).toBe(0);
+
+    sendAR.gain.linearRampToValueAtTime.mockClear();
+    engine.setChannelParam('A', 'send:R', 0.5, 0.02, 13.0);
+    expect(sendAR.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 13.0);
+    expect(sendAR.gain.value).toBe(0);
+
+    // Soloing A itself restores and schedules level at atAudioTime
+    engine.setChannelParam('A', 'solo', true);
+    expect(sendAR.gain.value).toBeCloseTo(0.5);
+
+    sendAR.gain.linearRampToValueAtTime.mockClear();
+    engine.setChannelParam('A', 'send:R', 0.7, 0.02, 14.0);
+    expect(sendAR.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.7, 14.0);
+    expect(sendAR.gain.value).toBeCloseTo(0.7);
+
+    // 3. Unsoloed & unmuted (audible): passes atAudioTime through, including same-value hold points
+    engine.setChannelParam('A', 'solo', false);
+    engine.setChannelParam('B', 'solo', false);
+    sendAR.gain.linearRampToValueAtTime.mockClear();
+    engine.setChannelParam('A', 'send:R', 0.7, 0.02, 15.0);
+    expect(sendAR.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.7, 15.0);
+
+    engine.setChannelParam('A', 'send:R', 0.4, 0.02, 15.5);
+    expect(sendAR.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.4, 15.5);
+    expect(sendAR.gain.value).toBeCloseTo(0.4);
 
     engine.dispose();
   });

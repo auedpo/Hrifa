@@ -17,4 +17,4 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/lib/audio/ | workbench | 2026-12-02 | horizon-1 M1a/M1b: extract shared sample-accurate WorkletVoiceScheduler and migrate synth worklets |
+| src/pages/composition-workbench/ | workbench | 2026-12-02 | horizon-1 M1c: scheduled-send mute/solo gating in audioGraph.ts |
