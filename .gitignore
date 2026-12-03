@@ -28,6 +28,7 @@ node_modules/
 .idea/
 .claude/*
 !**/.claude/agents/
+!/.claude/settings.json
 .DS_Store
 Thumbs.db
 Desktop.ini

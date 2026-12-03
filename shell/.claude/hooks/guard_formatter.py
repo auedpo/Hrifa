@@ -136,20 +136,24 @@ def runs_package_script(tokens, idx):
 
 
 def package_scripts(cwd):
-    """The `scripts` of the nearest package.json at or above cwd ({} when none is found or it cannot be read)."""
-    d = cwd or os.getcwd()
+    """The `scripts` of the nearest package.json at or above cwd, else of `<cwd>/shell/package.json` (a session
+    started at the repo root, GOVERNANCE-20); {} when none is found or it cannot be read."""
+    start = cwd or os.getcwd()
+    d, candidates = start, []
     for _ in range(8):
-        p = os.path.join(d, "package.json")
+        candidates.append(os.path.join(d, "package.json"))
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    candidates.append(os.path.join(start, "shell", "package.json"))
+    for p in candidates:
         if os.path.isfile(p):
             try:
                 with open(p, encoding="utf8") as f:
                     return json.load(f).get("scripts") or {}
             except Exception:
                 return {}
-        parent = os.path.dirname(d)
-        if parent == d:
-            break
-        d = parent
     return {}
 
 

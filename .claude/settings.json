@@ -1,0 +1,42 @@
+{
+  "enabledPlugins": {
+    "manapool@manapool": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if python3 -c '' 2>/dev/null; then py=python3; else py=python; fi; \"$py\" -I \"$CLAUDE_PROJECT_DIR/shell/.claude/hooks/guard_formatter.py\"",
+            "timeout": 10,
+            "statusMessage": "Checking for bulk format or auto-fix..."
+          },
+          {
+            "type": "command",
+            "command": "if python3 -c '' 2>/dev/null; then py=python3; else py=python; fi; \"$py\" -I \"$CLAUDE_PROJECT_DIR/shell/.claude/hooks/guard_gate.py\"",
+            "timeout": 10,
+            "statusMessage": "Checking for a gate run..."
+          },
+          {
+            "type": "command",
+            "command": "if python3 -c '' 2>/dev/null; then py=python3; else py=python; fi; \"$py\" -I \"$CLAUDE_PROJECT_DIR/shell/.claude/hooks/guard_test_scope.py\"",
+            "timeout": 10,
+            "statusMessage": "Checking test scope..."
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(corepack yarn tsc --noEmit)",
+      "Bash(corepack yarn tsc --noEmit *)",
+      "mcp__Claude_Browser__find",
+      "mcp__claude_ai_Claude_Docs__read",
+      "mcp__Claude_Browser__read_console_messages",
+      "mcp__claude_ai_Claude_Docs__guide"
+    ]
+  }
+}

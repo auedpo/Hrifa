@@ -52,8 +52,17 @@ ALLOW = [
 ]
 
 
-def exit_code(command):
-    payload = json.dumps({"tool_name": "PowerShell", "tool_input": {"command": command}, "cwd": SHELL_DIR})
+# A session started at the repo root (GOVERNANCE-20): no package.json there, the hook falls back to shell/'s.
+REPO_ROOT = os.path.dirname(SHELL_DIR)
+ROOT_BLOCK = [
+    "cd shell && corepack yarn oxlint src/a.ts",
+    "Set-Location shell; corepack yarn lint",
+    "cd shell; oxfmt src",
+]
+
+
+def exit_code(command, cwd=SHELL_DIR):
+    payload = json.dumps({"tool_name": "PowerShell", "tool_input": {"command": command}, "cwd": cwd})
     return subprocess.run([sys.executable, "-I", HOOK], input=payload, text=True, capture_output=True).returncode
 
 
@@ -63,11 +72,15 @@ def main():
         code = exit_code(command)
         if code != 2:
             failures.append(f"expected BLOCK (2), got {code}: {command}")
+    for command in ROOT_BLOCK:
+        code = exit_code(command, REPO_ROOT)
+        if code != 2:
+            failures.append(f"expected BLOCK (2) from the repo root, got {code}: {command}")
     for command in ALLOW:
         code = exit_code(command)
         if code != 0:
             failures.append(f"expected ALLOW (0), got {code}: {command}")
-    total = len(BLOCK) + len(ALLOW)
+    total = len(BLOCK) + len(ROOT_BLOCK) + len(ALLOW)
     for line in failures:
         print("FAIL " + line)
     print(f"{total - len(failures)} / {total} passed")
