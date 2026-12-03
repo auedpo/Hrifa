@@ -18,6 +18,12 @@
             "command": "if python3 -c '' 2>/dev/null; then py=python3; else py=python; fi; \"$py\" -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_gate.py\"",
             "timeout": 10,
             "statusMessage": "Checking for a gate run..."
+          },
+          {
+            "type": "command",
+            "command": "if python3 -c '' 2>/dev/null; then py=python3; else py=python; fi; \"$py\" -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_test_scope.py\"",
+            "timeout": 10,
+            "statusMessage": "Checking test scope..."
           }
         ]
       }
