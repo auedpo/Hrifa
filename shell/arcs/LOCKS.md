@@ -17,3 +17,5 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
+| src/pages/composition-workbench/ (ProjectMenu.tsx, ExportWavModal.tsx, projects.ts + tests) | workbench | 2026-12-02 | file-menu M1: File menu, New project, Export WAV inside (worktree `file-menu`) |
+| src/pages/CompositionWorkbench.page.tsx | workbench | 2026-12-02 | file-menu M1: drop header Export WAV button (worktree `file-menu`) |

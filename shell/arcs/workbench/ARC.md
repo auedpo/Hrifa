@@ -1,72 +1,54 @@
-# ARC: Workbench Horizon 1 — Audio Engine Tightening, Contrapuntal Modifiers & Patch Curation (`arcs/workbench`, topic `horizon-1`)
+# ARC: Workbench File menu and New project (`arcs/workbench`, topic `file-menu`)
 
-Rules: `shell/WORKFLOW.md`. Status: **APPROVED by human 2026-12-02**. Source handoff: `_Ideas/Workbench-Horizon1-Tightening-And-Modifiers-Handoff.md`. Previous arc archived as `old/ARC.fixes-2.md`, `old/PROGRESS.fixes-2.md`, `old/HANDOFF.fixes-2.md`.
+Rules: `shell/WORKFLOW.md`. Status: **APPROVED by human 2026-12-02** ("can we quickly go through an 'arc' that allows the user to create a new project?"). Previous arc archived as `old/ARC.horizon-1.md`, `old/PROGRESS.horizon-1.md` (its 30-Second Etude Test is in `BACKLOG.md`).
 
 ## Goal
-Tighten the Composition Workbench core composing and transform loop (Horizon 1 of the 3-Horizon Roadmap): eliminate worklet timing jitter, audio-thread allocations, `cancelFuture` voice-killing, and scheduled-send mute/solo bleed; add the 5 contrapuntal non-destructive clip modifiers (Option A) with Properties controls; and curate 2–3 immediately musical microtonal-friendly default patches.
+The header's Projects popover becomes a **File** menu: trigger is the Lucide `square-menu` icon (ported to 16×16) with the text "File"; it gains **New project**; and **Export WAV** moves into it (the separate header button goes away; the existing `ExportWavModal` is reused).
 
-## Carried over (say it at every checkpoint)
-- Previous `fixes` / `fixes-2` work (`M4d`–`M4g`, `M6`–`M14`) was committed ungated (`GOVERNANCE-14`). This arc's `Arc close` gate covers that work once, on the human's yes. If the gate turns red on carried-over `fixes`/`fixes-2` files outside this arc's changes, **stop and ask** the human before fixing (per rule 14).
-- Remaining paused `fixes-2` milestones (`M3`, `M4`, `M1b`, `M2`, `M5`) stay archived in `old/ARC.fixes-2.md` and `old/HANDOFF.fixes-2.md`.
+## Human's words (quote in every brief)
+- "allows the user to create a new project"
+- "change the bookmark icon for the projects menu? maybe lucid ... square-menu with the text "File""
+- "we can also put export wave modal in there"
 
 ## Parameters
 - Owned paths: `arcs/workbench/`.
-- Shared paths it may touch (lock rows taken per milestone in `arcs/LOCKS.md`, released only after path-scoped commit):
-  - `src/lib/audio/` (shared across pages: worklets in M1a/M1b, presets/schema in M3)
-  - `src/pages/composition-workbench/` (audio graph in M1c, modifiers in M2a/M2b, instrument registry in M3)
-- File-size caps (`GOVERNANCE-15`): `audioGraph.ts` is ~39.1 KiB (under 1 KiB headroom below the 40 KiB cap) and `noteTransforms.ts` is ~61.6 KiB (at most 1 KiB growth per commit). Put new helpers in new modules (e.g. under `scene/modifiers/` or `audio/`), never bloating near-cap files.
-- Check command (arc close only, on human's yes, `GOVERNANCE-14`): `corepack yarn check:workbench` + `corepack yarn check:foundation`. No `package.json` change.
-- Tests while building (`shell/CLAUDE.md` hard rule): run ONLY the named test file(s) for each milestone via `corepack yarn vitest <file>` (never pass `audioGraph.ts`, `noteTransforms.ts`, or barrels to `check:fast` / `vitest related`). Check format/lint by named changed files (`oxfmt -c oxfmt.config.mjs --check <files>`, `oxlint -c oxlint.config.mjs <files>`) plus `corepack yarn typecheck`.
-- `DECISIONS.md` prefix: `W` (existing workbench prefix).
-- Concurrency: same checkout and branch; re-read `arcs/LOCKS.md` after writing any lock row; path-scoped `git add -- <paths>` and `git commit -- <paths>` only (never `git add -A` or bare `git commit`; on `index.lock` error retry, never delete it); release lock rows only after commit; every commit ends with `Agent: <tool>`.
-
-## Preconditions
-- `check:workbench` and `check:foundation` exist in `package.json`; `arcs/LOCKS.md` has no conflicting locks.
+- Shared paths it may touch (lock rows in `arcs/LOCKS.md` while edited, released after the path-scoped commit): `src/pages/composition-workbench/` (only `components/ProjectMenu.tsx`, `components/ExportWavModal.tsx`, `projects.ts` and their tests), `src/pages/CompositionWorkbench.page.tsx` (remove the header `ExportWavButton`).
+- Check command (arc close only, on the human's yes, `GOVERNANCE-14`): `corepack yarn check:workbench`. No `package.json` change.
+- Tests while building: ONLY the named test files (`corepack yarn vitest <file>`); format/lint by named files (`oxfmt -c oxfmt.config.mjs --check <files>`, `oxlint -c oxlint.config.mjs <files>`) plus `corepack yarn typecheck`.
+- `DECISIONS.md` prefix: `W` (next id `W-153`).
+- Work happens in worktree `.claude/worktrees/file-menu` (branch `worktree-file-menu`), merged to `main` by the human.
 
 ## Non-goals
-- No Horizon 2/3 work (no `base + offset` parameter layer, no `synth:*` in `ChannelParamPath`, no `NoteExpressionChannels` wiring, no automation UI or `curveAutomation.ts` expansion, no modulators/`curve` packets).
-- No orphan backend code; no node work (`components/*Node.tsx` or node registries); no cleanup edits (`Legato`, `Quantize`, `Equal *`) as modifiers; never play audio without asking.
+- No change to Save/Open/Rename/Delete/Import/Export-to-file/Demo behavior; no new storage keys; no change to `ExportWavModal` internals.
 
 ## Milestones
 
-Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same `PROGRESS.md` log line records the command and pass/fail counts (or quotes the human's answer); arc-end ticks also require a passing receipt in `arcs/workbench/RECEIPTS.md`.
+### M1: File menu, New project, Export WAV inside
+- Scope: `ProjectMenu.tsx` (+ its test), `projects.ts` (a `newProjectRecord()` or `openNewProject` helper if needed, + its test), `ExportWavModal.tsx` (only if the trigger needs exporting differently), `CompositionWorkbench.page.tsx` (drop `<ExportWavButton />`).
+- Behavior (checkpoint decision, human 2026-12-02, option A): **New project clears scenes, tracks and the desk; transport + preview voices (settings) and the workspace layout stay.** Mechanism: `openProjectRecord({ project: { entries: {}, desk: [] , ...}, includeSettings: false, includeLayout: false })`, current project marker → Untitled (`id: ''`, not dirty), then reload. Unsaved changes → the existing "Unsaved changes" dialog (Cancel / Discard / Save first), same as Open.
+- Scenarios:
 
-### C0: Context scan: DONE (2026-12-02)
-- Recorded in `PROGRESS.md`: no locks, no conflicting arcs, cross-page importers mapped, next decision ID `W-150`.
+  | Start | Action | Result |
+  | --- | --- | --- |
+  | Saved project "Etude", not dirty, tempo 90, 3 workspaces, 40 desk blocks | File → New project | Reload; Untitled, not dirty; no scenes/tracks beyond first-visit defaults; desk empty; tempo 90 and 3 workspaces kept; "Etude" still in the project list |
+  | Same, but with unsaved changes | File → New project | "Unsaved changes" dialog; Cancel = nothing; Discard = as above; Save first = saves "Etude" then as above |
+  | Any | File → Export WAV… | Menu closes, existing Export WAV modal opens |
+  | Header | Look | No separate "Export WAV" button; trigger reads [square-menu icon] File |
 
-### M1a: Shared `WorkletVoiceScheduler`: DONE (2026-12-02)
-- `src/lib/audio/worklets/workletVoiceScheduler.ts` + `workletVoiceScheduler.test.ts` (8/8 pass; reviewed PASS).
-
-### M1b: Migrate synth worklets to `WorkletVoiceScheduler`: DONE (W-150; 2026-12-02)
-- `modal`, `waveguide`, `granular` worklets migrated (`workletVoiceScheduler` 8/8, `workletSynthDsp` 6/6, `workletHost` 3/3; reviewed PASS). Ear check covered by Arc close 30-Second Etude Test.
-
-### M1c: Scheduled-send mute/solo gating in `audioGraph.ts`: DONE (2026-12-02)
-- `audioGraph.ts` + `audioGraph.test.ts` (8/8 pass, under 40 KiB, `curveAutomation.ts` untouched; reviewed PASS).
-
-### M2a: Contrapuntal clip modifiers — definitions, math & scenario tests: DONE (2026-12-02)
-- All 8 modifiers split into `scene/modifiers/defs/*.ts` (`melodicize`, `snap-to-pitch-set`, `harmonize`, `transpose`, `invert`, `scale-time`, `rotate`, `reverse`) + thin `builtins.ts`; decisions `1A` (scaled cycle length in `whole` mode) & `2A` (neutral defaults); `defs.test.ts` 15/15, `modifiers.scenarios.test.ts` 49/49, `docs.test.ts` 9/9; 3 review fixes applied (`~r` split-piece provenance, neutral `Transpose` bounds bypass, `Scale Time` `grouping` cleanup).
-
-### M2b: Declared modifier controls: DONE (W-151; 2026-12-02)
-- `ModifierDef.controls` required across all 8 `defs/*.ts`, `ModifierControlField.tsx`, looping `PropertiesModifiersSection.tsx` (zero `*_ID` imports / per-type branches), `controls.test.ts` 10/10, `modifierControls.guard` 2/2, `ModifierControlField` 12/12, `ScenePanels` 26/26, `docs.test.ts` 9/9; human looked ("looks fine."); 4 review fixes applied (`data-info` hover wrappers, numeric `ratio` factor, guard scope, `showWhen` fallback).
-
-### M3: Curated go-to patches: DONE (W-152; 2026-12-02)
-- New tracks start on warm/clean Subtractive (`createDefaultSubtractivePatch`); Modal defaults to Acoustic String (`[1..12]`, `attackSec: 0.015`); Waveguide `stiffness: 0`; Csound `wgbow-string` Vib Depth `0` & `ladder-pad` Detune `0`. `audioSchema` 4/4, `workletSynthDsp` 7/7, `trackOps` 24/24, `sceneTypes` 18/18, `m2a.inspectorParity` 3/3; Carbon review FAIL -> 4 fixes applied (`sceneTypes.test.ts`, Subtractive `ScrubNumber` `defaultValue`s, `modalDsp` + `attackSec` fallback). Listen sign-off covered by Arc close 30-Second Etude Test.
+- Acceptance:
+  - [ ] Test: New project calls the open path with an empty record, `includeSettings: false`, `includeLayout: false`, writes an Untitled marker and reloads
+  - [ ] Test: dirty → dialog; Discard runs New project; Cancel does not
+  - [ ] Test: File → Export WAV opens the modal (dialog titled "Export WAV")
+  - [ ] Header has no standalone Export WAV button; trigger has accessible name "File"
+  - [ ] `W-153` row in `DECISIONS.md`
+  - [ ] Human looked: "<quote>"
+- Human checkpoint after: yes (look)
 
 ### Arc close
-- Scope: Run final arc-end gates (only with explicit human permission, `GOVERNANCE-14`), record receipts (`GOVERNANCE-13`), and validate with the 30-Second Etude Test (which also covers the ear check for M1's worklet timing and `cancelFuture` behavior).
-- Acceptance:
-  - [x] Human's explicit yes obtained; `corepack yarn check:workbench` and `corepack yarn check:foundation` pass
-  - [x] Gate receipts generated via `node scripts/gate-receipt.mjs` and staged in `arcs/workbench/RECEIPTS.md`
-  - [ ] 30-Second Etude Test completed with the human (ask before any playback)
-- Human checkpoint after: yes
+- Gate `corepack yarn check:workbench` on the human's yes.
 
 ## Stop-and-ask conditions
-- A criterion cannot be met after 2 builder attempts.
-- A file would exceed the `GOVERNANCE-15` size cap (40 KiB, or +1 KiB per commit for already-over files).
-- A change is needed outside `Owned paths` / `Shared paths` or to `shell/ARCHITECTURE.md` / page `ARCHITECTURE.md` contracts.
-- A shared path needed is locked by another arc in `arcs/LOCKS.md`.
-- The arc-end gate fails on carried-over `fixes`/`fixes-2` files outside this arc's changes.
-- Any ambiguity in modifier math/units, UI look, patch sound/taste, or before triggering any audio playback.
+- A criterion can't be met after 2 builder attempts; any look decision not above; a needed path outside Scope.
 
 ## Budget
-Builders: 100k tokens per run (hard), tool-call target 50, one concern per run (`M1a`, `M1b`, `M1c`, `M2a`, `M2b` are separate runs). One reviewer pass per builder milestone (~40k). Max 2 builder attempts per milestone; then stop and report.
+One builder run, 100k tokens, ~50 tool calls; max 2 attempts.
