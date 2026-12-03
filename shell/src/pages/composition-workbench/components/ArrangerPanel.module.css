@@ -34,10 +34,11 @@
   flex: 0 0 auto;
 }
 
+/* The timeline and, pinned to its right edge, the tool strip (the note editor's palette). */
 .viewport {
   display: flex;
   flex: 1 1 0;
-  flex-direction: column;
+  flex-direction: row;
   min-height: 0;
   position: relative;
 }
@@ -55,7 +56,7 @@
   padding: 0.1rem 0.35rem;
   pointer-events: none;
   position: absolute;
-  right: 0.65rem;
+  right: 3rem; /* clear of the tool strip */
   z-index: 5;
 }
 
@@ -105,6 +106,12 @@
   flex-direction: column;
   min-height: 100%;
   position: relative;
+}
+
+/* The Time tool shows the note editor's I-beam over the lanes and the clips (set by arrangerToolProps). */
+.scroller[data-tool='time'],
+.scroller[data-tool='time'] * {
+  cursor: var(--cursor-time, text);
 }
 
 /* Return tracks and Master: pinned to the bottom edge of the scroller (Bitwig); only the tracks above scroll. */

@@ -125,6 +125,7 @@ import { ArrangerBlockContent } from './ArrangerLoopOverlay';
 import { ArrangerMasterRow, MASTER_ROW_ID } from './ArrangerMasterRow';
 import { ArrangerPlayhead } from './ArrangerPlayhead';
 import { ArrangerBottomGrid, ArrangerRuler } from './ArrangerRuler';
+import { useArrangerTools } from './ArrangerTools';
 import {
   ArrangerBandRow,
   ArrangerBlockLinkBadge,
@@ -322,7 +323,14 @@ function ArrangerBody() {
 
   /** Each object's placement. */
   const placed = useMemo(() => buildPlacedObjects(lanes, structuralById), [lanes, structuralById]);
-  const playStart = useArrangerPlayStart(session.selectedId, placed, snappedQuartersAt);
+  const tools = useArrangerTools(snappedQuartersAt);
+  const { tool } = tools;
+  const playStart = useArrangerPlayStart(
+    session.selectedId,
+    placed,
+    snappedQuartersAt,
+    tool === 'time' ? () => updateSession({ selectedId: null }) : undefined
+  );
 
   /**
    * Each object's note preview as one SVG path, from the committed placement. It reads the evaluation
@@ -507,7 +515,7 @@ function ArrangerBody() {
     item: PlacedRowObject,
     kind: DragKind
   ) {
-    if (event.button !== 0) {
+    if (event.button !== 0 || tool === 'time') {
       return;
     }
     updateSession({ selectedId: rowId });
@@ -990,7 +998,20 @@ function ArrangerBody() {
     }
   }
 
+  function openPrimary(id: string) {
+    const raw = objectDataOf(byId.get(id));
+    const primaryId = raw
+      ? resolvedObjectFields(raw, byId).effective.primaryDataRef?.id
+      : undefined;
+    if (primaryId) {
+      openDataBlock?.(primaryId);
+    }
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (tools.onKey(event)) {
+      return;
+    }
     // Delete removes the selected object through the Outliner's path (children keep their place).
     if (
       event.key === 'Delete' &&
@@ -1302,16 +1323,16 @@ function ArrangerBody() {
                 onPointerMove={move}
                 onPointerUp={end}
                 onPointerCancel={cancel}
+                onClick={(event) => {
+                  if (tool === 'pointer' || playStart.onBlockClick(event, object.id)) {
+                    updateSession({ selectedId: object.id });
+                    openPrimary(object.id);
+                  }
+                }}
                 onDoubleClick={(event) => {
                   event.stopPropagation();
                   updateSession({ selectedId: object.id });
-                  const raw = objectDataOf(byId.get(object.id));
-                  const primaryId = raw
-                    ? resolvedObjectFields(raw, byId).effective.primaryDataRef?.id
-                    : undefined;
-                  if (primaryId) {
-                    openDataBlock?.(primaryId);
-                  }
+                  openPrimary(object.id);
                 }}
                 onContextMenu={(event) => openMenu(event, object.id)}
               >
@@ -1498,6 +1519,7 @@ function ArrangerBody() {
           className={`${classes.scroller} ${layout.windowed ? classes.scrollerWindowed : ''}`}
           role="grid"
           aria-label="Scene timeline"
+          {...tools.scrollerProps}
           tabIndex={0}
           onKeyDown={onKeyDown}
           onWheel={onScrollerWheel}
@@ -1535,6 +1557,7 @@ function ArrangerBody() {
               role="presentation"
               style={{ width: `calc(${NAME_REM}rem + ${layout.width}px)` }}
               onPointerDownCapture={playStart.onPointerDownCapture}
+              {...tools.contentProps}
               onClick={playStart.onClick}
             >
               <ArrangerRuler
@@ -1605,6 +1628,7 @@ function ArrangerBody() {
                 nameRem={NAME_REM}
                 width={layout.width}
               />
+              {tools.band(pxPerQuarter, layout)}
               <ArrangerPlayhead
                 sceneId={scene.id}
                 pxPerQuarter={pxPerQuarter}
@@ -1622,6 +1646,7 @@ function ArrangerBody() {
         >
           {gridBadge}
         </span>
+        {tools.strip}
       </div>
       {layout.windowed && scene !== null && (
         <div className={classes.hscrollWrap}>

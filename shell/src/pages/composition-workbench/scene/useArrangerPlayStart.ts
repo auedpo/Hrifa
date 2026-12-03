@@ -15,9 +15,12 @@ const CLICK_SLOP_PX = 4;
 export function useArrangerPlayStart(
   selectedId: string | null,
   placed: ReadonlyMap<string, { world: Rational }>,
-  snappedQuartersAt: (clientX: number, shiftKey: boolean) => number
+  snappedQuartersAt: (clientX: number, shiftKey: boolean) => number,
+  /** Called on a plain click on empty lane space (the Time tool uses it to deselect). */
+  onEmptyClick?: () => void
 ) {
   const pressRef = useRef<{ x: number; y: number } | null>(null);
+  const skipFollowRef = useRef<string | null>(null);
   const followedRef = useRef<{ id: string | null; start: number | null }>({
     id: selectedId,
     start: null,
@@ -31,6 +34,10 @@ export function useArrangerPlayStart(
     const previous = followedRef.current;
     followedRef.current = { id: selectedId, start: clipStart };
     if (clipStart === null || (previous.id === selectedId && previous.start === clipStart)) {
+      return;
+    }
+    if (skipFollowRef.current === selectedId) {
+      skipFollowRef.current = null;
       return;
     }
     // First sight of a selection restored on mount: the remembered play start stays.
@@ -62,6 +69,24 @@ export function useArrangerPlayStart(
         return;
       }
       transportStore.requestPlayStart(snappedQuartersAt(event.clientX, event.shiftKey));
+      onEmptyClick?.();
+    },
+    /**
+     * A single click on a clip with the Time tool: the marker goes to the click, not to the clip's start,
+     * and the caller then selects the clip (that selection must not pull the marker to the start, so the
+     * follow effect skips it once). True for a click (not a drag).
+     */
+    onBlockClick: (event: MouseEvent<HTMLElement>, id: string): boolean => {
+      const press = pressRef.current;
+      if (event.button !== 0) {
+        return false;
+      }
+      if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= CLICK_SLOP_PX) {
+        return false;
+      }
+      skipFollowRef.current = id === selectedId ? null : id;
+      transportStore.requestPlayStart(snappedQuartersAt(event.clientX, event.shiftKey));
+      return true;
     },
   };
 }
