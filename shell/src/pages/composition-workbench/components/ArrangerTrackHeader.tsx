@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Menu, Popover } from '@mantine/core';
-import { MuteButton, SoloButton } from '../../../ui';
+import { Button, MuteButton, SoloButton } from '../../../ui';
 import { isPacketBlock, type StoredDataBlock } from '../dataBlocks/registry';
 import type { ArrangerBand, ArrangerLane } from '../scene/arrangerLanes';
 import {
@@ -15,6 +15,7 @@ import { setPrimaryDataWithFit } from '../scene/objectCreationOps';
 import type { OpEnv, SceneOpResult } from '../scene/sceneOps';
 import { libraryObjectsOf, objectDataOf, TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
 import type { SharedData } from '../scene/sharedData';
+import type { FollowMode } from './arrangerFollow';
 import { DataBlockPreview } from './DataBlockPreview';
 import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
@@ -375,16 +376,52 @@ export function ArrangerToolbar({
   message,
   zoomPercent,
   onResetZoom,
+  follow,
 }: {
   message: string;
   zoomPercent: number;
   onResetZoom: () => void;
+  follow: {
+    on: boolean;
+    mode: FollowMode;
+    toggle: () => void;
+    setMode: (mode: FollowMode) => void;
+  };
 }) {
   return (
     <div className={classes.bar}>
       <span className={classes.status} role="status" title={message}>
         {message}
       </span>
+      <Button
+        size="compact-xs"
+        variant={follow.on ? 'light' : 'default'}
+        data-testid="arranger-follow"
+        aria-label="Follow playback"
+        aria-pressed={follow.on}
+        data-info="While playing, the view pages to keep the playhead in sight. Scrolling or zooming by hand pauses it until the next Play."
+        onClick={follow.toggle}
+      >
+        Follow
+      </Button>
+      <Menu position="bottom-end" withinPortal transitionProps={{ duration: 0 }}>
+        <Menu.Target>
+          <Button
+            size="compact-xs"
+            variant="default"
+            aria-haspopup="menu"
+            aria-label="Follow mode"
+            data-testid="arranger-follow-mode"
+            data-info="Page: the view flips when the playhead leaves it. Continuous: the view scrolls to keep the playhead just left of center."
+          >
+            {follow.mode === 'page' ? 'Page' : 'Continuous'}
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item onClick={() => follow.setMode('page')}>Page</Menu.Item>
+          <Menu.Item onClick={() => follow.setMode('continuous')}>Continuous</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
       <button
         type="button"
         className={classes.zoomReadout}

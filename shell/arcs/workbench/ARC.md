@@ -27,11 +27,9 @@ Audio path, limiter, pre/post fader, synth presets, playhead leading-edge cue (s
 
 ### M1: Arranger tools and selection: DONE 2026-12-03, W-154, commit see PROGRESS (Pointer + Time Selection strip, click-off deselect, single click opens the note editor, Time tool marker at selection start)
 
-### M2: Display bugs
-- Scope: (a) track headers no longer cover playback when the timeline does not start at mm1; (b) volume edits in Properties > Track appear live in the mixer while dragging (no wait for mouse up).
-- Scenarios (confirm first): (a) timeline starts at mm5, play from mm5 -> the playhead and first bars are visible, not under headers. (b) drag the Track volume in Properties -> the mixer fader moves during the drag.
-- Acceptance: [ ] page tests [ ] no flicker
-- Human checkpoint after: yes
+### M2: Display bugs: DONE 2026-12-03, W-156 (headers under the playhead layer, Follow toggle with Page/Continuous, live mixer gain)
+
+### G1: No invented controls: DONE 2026-12-03, W-155, commit in PROGRESS (ratchet in check-boundaries, hook asks the human, pre-commit needs a DECISIONS row)
 
 ### M3: Master track is a normal track
 - Scope: master track selectable from the mixer, by double-click in the Arranger, and from the Outliner; Properties shows its track tabs, not only under "Scene".

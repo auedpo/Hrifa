@@ -1,10 +1,31 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import { subscribeFrame } from '../../../lib/core';
+import { listen, subscribeFrame } from '../../../lib/core';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { transportStore } from '../audio/transportStore';
 import { useCompositionSettingsStore } from '../compositionSettings';
 import { playheadQuarters } from '../scene/arrangerGeometry';
+import { markerClip } from './arrangerFollow';
 import classes from './ArrangerPanel.module.css';
+
+/** Pixels a ruler press must travel to count as a drag (the panel's own click threshold). */
+const RULER_DRAG_PX = 4;
+
+/** Keys that move the view by hand. */
+const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+
+/** Shows a marker at layer x unless it is outside the layer or scrolled behind the name column. */
+function showMarker(element: HTMLElement, x: number, width: number) {
+  element.dataset.x = String(x);
+  const scrollLeft = element.closest('[role="grid"]')?.scrollLeft ?? 0;
+  const clip = markerClip(x, scrollLeft);
+  if (x < 0 || x > width || clip.hidden) {
+    element.style.visibility = 'hidden';
+    return;
+  }
+  element.style.visibility = 'visible';
+  element.style.transform = `translate3d(${x}px, 0, 0)`;
+  element.style.clipPath = clip.clipPath;
+}
 
 /**
  * A line over the rows at the scene's play position, driven imperatively via `subscribeFrame` and
@@ -17,12 +38,19 @@ export function ArrangerPlayhead({
   origin,
   timelineWidth,
   isPlaying,
+  follow,
 }: {
   sceneId: string;
   pxPerQuarter: number;
   origin: number;
   timelineWidth: number;
   isPlaying: boolean;
+  /** The Follow switch's inputs: the play position each frame (null when stopped), a Play start, a real user scroll. */
+  follow?: {
+    onPosition: (quarters: number | null) => void;
+    onPlayStart: () => void;
+    onUserScroll: () => void;
+  };
 }) {
   const engine = useAudioEngine();
   const subscribe = useCallback((listener: () => void) => engine.subscribe(listener), [engine]);
@@ -33,7 +61,9 @@ export function ArrangerPlayhead({
   const pxRef = useRef(pxPerQuarter);
   const originRef = useRef(origin);
   const widthRef = useRef(timelineWidth);
+  const followRef = useRef(follow);
   useEffect(() => {
+    followRef.current = follow;
     pxRef.current = pxPerQuarter;
     originRef.current = origin;
     widthRef.current = timelineWidth;
@@ -48,15 +78,12 @@ export function ArrangerPlayhead({
     const applyQuarters = (q: number | null) => {
       if (q === null) {
         element.style.visibility = 'hidden';
+        delete element.dataset.x;
+        followRef.current?.onPosition(null);
         return;
       }
-      const x = q * pxRef.current - originRef.current;
-      if (x < 0 || x > widthRef.current) {
-        element.style.visibility = 'hidden';
-      } else {
-        element.style.visibility = 'visible';
-        element.style.transform = `translate3d(${x}px, 0, 0)`;
-      }
+      followRef.current?.onPosition(q);
+      showMarker(element, q * pxRef.current - originRef.current, widthRef.current);
     };
 
     if (startedAt !== undefined) {
@@ -67,6 +94,7 @@ export function ArrangerPlayhead({
       return () => {
         sub.terminate();
         element.style.visibility = 'hidden';
+        delete element.dataset.x;
       };
     }
 
@@ -96,12 +124,7 @@ export function ArrangerPlayhead({
     }
     const place = () => {
       const x = transportStore.getSnapshot().playStartQuarters * pxRef.current - originRef.current;
-      if (x < 0 || x > widthRef.current) {
-        element.style.visibility = 'hidden';
-      } else {
-        element.style.visibility = 'visible';
-        element.style.transform = `translate3d(${x}px, 0, 0)`;
-      }
+      showMarker(element, x, widthRef.current);
     };
     place();
     const unsub = transportStore.subscribePlayhead(place);
@@ -109,6 +132,93 @@ export function ArrangerPlayhead({
       unsub();
     };
   }, [pxPerQuarter, origin, timelineWidth]);
+
+  // A Play start (stopped to playing, or the clock restarting) resets following; a zoom re-run of the
+  // effects above is not one.
+  const wasPlaying = useRef(false);
+  const lastStart = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const playing = startedAt !== undefined || isPlaying;
+    if (playing && (!wasPlaying.current || startedAt !== lastStart.current)) {
+      followRef.current?.onPlayStart();
+    }
+    wasPlaying.current = playing;
+    lastStart.current = startedAt;
+  }, [startedAt, isPlaying]);
+
+  // Real user input that moves the view: wheel, keys, the scrollbar, a ruler drag (never a page flip).
+  useEffect(() => {
+    const scroller = ref.current?.closest('[role="grid"]');
+    if (!scroller) {
+      return undefined;
+    }
+    const moved = () => followRef.current?.onUserScroll();
+    // A press on the scrollbar pauses at once; a press on the ruler only once it turns into a drag
+    // (a plain click there just moves the play start).
+    let rulerPress: { x: number; y: number } | null = null;
+    const press = (event: Event) => {
+      const target = event.target;
+      if (target === scroller) {
+        moved();
+      } else if (
+        event instanceof PointerEvent &&
+        target instanceof Element &&
+        target.closest('[data-testid="arranger-ruler"]')
+      ) {
+        rulerPress = { x: event.clientX, y: event.clientY };
+      }
+    };
+    const drag = (event: Event) => {
+      if (rulerPress && event instanceof PointerEvent) {
+        const travelled = Math.hypot(event.clientX - rulerPress.x, event.clientY - rulerPress.y);
+        if (travelled >= RULER_DRAG_PX) {
+          rulerPress = null;
+          moved();
+        }
+      }
+    };
+    const release = () => {
+      rulerPress = null;
+    };
+    const key = (event: Event) => {
+      const target = event.target;
+      const typing =
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+      if (!typing && event instanceof KeyboardEvent && SCROLL_KEYS.has(event.key)) {
+        moved();
+      }
+    };
+    const stops = [
+      listen(scroller, 'wheel', moved, { passive: true }),
+      listen(scroller, 'keydown', key),
+      listen(scroller, 'pointerdown', press),
+      listen(scroller, 'pointermove', drag),
+      listen(window, 'pointerup', release),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop.terminate();
+      }
+    };
+  }, []);
+
+  // Markers scrolled behind the name column stay hidden or cut at its edge as the view scrolls.
+  useEffect(() => {
+    const scroller = ref.current?.closest('[role="grid"]');
+    if (!scroller) {
+      return undefined;
+    }
+    const redraw = () => {
+      for (const element of [startRef.current, ref.current]) {
+        if (element?.dataset.x !== undefined) {
+          showMarker(element, Number(element.dataset.x), widthRef.current);
+        }
+      }
+    };
+    scroller.addEventListener('scroll', redraw, { passive: true });
+    return () => scroller.removeEventListener('scroll', redraw);
+  }, []);
 
   return (
     <>

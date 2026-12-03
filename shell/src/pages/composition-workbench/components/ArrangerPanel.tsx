@@ -125,7 +125,7 @@ import { ArrangerBlockContent } from './ArrangerLoopOverlay';
 import { ArrangerMasterRow, MASTER_ROW_ID } from './ArrangerMasterRow';
 import { ArrangerPlayhead } from './ArrangerPlayhead';
 import { ArrangerBottomGrid, ArrangerRuler } from './ArrangerRuler';
-import { useArrangerTools } from './ArrangerTools';
+import { useArrangerFollow, useArrangerTools } from './ArrangerTools';
 import {
   ArrangerBandRow,
   ArrangerBlockLinkBadge,
@@ -430,6 +430,14 @@ function ArrangerBody() {
     visibleLaneWidth
   );
   const clampedScrollLeft = clampScrollLeft(logicalScrollLeft, lanePx, visibleLaneWidth);
+  const follow = useArrangerFollow({
+    pxPerQuarter,
+    scrollRef: liveScrollLeftRef,
+    visibleWidth: visibleLaneWidth,
+    maxScroll: lanePx - visibleLaneWidth,
+    scrollerRef,
+    commit: commitProgrammaticScroll,
+  });
   const layout = timelineLayout(clampedScrollLeft, visibleLaneWidth, lanePx);
   const laneQuarters = lanePx / pxPerQuarter;
   const window = useMemo(
@@ -1500,6 +1508,7 @@ function ArrangerBody() {
       <ArrangerToolbar
         message={message}
         zoomPercent={zoomPercent}
+        follow={follow}
         onResetZoom={() => {
           if (wheelZoomCommitRef.current !== null) {
             globalThis.clearTimeout(wheelZoomCommitRef.current);
@@ -1635,6 +1644,7 @@ function ArrangerBody() {
                 origin={layout.origin}
                 timelineWidth={layout.width}
                 isPlaying={playback.playing}
+                follow={follow}
               />
             </div>
           )}

@@ -9,6 +9,7 @@ import { subscribeFrame } from '../../../lib/core';
 import { listenHeldWheel, SHIFT_FINE } from '../../../ui/heldWheel';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { formatGainDb, GAIN_DB_MAX, GAIN_DB_MIN } from '../audio/audioSchema';
+import { useGainPreview } from './gainPreviewStore';
 import {
   createMeterChannelState,
   readStereoMeterDb,
@@ -51,6 +52,7 @@ export function VuGainPill({
   onChange: (nextGainDb: number | null) => void;
 }) {
   const engine = useAudioEngine();
+  const sharedPreviewGainDb = useGainPreview(busId);
   const [dragging, setDragging] = useState(false);
   const [previewGainDb, setPreviewGainDb] = useState<number | null | undefined>(undefined);
   const dragRef = useRef<{
@@ -255,7 +257,12 @@ export function VuGainPill({
     }
   }
 
-  const displayedGainDb = previewGainDb !== undefined ? previewGainDb : gainDb;
+  const displayedGainDb =
+    previewGainDb !== undefined
+      ? previewGainDb
+      : sharedPreviewGainDb !== undefined
+        ? sharedPreviewGainDb
+        : gainDb;
   const pct = gainPct(displayedGainDb);
   const formatted = formatGainDb(displayedGainDb);
   const boost = displayedGainDb !== null && displayedGainDb > 0.005;

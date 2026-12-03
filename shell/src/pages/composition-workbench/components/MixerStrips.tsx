@@ -28,6 +28,7 @@ import {
   updateBusSendsInList,
   updateReturnInsertsInList,
 } from './busCommitHelpers';
+import { useGainPreview } from './gainPreviewStore';
 import {
   formatMixerPan,
   mixerGainPct,
@@ -124,8 +125,11 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
 }) {
   const stripColor = strip.color ? `var(--mark-${strip.color})` : undefined;
   const entry = api.ensureMeterEntry(strip.id);
-  const pct = mixerGainPct(strip.gainDb);
-  const isBoost = strip.gainDb !== null && strip.gainDb > 0.005;
+  // Live Properties drag preview (small per-bus subscription), else the committed gain.
+  const previewGainDb = useGainPreview(strip.id);
+  const shownGainDb = previewGainDb !== undefined ? previewGainDb : strip.gainDb;
+  const pct = mixerGainPct(shownGainDb);
+  const isBoost = shownGainDb !== null && shownGainDb > 0.005;
   const panPct = strip.pan * 50;
 
   function updateStripGain(id: string, gainDb: number | null) {
@@ -377,7 +381,7 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
             entry={entry}
             ariaLabel={`VU meter gain ${strip.name}`}
             writable={writable}
-            gainDb={strip.gainDb}
+            gainDb={shownGainDb}
             gainPct={pct}
             onResetGain={() => updateStripGain(strip.id, 0)}
             onPointerDown={(e) =>
@@ -398,7 +402,7 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
             data-role="db-footer-row"
             className={classes.dbFooterRow}
             data-boost={isBoost ? 'true' : undefined}
-            data-inf={strip.gainDb === null ? 'true' : undefined}
+            data-inf={shownGainDb === null ? 'true' : undefined}
             onDoubleClick={(e) => {
               e.stopPropagation();
               if (writable) {
@@ -422,7 +426,7 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
             />
             <span className={classes.trackNum}>{strip.num}</span>
             <span data-role="db-readout" className={classes.dbReadout}>
-              {formatGainDb(strip.gainDb)}
+              {formatGainDb(shownGainDb)}
             </span>
           </div>
 

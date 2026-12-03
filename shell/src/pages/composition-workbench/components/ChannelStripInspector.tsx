@@ -1,4 +1,13 @@
-import { memo, Profiler, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  Profiler,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Button,
   ChevronDownGlyph,
@@ -53,6 +62,7 @@ import {
   updateBusSendsInList,
   updateTrackSynthPatchInList,
 } from './busCommitHelpers';
+import { clearGainPreview, setGainPreview } from './gainPreviewStore';
 import { defaultPatchForKind, SynthPatchControls } from './SynthPatchControls';
 import classes from './ScenePanels.module.css';
 
@@ -478,6 +488,8 @@ const ChannelStripSection = memo(function ChannelStripSection({
   const settingsCtx = useOptionalCompositionSettingsActions();
   const soloInFrontNow = useSoloInFrontNow();
   const soloInFront = useSoloInFrontWhen(solo);
+  // A drag cut off by an unmount or a selection change must not leave the mixer showing a preview.
+  useEffect(() => () => clearGainPreview(busId), [busId]);
   return (
     <Counted id="channel-strip">
       <Section
@@ -534,12 +546,19 @@ const ChannelStripSection = memo(function ChannelStripSection({
             suffix=" dB"
             placeholder="-∞"
             disabled={disabled}
-            onPreview={
-              engine
-                ? (value) => engine.setChannelParam?.(busId, 'gain', dbToLinearGain(value))
-                : undefined
-            }
-            onChange={(value) => apply((list) => setGainDb(list, busId, value), `${busId}:gain`)}
+            onPreview={(value) => {
+              engine?.setChannelParam?.(busId, 'gain', dbToLinearGain(value));
+              // Cancel reverts through onPreview(start value): that equals the committed value, so clear.
+              if (value === gainDb) {
+                clearGainPreview(busId);
+              } else {
+                setGainPreview(busId, value);
+              }
+            }}
+            onChange={(value) => {
+              clearGainPreview(busId);
+              apply((list) => setGainDb(list, busId, value), `${busId}:gain`);
+            }}
           />
           <Button
             size="compact-xs"

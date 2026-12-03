@@ -1,9 +1,24 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { EditorPalette, shortcutMatch, type EditorTool } from '../../../components/EditorPalette';
+import { SAFE_TIMELINE_WIDTH } from '../../../components/PianoRoll/timelineLayout';
 import { toolCursorStyle } from '../../../components/PianoRoll/toolCursors';
 import { listen } from '../../../lib/core';
 import { transportStore } from '../audio/transportStore';
 import { NAME_REM } from './arrangerController';
+import {
+  followStep,
+  initialFollow,
+  type FollowEvent,
+  type FollowMode,
+  type FollowState,
+} from './arrangerFollow';
 import { baseTools } from './notesEditorController';
 import rollClasses from '../../../components/PianoRoll/PianoRoll.module.css';
 
@@ -188,5 +203,94 @@ export function useArrangerTools(
     band: (px: number, layout: { origin: number; width: number }) => (
       <ArrangerTimeBand range={timeSel.range} px={px} layout={layout} />
     ),
+  };
+}
+
+/**
+ * The Follow playback switch (default on) and its mode (default Page), both local to the panel. While
+ * playing, Page flips the view when the playhead leaves the lane; Continuous keeps the playhead at 40%
+ * of the lane (state machine: `followStep`). A real user scroll or zoom pauses it for the rest of that
+ * play; every Play start, toggle and mode change resumes. Driven by the play position the playhead
+ * already reads each frame. A continuous scroll sets the scroller's own `scrollLeft` (the panel's
+ * scroll handler keeps its logical position in sync, as for a wheel scroll), so no React state changes
+ * per frame; only a windowed timeline (over 4M px) goes through `commit`.
+ */
+export function useArrangerFollow({
+  pxPerQuarter,
+  scrollRef,
+  visibleWidth,
+  maxScroll,
+  scrollerRef,
+  commit,
+}: {
+  pxPerQuarter: number;
+  scrollRef: { current: number };
+  visibleWidth: number;
+  maxScroll: number;
+  scrollerRef: { current: HTMLElement | null };
+  commit: (scrollLeft: number) => void;
+}) {
+  const [on, setOn] = useState(true);
+  const [mode, setModeState] = useState<FollowMode>('page');
+  const machine = useRef<FollowState>(initialFollow);
+  const live = useRef({ pxPerQuarter, visibleWidth, maxScroll, commit });
+  const lastPx = useRef(pxPerQuarter);
+  const send = useCallback((event: FollowEvent) => {
+    const out = followStep(machine.current, event);
+    machine.current = out.state;
+    return out.scrollLeft;
+  }, []);
+  useEffect(() => {
+    live.current = { pxPerQuarter, visibleWidth, maxScroll, commit };
+    if (lastPx.current !== pxPerQuarter) {
+      lastPx.current = pxPerQuarter;
+      send({ type: 'userScroll' });
+    }
+  });
+  const onPosition = useCallback(
+    (quarters: number | null) => {
+      if (quarters === null) {
+        return;
+      }
+      const now = live.current;
+      const next = send({
+        type: 'frame',
+        here: scrollRef.current,
+        visibleWidth: now.visibleWidth,
+        playheadPx: quarters * now.pxPerQuarter,
+        maxScroll: now.maxScroll,
+      });
+      if (next === null) {
+        return;
+      }
+      const scroller = scrollerRef.current;
+      const windowed = now.maxScroll + now.visibleWidth > SAFE_TIMELINE_WIDTH;
+      if (machine.current.mode === 'continuous' && scroller && !windowed) {
+        scrollRef.current = next;
+        scroller.scrollLeft = next;
+      } else {
+        now.commit(next);
+      }
+    },
+    [scrollRef, scrollerRef, send]
+  );
+  return {
+    on,
+    mode,
+    onPosition,
+    onPlayStart: () => {
+      send({ type: 'playStart' });
+    },
+    onUserScroll: () => {
+      send({ type: 'userScroll' });
+    },
+    toggle: () => {
+      send({ type: 'toggle' });
+      setOn(machine.current.on);
+    },
+    setMode: (next: FollowMode) => {
+      send({ type: 'mode', mode: next });
+      setModeState(next);
+    },
   };
 }

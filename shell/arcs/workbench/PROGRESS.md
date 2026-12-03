@@ -2,13 +2,15 @@
 
 ## Status
 - Arc: workbench / etude-fixes (`arcs/workbench`)
-- Current milestone: M2 scenarios (ARC.md approved by the human 2026-12-03 with two amendments: M1 gains a Pointer + Time Selection toolbar; M5 is about the data block's length/loop)
-- State: M1 committed; M2 scenarios awaiting human confirmation
+- Current milestone: M3 (ARC.md approved by the human 2026-12-03 with two amendments: M1 gains a Pointer + Time Selection toolbar; M5 is about the data block's length/loop)
+- State: M1, G1 committed; M2 committing; M3 scenarios and consumer check next
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
-| M1 | DONE 2026-12-03, human: "Looks good onto m2"; W-154 (builder ~158k tokens over 4 runs, resumed; no reviewer run, human looked first) | `ArrangerPanel.tools.test.tsx` 6/6 (re-run by orchestrator), `playStart` 11/11, `ArrangerPanel.test` 27 pass 1 skipped, typecheck clean | New `ArrangerTools.tsx`; ArrangerPanel.tsx 60,842 B (over cap, +993 B); tool state not saved |
+| G1 | DONE 2026-12-03, `261ce31`, W-155; guard against hand-made controls, 137 controls in 70 files frozen; builder ~99k | `uiControlsGuard.test.ts` 5/5, hook test 18/18, check:boundaries ok; probe `<button>` fails with the reuse message | Locks released after the commit. Not covered: Mantine controls restyled in CSS modules (second ratchet offered) |
+| M2 | DONE 2026-12-03, W-156; human: "Looks good for now. Onto m3". M2a headers + Follow (Page/Continuous), M2b live mixer gain. Builders ~152k (M2a, 5 resumes) and ~108k (M2b) | `arrangerFollow.test.ts` 20/20, `ArrangerPanel.follow.test.tsx` 3/3, `tools` 11/11, `gainPreview` 2/2, `mixerGainPreview` 3/3, check:boundaries ok, typecheck exit 0 (orchestrator re-ran follow, boundaries, typecheck) | First M2a build could not reproduce the bug (no timeline-start concept): restated by the human. DOM input listeners and visual lock untested (jsdom) |
+| M1 | DONE 2026-12-03, `d27604b`, human: "Looks good onto m2"; W-154 (builder ~158k tokens over 4 runs, resumed; no reviewer run, human looked first) | `ArrangerPanel.tools.test.tsx` 11/11 (re-run by orchestrator), `playStart` 11/11, typecheck clean | New `ArrangerTools.tsx`; ArrangerPanel.tsx 60,536 B (+687 B over HEAD, cap 1,024); tool state not saved |
 | C0 | Scan done 2026-12-03, no locks, no other active arcs | n/a | See "C0 findings" below |
 
 ## C0 findings (file pointers under `src/pages/composition-workbench/`)
@@ -21,11 +23,11 @@
 - Overlap to read before M3/M4: `old/ARC.fixes-2.md`, `old/HANDOFF.fixes-2.md`. BACKLOG: time-selection styling item, arrow keys for time selection.
 
 ## Shared touches (locks taken)
-None yet.
+G1 locks (check-boundaries.mjs, ui-controls-baseline.json, .claude hooks and both settings.json, .githooks/pre-commit) taken and released 2026-12-03, commit 261ce31, W-155.
 
 ## Open questions for human
 - "Grid selection for arranger" (original list) is not in the arc until the human gives one concrete example (box-select clips, or select a grid cell/range?).
 - Pre/post fader default proposed: post-fader, with a Pre/Post toggle per send (second arc).
 
 ## Next action
-Confirm M2 scenarios with the human (track headers vs playback offset; live volume in the mixer), then brief one builder per concern.
+M3: write the consumer-check table (Outliner, Mixer, Arranger, Properties, save) for a selectable master track and get the human's confirmation before any builder runs.
