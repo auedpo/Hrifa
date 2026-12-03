@@ -104,6 +104,19 @@ export type SynthPatch =
       k4: number;
     };
 
+export function createDefaultSubtractivePatch(): Extract<SynthPatch, { kind: 'subtractive' }> {
+  return {
+    kind: 'subtractive',
+    oscillator: 'sawtooth',
+    detuneCents: 0,
+    subLevel: 0.2,
+    filterCutoffHz: 2200,
+    filterQ: 1.2,
+    filterType: 'lowpass',
+    envelope: { attack: 0.012, decay: 0.18, sustain: 0.68, release: 0.22 },
+  };
+}
+
 /**
  * Backend-agnostic insert slot persisted on TrackData and CollectionData.
  * Stores no Tone.js class names or Tone-specific shapes; parameters are flat numeric values

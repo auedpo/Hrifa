@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createDefaultSubtractivePatch } from '../audio/audioSchema';
 import type { RefsProject } from '../dataBlocks/dataBlockRefs';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { compareRational } from '../musicalTime';
@@ -89,7 +90,9 @@ describe('addTrack', () => {
     expect(first.created).toEqual(['new1']);
     expect(members(first.blocks, 'piano')).toEqual(['rh', 'lh', 'new1']);
     expect(get(first.blocks, 'new1')?.name).toBe('Track');
-    expect(trackDataOf(get(first.blocks, 'new1'))).toEqual({ mute: false });
+    const newTrack = trackDataOf(get(first.blocks, 'new1'));
+    expect(newTrack).toEqual({ mute: false, synthPatch: createDefaultSubtractivePatch() });
+    expect(newTrack?.synthPatch?.kind).toBe('subtractive');
     const second = ok(addTrack(first.blocks, env, 'scene', 'piano'));
     expect(get(second.blocks, 'new1')?.name).toBe('Track');
     expect(get(second.blocks, second.created[0])?.name).toBe('Track.001');

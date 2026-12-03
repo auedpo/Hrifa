@@ -31,10 +31,12 @@ describe('the track record type', () => {
     ]);
   });
 
-  it('createBlank gives a valid, unmuted track holding only mute', () => {
+  it('createBlank gives a valid, unmuted track with the default subtractive patch', () => {
     const track = createBlankTrack(request);
     expect(validateBlock(track)).toBeNull();
-    expect(trackDataOf(track)).toEqual({ mute: false });
+    const data = trackDataOf(track);
+    expect(data?.mute).toBe(false);
+    expect(data?.synthPatch?.kind).toBe('subtractive');
     expect(blockRefs(track)).toEqual([]);
   });
 

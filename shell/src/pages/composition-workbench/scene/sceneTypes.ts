@@ -1,5 +1,6 @@
 import { markerColorNames, type MarkerColorName } from '../../../theme/markers';
 import {
+  createDefaultSubtractivePatch,
   validateGainDb,
   validateInsertFxList,
   validatePan,
@@ -351,7 +352,10 @@ export function resolvedObjectFields(
 export const blankSceneData = (): SceneData => ({ rootCollectionRef: null, markers: [] });
 export const blankCollectionData = (): CollectionData => ({ memberRefs: [], mute: false });
 /** An Empty object: start 0, 4 quarters, the whole register, Loop, no data (it is silent). */
-export const blankTrackData = (): TrackData => ({ mute: false });
+export const blankTrackData = (): TrackData => ({
+  mute: false,
+  synthPatch: createDefaultSubtractivePatch(),
+});
 export const blankObjectData = (): ObjectData => ({
   trackRef: null,
   parentRef: null,

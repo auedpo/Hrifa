@@ -10,7 +10,7 @@ import {
   unloadSoundfont,
 } from '../../../lib/audio';
 import { Button, ScrubNumber, Select } from '../../../ui';
-import type { SynthPatch } from '../audio/audioSchema';
+import { createDefaultSubtractivePatch, type SynthPatch } from '../audio/audioSchema';
 import { beginAudioLoad, recordAudioTelemetryEvent } from '../audio/audioTelemetryStore';
 import type { AudioEngine, InstrumentId, StaticInstrumentId } from '../audio/types';
 import { MODAL_RATIO_PRESETS, WorkletSynthPatchControls } from './WorkletSynthPatchControls';
@@ -95,16 +95,7 @@ export function defaultPatchForKind(kind: SynthPatch['kind']): SynthPatch {
     case 'preset':
       return { kind: 'preset', instrumentId: 'sound.tone' };
     case 'subtractive':
-      return {
-        kind: 'subtractive',
-        oscillator: 'sawtooth',
-        detuneCents: 0,
-        subLevel: 0.25,
-        filterCutoffHz: 2400,
-        filterQ: 1.5,
-        filterType: 'lowpass',
-        envelope,
-      };
+      return createDefaultSubtractivePatch();
     case 'fm':
       return {
         kind: 'fm',
@@ -144,14 +135,14 @@ export function defaultPatchForKind(kind: SynthPatch['kind']): SynthPatch {
     case 'modal':
       return {
         kind: 'modal',
-        ratios: [...MODAL_RATIO_PRESETS.jiBell.ratios],
+        ratios: [...MODAL_RATIO_PRESETS.string.ratios],
         decaySec: 1.8,
         damping: 0.45,
         strikeHardness: 0.6,
         inharmonicity: 0,
         exciter: 'mallet',
         noiseTone: 0.55,
-        attackSec: 0.12,
+        attackSec: 0.015,
         bodyResonance: 0.25,
       };
     case 'waveguide':
@@ -161,7 +152,7 @@ export function defaultPatchForKind(kind: SynthPatch['kind']): SynthPatch {
         damping: 0.35,
         brightness: 0.65,
         exciter: 'pluck',
-        stiffness: 0.15,
+        stiffness: 0,
       };
     case 'granular':
       return {
@@ -382,7 +373,7 @@ export function SynthPatchControls({
               value={patch.filterCutoffHz}
               range={[40, 18000]}
               step={50}
-              defaultValue={2400}
+              defaultValue={2200}
               scale="log"
               format={fmtHz}
               disabled={disabled}
@@ -412,7 +403,7 @@ export function SynthPatchControls({
               value={patch.filterQ}
               range={[0.1, 18]}
               step={0.1}
-              defaultValue={1.5}
+              defaultValue={1.2}
               disabled={disabled}
               onPreview={
                 engine
@@ -440,7 +431,7 @@ export function SynthPatchControls({
               value={patch.subLevel}
               range={[0, 1]}
               step={0.05}
-              defaultValue={0.25}
+              defaultValue={0.2}
               disabled={disabled}
               onPreview={
                 engine

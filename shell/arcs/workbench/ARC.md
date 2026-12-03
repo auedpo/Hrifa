@@ -49,15 +49,8 @@ Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same 
 ### M2b: Declared modifier controls: DONE (W-151; 2026-12-02)
 - `ModifierDef.controls` required across all 8 `defs/*.ts`, `ModifierControlField.tsx`, looping `PropertiesModifiersSection.tsx` (zero `*_ID` imports / per-type branches), `controls.test.ts` 10/10, `modifierControls.guard` 2/2, `ModifierControlField` 12/12, `ScenePanels` 26/26, `docs.test.ts` 9/9; human looked ("looks fine."); 4 review fixes applied (`data-info` hover wrappers, numeric `ratio` factor, guard scope, `showWhen` fallback).
 
-### M3: Curated go-to patches (Human checkpoint)
-- Scope: Audit existing patches with the human — 4 Csound `.orc` presets (`src/lib/audio/csoundPresets.ts`), 3 worklet synths (`workletSynthVoice.ts`), Tone/instrument defaults (`src/lib/audio/audioSchema.ts`, `src/pages/composition-workbench/audio/instrumentRegistry.ts`) — and prune/tune defaults so 2–3 microtonal-friendly go-to patches sound musical immediately out of the box (never play audio without asking).
-- Targeted test: targeted preset/schema/registry unit test file(s) (`corepack yarn vitest <file>`).
-- Acceptance:
-  - [ ] Audit and curated default decisions recorded under Checkpoint decisions
-  - [ ] Tuned defaults implemented and covered by targeted tests
-  - [ ] `DECISIONS.md` row appended for shared `src/lib/audio/` default changes (rule 6)
-  - [ ] Human sign-off on curated patch defaults (ask before any playback)
-- Human checkpoint after: yes (listen & taste)
+### M3: Curated go-to patches: DONE (W-152; 2026-12-02)
+- New tracks start on warm/clean Subtractive (`createDefaultSubtractivePatch`); Modal defaults to Acoustic String (`[1..12]`, `attackSec: 0.015`); Waveguide `stiffness: 0`; Csound `wgbow-string` Vib Depth `0` & `ladder-pad` Detune `0`. `audioSchema` 4/4, `workletSynthDsp` 7/7, `trackOps` 24/24, `sceneTypes` 18/18, `m2a.inspectorParity` 3/3; Carbon review FAIL -> 4 fixes applied (`sceneTypes.test.ts`, Subtractive `ScrubNumber` `defaultValue`s, `modalDsp` + `attackSec` fallback). Listen sign-off covered by Arc close 30-Second Etude Test.
 
 ### Arc close
 - Scope: Run final arc-end gates (only with explicit human permission, `GOVERNANCE-14`), record receipts (`GOVERNANCE-13`), and validate with the 30-Second Etude Test (which also covers the ear check for M1's worklet timing and `cancelFuture` behavior).

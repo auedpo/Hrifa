@@ -31,7 +31,7 @@ export const DEFAULT_WAVEGUIDE_PARAMS: WaveguidePatchParams = {
   damping: 0.35,
   brightness: 0.65,
   exciter: 'pluck',
-  stiffness: 0.15,
+  stiffness: 0,
 };
 
 interface BodyBiquad {

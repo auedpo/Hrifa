@@ -73,14 +73,14 @@ export interface ModalBankState {
 }
 
 export const DEFAULT_MODAL_PARAMS: Required<ModalPatchParams> = {
-  ratios: [1, 1.5, 2, 2.5, 3, 3.5, 4.5, 5.25],
+  ratios: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
   decaySec: 1.8,
   damping: 0.45,
   strikeHardness: 0.6,
   inharmonicity: 0.0,
   exciter: 'mallet',
   noiseTone: 0.55,
-  attackSec: 0.12,
+  attackSec: 0.015,
   bodyResonance: 0.25,
 };
 

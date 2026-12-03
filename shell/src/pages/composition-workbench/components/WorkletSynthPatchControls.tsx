@@ -206,10 +206,10 @@ export function WorkletSynthPatchControls({
               'Attack',
               <ScrubNumber
                 aria-label={`${prefix}Modal bow attack`}
-                value={patch.attackSec ?? 0.12}
+                value={patch.attackSec ?? 0.015}
                 range={[0.005, 1.5]}
                 step={0.01}
-                defaultValue={0.12}
+                defaultValue={0.015}
                 format={(v) => `${Math.round(v * 1000)} ms`}
                 disabled={disabled}
                 onPreview={engine ? (v) => previewModal('attackSec', v) : undefined}
@@ -320,7 +320,7 @@ export function WorkletSynthPatchControls({
             value={patch.stiffness}
             range={[0, 1]}
             step={0.02}
-            defaultValue={0.15}
+            defaultValue={0}
             format={(v) => `${Math.round(v * 100)}%`}
             disabled={disabled}
             onPreview={engine ? (v) => previewWg('stiffness', v) : undefined}

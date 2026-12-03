@@ -23,7 +23,7 @@ export const CSOUND_PRESETS: readonly CsoundPreset[] = [
     label: 'Bowed String (wgbow)',
     description: 'Physical-modeled bowed string with wooden body resonance & vibrato.',
     kLabels: ['Pressure', 'Position', 'Vib Depth', 'Body'],
-    defaultK: [0.55, 0.28, 0.2, 0.45],
+    defaultK: [0.55, 0.28, 0, 0.45],
     orc: `sr = 48000
 ksmps = 64
 nchnls = 2
@@ -83,7 +83,7 @@ endin`,
     label: 'Analog Ladder Pad (moogladder)',
     description: 'Detuned dual sawtooth pad through a warm 24 dB/oct Moog ladder filter.',
     kLabels: ['Cutoff', 'Resonance', 'Detune', 'Attack'],
-    defaultK: [0.45, 0.35, 0.3, 0.35],
+    defaultK: [0.45, 0.35, 0, 0.35],
     orc: `sr = 48000
 ksmps = 64
 nchnls = 2

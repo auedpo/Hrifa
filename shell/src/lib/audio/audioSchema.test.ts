@@ -3,6 +3,7 @@ import {
   GAIN_DB_MAX,
   GAIN_DB_MIN,
   MAX_LINEAR_GAIN,
+  createDefaultSubtractivePatch,
   createInsertFxSlot,
   dbToLinearGain,
   formatGainDb,
@@ -13,6 +14,7 @@ import {
   validateSendList,
   validateSynthPatch,
 } from './audioSchema';
+import { getCsoundPreset } from './csoundPresets';
 import { INSERT_FX_TYPES, getInsertFxDescriptor } from './insertFxRegistry';
 
 describe('audioSchema & insertFxRegistry', () => {
@@ -76,5 +78,16 @@ describe('audioSchema & insertFxRegistry', () => {
       validateSendList([{ id: 's1', targetBusId: 'reverb', gainDb: null, preFader: false }])
     ).toBeNull();
     expect(validateSendList([{ id: 's1', targetBusId: 'reverb', gainDb: 12 }])).not.toBeNull();
+  });
+
+  it('provides curated zero-detune/vibrato microtonal defaults', () => {
+    const first = createDefaultSubtractivePatch();
+    const second = createDefaultSubtractivePatch();
+    expect(validateSynthPatch(first)).toBeNull();
+    expect(first.detuneCents).toBe(0);
+    expect(first).not.toBe(second);
+    expect(first.envelope).not.toBe(second.envelope);
+    expect(getCsoundPreset('wgbow-string').defaultK[2]).toBe(0);
+    expect(getCsoundPreset('ladder-pad').defaultK[2]).toBe(0);
   });
 });

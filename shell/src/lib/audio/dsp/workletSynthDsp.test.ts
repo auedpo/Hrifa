@@ -18,6 +18,7 @@ import {
   processModalBlock,
 } from './modalDsp';
 import {
+  DEFAULT_WAVEGUIDE_PARAMS,
   createWaveguideBankState,
   processWaveguideBlock,
   waveguideGlide,
@@ -110,6 +111,10 @@ describe('modalDsp (JI Modal Resonator Bank)', () => {
 });
 
 describe('waveguideDsp (Continuous Waveguide / Karplus-Strong)', () => {
+  it('defaults stiffness to 0 for pure harmonic microtonal pitch', () => {
+    expect(DEFAULT_WAVEGUIDE_PARAMS.stiffness).toBe(0);
+  });
+
   it('rings at fundamental in pluck mode and sustains in bow mode with live glide', () => {
     const sr = 48000;
     const pluckState = createWaveguideBankState(sr, {
