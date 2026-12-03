@@ -25,8 +25,8 @@ All active work happens in `shell/` (React + Vite + Mantine, TypeScript, Yarn Be
 - Every commit message ends with `Agent: <tool>` (`claude-code`, `antigravity`, `codex`, `human`, ...) (GOVERNANCE-12).
 
 ## Checks (from `shell/`)
-- One test file: `corepack yarn vitest <file>` (the script already runs `vitest run`; never add `run`). Fast loop: `corepack yarn check:fast <changed files>`.
-- The arc's gate (`corepack yarn check:<arc>`, in its `ARC.md`) once per milestone, before the commit. `check:boundaries` runs inside every gate.
+- After an edit, run only the test file that covers it: `corepack yarn vitest <file>` (the script already runs `vitest run`; never add `run`). Never pass a barrel or widely imported file (`index.ts`, `texts.ts`, `ui.tsx`, `labState.ts`, anything in `src/lib/harmonic-field`) to `check:fast`, `test:related` or `vitest related`: they follow imports into dozens of heavy page suites.
+- The arc's gate (`corepack yarn check:<arc>`, in its `ARC.md`) runs only at the END of the arc, with the human's explicit permission (GOVERNANCE-14); never per milestone or per commit. `check:boundaries` runs inside every gate.
 - Before ticking an `ARC.md` acceptance box, from `shell/` run `node scripts/gate-receipt.mjs check:<arc> --arc <name>` and stage `arcs/<name>/RECEIPTS.md` with the tick; the pre-commit hook refuses the tick without a passing receipt for the staged code (GOVERNANCE-13).
 
 ## Review (GOVERNANCE-13)
