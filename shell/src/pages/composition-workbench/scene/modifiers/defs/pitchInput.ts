@@ -11,8 +11,26 @@ import {
   type PitchClassItemValue,
   type PitchItemValue,
 } from '../../../pitch';
+import type { ModifierControl } from '../registry';
 
 export const PITCH_SOURCES = [PITCH_SET_TYPE_ID, PITCH_CLASSES_TYPE_ID] as const;
+
+export const PERIOD_CONTROLS: readonly ModifierControl[] = [
+  {
+    key: 'repeat',
+    label: 'Repeat',
+    kind: 'toggle',
+    help: 'Repeat the pitch set every period. Off keeps only the listed pitches.',
+  },
+  {
+    key: 'period',
+    label: 'Period',
+    kind: 'number',
+    step: 10,
+    min: 1,
+    help: 'Cents after which the pitch set repeats. Applies to a Pitch set only: a Pitch classes input always repeats at 1200.',
+  },
+];
 
 /** What the pitch input holds, however it is stored. */
 export interface PitchInput {

@@ -1,7 +1,7 @@
 import { pitchFromMidicents, pitchToMidicents } from '../../../../../lib/pitch-output/pitch';
 import { DEFAULT_PERIOD, harmonizePitch } from '../pitchMath';
 import type { ModifierDef, ModifierRunResult } from '../registry';
-import { PITCH_SOURCES, mapNotes, setOf, validateSetParams } from './pitchInput';
+import { PERIOD_CONTROLS, PITCH_SOURCES, mapNotes, setOf, validateSetParams } from './pitchInput';
 
 export const HARMONIZE_ID = 'harmonize';
 
@@ -11,6 +11,27 @@ export const harmonizeModifier: ModifierDef = {
   input: 'notes',
   output: 'notes',
   refSlots: [{ slot: 'set', label: 'Pitch set', accepts: PITCH_SOURCES }],
+  controls: [
+    {
+      key: 'voices',
+      label: 'Voices',
+      kind: 'number',
+      step: 1,
+      min: 2,
+      max: 8,
+      help: 'Pitches per note, from 2 to 8.',
+    },
+    {
+      key: 'step',
+      label: 'Step',
+      kind: 'number',
+      step: 1,
+      min: 1,
+      max: 4,
+      help: 'Stride upward through the pitch set, from 1 (consecutive members) to 4.',
+    },
+    ...PERIOD_CONTROLS,
+  ],
   defaults: () => ({ voices: 3, step: 1, repeat: true, period: DEFAULT_PERIOD }),
   validateParams: (params) => {
     const { voices, step } = params;

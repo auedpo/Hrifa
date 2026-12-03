@@ -1,7 +1,7 @@
 import { pitchFromMidicents, pitchToMidicents } from '../../../../../lib/pitch-output/pitch';
 import { DEFAULT_PERIOD, nearestMember } from '../pitchMath';
 import type { ModifierDef, ModifierRunResult } from '../registry';
-import { PITCH_SOURCES, mapNotes, setOf, validateSetParams } from './pitchInput';
+import { PERIOD_CONTROLS, PITCH_SOURCES, mapNotes, setOf, validateSetParams } from './pitchInput';
 
 export const SNAP_TO_PITCH_SET_ID = 'snap-to-pitch-set';
 
@@ -11,6 +11,7 @@ export const snapModifier: ModifierDef = {
   input: 'notes',
   output: 'notes',
   refSlots: [{ slot: 'set', label: 'Pitch set', accepts: PITCH_SOURCES }],
+  controls: PERIOD_CONTROLS,
   defaults: () => ({ repeat: true, period: DEFAULT_PERIOD }),
   validateParams: validateSetParams,
   run: (input, params, refs, context): ModifierRunResult => {

@@ -83,6 +83,24 @@ export const scaleTimeModifier: ModifierDef = {
   input: 'notes',
   output: 'notes',
   refSlots: [],
+  controls: [
+    {
+      key: 'factor',
+      label: 'Factor',
+      kind: 'ratio',
+      help: 'Time multiplier such as 2, 1/2, or 3/2.',
+    },
+    {
+      key: 'mode',
+      label: 'Mode',
+      kind: 'choice',
+      options: [
+        { value: 'whole', label: 'Whole' },
+        { value: 'individual', label: 'Individually' },
+      ],
+      help: 'Scale the whole cycle with rests, or each note length in place.',
+    },
+  ],
   defaults: () => ({ factor: '1', mode: 'whole' }),
   validateParams: validateScaleTimeParams,
   run: (input, params, _refs, context): ModifierRunResult => {

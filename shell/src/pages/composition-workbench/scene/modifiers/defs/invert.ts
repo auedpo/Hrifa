@@ -32,6 +32,36 @@ export const invertModifier: ModifierDef = {
   input: 'notes',
   output: 'notes',
   refSlots: [],
+  controls: [
+    {
+      key: 'mode',
+      label: 'Mode',
+      kind: 'choice',
+      options: [
+        { value: 'on-key', label: 'On Key' },
+        { value: 'between', label: 'Between' },
+        { value: 'negative', label: 'Negative' },
+      ],
+      help: 'Mirror on the pitch, halfway to the step above, or around tonic and fifth.',
+    },
+    {
+      key: 'useAxis',
+      label: 'Fixed Axis',
+      kind: 'toggle',
+      help: 'Mirror around a fixed pitch instead of the notes themselves.',
+    },
+    {
+      key: 'axisMidicents',
+      label: 'Axis',
+      kind: 'number',
+      step: 100,
+      min: 0,
+      max: 12700,
+      suffix: ' mc',
+      showWhen: { key: 'useAxis', equals: true },
+      help: 'Axis pitch in midicents (6000 is C4), from 0 to 12700.',
+    },
+  ],
   defaults: () => ({ mode: 'on-key', useAxis: false, axisMidicents: 6000 }),
   validateParams: validateInvertParams,
   run: (input, params, _refs, context): ModifierRunResult => {

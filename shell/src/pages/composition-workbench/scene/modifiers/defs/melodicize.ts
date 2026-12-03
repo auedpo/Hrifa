@@ -15,6 +15,29 @@ export const melodicizeModifier: ModifierDef = {
   input: 'rhythm',
   output: 'notes',
   refSlots: [{ slot: 'pitches', label: 'Pitch set', accepts: PITCH_SOURCES }],
+  controls: [
+    {
+      key: 'allocation',
+      label: 'Allocation',
+      kind: 'choice',
+      options: [
+        { value: 'cycle', label: 'Cycle' },
+        { value: 'cycle-rhythm', label: 'Cycle Rhythm' },
+        { value: 'zip', label: 'Zip' },
+        { value: 'cartesian', label: 'Cartesian' },
+      ],
+      help: 'How the pitches are given to the rhythm attacks.',
+    },
+    {
+      key: 'articulationPercent',
+      label: 'Length %',
+      kind: 'number',
+      step: 5,
+      min: 1,
+      max: 200,
+      help: 'Note length as a percent of the time to the next attack, from 1 to 200.',
+    },
+  ],
   // The Melodicization node's defaults: Cycle, articulation 100%.
   defaults: () => ({ allocation: 'cycle', articulationPercent: 100 }),
   validateParams: (params) => {

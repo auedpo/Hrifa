@@ -21,6 +21,18 @@ export const reverseModifier: ModifierDef = {
   input: 'notes',
   output: 'notes',
   refSlots: [],
+  controls: [
+    {
+      key: 'mode',
+      label: 'Mode',
+      kind: 'choice',
+      options: [
+        { value: 'time', label: 'In Time' },
+        { value: 'order', label: 'Order' },
+      ],
+      help: 'Mirror note positions in time, or reverse pitch order across the rhythm.',
+    },
+  ],
   defaults: () => ({ mode: 'time' }),
   validateParams: validateReverseParams,
   run: (input, params, _refs, context): ModifierRunResult => {

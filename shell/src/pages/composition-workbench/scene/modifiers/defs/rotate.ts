@@ -33,6 +33,38 @@ export const rotateModifier: ModifierDef = {
   input: 'notes',
   output: 'notes',
   refSlots: [],
+  controls: [
+    {
+      key: 'mode',
+      label: 'Mode',
+      kind: 'choice',
+      options: [
+        { value: 'time', label: 'Time' },
+        { value: 'values', label: 'Values' },
+        { value: 'durations', label: 'Durations' },
+      ],
+      help: 'Rotate positions in time, note pitches, or note lengths.',
+    },
+    {
+      key: 'amount',
+      label: 'Amount',
+      kind: 'number',
+      step: 1,
+      min: -4096,
+      max: 4096,
+      help: 'Steps or chord slots to rotate, positive forward and negative backward.',
+    },
+    {
+      key: 'stepQuarters',
+      label: 'Step (Q)',
+      kind: 'number',
+      step: 0.25,
+      min: 1 / 128,
+      max: 64,
+      showWhen: { key: 'mode', equals: 'time' },
+      help: 'Step size in quarter notes for time rotation (0.25 is a sixteenth note).',
+    },
+  ],
   defaults: () => ({ mode: 'time', amount: 0, stepQuarters: 0.25 }),
   validateParams: validateRotateParams,
   run: (input, params, _refs, context): ModifierRunResult => {

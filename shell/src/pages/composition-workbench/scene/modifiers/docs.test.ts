@@ -19,7 +19,7 @@ describe('modifier documentation', () => {
   });
 
   it.each(defs.map((def) => [def.id, def] as const))(
-    '%s doc mentions label, flow, ref slots, and default parameter keys',
+    '%s doc mentions label, flow, ref slots, default parameter keys, and control labels',
     (id, def) => {
       const content = fs.readFileSync(path.join(MODIFIER_DOCS_DIR, `${id}.md`), 'utf8');
       expect(content).toContain(def.label);
@@ -30,6 +30,9 @@ describe('modifier documentation', () => {
       }
       for (const key of Object.keys(def.defaults())) {
         expect(content).toContain(`\`${key}\``);
+      }
+      for (const control of def.controls) {
+        expect(content).toContain(control.label);
       }
     }
   );

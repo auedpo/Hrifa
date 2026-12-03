@@ -30,6 +30,33 @@ export interface ModifierRunContext {
 
 export type ModifierRunResult = { ok: true; packet: DataPacket } | { ok: false; problem: string };
 
+export interface ModifierShowWhen {
+  key: string;
+  equals: string | boolean;
+}
+
+export interface ModifierControlBase {
+  key: string;
+  label: string;
+  help: string;
+  showWhen?: ModifierShowWhen;
+}
+
+export type ModifierControl =
+  | (ModifierControlBase & {
+      kind: 'number';
+      step: number;
+      min?: number;
+      max?: number;
+      suffix?: string;
+    })
+  | (ModifierControlBase & {
+      kind: 'choice';
+      options: readonly { value: string; label: string }[];
+    })
+  | (ModifierControlBase & { kind: 'toggle' })
+  | (ModifierControlBase & { kind: 'ratio' });
+
 export interface ModifierDef {
   id: string;
   /** The wording in the Add Modifier menu and in problem messages. */
@@ -37,6 +64,7 @@ export interface ModifierDef {
   input: ModifierInputKind;
   output: 'notes';
   refSlots: readonly ModifierRefSlot[];
+  controls: readonly ModifierControl[];
   defaults(): Record<string, unknown>;
   /** Null when the parameters are usable, otherwise why not. */
   validateParams(params: Record<string, unknown>): string | null;

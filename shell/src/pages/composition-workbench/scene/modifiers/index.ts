@@ -15,11 +15,14 @@ export {
 } from './builtins';
 export { getModifierDef, modifierDefs, registerModifier } from './registry';
 export type {
+  ModifierControl,
+  ModifierControlBase,
   ModifierDef,
   ModifierInputKind,
   ModifierRefSlot,
   ModifierRunContext,
   ModifierRunResult,
+  ModifierShowWhen,
 } from './registry';
 export {
   resolveModifierRefs,
