@@ -1,0 +1,284 @@
+{
+  "files": {
+    "src/components/PianoRoll/VelocityLane.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/components/Stage/dock/Docker.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/components/Stage/dock/GoToDocker.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/components/Stage/dock/WorkspaceTabs.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/affine-focus/components/ClosureOrbitView.tsx": {
+      "count": 4,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/affine-focus/components/ControlRail.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/affine-focus/components/FamilyTrajectoryView.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/chordInput/ChordPicker.tsx": {
+      "count": 4,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/ArrangerPanel.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/ArrangerTrackHeader.tsx": {
+      "count": 5,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/ChannelStripInspector.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/CompositionCanvas.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/DataBlockMenu.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/MixerInsertSlots.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/MixerStrips.tsx": {
+      "count": 6,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/MixerVuMeter.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/NotesEditorHeader.tsx": {
+      "count": 5,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/ObjectsPanel.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/OutlinerPanel.tsx": {
+      "count": 4,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/PositionReadout.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/PositionScrub.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/ProjectMenu.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/PropertiesModifiersSection.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/PropertiesTabs.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/RadialRatioMenu.tsx": {
+      "count": 6,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/RhythmRollEditor.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/SequenceEditor.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/SynthPatchControls.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/VuGainPill.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/WorkbenchStatusBar.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/composition-workbench/components/WorkletSynthPatchControls.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ChordCard.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ChordLibrary.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ChordsPanel.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/CompositesPanel.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/DescriptionLine.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/DissonanceView.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/EdoFitView.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/FieldPanel.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/Fold.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/GeneratorColumn.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/KeyboardDock.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/KeysPanel.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ModesPanel.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/MonzoPanel.tsx": {
+      "count": 4,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/PairsPanel.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/PinBar.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/PresetBrowser.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/PrimeFilterChips.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/Rail.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ReachView.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/RelativeColorMenu.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/RelativeMenuLayers.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/RelativeMetaPanel.tsx": {
+      "count": 4,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/RetunerPanel.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ReverbControls.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/RingStats.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/RoughnessView.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/SavedSubsets.tsx": {
+      "count": 3,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/Send.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ShelfPanel.tsx": {
+      "count": 2,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/TopBar.tsx": {
+      "count": 4,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/TunerStrip.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/Visualizer.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/harmonic-field-lab/components/ui.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/scale-explorer/components/CompareTab.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/scale-explorer/components/PianoKeys.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/scale-explorer/components/PitchRing.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/scale-explorer/components/SpaceCharts.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    },
+    "src/pages/segment-tangent-construction/components/ShiftMapDiagram.tsx": {
+      "count": 1,
+      "reason": "W-155: legacy at G1 freeze"
+    }
+  }
+}

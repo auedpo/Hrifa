@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkHandMadeControls } from './ui-controls.mjs';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SHELL_ROOT = path.resolve(THIS_DIR, '..');
@@ -768,6 +769,7 @@ export function analyzeSource(rel, text, size, config = DEFAULT_CONFIG) {
       );
     }
   }
+  add(checkHandMadeControls(rel, text, config.uiControls ?? {}));
   add(checkFileSize({ rel, size, baseSizes: config.baseSizes }));
   return { violations, warnings };
 }
@@ -790,7 +792,9 @@ function main() {
     violations.push(...checkAllowlistMetadata(name, table, knownIds));
   }
 
-  const config = { ...DEFAULT_CONFIG, baseSizes: readBaseSizes() };
+  const uiControls = JSON.parse(readFileSync(path.join(THIS_DIR, 'ui-controls-baseline.json'), 'utf8')).files;
+  violations.push(...checkAllowlistMetadata('ui-controls-baseline', uiControls, knownIds));
+  const config = { ...DEFAULT_CONFIG, baseSizes: readBaseSizes(), uiControls };
   const files = walkSourceFiles(SRC_ROOT);
   const seen = new Set(files.map((f) => f.rel));
   for (const { full, rel, size } of files) {

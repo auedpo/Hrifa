@@ -26,6 +26,17 @@
             "statusMessage": "Checking test scope..."
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if python3 -c '' 2>/dev/null; then py=python3; else py=python; fi; \"$py\" -I \"$CLAUDE_PROJECT_DIR/shell/.claude/hooks/guard_ui_baseline.py\"",
+            "timeout": 10,
+            "statusMessage": "Checking for a new hand-made control..."
+          }
+        ]
       }
     ]
   },

@@ -103,6 +103,14 @@ if [ "$redraw_count" -gt 0 ] && [ "$in_merge" -eq 0 ]; then
   cd "$root" || exit 1
 fi
 
+# Hand-made controls guard (W-155): the baseline or the counting patterns change only with a DECISIONS.md row
+# in the same commit (the human approves new controls; the hook guard_ui_baseline.py asks at edit time).
+if tr '\0' '\n' < "$list" | grep -qE '^shell/scripts/(ui-controls-baseline\.json|ui-controls\.mjs)$' &&
+  ! tr '\0' '\n' < "$list" | grep -qx 'shell/DECISIONS.md'; then
+  echo "pre-commit: refused, shell/scripts/ui-controls-baseline.json or ui-controls.mjs is staged without shell/DECISIONS.md (W-155: add the DECISIONS row for the approved control)." >&2
+  status=1
+fi
+
 if [ "$src_count" -gt 60 ]; then
   echo "pre-commit warning: $src_count staged files under shell/src; commits above 60 are hard to review, consider splitting." >&2
 fi
