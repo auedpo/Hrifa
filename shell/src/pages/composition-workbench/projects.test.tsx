@@ -1,4 +1,13 @@
-import { act, render, renderHook, screen, userEvent, waitFor, within } from '@test-utils';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '@test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectMenu } from './components/ProjectMenu';
 import {
@@ -7,6 +16,7 @@ import {
   useCompositionSettings,
 } from './compositionSettings';
 import { acceptsDataBlocks, endEditSession, type PacketBlock } from './dataBlock';
+import { DEMO_PROJECTS } from './demoProjects';
 import { DeskProvider, useDesk } from './desk';
 import {
   enqueueDeskTask,
@@ -34,6 +44,7 @@ import {
   type OpenableDesk,
 } from './projects';
 import { isReloading } from './reloading';
+import { compositionStateKeys } from './stateKeys';
 import { usePersistentState } from './usePersistentState';
 
 const stopAll = vi.fn();
@@ -467,19 +478,20 @@ describe('the page closing for a reload', () => {
     );
     await waitFor(() => expect(desk!.loading).toBe(false));
     act(() => desk!.addDataBlock(dataBlock('a')));
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
     for (const name of ['A', 'B']) {
-      const input = screen.getByRole('textbox', { name: 'Project name' });
+      await clickMenuItem(user, 'Save as…');
+      const dialog = await screen.findByRole('dialog', { name: 'Save as' });
+      const input = within(dialog).getByRole('textbox', { name: 'Project name' });
       await user.clear(input);
       await user.type(input, name);
-      await user.click(screen.getByRole('button', { name: 'Save project' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
       await screen.findByText(`Saved “${name}”.`);
     }
     const projects = await listProjects();
     const a = projects.find((project) => project.name === 'A')!;
     const b = projects.find((project) => project.name === 'B')!;
     // Current is B; open A, then the old page changes before the reload lands.
-    await user.click(await screen.findByRole('button', { name: 'Open project A' }));
+    await openSavedProject(user, 'A');
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     act(() => desk!.addDataBlock(dataBlock('late')));
     await act(async () => {
@@ -535,6 +547,30 @@ describe('the page closing for a reload', () => {
   });
 });
 
+type User = ReturnType<typeof userEvent.setup>;
+
+async function openFileMenu(user: User) {
+  await user.click(screen.getByRole('button', { name: 'File' }));
+}
+
+async function clickMenuItem(user: User, name: string | RegExp) {
+  await openFileMenu(user);
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
+async function openSavedProject(user: User, name: string) {
+  await clickMenuItem(user, 'Open project');
+  // A submenu closes when the pointer travels to it in jsdom (no layout for its safe area), so click directly.
+  const pattern = new RegExp(`^${name}( \\(current\\))?$`);
+  fireEvent.click(await screen.findByRole('menuitem', { name: pattern }));
+}
+
+async function openManage(user: User) {
+  await clickMenuItem(user, 'Open project');
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Manage projects…' }));
+  return screen.findByRole('dialog', { name: 'Manage projects' });
+}
+
 describe('ProjectMenu', () => {
   function renderMenu(reload = vi.fn()) {
     let desk: ReturnType<typeof useDesk> | undefined;
@@ -551,11 +587,13 @@ describe('ProjectMenu', () => {
     return { desk: () => desk!, reload };
   }
 
-  async function saveAs(user: ReturnType<typeof userEvent.setup>, name: string) {
-    const input = screen.getByRole('textbox', { name: 'Project name' });
+  async function saveAs(user: User, name: string) {
+    await clickMenuItem(user, 'Save as…');
+    const dialog = await screen.findByRole('dialog', { name: 'Save as' });
+    const input = within(dialog).getByRole('textbox', { name: 'Project name' });
     await user.clear(input);
     await user.type(input, name);
-    await user.click(screen.getByRole('button', { name: 'Save project' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await screen.findByText(`Saved “${name}”.`);
   }
 
@@ -565,13 +603,11 @@ describe('ProjectMenu', () => {
     await waitFor(() => expect(desk().loading).toBe(false));
     act(() => desk().addDataBlock(dataBlock('a')));
     localStorage.setItem(nodeKey, '5');
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
     await saveAs(user, 'Test A');
-    expect(screen.getByText(/Current project: Test A$/)).toBeInTheDocument();
     expect(readCurrentProject()).toEqual({ id: expect.any(String), name: 'Test A', dirty: false });
 
     localStorage.setItem(nodeKey, '9');
-    await user.click(await screen.findByRole('button', { name: 'Open project Test A' }));
+    await openSavedProject(user, 'Test A');
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
     expect(stopAll).toHaveBeenCalled();
@@ -587,11 +623,10 @@ describe('ProjectMenu', () => {
     await waitFor(() => expect(desk().loading).toBe(false));
     act(() => desk().addDataBlock(dataBlock('a')));
     localStorage.setItem(settingsKey, '{"edo":12}');
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
     await saveAs(user, 'S');
     localStorage.setItem(settingsKey, '{"edo":19}');
     localStorage.setItem(DEVELOPER_OPTIONS_KEY, JSON.stringify({ openIncludesSettings: include }));
-    await user.click(await screen.findByRole('button', { name: 'Open project S' }));
+    await openSavedProject(user, 'S');
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(localStorage.getItem(settingsKey)).toBe(expected);
   });
@@ -611,11 +646,10 @@ describe('ProjectMenu', () => {
         </DeskProvider>
       </CompositionSettingsProvider>
     );
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
     await saveAs(user, 'P');
-    expect(screen.queryByText(/unsaved changes\)/)).toBeNull();
+    expect(readCurrentProject()?.dirty).toBe(false);
     act(() => settings!.updateTransport({ metronome: true }));
-    await screen.findByText(/unsaved changes\)/);
+    await waitFor(() => expect(readCurrentProject()?.dirty).toBe(true));
   });
 
   it('never captures the developer option in a project', async () => {
@@ -625,17 +659,41 @@ describe('ProjectMenu', () => {
     expect(Object.keys(captured)).not.toContain(DEVELOPER_OPTIONS_KEY);
   });
 
+  it('the tab title and the File menu star unsaved work; the status message fades', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    const star = screen.getByTestId('file-menu-unsaved');
+    expect(document.title).toBe('Untitled — comma');
+    expect(star).toHaveStyle({ visibility: 'hidden' });
+    // The star is decoration: the button's name stays "File".
+    expect(screen.getByRole('button', { name: 'File' })).toBeInTheDocument();
+
+    act(() => desk().addDataBlock(dataBlock('a')));
+    await saveAs(user, 'Etude');
+    await waitFor(() => expect(document.title).toBe('Etude — comma'));
+    expect(star).toHaveStyle({ visibility: 'hidden' });
+    // The save message pops in, then fades by itself after a few seconds.
+    const message = screen.getByText('Saved “Etude”.');
+    expect(message).toBeVisible();
+    // Fully gone after the fade: hidden (not just transparent), so nothing stays on screen.
+    await waitFor(() => expect(message).not.toBeVisible(), { timeout: 6000 });
+
+    act(() => desk().addDataBlock(dataBlock('b')));
+    await waitFor(() => expect(document.title).toBe('* Etude — comma'));
+    expect(star).toHaveStyle({ visibility: 'visible' });
+  }, 15_000);
+
   it('opening while dirty prompts: Cancel changes nothing, Discard opens', async () => {
     const user = userEvent.setup();
     const { desk, reload } = renderMenu();
     await waitFor(() => expect(desk().loading).toBe(false));
     act(() => desk().addDataBlock(dataBlock('a')));
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
     await saveAs(user, 'Saved');
     act(() => desk().addDataBlock(dataBlock('later')));
-    await screen.findByText(/unsaved changes\)/);
+    await waitFor(() => expect(readCurrentProject()?.dirty).toBe(true));
 
-    await user.click(await screen.findByRole('button', { name: 'Open project Saved' }));
+    await openSavedProject(user, 'Saved');
     const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
@@ -644,7 +702,7 @@ describe('ProjectMenu', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(desk().dataBlocks.map((dataBlock) => dataBlock.id)).toEqual(['a', 'later']);
 
-    await user.click(await screen.findByRole('button', { name: 'Open project Saved' }));
+    await openSavedProject(user, 'Saved');
     await user.click(
       within(await screen.findByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', {
         name: 'Discard',
@@ -654,19 +712,83 @@ describe('ProjectMenu', () => {
     expect((await loadDesk()).dataBlocks.map((dataBlock) => dataBlock.id)).toEqual(['a']);
   });
 
+  it('New project, nothing changed: reloads once, marker is Untitled and clean, desk emptied, settings kept', async () => {
+    const user = userEvent.setup();
+    const { desk, reload } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    act(() => desk().addDataBlock(dataBlock('a')));
+    localStorage.setItem(settingsKey, '{"edo":19}');
+    localStorage.setItem(nodeKey, '5');
+    await saveAs(user, 'Before');
+    await act(async () => {
+      await desk().flushDesk();
+    });
+    expect((await loadDesk()).dataBlocks.map((dataBlock) => dataBlock.id)).toEqual(['a']);
+
+    await clickMenuItem(user, 'New project');
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
+    expect(stopAll).toHaveBeenCalled();
+    expect(readCurrentProject()).toEqual({ id: '', name: '', dirty: false });
+    expect(localStorage.getItem(nodeKey)).toBeNull();
+    expect(localStorage.getItem(settingsKey)).toBe('{"edo":19}');
+    expect((await loadDesk()).dataBlocks).toEqual([]);
+  });
+
+  it('New project while dirty asks: Cancel does nothing, Discard runs it', async () => {
+    const user = userEvent.setup();
+    const { desk, reload } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    act(() => desk().addDataBlock(dataBlock('a')));
+    await saveAs(user, 'Saved');
+    act(() => desk().addDataBlock(dataBlock('later')));
+    await waitFor(() => expect(readCurrentProject()?.dirty).toBe(true));
+
+    await clickMenuItem(user, 'New project');
+    const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
+    // The whole sentence, so a lost space between the two sentences is caught.
+    expect(
+      within(dialog).getByText(
+        /“Saved” has changes that are not saved\. Starting a new project replaces everything/
+      )
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull()
+    );
+    expect(reload).not.toHaveBeenCalled();
+    expect(desk().dataBlocks.map((dataBlock) => dataBlock.id)).toEqual(['a', 'later']);
+
+    await clickMenuItem(user, 'New project');
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', {
+        name: 'Discard',
+      })
+    );
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect((await loadDesk()).dataBlocks).toEqual([]);
+  });
+
+  it('Export audio… closes the menu and opens the Export WAV dialog', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await clickMenuItem(user, 'Export audio…');
+    await screen.findByRole('dialog', { name: 'Export WAV' });
+    expect(screen.queryByRole('menuitem', { name: 'New project' })).toBeNull();
+  });
+
   it('Save first saves the current project, then opens the other one', async () => {
     const user = userEvent.setup();
     const { desk, reload } = renderMenu();
     await waitFor(() => expect(desk().loading).toBe(false));
     act(() => desk().addDataBlock(dataBlock('a')));
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
     await saveAs(user, 'First');
     act(() => desk().addDataBlock(dataBlock('b')));
     await saveAs(user, 'Second');
     act(() => desk().addDataBlock(dataBlock('c')));
-    await screen.findByText(/unsaved changes\)/);
+    await waitFor(() => expect(readCurrentProject()?.dirty).toBe(true));
 
-    await user.click(await screen.findByRole('button', { name: 'Open project First' }));
+    await openSavedProject(user, 'First');
     await user.click(
       within(await screen.findByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', {
         name: 'Save first',
@@ -689,14 +811,13 @@ describe('ProjectMenu', () => {
     const { desk, reload } = renderMenu();
     await waitFor(() => expect(desk().loading).toBe(false));
     act(() => desk().addDataBlock(dataBlock('a')));
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
     await saveAs(user, 'P');
     act(() => desk().addDataBlock(dataBlock('b')));
-    await screen.findByText(/unsaved changes\)/);
+    await waitFor(() => expect(readCurrentProject()?.dirty).toBe(true));
     vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
-    await user.click(await screen.findByRole('button', { name: 'Open project P' }));
+    await openSavedProject(user, 'P');
     await user.click(
       within(await screen.findByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', {
         name: 'Discard',
@@ -714,11 +835,215 @@ describe('ProjectMenu', () => {
       { id: 'p-old', name: 'Old one', savedAt: '2026-11-01T00:00:00Z', entries: {}, desk: null },
     ]);
     renderMenu();
-    await user.click(screen.getByRole('button', { name: 'Projects' }));
-    expect(await screen.findByText(/no desk/)).toBeInTheDocument();
+    const manage = await openManage(user);
+    expect(await within(manage).findByText(/no desk/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete project Old one' }));
     expect(await listProjects()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Delete project' }));
     await waitFor(async () => expect(await listProjects()).toHaveLength(0));
+  });
+
+  it('loads a layout only after confirming, and names the export Export all projects', async () => {
+    const user = userEvent.setup();
+    const workspacesKey = compositionStateKeys.workspaces;
+    await putProjects([
+      {
+        id: 'p-lay',
+        name: 'Laid out',
+        savedAt: '2026-11-01T00:00:00Z',
+        entries: { [workspacesKey]: '"saved layout"' },
+        desk: null,
+      },
+    ]);
+    const { reload } = renderMenu();
+    const manage = await openManage(user);
+    expect(within(manage).getByRole('button', { name: 'Export all projects' })).toBeEnabled();
+    const layoutButton = await within(manage).findByRole('button', {
+      name: 'Load workspace layout from Laid out',
+    });
+    await user.click(layoutButton);
+    expect(within(manage).getByText('Load layout into project?')).toBeInTheDocument();
+    await user.click(within(manage).getByRole('button', { name: 'Cancel' }));
+    expect(reload).not.toHaveBeenCalled();
+    expect(localStorage.getItem(workspacesKey)).not.toBe('"saved layout"');
+    await user.click(layoutButton);
+    await user.click(within(manage).getByRole('button', { name: 'Load layout' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem(workspacesKey)).toBe('"saved layout"');
+  });
+
+  it('Save project on a named project asks before overwriting, then saves', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    act(() => desk().addDataBlock(dataBlock('a')));
+    await saveAs(user, 'Named');
+    act(() => desk().addDataBlock(dataBlock('b')));
+    await clickMenuItem(user, 'Save project');
+    const dialog = await screen.findByRole('dialog', { name: 'Overwrite “Named”?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Overwrite' }));
+    await screen.findByText('Saved “Named”.');
+    const projects = await listProjects();
+    expect(projects).toHaveLength(1);
+    expect((await getProject(projects[0].id))!.desk!.map((block) => block.id)).toEqual(['a', 'b']);
+  });
+
+  it('Save project on an untitled project asks for a name', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    await clickMenuItem(user, 'Save project');
+    await screen.findByRole('dialog', { name: 'Save as' });
+    expect(screen.queryByRole('dialog', { name: /Overwrite/ })).toBeNull();
+  });
+
+  it('Save as with a new name makes a new current project; both are in Open project', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    await saveAs(user, 'One');
+    await saveAs(user, 'Two');
+    expect(readCurrentProject()).toEqual({ id: expect.any(String), name: 'Two', dirty: false });
+    await clickMenuItem(user, 'Open project');
+    expect(await screen.findByRole('menuitem', { name: 'One' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Two (current)' })).toBeInTheDocument();
+  });
+
+  it('Export project writes what is on screen through the save picker', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    act(() => desk().addDataBlock(dataBlock('unsaved-block')));
+    const write = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+    const picker = vi.fn().mockResolvedValue({ createWritable: async () => ({ write, close }) });
+    Object.defineProperty(window, 'showSaveFilePicker', { value: picker, configurable: true });
+    try {
+      await clickMenuItem(user, 'Export project…');
+      await waitFor(() => expect(close).toHaveBeenCalled());
+    } finally {
+      Reflect.deleteProperty(window, 'showSaveFilePicker');
+    }
+    const suggested: string = picker.mock.calls[0][0].suggestedName;
+    expect(suggested).toMatch(/^Project \d{8}-\d{6}\.json$/);
+    const written = String(write.mock.calls[0][0]);
+    expect(written).toContain('unsaved-block');
+    // The project inside is named like the file, so an import lists the same name.
+    expect(written).toContain(`"${suggested.replace(/\.json$/, '')}"`);
+  });
+
+  it('Export project: cancelling the save dialog says nothing', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    const picker = vi.fn().mockRejectedValue(new DOMException('cancelled', 'AbortError'));
+    Object.defineProperty(window, 'showSaveFilePicker', { value: picker, configurable: true });
+    try {
+      await clickMenuItem(user, 'Export project…');
+      await waitFor(() => expect(picker).toHaveBeenCalled());
+    } finally {
+      Reflect.deleteProperty(window, 'showSaveFilePicker');
+    }
+    expect(screen.queryByText(/could not be exported/)).toBeNull();
+  });
+
+  it('Save as with the current name unchanged asks before overwriting', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    await saveAs(user, 'Etude');
+    await clickMenuItem(user, 'Save as…');
+    const dialog = await screen.findByRole('dialog', { name: 'Save as' });
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const overwrite = await screen.findByRole('dialog', { name: 'Overwrite “Etude”?' });
+    await user.click(within(overwrite).getByRole('button', { name: 'Overwrite' }));
+    await waitFor(() => expect(screen.getAllByText('Saved “Etude”.').length).toBeGreaterThan(0));
+    expect(await listProjects()).toHaveLength(1);
+  });
+
+  it('Import project with several projects adds them all and opens none', async () => {
+    const user = userEvent.setup();
+    const { desk, reload } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    const text = projectFileText([
+      { id: 'p-1', name: 'One', savedAt: '2026-11-01T00:00:00Z', entries: {}, desk: [] },
+      { id: 'p-2', name: 'Two', savedAt: '2026-11-02T00:00:00Z', entries: {}, desk: [] },
+    ]);
+    await user.upload(
+      screen.getByTestId('import-project-input'),
+      new File([text], 'both.json', { type: 'application/json' })
+    );
+    await screen.findByText('Imported 2 projects.');
+    expect((await listProjects()).map((project) => project.name).sort()).toEqual(['One', 'Two']);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('Save first before New project saves the work, then starts the new project', async () => {
+    const user = userEvent.setup();
+    const { desk, reload } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    act(() => desk().addDataBlock(dataBlock('a')));
+    await saveAs(user, 'Kept');
+    act(() => desk().addDataBlock(dataBlock('b')));
+    await waitFor(() => expect(readCurrentProject()?.dirty).toBe(true));
+    await clickMenuItem(user, 'New project');
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', {
+        name: 'Save first',
+      })
+    );
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    const kept = (await listProjects()).find((project) => project.name === 'Kept')!;
+    expect((await getProject(kept.id))!.desk!.map((block) => block.id)).toEqual(['a', 'b']);
+    expect((await loadDesk()).dataBlocks).toEqual([]);
+  });
+
+  it('Export project falls back to a download without the save picker', async () => {
+    const user = userEvent.setup();
+    const { desk } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    const createObjectURL = vi.fn().mockReturnValue('blob:x');
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await clickMenuItem(user, 'Export project…');
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it('Import project adds a one-project file and opens it', async () => {
+    const user = userEvent.setup();
+    const { desk, reload } = renderMenu();
+    await waitFor(() => expect(desk().loading).toBe(false));
+    const text = projectFileText([
+      { id: 'p-in', name: 'Imported', savedAt: '2026-11-01T00:00:00Z', entries: {}, desk: [] },
+    ]);
+    await user.upload(
+      screen.getByTestId('import-project-input'),
+      new File([text], 'in.json', { type: 'application/json' })
+    );
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect((await listProjects()).map((project) => project.name)).toEqual(['Imported']);
+  });
+
+  it('Load workspace layout toggles the option and leaves the menu open', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await clickMenuItem(user, 'Open project');
+    const item = await screen.findByRole('menuitem', { name: 'Load workspace layout' });
+    const box = within(item).getByRole('checkbox', { hidden: true });
+    const before = (box as HTMLInputElement).checked;
+    fireEvent.click(item);
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(!before));
+    expect(screen.getByRole('menuitem', { name: 'Manage projects…' })).toBeInTheDocument();
+  });
+
+  it('Demo projects lists the demos', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await clickMenuItem(user, 'Demo projects');
+    const demo = await screen.findByRole('menuitem', { name: DEMO_PROJECTS[0].name });
+    expect(demo).toBeInTheDocument();
   });
 });

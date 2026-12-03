@@ -264,16 +264,3 @@ export function ExportWavModal({ opened, onClose }: ExportWavModalProps) {
     </Modal>
   );
 }
-
-/** Compact header trigger button that opens `ExportWavModal` for the active Scene. */
-export function ExportWavButton() {
-  const [opened, setOpened] = useState(false);
-  return (
-    <>
-      <Button variant="default" size="xs" aria-label="Export WAV" onClick={() => setOpened(true)}>
-        Export WAV
-      </Button>
-      <ExportWavModal opened={opened} onClose={() => setOpened(false)} />
-    </>
-  );
-}

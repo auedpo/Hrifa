@@ -9,6 +9,27 @@ const UI_FONT_DATA = UI_FONT_OPTIONS.map((font) => ({
   label: font.label,
 }));
 
+/** Lucide `square-code`, ported to the 16 grid in the same 12-unit box as the File icon. */
+function DeveloperMenuIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      style={{ display: 'block', flex: 'none' }}
+    >
+      <rect x="1.5" y="1.5" width="12" height="12" rx="2" />
+      <path d="M6.5 5.5l-2 2 2 2M8.5 9.5l2-2-2-2" />
+    </svg>
+  );
+}
+
 /** Top-bar menu for options that are for working on the workbench, not for composing in it. */
 export function DeveloperMenu() {
   const [opened, setOpened] = useState(false);
@@ -16,7 +37,8 @@ export function DeveloperMenu() {
   const activeFont = getUiFontOption(options.uiFont);
   return (
     <Popover
-      position="bottom-end"
+      // The menu sits at the header's left end, so it opens to the right.
+      position="bottom-start"
       withArrow={false}
       shadow="sm"
       width={300}
@@ -24,7 +46,11 @@ export function DeveloperMenu() {
       onChange={setOpened}
     >
       <Popover.Target>
-        <Button variant="default" onClick={() => setOpened((value) => !value)}>
+        <Button
+          variant="default"
+          leftSection={<DeveloperMenuIcon />}
+          onClick={() => setOpened((value) => !value)}
+        >
           Developer
         </Button>
       </Popover.Target>

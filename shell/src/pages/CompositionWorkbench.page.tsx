@@ -20,7 +20,6 @@ import { ChordPanelBridge } from './composition-workbench/chordInput/ChordPanelB
 import { CompositionSettingsPanel } from './composition-workbench/components/CompositionSettingsPanel';
 import { EditorTargetGuard } from './composition-workbench/components/DataBlockEditorSlot';
 import { DeveloperMenu } from './composition-workbench/components/DeveloperMenu';
-import { ExportWavButton } from './composition-workbench/components/ExportWavModal';
 import { InfoBarActiveContext } from './composition-workbench/components/hoverInfo';
 import { NodeInspectorSlotContext } from './composition-workbench/components/NodeHost';
 import {
@@ -574,6 +573,12 @@ export function CompositionWorkbenchPage() {
                               <Title order={1} className={classes.visuallyHidden}>
                                 Composition Workbench
                               </Title>
+                              {/* Blender order: menus first, a divider, then the workspace tabs. */}
+                              <div className={classes.headerMenus}>
+                                <ProjectMenu />
+                                <DeveloperMenu />
+                              </div>
+                              <div className={classes.headerDivider} aria-hidden />
                               <div
                                 className={classes.headerTabs}
                                 data-info="Workspaces: arrangements of the canvas, desk, nodes and data-block editor. Switch, add, rename or duplicate them."
@@ -598,9 +603,6 @@ export function CompositionWorkbenchPage() {
                             </Group>
                             <TransportBar selectedInstanceId={shownInstanceId} />
                             <Group gap="xs" wrap="nowrap" justify="flex-end" align="center">
-                              <DeveloperMenu />
-                              <ExportWavButton />
-                              <ProjectMenu />
                               <ColorSchemeToggle />
                             </Group>
                           </div>

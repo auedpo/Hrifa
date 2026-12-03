@@ -3,52 +3,26 @@
 Rules: `shell/WORKFLOW.md`. Status: **APPROVED by human 2026-12-02** ("can we quickly go through an 'arc' that allows the user to create a new project?"). Previous arc archived as `old/ARC.horizon-1.md`, `old/PROGRESS.horizon-1.md` (its 30-Second Etude Test is in `BACKLOG.md`).
 
 ## Goal
-The header's Projects popover becomes a **File** menu: trigger is the Lucide `square-menu` icon (ported to 16×16) with the text "File"; it gains **New project**; and **Export WAV** moves into it (the separate header button goes away; the existing `ExportWavModal` is reused).
-
-## Human's words (quote in every brief)
-- "allows the user to create a new project"
-- "change the bookmark icon for the projects menu? maybe lucid ... square-menu with the text "File""
-- "we can also put export wave modal in there"
+A traditional File menu in the workbench header (New / Open › / Import / Save / Save as / Export / Demo projects › / Export audio), File and Developer as Blender-style pulldowns before the workspace tabs, and the project's unsaved state shown in the tab title and on the File menu.
 
 ## Parameters
 - Owned paths: `arcs/workbench/`.
-- Shared paths it may touch (lock rows in `arcs/LOCKS.md` while edited, released after the path-scoped commit): `src/pages/composition-workbench/` (only `components/ProjectMenu.tsx`, `components/ExportWavModal.tsx`, `projects.ts` and their tests), `src/pages/CompositionWorkbench.page.tsx` (remove the header `ExportWavButton`).
-- Check command (arc close only, on the human's yes, `GOVERNANCE-14`): `corepack yarn check:workbench`. No `package.json` change.
-- Tests while building: ONLY the named test files (`corepack yarn vitest <file>`); format/lint by named files (`oxfmt -c oxfmt.config.mjs --check <files>`, `oxlint -c oxlint.config.mjs <files>`) plus `corepack yarn typecheck`.
-- `DECISIONS.md` prefix: `W` (next id `W-153`).
+- Shared paths it touched (lock rows in `arcs/LOCKS.md`, released after the path-scoped commit): `src/pages/composition-workbench/` (`components/ProjectMenu.tsx`, `components/ManageProjectsModal.tsx` (new), `components/DeveloperMenu.tsx`, `components/ExportWavModal.tsx`, `projectExportFile.ts` (new), `CompositionWorkbench.module.css`, `ARCHITECTURE.md`, `projects.test.tsx`, `projectExportFile.test.ts`), `src/pages/CompositionWorkbench.page.tsx`, `UI-RULES.md`; setup fix `scripts/check-boundaries.mjs` + `src/lib/core/boundaries.test.ts` (`320ffc1`).
+- Check command (arc close only, on the human's yes, `GOVERNANCE-14`): `corepack yarn check:workbench`.
+- `DECISIONS.md`: `W-153`.
 - Work happens in worktree `.claude/worktrees/file-menu` (branch `worktree-file-menu`), merged to `main` by the human.
 
 ## Non-goals
-- No change to Save/Open/Rename/Delete/Import/Export-to-file/Demo behavior; no new storage keys; no change to `ExportWavModal` internals.
+- No new storage keys or project format change; no change to `ExportWavModal` internals or the shared dock `WorkspaceTabs`.
 
-## Milestones
+## Finished milestones (detail: `PROGRESS.md` log, `W-153`, git history)
+- M1: File trigger (`square-menu`), New project (option A: settings + layout kept), Export WAV moved into the menu. Human: "looks good".
+- M1b: `[File][Developer] │ workspaces`, `square-code`, borderless pulldowns, labels on the tabs' line (`UI-RULES.md` §3 exception).
+- M2a–M2d: traditional `Menu` with submenus, Save / Save as / Overwrite, Export (on-screen, save picker, `projectExportFile.ts`), Import (add + open), Manage projects window (Layout confirm, "Export all projects"), top-left fading status, `[* ]<name> — comma` tab title and `File *`. Human: "looks good and that timing is fine".
+- Review: PASS with 4 fixes (sentence space, Export disabled while the desk loads, Save as unchanged → Overwrite prompt, exported project named like its file) + 4 tests.
 
-### M1: File menu, New project, Export WAV inside
-- Scope: `ProjectMenu.tsx` (+ its test), `projects.ts` (a `newProjectRecord()` or `openNewProject` helper if needed, + its test), `ExportWavModal.tsx` (only if the trigger needs exporting differently), `CompositionWorkbench.page.tsx` (drop `<ExportWavButton />`).
-- Behavior (checkpoint decision, human 2026-12-02, option A): **New project clears scenes, tracks and the desk; transport + preview voices (settings) and the workspace layout stay.** Mechanism: `openProjectRecord({ project: { entries: {}, desk: [] , ...}, includeSettings: false, includeLayout: false })`, current project marker → Untitled (`id: ''`, not dirty), then reload. Unsaved changes → the existing "Unsaved changes" dialog (Cancel / Discard / Save first), same as Open.
-- Scenarios:
-
-  | Start | Action | Result |
-  | --- | --- | --- |
-  | Saved project "Etude", not dirty, tempo 90, 3 workspaces, 40 desk blocks | File → New project | Reload; Untitled, not dirty; no scenes/tracks beyond first-visit defaults; desk empty; tempo 90 and 3 workspaces kept; "Etude" still in the project list |
-  | Same, but with unsaved changes | File → New project | "Unsaved changes" dialog; Cancel = nothing; Discard = as above; Save first = saves "Etude" then as above |
-  | Any | File → Export WAV… | Menu closes, existing Export WAV modal opens |
-  | Header | Look | No separate "Export WAV" button; trigger reads [square-menu icon] File |
-
-- Acceptance:
-  - [ ] Test: New project calls the open path with an empty record, `includeSettings: false`, `includeLayout: false`, writes an Untitled marker and reloads
-  - [ ] Test: dirty → dialog; Discard runs New project; Cancel does not
-  - [ ] Test: File → Export WAV opens the modal (dialog titled "Export WAV")
-  - [ ] Header has no standalone Export WAV button; trigger has accessible name "File"
-  - [ ] `W-153` row in `DECISIONS.md`
-  - [ ] Human looked: "<quote>"
-- Human checkpoint after: yes (look)
-
-### Arc close
-- Gate `corepack yarn check:workbench` on the human's yes.
+## Arc close
+- [ ] `corepack yarn check:workbench` passes (on the human's yes; receipt via `node scripts/gate-receipt.mjs check:workbench --arc workbench`)
 
 ## Stop-and-ask conditions
-- A criterion can't be met after 2 builder attempts; any look decision not above; a needed path outside Scope.
-
-## Budget
-One builder run, 100k tokens, ~50 tool calls; max 2 attempts.
+- Gate red in files outside this arc's paths (rule 14); any new look decision.

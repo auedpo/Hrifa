@@ -567,12 +567,56 @@
   gap: var(--mantine-spacing-md);
   grid-template-columns: 1fr auto 1fr;
   height: 100%;
-  /* No left padding: the workspace tab strip starts at the same edge as the dock below it. */
+  /* No left padding here: the File/Developer menus add their own small inset at the left edge. */
   padding-inline: 0 var(--mantine-spacing-md);
 }
 
-/* The workspace tabs sit in the header's left cell (Blender: workspace tabs at the top); the strip may
-   shrink and clips its own overflow. */
+/* File and Developer open the header's left cell, like Blender's menus before its workspace tabs. */
+.headerMenus {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: var(--mantine-spacing-xs);
+  /* The workspace tabs start 3px down (dock.module.css .workspaceTabWrap) so the active one joins
+     the panel below; the same inset here puts the menu and tab labels on one line, as in Blender. */
+  padding-block-start: 3px;
+  padding-inline-start: var(--mantine-spacing-xs);
+}
+
+/* Top-bar menus are Blender pulldowns (wcol_pulldown), not dropdown buttons (wcol_menu, global.css):
+   no fill or outline, a quiet highlight on hover and while open. The button padding stays, so the
+   space between "File" and the Developer icon is wider than each icon-to-word gap. The extra
+   [data-variant][aria-haspopup] selectors outrank the global wcol_menu rules. */
+.headerMenus :global(.mantine-Button-root)[data-variant='default'][aria-haspopup] {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.headerMenus
+  :global(.mantine-Button-root)[data-variant='default'][aria-haspopup]:hover:not(
+    :disabled,
+    [data-disabled]
+  ),
+.headerMenus :global(.mantine-Button-root)[data-variant='default'][aria-expanded='true'] {
+  background-color: var(--panel-slot);
+  border-color: transparent;
+}
+
+/* Blender-style break between the menus and the workspace tabs. The header is on --surface, so the
+   line uses --border (THEMING.md: --grid only on --panel-body). */
+.headerDivider {
+  align-self: center;
+  background: var(--border);
+  flex: none;
+  height: 60%;
+  /* Same 3px inset as the menus and tabs, so the line is centered on their labels. */
+  margin-block-start: 3px;
+  margin-inline: var(--mantine-spacing-xs);
+  width: 1px;
+}
+
+/* The workspace tabs follow the menus in the header's left cell; the strip may shrink and clips its
+   own overflow. */
 .headerTabs {
   height: 100%;
   min-width: 0;

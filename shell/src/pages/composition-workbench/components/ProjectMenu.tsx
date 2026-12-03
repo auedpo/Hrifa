@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileButton, Group, Modal, Popover, ScrollArea, Stack, Text, Tooltip } from '@mantine/core';
-import { Button, Checkbox, TextInput, ActionIcon } from '../../../ui';
+import { Group, Menu, Modal, Notification, Portal, Stack, Text } from '@mantine/core';
+import { Button, Checkbox, TextInput } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { DEMO_PROJECTS, type DemoProjectMeta } from '../demoProjects';
 import { useOptionalDeskLoading, useOptionalDeskNow } from '../desk';
 import {
-  deleteProject,
   getProject,
   listProjects,
   putProjects,
-  renameProject,
   type ProjectRecord,
   type StoredProject,
 } from '../deskStore';
 import { readDeveloperOptions, useDeveloperOptions } from '../developerOptions';
 import { historyChangeCount, useHistoryChangeCount } from '../history';
+import { exportFileName, exportProjectName } from '../projectExportFile';
 import {
+  createProject,
   loadProjectLayout,
+  newProjectId,
   openProject,
   openProjectRecord,
   parseProjectFile,
@@ -28,8 +29,10 @@ import {
 } from '../projects';
 import { isReloading, setReloading } from '../reloading';
 import { writeSceneSession } from '../scene/sceneSession';
+import { ExportWavModal } from './ExportWavModal';
+import { ManageProjectsModal } from './ManageProjectsModal';
 
-function ProjectIcon() {
+function FileMenuIcon() {
   return (
     <svg
       width="16"
@@ -43,16 +46,10 @@ function ProjectIcon() {
       aria-hidden
       style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M13.5 15.5l-5.5-3.5-5.5 3.5V1.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1z" />
+      <rect x="1.5" y="1.5" width="12" height="12" rx="2" />
+      <path d="M4.5 4.5h6M4.5 7.5h6M4.5 10.5h6" />
     </svg>
   );
-}
-
-function formatSavedAt(iso: string) {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function downloadText(fileName: string, text: string) {
@@ -64,8 +61,37 @@ function downloadText(fileName: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
+/** The part of the File System Access API used to pick where an export is written. */
+interface SaveFilePickerWindow {
+  showSaveFilePicker?(options: {
+    suggestedName: string;
+    types: { description: string; accept: Record<string, string[]> }[];
+  }): Promise<{
+    createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
+  }>;
+}
+
 /** How long after asking for a reload the page waits before saying the reload did not land. */
 const RELOAD_STALL_MS = 4000;
+
+/** How long a status message stays before it fades. */
+const STATUS_FADE_MS = 4000;
+/** How long the fade itself takes. */
+const STATUS_FADE_OUT_MS = 200;
+
+/** The app's working name in the tab title (human 2026-12-02: "that's my working name for it"). */
+const APP_TAB_NAME = 'comma';
+
+/** The browser tab's title: `* Etude — comma` while Etude has unsaved changes. */
+function projectTabTitle(current: CurrentProject) {
+  const name = current.id ? current.name : 'Untitled';
+  return `${current.dirty ? '* ' : ''}${name} — ${APP_TAB_NAME}`;
+}
+
+type AskTarget =
+  | { kind: 'saved'; project: StoredProject }
+  | { kind: 'demo'; demo: DemoProjectMeta }
+  | { kind: 'new' };
 
 const UNTITLED: CurrentProject = { id: '', name: '', dirty: false };
 
@@ -86,15 +112,12 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     () => readCurrentProject() ?? UNTITLED
   );
   const currentRef = useRef(current);
-  const [name, setName] = useState('');
-  // Deleting can't be undone, so it asks once more on the same row.
-  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [saveName, setSaveName] = useState('');
+  const [dialog, setDialog] = useState<'manage' | 'overwrite' | 'saveas' | null>(null);
+  const importInput = useRef<HTMLInputElement>(null);
   // The project or demo the human asked to open while there were unsaved changes.
-  const [asking, setAsking] = useState<
-    { kind: 'saved'; project: StoredProject } | { kind: 'demo'; demo: DemoProjectMeta } | null
-  >(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [asking, setAsking] = useState<AskTarget | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [busy, setBusyState] = useState(false);
   // Read by handlers that may run before the next render (Enter in the name field).
   const busyRef = useRef(false);
@@ -102,7 +125,23 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     busyRef.current = value;
     setBusyState(value);
   }
-  const [status, setStatus] = useState('');
+  // The status message pops in at the top left, can be closed, and fades after STATUS_FADE_MS
+  // (human 2026-12-02). `seq` restarts the fade when the same message is shown again.
+  const [statusState, setStatusState] = useState({ text: '', seq: 0 });
+  const [statusShown, setStatusShown] = useState(false);
+  const status = statusState.text;
+  function setStatus(text: string) {
+    setStatusState((previous) => ({ text, seq: previous.seq + 1 }));
+  }
+  useEffect(() => {
+    if (!statusState.text) {
+      setStatusShown(false);
+      return;
+    }
+    setStatusShown(true);
+    const timer = window.setTimeout(() => setStatusShown(false), STATUS_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [statusState]);
   // Saving or opening while the desk is still loading would capture or touch an empty desk.
   const deskBusy = deskLoading;
 
@@ -130,6 +169,18 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     }
   }, [changes]);
 
+  // The browser tab names the project and stars unsaved work, like Blender's title bar
+  // ("* (Unsaved) — Blender"); human 2026-12-02: "could the tab really show that?".
+  useEffect(() => {
+    const previous = document.title;
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+  useEffect(() => {
+    document.title = projectTabTitle(current);
+  }, [current]);
+
   async function refresh() {
     try {
       setProjects(await listProjects());
@@ -144,19 +195,24 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
   }, []);
 
   /** Saves the workbench; true when it is stored. */
-  async function save(): Promise<boolean> {
+  async function save(name = ''): Promise<boolean> {
     if (deskBusy || busyRef.current) {
       return false;
     }
     setBusy(true);
     try {
-      return await saveNow();
+      return await saveNow(name);
     } finally {
       setBusy(false);
     }
   }
 
-  async function saveNow(): Promise<boolean> {
+  function openSaveAs() {
+    setSaveName(currentRef.current.id ? currentRef.current.name : '');
+    setDialog('saveas');
+  }
+
+  async function saveNow(name: string): Promise<boolean> {
     // The count before anything is captured: a change that lands while saving is not in the project,
     // so it must still count as unsaved.
     const changesAtCapture = historyChangeCount();
@@ -180,7 +236,6 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       // A change recorded while the save ran is not in the project.
       dirty: historyChangeCount() !== changesAtCapture,
     });
-    setName('');
     await refresh();
     setStatus(`Saved “${result.project.name}”.`);
     return true;
@@ -287,6 +342,64 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     }
   }
 
+  /** Starts a new project: scenes, tracks and the desk are cleared; settings and layout stay. */
+  async function openNew() {
+    if (busyRef.current) {
+      return;
+    }
+    setBusy(true);
+    try {
+      let result: Awaited<ReturnType<typeof openProjectRecord>>;
+      try {
+        result = await openProjectRecord({
+          project: {
+            id: newProjectId(),
+            name: 'Untitled',
+            savedAt: new Date().toISOString(),
+            entries: {},
+            desk: [],
+          },
+          desk: deskNow?.(),
+          // With an empty record, false keeps the current values and true would reset them.
+          includeSettings: false,
+          includeLayout: false,
+        });
+      } catch (error) {
+        setReloading(false);
+        setStatus(
+          `Nothing was opened: ${error instanceof Error ? error.message : 'unexpected error'}.`
+        );
+        return;
+      }
+      if (!result.ok) {
+        setStatus(result.error);
+        return;
+      }
+      const opened = { id: '', name: '', dirty: false };
+      currentRef.current = opened;
+      writeCurrentProject(opened);
+      reload();
+      try {
+        engine.stopAll();
+      } catch {
+        // Stopping sound must never keep the reload from landing.
+      }
+      window.setTimeout(() => {
+        setStatus('The new project is ready. Reload the page to finish starting it.');
+      }, RELOAD_STALL_MS);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function requestNew() {
+    if (currentRef.current.dirty) {
+      setAsking({ kind: 'new' });
+    } else {
+      void openNew();
+    }
+  }
+
   async function loadLayoutOnly(project: StoredProject) {
     if (busyRef.current) {
       return;
@@ -329,54 +442,17 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     }
   }
 
-  async function saveThenOpen(
-    target: { kind: 'saved'; project: StoredProject } | { kind: 'demo'; demo: DemoProjectMeta }
-  ) {
+  async function saveThenOpen(target: AskTarget) {
     setAsking(null);
     if (await save()) {
       if (target.kind === 'saved') {
         await open(target.project);
-      } else {
+      } else if (target.kind === 'demo') {
         await openDemo(target.demo);
+      } else {
+        await openNew();
       }
     }
-  }
-
-  async function remove(project: StoredProject) {
-    try {
-      await deleteProject(project.id);
-    } catch {
-      setStatus('The project could not be deleted.');
-      return;
-    }
-    if (currentRef.current.id === project.id) {
-      setCurrent({ ...UNTITLED, dirty: currentRef.current.dirty });
-    }
-    setStatus(`Deleted “${project.name}”.`);
-    await refresh();
-  }
-
-  async function commitRename() {
-    if (!renaming) {
-      return;
-    }
-    const target = renaming;
-    setRenaming(null);
-    const trimmed = target.name.trim();
-    if (!trimmed) {
-      return;
-    }
-    try {
-      await renameProject(target.id, trimmed);
-    } catch {
-      setStatus('The project could not be renamed.');
-      return;
-    }
-    if (currentRef.current.id === target.id) {
-      setCurrent({ ...currentRef.current, name: trimmed });
-    }
-    setStatus(`Renamed to “${trimmed}”.`);
-    await refresh();
   }
 
   async function exportFile() {
@@ -398,219 +474,288 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
     try {
       const imported = parseProjectFile(await file.text());
       await putProjects(imported);
-      setStatus(`Imported ${imported.length} project${imported.length === 1 ? '' : 's'}.`);
-      await refresh();
+      const list = await listProjects();
+      setProjects(list);
+      const added = imported.length === 1 ? list.find((p) => p.id === imported[0].id) : undefined;
+      if (added) {
+        requestOpen(added);
+      } else {
+        setStatus(`Imported ${imported.length} project${imported.length === 1 ? '' : 's'}.`);
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Import failed.');
     }
   }
 
-  const currentName = current.id ? current.name : 'Untitled';
+  /** Writes what is on screen, unsaved changes included, to a file the human picks. */
+  async function exportProject() {
+    const now = new Date();
+    const desk = deskNow?.();
+    // A desk that has not loaded or could not be read would be written as no desk at all.
+    if (desk && (desk.loading || desk.locked)) {
+      setStatus('The desk could not be read, so nothing was exported.');
+      return;
+    }
+    const named = currentRef.current.id ? currentRef.current.name : '';
+    // The project inside the file carries the same name the file is offered under.
+    const projectName = exportProjectName(named, now);
+    const text = projectFileText([createProject(projectName, desk ? desk.allDataBlocks : null)]);
+    const fileName = exportFileName(named, now);
+    const picker = (window as SaveFilePickerWindow).showSaveFilePicker;
+    if (!picker) {
+      downloadText(fileName, text);
+      return;
+    }
+    try {
+      const handle = await picker.call(window, {
+        suggestedName: fileName,
+        types: [{ description: 'Hrifa project', accept: { 'application/json': ['.json'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      setStatus(`Exported “${fileName}”.`);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setStatus('The project could not be exported.');
+      }
+    }
+  }
 
   return (
     <>
-      <Popover
-        position="bottom-end"
-        withArrow={false}
+      <Menu
+        // The menu sits at the header's left end, so it opens to the right.
+        position="bottom-start"
         shadow="sm"
-        width={340}
-        opened={menuOpen}
-        onChange={setMenuOpen}
-        // The unsaved-changes dialog is outside the menu; clicking it must not close the menu.
-        closeOnClickOutside={asking === null}
-        closeOnEscape={asking === null}
-        onClose={() => {
-          setConfirmingDelete(null);
-          setRenaming(null);
-        }}
+        width={240}
+        onOpen={() => void refresh()}
       >
-        <Popover.Target>
-          <Tooltip label="Projects">
-            <ActionIcon
-              variant="default"
-              size="sm"
-              aria-label="Projects"
-              onClick={() => setMenuOpen((value) => !value)}
+        <Menu.Target>
+          <Button variant="default" leftSection={<FileMenuIcon />}>
+            File
+            {/* Unsaved work stars the menu like the tab title. The star's space is always kept,
+                so the button never changes width; it is aria-hidden, the name stays "File". */}
+            <span
+              aria-hidden
+              data-testid="file-menu-unsaved"
+              style={{ visibility: current.dirty ? 'visible' : 'hidden', marginInlineStart: 2 }}
             >
-              <ProjectIcon />
-            </ActionIcon>
-          </Tooltip>
-        </Popover.Target>
-        <Popover.Dropdown>
-          <Stack gap="sm">
-            <div>
-              <Text size="sm">Projects</Text>
-              <Text c="dimmed" truncate title={currentName}>
-                Current project: {currentName}
-                {current.dirty ? ' (unsaved changes)' : ''}
-              </Text>
-            </div>
-            <Group gap="xs" wrap="nowrap" align="end">
-              <TextInput
-                style={{ flex: 1 }}
-                label="Project name"
-                placeholder={current.id ? current.name : 'Project name'}
-                value={name}
-                onChange={(event) => setName(event.currentTarget.value)}
-                onKeyDown={(event) => event.key === 'Enter' && !busy && void save()}
-              />
-              <Button disabled={deskBusy || busy} onClick={() => void save()}>
-                Save project
-              </Button>
-            </Group>
-            <Checkbox
-              size="xs"
-              label="Load workspace layout"
-              checked={developerOptions.openIncludesLayout}
-              onChange={(event) =>
-                updateDeveloperOptions({ openIncludesLayout: event.currentTarget.checked })
-              }
-            />
-            {projects === null ? (
-              <Text c="dimmed">Loading projects…</Text>
-            ) : projects.length === 0 ? (
-              <Text c="dimmed">No projects yet.</Text>
-            ) : (
-              <ScrollArea.Autosize mah={280} type="auto" offsetScrollbars>
-                <Stack gap={6}>
-                  {projects.map((project) => {
-                    const deleting = confirmingDelete === project.id;
-                    return (
-                      <div key={project.id}>
-                        {renaming?.id === project.id ? (
-                          <TextInput
-                            aria-label={`Rename ${project.name}`}
-                            value={renaming.name}
-                            autoFocus
-                            onChange={(event) =>
-                              setRenaming({ id: project.id, name: event.currentTarget.value })
-                            }
-                            onBlur={() => void commitRename()}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter') {
-                                void commitRename();
-                              } else if (event.key === 'Escape') {
-                                setRenaming(null);
-                              }
-                            }}
-                          />
-                        ) : (
-                          <Text size="sm" truncate title={project.name}>
-                            {project.name}
-                            {project.id === current.id ? ' (current)' : ''}
-                          </Text>
-                        )}
-                        <Group gap={4} justify="space-between" wrap="nowrap">
-                          <Text c="dimmed" truncate>
-                            {formatSavedAt(project.savedAt)}
-                            {project.hasDesk ? '' : ' · no desk'}
-                          </Text>
-                          {deleting ? (
-                            <Group gap={4} wrap="nowrap">
-                              <Button
-                                color="red"
-                                onClick={() => {
-                                  setConfirmingDelete(null);
-                                  void remove(project);
-                                }}
-                              >
-                                Delete project
-                              </Button>
-                              <Button variant="default" onClick={() => setConfirmingDelete(null)}>
-                                Cancel
-                              </Button>
-                            </Group>
-                          ) : (
-                            <Group gap={4} wrap="nowrap">
-                              <Button
-                                variant="light"
-                                aria-label={`Open project ${project.name}`}
-                                disabled={deskBusy || busy}
-                                onClick={() => requestOpen(project)}
-                              >
-                                Open
-                              </Button>
-                              <Button
-                                variant="subtle"
-                                aria-label={`Load workspace layout from ${project.name}`}
-                                disabled={busy}
-                                onClick={() => void loadLayoutOnly(project)}
-                              >
-                                Layout
-                              </Button>
-                              <Button
-                                variant="subtle"
-                                aria-label={`Rename ${project.name}`}
-                                onClick={() => setRenaming({ id: project.id, name: project.name })}
-                              >
-                                Rename
-                              </Button>
-                              <Button
-                                variant="subtle"
-                                color="red"
-                                aria-label={`Delete project ${project.name}`}
-                                onClick={() => setConfirmingDelete(project.id)}
-                              >
-                                Delete
-                              </Button>
-                            </Group>
-                          )}
-                        </Group>
-                      </div>
-                    );
-                  })}
-                </Stack>
-              </ScrollArea.Autosize>
-            )}
-            <div>
-              <Text size="sm">Demo projects</Text>
-              <Stack gap={6} mt={4}>
-                {DEMO_PROJECTS.map((demo) => (
-                  <Group key={demo.id} gap="xs" justify="space-between" wrap="nowrap">
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <Text size="sm" truncate title={demo.name}>
-                        {demo.name}
-                      </Text>
-                      <Text c="dimmed" size="sm" truncate title={demo.description}>
-                        {demo.description}
-                      </Text>
-                    </div>
-                    <Button
-                      variant="light"
-                      aria-label={`Open demo ${demo.name}`}
-                      disabled={deskBusy || busy}
-                      onClick={() => requestOpenDemo(demo)}
-                    >
-                      Open
-                    </Button>
-                  </Group>
-                ))}
-              </Stack>
-            </div>
-            <Group gap="xs" justify="space-between">
-              <Button
-                variant="default"
-                disabled={!projects?.length}
-                onClick={() => void exportFile()}
+              *
+            </span>
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item disabled={deskBusy || busy} onClick={requestNew}>
+            New project
+          </Menu.Item>
+          <Menu.Sub>
+            <Menu.Sub.Target>
+              <Menu.Sub.Item>Open project</Menu.Sub.Item>
+            </Menu.Sub.Target>
+            <Menu.Sub.Dropdown>
+              {projects === null || projects.length === 0 ? (
+                <Menu.Item disabled>
+                  {projects === null ? 'Loading projects…' : 'No saved projects'}
+                </Menu.Item>
+              ) : (
+                projects.map((project) => (
+                  <Menu.Item
+                    key={project.id}
+                    disabled={deskBusy || busy}
+                    title={project.name}
+                    onClick={() => requestOpen(project)}
+                  >
+                    {project.name}
+                    {project.id === current.id ? ' (current)' : ''}
+                  </Menu.Item>
+                ))
+              )}
+              <Menu.Divider />
+              <Menu.Item
+                closeMenuOnClick={false}
+                leftSection={
+                  <Checkbox
+                    size="xs"
+                    tabIndex={-1}
+                    readOnly
+                    aria-hidden
+                    checked={developerOptions.openIncludesLayout}
+                  />
+                }
+                onClick={() =>
+                  updateDeveloperOptions({
+                    openIncludesLayout: !developerOptions.openIncludesLayout,
+                  })
+                }
               >
-                Export to file
+                Load workspace layout
+              </Menu.Item>
+              <Menu.Item onClick={() => setDialog('manage')}>Manage projects…</Menu.Item>
+            </Menu.Sub.Dropdown>
+          </Menu.Sub>
+          <Menu.Divider />
+          <Menu.Item onClick={() => importInput.current?.click()}>Import project…</Menu.Item>
+          <Menu.Item
+            disabled={deskBusy || busy}
+            onClick={() => (current.id ? setDialog('overwrite') : openSaveAs())}
+          >
+            Save project
+          </Menu.Item>
+          <Menu.Item disabled={deskBusy || busy} onClick={openSaveAs}>
+            Save as…
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item disabled={deskBusy || busy} onClick={() => void exportProject()}>
+            Export project…
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Sub>
+            <Menu.Sub.Target>
+              <Menu.Sub.Item>Demo projects</Menu.Sub.Item>
+            </Menu.Sub.Target>
+            <Menu.Sub.Dropdown>
+              {DEMO_PROJECTS.map((demo) => (
+                <Menu.Item
+                  key={demo.id}
+                  disabled={deskBusy || busy}
+                  title={demo.description}
+                  onClick={() => requestOpenDemo(demo)}
+                >
+                  {demo.name}
+                </Menu.Item>
+              ))}
+            </Menu.Sub.Dropdown>
+          </Menu.Sub>
+          <Menu.Divider />
+          <Menu.Item onClick={() => setExportOpen(true)}>Export audio…</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      <input
+        ref={importInput}
+        type="file"
+        hidden
+        data-testid="import-project-input"
+        accept=".json,application/json"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0] ?? null;
+          event.currentTarget.value = '';
+          void importFile(file);
+        }}
+      />
+      <ManageProjectsModal
+        opened={dialog === 'manage'}
+        onClose={() => setDialog(null)}
+        projects={projects}
+        current={current}
+        busy={busy}
+        deskBusy={deskBusy}
+        onOpen={requestOpen}
+        onLoadLayout={(project) => void loadLayoutOnly(project)}
+        onBackUp={() => void exportFile()}
+        onChanged={refresh}
+        onStatus={setStatus}
+        onCurrentRenamed={(id, name) => {
+          if (currentRef.current.id === id) {
+            setCurrent({ ...currentRef.current, name });
+          }
+        }}
+        onCurrentDeleted={(id) => {
+          if (currentRef.current.id === id) {
+            setCurrent({ ...UNTITLED, dirty: currentRef.current.dirty });
+          }
+        }}
+      />
+      <Modal
+        opened={dialog === 'overwrite'}
+        onClose={() => setDialog(null)}
+        title={`Overwrite “${current.name}”?`}
+        centered
+        size="sm"
+      >
+        <Stack gap="md">
+          <Text size="sm">Saving replaces the stored copy of “{current.name}”.</Text>
+          <Group justify="flex-end" gap="xs">
+            <Button variant="default" onClick={() => setDialog(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setDialog(null);
+                void save();
+              }}
+            >
+              Overwrite
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+      <Modal
+        opened={dialog === 'saveas'}
+        onClose={() => setDialog(null)}
+        title="Save as"
+        centered
+        size="sm"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            // The current name unchanged would overwrite it, so it asks first, like Save project.
+            if (currentRef.current.id && saveName.trim() === currentRef.current.name) {
+              setDialog('overwrite');
+              return;
+            }
+            setDialog(null);
+            void save(saveName);
+          }}
+        >
+          <Stack gap="md">
+            <TextInput
+              label="Project name"
+              data-autofocus
+              value={saveName}
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => setSaveName(event.currentTarget.value)}
+            />
+            <Group justify="flex-end" gap="xs">
+              <Button variant="default" onClick={() => setDialog(null)}>
+                Cancel
               </Button>
-              <FileButton accept="application/json,.json" onChange={importFile}>
-                {(props) => (
-                  <Button variant="default" {...props}>
-                    Import file
-                  </Button>
-                )}
-              </FileButton>
+              <Button type="submit">Save</Button>
             </Group>
-            {status && (
-              <Text c="dimmed" aria-live="polite">
-                {status}
-              </Text>
-            )}
           </Stack>
-        </Popover.Dropdown>
-      </Popover>
+        </form>
+      </Modal>
+      {status !== '' && (
+        <Portal>
+          {/* The browser runs the fade (a CSS transition), not React: Mantine's Transition left a
+              half-faded message on screen until the mouse passed over it (human 2026-12-02). At
+              the end of the fade, visibility turns hidden, so nothing stays painted or hoverable. */}
+          <Notification
+            withBorder
+            withCloseButton
+            aria-live="polite"
+            aria-hidden={!statusShown}
+            onClose={() => setStatusShown(false)}
+            style={{
+              position: 'fixed',
+              left: 16,
+              // Just under the header, so it never covers the File menu.
+              top: 'calc(var(--app-shell-header-height, 0px) + 8px)',
+              zIndex: 400,
+              maxWidth: 360,
+              opacity: statusShown ? 1 : 0,
+              visibility: statusShown ? 'visible' : 'hidden',
+              pointerEvents: statusShown ? 'auto' : 'none',
+              transition: statusShown
+                ? `opacity ${STATUS_FADE_OUT_MS}ms ease`
+                : `opacity ${STATUS_FADE_OUT_MS}ms ease, visibility 0s linear ${STATUS_FADE_OUT_MS}ms`,
+            }}
+          >
+            {status}
+          </Notification>
+        </Portal>
+      )}
       <Modal
         opened={asking !== null}
         onClose={() => setAsking(null)}
@@ -620,9 +765,11 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
       >
         <Stack gap="md">
           <Text size="sm">
-            {current.id ? `“${current.name}”` : 'The workbench'} has changes that are not saved.
-            Opening “{asking?.kind === 'saved' ? asking.project.name : asking?.demo.name}” replaces
-            everything on the page, the desk included.
+            {current.id ? `“${current.name}”` : 'The workbench'} has changes that are not saved.{' '}
+            {asking?.kind === 'new'
+              ? 'Starting a new project'
+              : `Opening “${asking?.kind === 'saved' ? asking.project.name : asking?.demo.name}”`}{' '}
+            replaces everything on the page, the desk included.
           </Text>
           <Group justify="flex-end" gap="xs">
             <Button variant="default" onClick={() => setAsking(null)}>
@@ -639,8 +786,10 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
                 }
                 if (target.kind === 'saved') {
                   void open(target.project);
-                } else {
+                } else if (target.kind === 'demo') {
                   void openDemo(target.demo);
+                } else {
+                  void openNew();
                 }
               }}
             >
@@ -650,6 +799,7 @@ export function ProjectMenu({ reload = () => window.location.reload() }: { reloa
           </Group>
         </Stack>
       </Modal>
+      <ExportWavModal opened={exportOpen} onClose={() => setExportOpen(false)} />
     </>
   );
 }
