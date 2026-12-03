@@ -46,32 +46,8 @@ Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same 
 ### M2a: Contrapuntal clip modifiers — definitions, math & scenario tests: DONE (2026-12-02)
 - All 8 modifiers split into `scene/modifiers/defs/*.ts` (`melodicize`, `snap-to-pitch-set`, `harmonize`, `transpose`, `invert`, `scale-time`, `rotate`, `reverse`) + thin `builtins.ts`; decisions `1A` (scaled cycle length in `whole` mode) & `2A` (neutral defaults); `defs.test.ts` 15/15, `modifiers.scenarios.test.ts` 49/49, `docs.test.ts` 9/9; 3 review fixes applied (`~r` split-piece provenance, neutral `Transpose` bounds bypass, `Scale Time` `grouping` cleanup).
 
-### M2b: Declared modifier controls (`_Ideas/Workbench-Modifier-Controls-Handoff.md`)
-- Checkpoint decisions (confirmed by human 2026-12-02):
-  - **Harmonize `Step` default:** `1` (matches existing `defaults()`).
-  - **Repeat & Period controls:** declared as ordinary `ModifierControl` items via a shared `PERIOD_CONTROLS` constant in `defs/pitchInput.ts` used by `Snap to Pitch Set` and `Harmonize` (zero special-case `'period' in params` branches left in the panel).
-- Scope (`_Ideas/Workbench-Modifier-Controls-Handoff.md`): replace per-type panel branches with required `ModifierDef.controls: readonly ModifierControl[]` so every modifier declares its own controls as plain data alongside `defaults()` and `validateParams`.
-- Consumer check (`ModifierDef` readers; `ModifierInstance` stored data `{ id, type, mute, params, refs }` is unchanged):
-
-| Panel or op | Reads on `ModifierDef` | Shows or does after M2b |
-|---|---|---|
-| `scene/modifiers/registry.ts` & `defs/*.ts` | `id, label, input, output, refSlots, controls, defaults, validateParams, run` | `controls` is required by `tsc`; each `defs/*.ts` declares its own `controls` |
-| `components/PropertiesModifiersSection.tsx` + `ModifierControlField.tsx` | `label, refSlots, controls, defaults` | Loops over `def.refSlots` then `def.controls` (`showWhen` hides inactive fields); imports zero `*_ID` constants; fallback comes from `def.defaults()[key]` |
-| `scene/modifiers/stack.ts` & `scene/sceneOps.ts` | `label, input, output, refSlots, defaults, validateParams, run` | Unchanged (`controls` is UI/contract metadata only; stored instances keep `{ type, params }`) |
-| `scene/sceneTestHelpers.ts` | `defaults, refSlots` | Unchanged |
-| `scene/modifiers/controls.test.ts` & `docs.test.ts` | `controls, defaults, validateParams` | Verifies 1:1 keys, `validateParams` range agreement (`min`/`max` accepted, `min - step` / `max + step` rejected), `showWhen` validity, and control `label` presence in `docs/modifiers/<id>.md` |
-
-- **M2b-1 (pure, no UI):** Add `ModifierControl` to `registry.ts` (`controls` required on `ModifierDef`), declare `controls` on all 8 `defs/*.ts`, add `scene/modifiers/controls.test.ts`, and extend `scene/modifiers/docs.test.ts` (updating `docs/modifiers/*.md` labels if needed).
-  - Targeted tests: `corepack yarn vitest src/pages/composition-workbench/scene/modifiers/controls.test.ts` and `src/pages/composition-workbench/scene/modifiers/docs.test.ts`.
-- **M2b-2 (UI, thin slice first; `UI-RULES.md` §1, §3, §6, §7):** Add `components/ModifierControlField.tsx`, loop over `def.controls` in `PropertiesModifiersSection.tsx` (removing all `*_ID` imports and per-type blocks), and add `components/modifierControls.guard.test.ts` + `components/ModifierControlField.test.tsx`. Stop after thin slice for human look/try before review, `DECISIONS.md` row, `ARCHITECTURE.md` contract, `DIGEST.md`, and `docs/modifiers/README.md` recipe.
-  - Targeted tests: `corepack yarn vitest src/pages/composition-workbench/components/modifierControls.guard.test.ts`, `src/pages/composition-workbench/components/ModifierControlField.test.tsx`, and `src/pages/composition-workbench/components/ScenePanels.test.tsx`.
-- Acceptance:
-  - [ ] Human decisions on Harmonize `Step` default (`1`) and `PERIOD_CONTROLS` (`A`) recorded (confirmed 2026-12-02: "1 - recommended", "2 - ... A")
-  - [ ] All 8 modifiers declare `controls`; `controls.test.ts` and `docs.test.ts` pass (M2b-1)
-  - [ ] No component imports a modifier `*_ID`; `PropertiesModifiersSection.tsx` has zero per-type branches; `modifierControls.guard.test.ts` and `ModifierControlField.test.tsx` pass (M2b-2)
-  - [ ] Human has looked at and tried the controls in Arranger + Properties Modifiers tab
-  - [ ] Orchestrator wrote `DECISIONS.md` row, workbench `ARCHITECTURE.md` "Modifier controls" contract, `DIGEST.md`, and `docs/modifiers/README.md` recipe
-- Human checkpoint after: yes (look + try it)
+### M2b: Declared modifier controls: DONE (W-151; 2026-12-02)
+- `ModifierDef.controls` required across all 8 `defs/*.ts`, `ModifierControlField.tsx`, looping `PropertiesModifiersSection.tsx` (zero `*_ID` imports / per-type branches), `controls.test.ts` 10/10, `modifierControls.guard` 2/2, `ModifierControlField` 12/12, `ScenePanels` 26/26, `docs.test.ts` 9/9; human looked ("looks fine."); 4 review fixes applied (`data-info` hover wrappers, numeric `ratio` factor, guard scope, `showWhen` fallback).
 
 ### M3: Curated go-to patches (Human checkpoint)
 - Scope: Audit existing patches with the human — 4 Csound `.orc` presets (`src/lib/audio/csoundPresets.ts`), 3 worklet synths (`workletSynthVoice.ts`), Tone/instrument defaults (`src/lib/audio/audioSchema.ts`, `src/pages/composition-workbench/audio/instrumentRegistry.ts`) — and prune/tune defaults so 2–3 microtonal-friendly go-to patches sound musical immediately out of the box (never play audio without asking).

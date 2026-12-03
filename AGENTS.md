@@ -31,3 +31,8 @@ All active work happens in `shell/` (React + Vite + Mantine, TypeScript, Yarn Be
 
 ## Review (GOVERNANCE-13)
 Highest available wins: (1) the Claude `reviewer` agent; (2) a fresh session in another tool with `shell/.claude/agents/reviewer.md` as its prompt, given only the diff and the milestone's criteria, never the builder's report; (3) none: log "built, unreviewed" in `PROGRESS.md`, keep the work off `main`, batch-review later. A session never reviews its own work. Log `reviewed by: <tool>`.
+
+## Antigravity specifics
+- **Model names & subagent tiers (matching `.claude/agents/*.md`):** The UI names models **Carbon** (~Opus), **Neon** (~Sonnet), and **Hydrogen** (~Haiku), whereas `invoke_subagent`'s internal `Model` parameter still uses legacy enum strings (`"pro"` = Carbon, `"flash"` = Neon, `"flash_lite"` = Hydrogen). Pass `"pro"` for `reviewer`, `"flash"` for `builder`, and `"flash_lite"` for `scout`. Always say **Carbon / Neon / Hydrogen** to the human, never `"flash"` or `"pro"`.
+- **Read full source before proposing:** Before drafting any scenario table or brief that wraps or extends existing code, read the full implementation of the functions, operators, and UI panels being wrapped (never draft from `git grep` export lists) and check existing folder conventions (`dataBlocks/types/`, `scene/modifiers/defs/`).
+- **Plain English to the human:** Ask choices in plain musician/user English with one concrete example where the options differ — never dump code identifiers, field names, or file paths into user questions.

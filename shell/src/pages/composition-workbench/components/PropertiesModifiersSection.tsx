@@ -1,21 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Menu } from '@mantine/core';
-import {
-  Button,
-  ChevronDownGlyph,
-  CloseIconButton,
-  DragGrip,
-  MuteButton,
-  Row,
-  ScrubNumber,
-  Select,
-  Switch,
-} from '../../../ui';
+import { Button, ChevronDownGlyph, CloseIconButton, DragGrip, MuteButton, Row } from '../../../ui';
 import { useCompositionSettingsSelector } from '../compositionSettings';
 import type { AuditionContext, StoredDataBlock } from '../dataBlocks/registry';
 import { transportRhythmContext } from '../rhythmRealization';
 import { modifierProblems } from '../scene/evaluateScene';
-import { HARMONIZE_ID, MELODICIZE_ID, getModifierDef, modifierDefs } from '../scene/modifiers';
+import { getModifierDef, modifierDefs } from '../scene/modifiers';
 import {
   addModifier,
   applyAll,
@@ -31,15 +21,9 @@ import type { ModifierInstance } from '../scene/sceneTypes';
 import { deepEqualData } from '../scene/sceneViews';
 import { layerSound } from '../sounds';
 import { DataBlockMenu } from './DataBlockMenu';
+import { ModifierControlField, effectiveControlValue } from './ModifierControlField';
 import { newSceneEnv } from './SceneEditorContext';
 import classes from './ScenePanels.module.css';
-
-const ALLOCATION_OPTIONS = [
-  { value: 'cycle', label: 'Cycle' },
-  { value: 'cycle-rhythm', label: 'Cycle Rhythm' },
-  { value: 'zip', label: 'Zip' },
-  { value: 'cartesian', label: 'Cartesian' },
-];
 
 const APPLY_BELOW = 'Apply the modifiers above it first.';
 
@@ -230,39 +214,14 @@ function ModifierCard({
   }
   const id = modifier.id;
   const params = modifier.params;
+  const defaults = def.defaults();
   const setParam = (key: string, value: unknown, coalesceKey?: string) =>
     apply((list) => setModifierParam(list, objectId, id, key, value), coalesceKey);
-
-  const scrubField = (
-    key: string,
-    label: string,
-    info: string,
-    opts: { step: number; defaultValue: number; suffix?: string }
-  ) => {
-    const raw = Number(params[key]);
-    const numeric = Number.isFinite(raw) ? raw : opts.defaultValue;
-    return (
-      <Row name={label}>
-        <div className={classes.grow} data-info={deskReason ?? info}>
-          <ScrubNumber
-            aria-label={`${label} of ${def.label}`}
-            value={numeric}
-            step={opts.step}
-            defaultValue={opts.defaultValue}
-            suffix={opts.suffix}
-            disabled={deskReason !== null}
-            onChange={(value) => setParam(key, value, `${objectId}:mod:${id}:${key}`)}
-          />
-        </div>
-      </Row>
-    );
-  };
 
   const applyReason =
     index > 0 ? APPLY_BELOW : modifier.mute ? 'Turn the modifier on to apply it.' : null;
   const upReason = index === 0 ? 'It is already at the top.' : null;
   const downReason = last ? 'It is already at the bottom.' : null;
-  const hasPeriod = 'period' in params;
 
   return (
     <div
@@ -379,63 +338,30 @@ function ModifierCard({
             </Row>
           );
         })}
-        {modifier.type === MELODICIZE_ID && (
-          <>
-            <Row name="Allocation">
-              <Select
-                className={classes.grow}
-                aria-label={`Allocation of ${def.label}`}
-                allowDeselect={false}
-                disabled={deskReason !== null}
-                data-info={deskReason ?? 'How the pitches are given to the rhythm attacks.'}
-                data={ALLOCATION_OPTIONS}
-                value={String(params.allocation)}
-                onChange={(value) => value !== null && setParam('allocation', value)}
-                comboboxProps={{ transitionProps: { duration: 0 } }}
-              />
-            </Row>
-            {scrubField(
-              'articulationPercent',
-              'Length %',
-              'Note length as a percent of the time to the next attack, from 1 to 200.',
-              { step: 5, defaultValue: 100 }
-            )}
-          </>
-        )}
-        {modifier.type === HARMONIZE_ID && (
-          <>
-            {scrubField('voices', 'Voices', 'Pitches per note, from 2 to 8.', {
-              step: 1,
-              defaultValue: 3,
-            })}
-            {scrubField('step', 'Step', 'Members skipped between added pitches, from 1 to 4.', {
-              step: 1,
-              defaultValue: 2,
-            })}
-          </>
-        )}
-        {hasPeriod && (
-          <>
-            <Row name="Repeat">
-              <Switch
-                aria-label={`Repeat Every Octave of ${def.label}`}
-                checked={params.repeat === true}
-                disabled={deskReason !== null}
-                data-info={
-                  deskReason ??
-                  'Repeat the pitch set every period. Off keeps only the listed pitches.'
-                }
-                onChange={(event) => setParam('repeat', event.currentTarget.checked)}
-              />
-            </Row>
-            {scrubField(
-              'period',
-              'Period',
-              'Cents after which the pitch set repeats. Applies to a Pitch set only: a Pitch classes input always repeats at 1200.',
-              { step: 10, defaultValue: 1200 }
-            )}
-          </>
-        )}
+        {def.controls
+          .filter((control) => {
+            if (!control.showWhen) {
+              return true;
+            }
+            const controlling = def.controls.find((entry) => entry.key === control.showWhen?.key);
+            const current = controlling
+              ? effectiveControlValue(controlling, params, defaults)
+              : (params[control.showWhen.key] ?? defaults[control.showWhen.key]);
+            return current === control.showWhen.equals;
+          })
+          .map((control) => (
+            <ModifierControlField
+              key={control.key}
+              control={control}
+              modifierLabel={def.label}
+              objectId={objectId}
+              modifierId={id}
+              params={params}
+              defaults={defaults}
+              deskReason={deskReason}
+              setParam={setParam}
+            />
+          ))}
         <div className={classes.line} title={problem}>
           {problem}
         </div>
