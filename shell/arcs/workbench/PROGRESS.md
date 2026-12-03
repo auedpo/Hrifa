@@ -3,7 +3,7 @@
 ## Status
 - Arc: workbench / etude-fixes (`arcs/workbench`)
 - Current milestone: M3 (ARC.md approved by the human 2026-12-03 with two amendments: M1 gains a Pointer + Time Selection toolbar; M5 is about the data block's length/loop)
-- State: M1, G1 committed; M2 committing; M3 scenarios and consumer check next
+- State: M1, G1 committed; M2 committed (0b1f163); M3 consumer table drafted, awaiting the human's answers
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
@@ -30,4 +30,4 @@ G1 locks (check-boundaries.mjs, ui-controls-baseline.json, .claude hooks and bot
 - Pre/post fader default proposed: post-fader, with a Pre/Post toggle per send (second arc).
 
 ## Next action
-M3: write the consumer-check table (Outliner, Mixer, Arranger, Properties, save) for a selectable master track and get the human's confirmation before any builder runs.
+Read `arcs/workbench/HANDOFF.md`. M3: get the human's three answers on the consumer table (Scene tab move, double-click, tab slot), write the confirmed table into ARC.md, then two builders (types and selection plumbing, then UI).
