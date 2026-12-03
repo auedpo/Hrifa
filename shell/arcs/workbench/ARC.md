@@ -22,7 +22,7 @@ A traditional File menu in the workbench header (New / Open › / Import / Save 
 - Review: PASS with 4 fixes (sentence space, Export disabled while the desk loads, Save as unchanged → Overwrite prompt, exported project named like its file) + 4 tests.
 
 ## Arc close
-- [ ] `corepack yarn check:workbench` passes (on the human's yes; receipt via `node scripts/gate-receipt.mjs check:workbench --arc workbench`)
+- [x] `corepack yarn check:workbench` passes (on the human's yes; receipt via `node scripts/gate-receipt.mjs check:workbench --arc workbench`)
 
 ## Stop-and-ask conditions
 - Gate red in files outside this arc's paths (rule 14); any new look decision.

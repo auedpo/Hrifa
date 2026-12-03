@@ -2,8 +2,8 @@
 
 ## Status
 - Arc: workbench, topic `file-menu` (`arcs/workbench`); previous arc archived as `old/ARC.horizon-1.md`, `old/PROGRESS.horizon-1.md`
-- Current milestone: Arc close (M1–M2 committed)
-- State: awaiting human yes for the arc-end gate
+- Current milestone: none (arc CLOSED 2026-12-02)
+- State: closed; branch `worktree-file-menu` pushed, awaiting the human's merge into `main`
 - Worktree: `.claude/worktrees/file-menu`, branch `worktree-file-menu`
 
 ## Log
@@ -18,7 +18,8 @@
 | M2b build (2026-12-02) | Manage projects modal → `components/ManageProjectsModal.tsx` (7.3 KB); `ProjectMenu.tsx` 23.5 KB | `projects.test.tsx` 38/38, typecheck exit 0 (re-run by orchestrator); oxfmt/oxlint clean | builder resumed, 147k tokens reported (incl. carried context), 12 calls; builder total ~280k → next run fresh |
 | M2c (2026-12-02) | human: "can we get a confirm button for the load layout? with the text "Load layout into project?" ... change backup all projects to "Export all projects" otherwise - looks good!" → inline Layout confirm (same pattern as Delete), button renamed | `projects.test.tsx` 39/39 (+1 test); typecheck exit 0; oxfmt/oxlint clean | orchestrator direct; status pop-up + tab-title marker still open (human looking) |
 | M2d (2026-12-02) | human: "top left ... pop and be dismissable or fade in a few seconds"; "could the tab really show that?"; "maybe also the file icon/tab could get an asterisk too?" → status top-left under the header, fade in/out, closable, auto-fade 4 s; `document.title` = `[* ]<name> — Composition Workbench` (restored on unmount); `File *` with the star's space always kept | `projects.test.tsx` 40/40 (+1); typecheck exit 0; oxfmt/oxlint clean; `ProjectMenu.tsx` 25.8 KB | orchestrator direct; human: "can the tab title after the project be called - comma? Thats my working name" → `APP_TAB_NAME = 'comma'` (40/40); human: "fading looks good ... doesnt go away completely until i mouse over it" → Mantine `Transition` (rAF-driven exit) replaced by a CSS opacity transition ending in `visibility: hidden` (40/40, typecheck 0); human: "looks good and that timing is fine" |
-| Review + fixes (2026-12-02) | Reviewer PASS with 4 fixes by orchestrator: missing space in the Unsaved-changes sentence, Export disabled while the desk loads (status if unreadable), Save as unchanged name → Overwrite prompt, exported Untitled project named like its file (`exportProjectName`); + tests: full sentence, AbortError silent, multi-import, Save first before New, Save as overwrite | `projects.test.tsx` 44/44, `projectExportFile.test.ts` 5/5, typecheck exit 0, oxfmt/oxlint clean | reviewer fresh 74k tokens, 14 calls; `W-153`; page `ARCHITECTURE.md` updated; no `docs/` page names the menu |
+| Review + fixes (2026-12-02) | Reviewer PASS with 4 fixes by orchestrator: missing space in the Unsaved-changes sentence, Export disabled while the desk loads (status if unreadable), Save as unchanged name → Overwrite prompt, exported Untitled project named like its file (`exportProjectName`); + tests: full sentence, AbortError silent, multi-import, Save first before New, Save as overwrite | `projects.test.tsx` 44/44, `projectExportFile.test.ts` 5/5, typecheck exit 0, oxfmt/oxlint clean | reviewer fresh 74k tokens, 14 calls; `W-153`; page `ARCHITECTURE.md` updated; no `docs/` page names the menu; commit `fef3749`, locks released `3b8f35d` |
+| Arc close (2026-12-02) | Gate on the human's yes ("yes") | `corepack yarn check:workbench` exit 0: 248/248 files, 3082 passed, 1 skipped; typecheck/boundaries/format/lint/stylelint clean; receipt `e3b0c44298fc1c14` in `RECEIPTS.md` | Gate ran twice: once directly, once via `gate-receipt.mjs` (the receipt script runs the gate itself) |
 
 ## Shared touches (locks taken)
 - `src/pages/composition-workbench/` (menu files), `src/pages/CompositionWorkbench.page.tsx`, `UI-RULES.md`: taken 2026-12-02 for M1–M2, released after the M1–M2 commit.
@@ -27,4 +28,4 @@
 - None.
 
 ## Next action
-Ask the human for the arc-end gate (`corepack yarn check:workbench`, VITEST_MAX_WORKERS=6, Node 24). On green: gate receipt, tick the Arc close box, archive the arc to `old/`, commit; the human merges `worktree-file-menu` into `main`.
+None: arc closed. The human merges `worktree-file-menu` into `main`; the next workbench arc starts from `BACKLOG.md` (Horizon 1 Etude Test item first).
