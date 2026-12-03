@@ -17,4 +17,3 @@ Adding or removing your own row needs no lock on this file; any session may `git
 ## Active locks
 | Path | Arc | Since | Reason |
 | ---- | --- | ----- | ------ |
-| src/pages/composition-workbench/ | workbench | 2026-12-02 | horizon-1 M2a/M2b: contrapuntal clip modifiers and Properties controls |

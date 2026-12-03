@@ -55,8 +55,8 @@ Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same 
 ### Arc close
 - Scope: Run final arc-end gates (only with explicit human permission, `GOVERNANCE-14`), record receipts (`GOVERNANCE-13`), and validate with the 30-Second Etude Test (which also covers the ear check for M1's worklet timing and `cancelFuture` behavior).
 - Acceptance:
-  - [ ] Human's explicit yes obtained; `corepack yarn check:workbench` and `corepack yarn check:foundation` pass
-  - [ ] Gate receipts generated via `node scripts/gate-receipt.mjs` and staged in `arcs/workbench/RECEIPTS.md`
+  - [x] Human's explicit yes obtained; `corepack yarn check:workbench` and `corepack yarn check:foundation` pass
+  - [x] Gate receipts generated via `node scripts/gate-receipt.mjs` and staged in `arcs/workbench/RECEIPTS.md`
   - [ ] 30-Second Etude Test completed with the human (ask before any playback)
 - Human checkpoint after: yes
 
