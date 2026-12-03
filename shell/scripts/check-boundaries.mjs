@@ -603,9 +603,25 @@ export function baseSizesFromGit(lsTreeText, diffText) {
   return sizes;
 }
 
+/**
+ * The environment for git calls run from shell/. Git exports GIT_DIR to hooks in a linked
+ * worktree; with it set (and no GIT_WORK_TREE) git takes the cwd as the work-tree root, so
+ * `ls-tree HEAD src` matches nothing, the baseline comes back empty and every over-cap file looks
+ * new. Dropping both lets git find the repository from the cwd.
+ */
+export function gitEnvForShell(env) {
+  const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, ...rest } = env;
+  return rest;
+}
+
 function readBaseSizes() {
   const git = (args) =>
-    spawnSync('git', args, { cwd: SHELL_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    spawnSync('git', args, {
+      cwd: SHELL_ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: gitEnvForShell(process.env),
+    });
   const tree = git(['ls-tree', '-r', '-l', 'HEAD', 'src']);
   if (tree.status !== 0) {
     return null;

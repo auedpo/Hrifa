@@ -28,6 +28,7 @@ interface Script {
   analyzeSource(rel: string, text: string, size: number, config?: Config): Result;
   analyzeImports(rel: string, text: string): string[];
   baseSizesFromGit(lsTree: string, diff: string): Record<string, number>;
+  gitEnvForShell(env: Record<string, string | undefined>): Record<string, string | undefined>;
   DEFAULT_CONFIG: Config;
 }
 
@@ -189,6 +190,27 @@ window.addEventListener('keydown', f); document.addEventListener("keydown", g);`
       'src/a/small.ts': 1200,
       'src/b/Big.tsx': 75591,
     });
+  });
+
+  it('git baseline ignores GIT_DIR and GIT_WORK_TREE (a worktree hook exports them)', () => {
+    // With GIT_DIR set, `git ls-tree HEAD src` run from shell/ matched nothing and every
+    // over-cap file was refused as new (worktree commits, 2026-12-02).
+    expect(
+      script.gitEnvForShell({ GIT_DIR: '/r/.git/worktrees/x', GIT_WORK_TREE: '/r', PATH: '/bin' })
+    ).toEqual({ PATH: '/bin' });
+    const shellRoot = path.resolve(THIS_DIR, '../../..');
+    const gitDir = spawnSync('git', ['rev-parse', '--absolute-git-dir'], {
+      cwd: shellRoot,
+      encoding: 'utf8',
+    }).stdout.trim();
+    const lsTree = (env: Record<string, string | undefined>) =>
+      spawnSync('git', ['ls-tree', '-r', '-l', 'HEAD', 'src'], {
+        cwd: shellRoot,
+        encoding: 'utf8',
+        env,
+      }).stdout;
+    const hookEnv = { ...process.env, GIT_DIR: gitDir };
+    expect(lsTree(script.gitEnvForShell(hookEnv))).toContain('src/lib/core/boundaries.test.ts');
   });
 
   it('raw-web-audio: flags create* and new *Node( outside src/lib/audio/, not inside it', () => {
