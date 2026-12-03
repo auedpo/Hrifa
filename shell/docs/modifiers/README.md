@@ -15,3 +15,8 @@ Modifiers transform an object's primary data-block non-destructively in the Comp
 | **Melodicize** | `melodicize` | `Rhythm -> Notes` | [melodicize.md](./melodicize.md) |
 | **Snap to Pitch Set** | `snap-to-pitch-set` | `Notes -> Notes` | [snap-to-pitch-set.md](./snap-to-pitch-set.md) |
 | **Harmonize** | `harmonize` | `Notes -> Notes` | [harmonize.md](./harmonize.md) |
+| **Transpose** | `transpose` | `Notes -> Notes` | [transpose.md](./transpose.md) |
+| **Invert** | `invert` | `Notes -> Notes` | [invert.md](./invert.md) |
+| **Scale Time** | `scale-time` | `Notes -> Notes` | [scale-time.md](./scale-time.md) |
+| **Rotate** | `rotate` | `Notes -> Notes` | [rotate.md](./rotate.md) |
+| **Reverse** | `reverse` | `Notes -> Notes` | [reverse.md](./reverse.md) |

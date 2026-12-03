@@ -20,8 +20,13 @@ import { rational, rationalToNumber } from '../musicalTime';
 import { createSceneEvaluator, evaluateScene, modifierProblems } from './evaluateScene';
 import {
   HARMONIZE_ID,
+  INVERT_ID,
   MELODICIZE_ID,
+  REVERSE_ID,
+  ROTATE_ID,
+  SCALE_TIME_ID,
   SNAP_TO_PITCH_SET_ID,
+  TRANSPOSE_ID,
   getModifierDef,
   modifierDefs,
   registerModifier,
@@ -104,11 +109,16 @@ const objectOf = (blocks: readonly StoredDataBlock[]) =>
   objectDataOf(blocks.find((block) => block.id === 'o'))!;
 
 describe('the registry', () => {
-  it('holds the three modifiers with their input kinds and reference slots', () => {
+  it('holds the eight modifiers with their input kinds and reference slots', () => {
     expect(modifierDefs().map((def) => [def.id, def.label, def.input, def.output])).toEqual([
       [MELODICIZE_ID, 'Melodicize', 'rhythm', 'notes'],
       [SNAP_TO_PITCH_SET_ID, 'Snap to Pitch Set', 'notes', 'notes'],
       [HARMONIZE_ID, 'Harmonize', 'notes', 'notes'],
+      [TRANSPOSE_ID, 'Transpose', 'notes', 'notes'],
+      [INVERT_ID, 'Invert', 'notes', 'notes'],
+      [SCALE_TIME_ID, 'Scale Time', 'notes', 'notes'],
+      [ROTATE_ID, 'Rotate', 'notes', 'notes'],
+      [REVERSE_ID, 'Reverse', 'notes', 'notes'],
     ]);
     expect(getModifierDef(MELODICIZE_ID)?.refSlots).toEqual([
       { slot: 'pitches', label: 'Pitch set', accepts: ['pitch-set', 'pitch-classes'] },

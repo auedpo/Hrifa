@@ -43,15 +43,8 @@ Checkbox rule (`GOVERNANCE-8` / `GOVERNANCE-13`): tick `[x]` only when the same 
 ### M1c: Scheduled-send mute/solo gating in `audioGraph.ts`: DONE (2026-12-02)
 - `audioGraph.ts` + `audioGraph.test.ts` (8/8 pass, under 40 KiB, `curveAutomation.ts` untouched; reviewed PASS).
 
-### M2a: Contrapuntal clip modifiers — definitions, math & scenario tests (no UI)
-- Scope:
-  - **Scenarios first (`WORKFLOW.md` rule 7) + Consumer check (cost rule 1):** Write and confirm BEFORE building: (1) scenario table of exact parameter shapes, units (`Transpose` EDO steps / cents / JI ratio, `Invert`, `Scale Time`, `Rotate`, `Reverse`), and stack-order divergence cases (`Transpose -> Snap to Pitch Set` vs `Snap to Pitch Set -> Transpose`, `Invert -> Harmonize` vs `Harmonize -> Invert`, live linked-clip canon edit); (2) consumer check table for every reader of `ModifierInstance` / `ModifierDef` (Properties, `evaluateScene`, `applyModifier`/`applyAll`, serialization/project save).
-  - Implement the 5 modifiers in `scene/modifiers/builtins.ts`, reusing `noteTransforms.ts` / `scene/modifiers/pitchMath.ts` and placing any new shared math helpers in a new module under `scene/modifiers/` (never bloating `noteTransforms.ts`).
-- Targeted tests: `corepack yarn vitest src/pages/composition-workbench/scene/modifiers/` (specific modifier test file) and `src/pages/composition-workbench/noteTransforms.test.ts`.
-- Acceptance:
-  - [ ] Confirmed scenario table and consumer check table recorded before building
-  - [ ] All 5 modifiers implemented with unit + stack-order scenario tests passing; existing destructive Operators untouched
-- Human checkpoint after: no (UI + try-it follows in M2b)
+### M2a: Contrapuntal clip modifiers — definitions, math & scenario tests: DONE (2026-12-02)
+- All 8 modifiers split into `scene/modifiers/defs/*.ts` (`melodicize`, `snap-to-pitch-set`, `harmonize`, `transpose`, `invert`, `scale-time`, `rotate`, `reverse`) + thin `builtins.ts`; decisions `1A` (scaled cycle length in `whole` mode) & `2A` (neutral defaults); `defs.test.ts` 15/15, `modifiers.scenarios.test.ts` 49/49, `docs.test.ts` 9/9; 3 review fixes applied (`~r` split-piece provenance, neutral `Transpose` bounds bypass, `Scale Time` `grouping` cleanup).
 
 ### M2b: Contrapuntal clip modifiers — Properties controls (UI, thin slice first)
 - Scope: Read `shell/UI-RULES.md` §1, §3, §6. Add the 5 modifier control blocks in `components/PropertiesModifiersSection.tsx` (including `Transpose` unit selector: EDO steps / cents / JI ratio), starting with a thin slice for human look/feel before polish. Keep `PropertiesModifiersSection.tsx` within the `GOVERNANCE-15` file-size cap (extract a sub-module if needed).
