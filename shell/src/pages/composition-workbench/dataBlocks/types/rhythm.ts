@@ -3,6 +3,7 @@ import type { InstrumentId, MusicalPerformanceEvent } from '../../audio/types';
 import { rhythmOperators } from '../../dataBlockTransformPacks';
 import type { DataPacket } from '../../model';
 import {
+  addRational,
   compareRational,
   multiplyRational,
   musicalDuration,
@@ -10,6 +11,7 @@ import {
   rationalFromNumber,
   subtractRational,
   type MusicalDuration,
+  type Rational,
 } from '../../musicalTime';
 import { rhythmOrigin } from '../../rhythmFrame';
 import { readRhythmLanesMetadata } from '../../rhythmPacketEdits';
@@ -48,6 +50,30 @@ export function rhythmPulseLength(source: DataPacket, fallback: MusicalDuration)
     }
   }
   return fallback;
+}
+
+/**
+ * What plays inside the block's length: a hit at or after the end is kept in the data-block but not
+ * played, and a hit crossing the end is cut there (a shortened length trims, nothing is deleted).
+ */
+function trimToCycle(
+  events: MusicalPerformanceEvent[],
+  cycle: Rational
+): MusicalPerformanceEvent[] {
+  const out: MusicalPerformanceEvent[] = [];
+  for (const event of events) {
+    const at = event.at.quarterNotes;
+    if (compareRational(at, cycle) >= 0) {
+      continue;
+    }
+    const end = addRational(at, event.duration.quarterNotes);
+    out.push(
+      compareRational(end, cycle) > 0
+        ? { ...event, duration: { quarterNotes: subtractRational(cycle, at) } }
+        : event
+    );
+  }
+  return out;
 }
 
 /** The steps of a rhythm packet: inter-onset durations, or the bits of a rhythm pattern. */
@@ -121,7 +147,7 @@ function buildRhythm(
       .sort((x, y) => compareRational(x.at.quarterNotes, y.at.quarterNotes));
     const cycleLength = { quarterNotes: cycleQuarters };
     return {
-      plan: musicalPlanOf(block, events, cycleLength, []),
+      plan: musicalPlanOf(block, trimToCycle(events, cycleQuarters), cycleLength, []),
       cycleLength,
       label: auditionLabel(block),
     };
@@ -160,7 +186,7 @@ function buildRhythm(
     .sort((x, y) => compareRational(x.at.quarterNotes, y.at.quarterNotes));
   const cycleLength = { quarterNotes: cycleQuarters };
   return {
-    plan: musicalPlanOf(block, events, cycleLength, realized.warnings),
+    plan: musicalPlanOf(block, trimToCycle(events, cycleQuarters), cycleLength, realized.warnings),
     cycleLength,
     label: auditionLabel(block),
   };

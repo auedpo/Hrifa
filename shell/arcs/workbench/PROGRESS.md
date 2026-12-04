@@ -2,13 +2,14 @@
 
 ## Status
 - Arc: workbench / etude-fixes (`arcs/workbench`)
-- Current milestone: M5 (M4 confirmed by the human 2026-12-03)
-- State: M4 committed (W-158); M5 scenarios to settle first
+- Current milestone: M6 (M5 confirmed by the human 2026-12-03)
+- State: M5 committed (W-160); M6 in progress
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | M3 | DONE 2026-12-03, W-157, human: "good! confirmed". Human answers: master is "just a track", controls only on the track tab, double-click opens device chain. M3a ~88k, M3b ~100k | Mix 3/3, ChannelStrip 2/2, redrawGuard 4/4, Arranger 28, Mixer 3, ScenePanels 27, typecheck exit 0, boundaries ok (orchestrator re-ran the first three plus typecheck/boundaries) | New OutlinerMasterRow.tsx; ArrangerPanel.tsx +1 line |
+| M5 | DONE 2026-12-03, W-160, human: "ok onto m6". M5a op `dataBlocks/loopLength.ts` (~85k), M5b edge zones `arrangerClipEdge.ts` (~60k) | loopLength 7, loopEdge 4, Arranger 28, lanes 17, playStart 11, types 33, audition 36, evaluateScene 40; orchestrator re-ran loopLength, loopEdge, typecheck | bottom zone cursor col-resize (no loop cursor in repo); alias edits the shared block |
 | M4 | DONE 2026-12-03, W-158, human: "i think that works for me". Separate Track and Collection tabs (human choice). Builder ~125k | m4 ts 4, m4 tsx 5, mix 3, ScenePanels 27, inspectorParity 3, redraw 18, redrawGuard 4; orchestrator re-ran m4 tsx, typecheck, boundaries | Breadcrumb click switches tab, keeps selection; root-level track hides Collection tab |
 | G1 | DONE 2026-12-03, `261ce31`, W-155; guard against hand-made controls, 137 controls in 70 files frozen; builder ~99k | `uiControlsGuard.test.ts` 5/5, hook test 18/18, check:boundaries ok; probe `<button>` fails with the reuse message | Locks released after the commit. Not covered: Mantine controls restyled in CSS modules (second ratchet offered) |
 | M2 | DONE 2026-12-03, W-156; human: "Looks good for now. Onto m3". M2a headers + Follow (Page/Continuous), M2b live mixer gain. Builders ~152k (M2a, 5 resumes) and ~108k (M2b) | `arrangerFollow.test.ts` 20/20, `ArrangerPanel.follow.test.tsx` 3/3, `tools` 11/11, `gainPreview` 2/2, `mixerGainPreview` 3/3, check:boundaries ok, typecheck exit 0 (orchestrator re-ran follow, boundaries, typecheck) | First M2a build could not reproduce the bug (no timeline-start concept): restated by the human. DOM input listeners and visual lock untested (jsdom) |
@@ -32,4 +33,4 @@ G1 locks (check-boundaries.mjs, ui-controls-baseline.json, .claude hooks and bot
 - Pre/post fader default proposed: post-fader, with a Pre/Post toggle per send (second arc).
 
 ## Next action
-M5: settle with the human which field each clip-edge half edits (extend vs loop, per mapping: loop, stretch, one-shot), with examples, before building. Open: Scene tab open + clip click jumps to Object (decided, stays unless the human objects).
+M6: wire the inspector Loop length control (NotesPropertiesPanel.tsx) to dataBlocks/loopLength.ts so a loop longer than the block grows the block, one undo step; then ask the human to try it.

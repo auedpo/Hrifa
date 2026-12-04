@@ -34,12 +34,7 @@ Audio path, limiter, pre/post fader, synth presets, playhead leading-edge cue (s
 ### M3: Master track is a normal track: DONE 2026-12-03, W-157 (selection id `master`, Track tab holds Output and Insert FX, Arranger double-click, Mixer click, Outliner Master row)
 
 ### M4: Properties tabs always present: DONE 2026-12-03, W-158 (Track and Collection separate tabs, all six always shown, inapplicable dimmed; a click in Outliner, Arranger or Mixer picks the tab, same-kind keeps it)
-### M5: Clip edge drag
-- Checkpoint decision (human, 2026-12-03): an object's length in the Arranger just follows its mapping (loop, stretch, one-shot), so "dragging it out" means changing the length or loop of the underlying data block. Settle exactly which field each half edits at M5 start, with scenarios per mapping, before building; M6 is related.
-- Scope: right edge of a clip, top half = extend (resize) with its hover cursor; bottom half = drag out the loop with a different hover cursor.
-- Thin slice first: cursors and the two behaviors; polish after the human tries it.
-- Acceptance: [ ] page test for each half
-- Human checkpoint after: yes
+### M5: Clip edge drag: DONE 2026-12-03, W-160 (top half of the right edge = clip length, bottom half = data block loop length plus clip, one undo step; `dataBlocks/loopLength.ts`, `components/arrangerClipEdge.ts`)
 
 ### M6: Loop length grows the data block
 - Scope: setting the loop length in the inspector longer than the data-block length makes both that length (1 mm block, loop 8 mm -> both 8 mm). A shorter loop changes nothing.

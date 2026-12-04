@@ -652,6 +652,35 @@
   right: 0;
 }
 
+/*
+ * A clip's right edge with a loop length to set: full height, split in two halves. The top half keeps the
+ * resize cursor (clip length); the bottom half has its own cursor (drag out the data block's loop length).
+ * `col-resize` is the split cursor the app already uses for the shared edge: a two-headed bar, unlike the
+ * plain arrows of the top half.
+ */
+.edgeTall {
+  bottom: 0;
+}
+
+.edgeZoneTop,
+.edgeZoneLoop {
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.edgeZoneTop {
+  bottom: 50%;
+  cursor: ew-resize;
+  top: 0;
+}
+
+.edgeZoneLoop {
+  bottom: 0;
+  cursor: col-resize;
+  top: 50%;
+}
+
 /* The play start: an accent line with a cap, always at the play start (M11). */
 .playStart {
   /*

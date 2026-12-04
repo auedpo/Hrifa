@@ -100,6 +100,7 @@ import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useArrangerPlayStart } from '../scene/useArrangerPlayStart';
 import { useSceneEvaluationSlice, useScenePreviewSlice } from '../scene/useScenePlayback';
 import { isValidMeter, parseMeter } from '../transport';
+import { isLoopZone, loopPrimaryOf, resizeWithLoop } from './arrangerClipEdge';
 import {
   BAND_REM,
   BLOCK_GAP_REM,
@@ -178,6 +179,7 @@ function ArrangerBody() {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [colorTrackId, setColorTrackId] = useState<string | null>(null);
   const headerDragRef = useRef<string | null>(null);
+  const loopEdgeRef = useRef(false);
   const [headerDrop, setHeaderDrop] = useState<{
     id: string;
     pos: 'before' | 'after' | 'into';
@@ -638,8 +640,15 @@ function ArrangerBody() {
         )
       );
     } else {
-      report(editor.commit((list) => setTimeSpan(list, id, { duration: commit.duration })));
+      report(
+        editor.commit((list) =>
+          loopEdgeRef.current
+            ? resizeWithLoop(list, id, commit.duration)
+            : setTimeSpan(list, id, { duration: commit.duration })
+        )
+      );
     }
+    loopEdgeRef.current = false;
   }
 
   function cancel() {
@@ -1429,14 +1438,22 @@ function ArrangerBody() {
                   <span
                     className={`${classes.edge} ${classes.edgeRight} ${
                       looping ? classes.edgeFull : ''
-                    }`}
+                    } ${loopPrimaryOf(byId, object.id) ? classes.edgeTall : ''}`}
                     data-edge="right"
                     data-info={edgeInfo}
                     onPointerDown={(event) => {
                       event.stopPropagation();
+                      loopEdgeRef.current = isLoopZone(event);
                       begin(event, object.id, item, 'resize');
                     }}
-                  />
+                  >
+                    {loopPrimaryOf(byId, object.id) && (
+                      <>
+                        <span className={classes.edgeZoneTop} data-zone="extend" />
+                        <span className={classes.edgeZoneLoop} data-zone="loop" />
+                      </>
+                    )}
+                  </span>
                 )}
               </div>
             );
