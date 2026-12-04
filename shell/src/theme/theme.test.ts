@@ -26,8 +26,8 @@ describe('theme boundaries', () => {
 
   it('keeps the approved neutral foundation as the source baseline', () => {
     expect(defaultThemeTokens).toEqual({
-      white: '#f7f6f4',
-      black: '#1a1918',
+      white: '#faf9f7',
+      black: '#181716',
       gray: [
         '#ecebe8',
         '#e2e1dd',
@@ -38,7 +38,7 @@ describe('theme boundaries', () => {
         '#504e4a',
         '#3c3b38',
         '#292826',
-        '#1a1918',
+        '#181716',
       ],
       dark: [
         '#f6f5f4',

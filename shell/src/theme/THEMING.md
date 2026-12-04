@@ -40,8 +40,8 @@ text on a panel or input, never `--mark-red` (marks, 3:1) or Mantine's red shade
 `--mantine-color-error` is set to it in both schemes, so every error input (border, typed text,
 placeholder, icon, message) uses it. It differs per scheme because one value cannot do both jobs:
 dark is `--tint-red-text` (`#ffd6d4`, 7.55:1 on `--panel`); light is `--mark-red` mixed 85% with
-`--text` (`#9a302c`), which stays clearly red instead of near-black. Measured: light 6.62:1 on
-`--panel`, 6.22:1 on `--surface` (input background), 5.66:1 on `--panel-slot`; dark 7.55:1 on
+`--text` (`#99302c`), which stays clearly red instead of near-black. Measured: light 6.73:1 on
+`--panel`, 6.26:1 on `--surface` (input background), 5.70:1 on `--panel-slot`; dark 7.55:1 on
 `--panel`, 9.81:1 on `--surface` (input background), 5.97:1 on `--panel-slot`.
 
 Radix Colors (tile scales). `src/theme/radix.ts` holds the Radix Colors 3.0.0 scales (MIT license, notice in the file header; values copied from
@@ -49,9 +49,9 @@ the package, no dependency added) for the eight hues red, orange, yellow, green,
 `createSemanticResolver` emits them as `--rx-<hue>-<step>` for steps 2 to 12 in both schemes. Radix gives each step a job: 1 to 2 subtle
 backgrounds, 3 to 5 component backgrounds, 6 to 8 borders, 9 to 10 solid fills, 11 to 12 text. Pages never use the steps directly: they use
 the lab's tile helper (`state/tileColors.ts`, one `TILE` constant holds every step number), which builds three looks, in both schemes:
-Tinted (fill step 3, 4 or 5 with step 12 text; the default), Outlined (neutral slot fill, border step 6, 7 or 8, text step 11 in dark and 12 in
-light) and Solid (fill step 7, 8 or 9, black or white text, whichever reads better, bumping a step when needed), each with an optional stacked
-outline (Tinted border step 8, Solid border step 11), and a receding look for dimmed cells (fill step 2, text step 11 or 12). A wheel position
+Tinted (fill step 3, 4 or 5 with step 12 text; the default), Outlined (neutral slot fill, border step 6, 7 or 8, text step 12 in both
+schemes) and Solid (fill step 7, 8 or 9, black or white text, whichever reads better, bumping a step when needed), each with an optional stacked
+outline (Tinted border step 8, Solid border step 11), and a receding look for dimmed cells (fill step 2, text step 12). A wheel position
 between two hues blends the same step of both hues (`color-mix` in oklch). Measured (WCAG, real neutrals): text at least 4.5:1 on every tile
 (worst: Solid strong red 4.52:1; Tinted text 8.2 light and 8.0 dark; Outlined text on the slot 8.98 light and 5.52 dark; dimmed text 10.62 and
 8.38); tile fills are close to the panel by design (Tinted fills 1.02 to 1.18:1, borders 2.0 to 2.25:1; only the Solid step 11 border clears 3:1,
@@ -73,12 +73,12 @@ sit alongside the ones above; light mode gets the nearest equivalents.
 | `--surface` | page floor, gaps, splitters, recessed inputs | `dark-8` `#313130` | `gray-0` `#ecebe8` |
 | `--panel` | sidebars, inspector, outliner | `dark-7` `#434241` | 40% `gray-0` / `white` |
 | `--panel-slot` | empty cells, clip slots, inset groups, push buttons | `dark-6` `#525150` | `gray-1` `#e2e1dd` |
-| `--panel-body` | work area: canvas, lanes, device body | `dark-5` `#5d5c5b` | `white` `#f7f6f4` |
+| `--panel-body` | work area: canvas, lanes, device body | `dark-5` `#5d5c5b` | `white` `#faf9f7` |
 | `--panel-header` | device and panel headers | 50% `dark-6` / `dark-7` | `gray-1` `#e2e1dd` |
 | `--seam` | recessed 1px hardware bezels on buttons, inputs, segmented controls, S/M toggles | 55% `black` / `dark-9` | `gray-3` `#b6b4ae` |
 | `--border` | generic panel/card borders and structural diagram outlines | 28% `dark-4` / `dark-5` | `gray-3` `#b6b4ae` |
 | `--grid` | diagram strokes (pitch rings, lattices, VU frames/troughs), gridlines, dividers | 52% `dark-4` / `dark-5` | 60% `gray-4` / `gray-3` |
-| `--chrome` | raised clickable control hover surface, Master strip | `dark-5` `#5d5c5b` | `white` `#f7f6f4` |
+| `--chrome` | raised clickable control hover surface, Master strip | `dark-5` `#5d5c5b` | `white` `#faf9f7` |
 
 Use `--seam` for recessed 1px chrome bezels around buttons, inputs, segmented controls, and Solo/Mute
 switches; use `--grid` (or `--border`) for diagram strokes, rings, meter wells, and dividers drawn

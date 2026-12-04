@@ -222,7 +222,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       ...radixVariables('light'),
       ...studioMarkVariables('light', tokens.white),
       ...trackPaletteVariables('light'),
-      // Petrol tinted chip/button fill on Warm Alabaster (9.81:1 on --panel / 8.68:1 on --panel-slot).
+      // Petrol tinted chip/button fill on Warm Alabaster (9.88:1 on --panel / 8.51:1 on --panel-slot).
       '--mantine-primary-color-light':
         'color-mix(in srgb, var(--mantine-primary-color-filled) 20%, transparent)',
       '--mantine-primary-color-light-hover':

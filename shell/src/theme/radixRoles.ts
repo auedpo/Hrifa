@@ -17,11 +17,11 @@ export const TILE = {
   /** Tinted: soft fill, high-contrast text; Outline stacked adds a border of step `border`. */
   tinted: { fill: { faint: 3, normal: 4, strong: 5 }, text: 12, border: 8 },
   /** Outlined: neutral slot fill, the border carries the hue (stronger level, stronger border), text step `text`. */
-  outlined: { border: { faint: 6, normal: 7, strong: 8 }, text: { light: 12, dark: 11 } },
+  outlined: { border: { faint: 6, normal: 7, strong: 8 }, text: { light: 12, dark: 12 } },
   /** Solid: step-9 style fill, text the better of white or the near-black token; Outline stacked adds step `border`. */
   solid: { fill: { faint: 7, normal: 8, strong: 9 }, border: 11 },
   /** Dimmed (non-matching) cells: fill step, border step (Outlined and stacked outlines), text step. */
-  dim: { fill: 2, border: 5, text: { light: 12, dark: 11 } },
+  dim: { fill: 2, border: 5, text: { light: 12, dark: 12 } },
   /** Solid: the smallest text contrast allowed; a step too weak is bumped up by one (to at most step 11). */
   solidMinContrast: 4.5,
 } as const;

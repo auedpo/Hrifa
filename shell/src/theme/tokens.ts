@@ -257,8 +257,8 @@ export function trackPaletteInk(hex: string): string {
  *          dark-1 neutral icons · dark-0 main text
  */
 export const defaultThemeTokens: ThemeTokens = {
-  white: '#f7f6f4',
-  black: '#1a1918',
+  white: '#faf9f7',
+  black: '#181716',
   // Warm Alabaster light ramp (subtle 3-5pt warmth matching Warm Graphite).
   gray: [
     '#ecebe8',
@@ -270,7 +270,7 @@ export const defaultThemeTokens: ThemeTokens = {
     '#504e4a',
     '#3c3b38',
     '#292826',
-    '#1a1918',
+    '#181716',
   ],
   // Bitwig Subtle Warm dark ramp (L=+19, R-B=+2: well #22 -> surface #31 -> panel #43 -> slot #52 -> body #5d).
   dark: [
