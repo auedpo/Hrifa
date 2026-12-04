@@ -494,21 +494,24 @@ describe('the tabs of Properties (U6)', () => {
     expect(screen.getAllByRole('tab').map((item) => item.getAttribute('aria-label'))).toEqual([
       'Scene',
       'Collection',
+      'Track',
       'Object',
       'Modifiers',
       'Data',
     ]);
     expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
-    expect(dimmed()).toEqual(['Collection']);
-    expect(tab('Collection')).toHaveAttribute(
-      'title',
-      'Collection: select a collection or a track in the Outliner'
-    );
+    expect(dimmed()).toEqual([]);
     act(() => writeSceneSession({ selectedId: 'verse' }));
-    await waitFor(() => expect(dimmed()).toEqual(['Object', 'Modifiers', 'Data']));
+    await waitFor(() => expect(dimmed()).toEqual(['Track', 'Object', 'Modifiers', 'Data']));
+    expect(tab('Track')).toHaveAttribute(
+      'title',
+      'Track: select a track or a clip in the Outliner'
+    );
     expect(tab('Object')).toHaveAttribute('title', 'Object: select an object in the Outliner');
     act(() => writeSceneSession({ selectedId: null }));
-    await waitFor(() => expect(dimmed()).toEqual(['Collection', 'Object', 'Modifiers', 'Data']));
+    await waitFor(() =>
+      expect(dimmed()).toEqual(['Collection', 'Track', 'Object', 'Modifiers', 'Data'])
+    );
     expect(tab('Scene')).toHaveAttribute('aria-selected', 'true');
     expect(
       screen.getByText('Select an object or a collection in the Outliner.')
@@ -655,11 +658,14 @@ describe('Tracks in the Outliner and Properties (TK2)', () => {
     );
   });
 
-  it('a selected Track shows the Track section on the Collection tab; an object shows its Track', async () => {
+  it('a selected Track shows the Track tab (the root collection is not a tab); an object shows its Track', async () => {
     await renderTracks('pedal');
     // The slot that holds a Collection shows the Track's own name and icon while a Track is selected.
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Track' })).toBeInTheDocument());
-    expect(screen.queryByRole('tab', { name: 'Collection' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Collection' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     expect(screen.getByRole('tab', { name: 'Track' })).toHaveAttribute('aria-selected', 'true');
     // The path line (Scene, then the Track; the root collection is not shown) draws every step with an
     // icon, the Track's in its own (teal) color.

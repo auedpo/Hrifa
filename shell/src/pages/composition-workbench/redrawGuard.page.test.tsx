@@ -445,8 +445,7 @@ describe('redraw guard: every panel, every action (M4d)', () => {
         [1, 1]
       );
       expect(
-        screen.getByRole('tabpanel', { name: 'collection properties' }).querySelector('input')
-          ?.value,
+        screen.getByRole('tabpanel', { name: 'track properties' }).querySelector('input')?.value,
         'Properties shows the clicked return track'
       ).toBe('Reverb');
 

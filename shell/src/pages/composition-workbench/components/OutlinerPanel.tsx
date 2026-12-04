@@ -30,6 +30,7 @@ import {
 } from '../scene/sceneOps';
 import { MASTER_SELECTION_ID } from '../scene/sceneSession';
 import { objectDataOf } from '../scene/sceneTypes';
+import { selectWithTab } from '../scene/selectWithTab';
 import {
   addTrack,
   moveObjectToTrack,
@@ -97,7 +98,9 @@ function OutlinerBody() {
   }
 
   function select(id: string | null) {
-    updateSession({ selectedId: id });
+    // A click opens the Properties tab of the row's kind (M4), in the same write.
+    const kind = id === MASTER_SELECTION_ID ? 'master' : rows.find((row) => row.id === id)?.kind;
+    updateSession(id !== null && kind ? selectWithTab(id, kind) : { selectedId: id });
   }
 
   const visible = rows.filter((row) => {

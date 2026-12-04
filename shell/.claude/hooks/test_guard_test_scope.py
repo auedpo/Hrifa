@@ -25,6 +25,9 @@ BLOCK = [
     "cd shell && corepack yarn check:fast src/a/index.ts",
     # vitest related in any form
     "npx vitest related src/ui/Kit.tsx",
+    # a loop does not hide a blocked form
+    "foreach ($f in \"src/a.ts\",\"src/b/index.ts\") { corepack yarn check:fast $f }",
+    "foreach ($f in \"src/a.test.ts\") { corepack yarn vitest run $f }",
     "node_modules/.bin/vitest related --run src/a.ts",
     "corepack yarn vitest related src/a.ts",
     # the doubled `run`
@@ -39,11 +42,20 @@ ASK = [
     "corepack yarn vitest",
     "corepack yarn vitest src/pages/composition-workbench",
     "corepack yarn vitest ScenePanels",
+    # loops the hook cannot read as literal file lists
+    "foreach ($f in Get-ChildItem src) { corepack yarn vitest $f }",
+    "foreach ($f in \"src/a.test.ts\",\"src/b\") { corepack yarn vitest $f }",
+    "foreach ($f in $files) { corepack yarn vitest $f }",
+    "corepack yarn vitest $f",
 ]
 
 ALLOW = [
     "corepack yarn vitest src/ui/Kit.test.tsx",
     "corepack yarn vitest src/a.test.ts src/b.test.tsx",
+    # literal loops: each item is checked as if typed
+    "foreach ($f in \"src/a.test.ts\",\"src/b.test.tsx\") { corepack yarn vitest $f 2>&1 | Select-Object -First 5 }",
+    "$b=\"src/pages/x\"; foreach ($f in \"$b/a.test.tsx\",\"$b/b.test.tsx\"){ \"== $f\"; corepack yarn vitest $f }",
+    "for f in src/a.test.ts src/b.test.ts; do corepack yarn vitest $f; done",
     "corepack yarn vitest -t \"snaps to the set\" src/a.test.ts",
     "corepack yarn vitest --testTimeout 30000 src/a.test.ts",
     "npx vitest run src/a.test.ts",
@@ -70,12 +82,14 @@ def outcome(command):
 
 def main():
     failures = []
-    for expected, commands in (("BLOCK", BLOCK), ("ASK", ASK), ("ALLOW", ALLOW)):
+    # Broad runs (the old ASK list) are blocked outright now: the human should never have to approve them.
+    for expected, commands in (("BLOCK", BLOCK + ASK), ("ALLOW", ALLOW)):
         for command in commands:
             got = outcome(command)
             if got != expected:
                 failures.append(f"expected {expected}, got {got}: {command}")
     total = len(BLOCK) + len(ASK) + len(ALLOW)
+    assert total == len(BLOCK + ASK) + len(ALLOW)
     for line in failures:
         print("FAIL " + line)
     print(f"{total - len(failures)} / {total} passed")

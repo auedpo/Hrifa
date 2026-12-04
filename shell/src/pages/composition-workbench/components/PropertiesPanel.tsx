@@ -5,6 +5,7 @@ import { EnsureDataBlockOps } from '../dataBlockOps';
 import { auditionRefusal } from '../dataBlocks/registry';
 import { useDeskSelector } from '../desk';
 import {
+  liveTabs,
   resolvePropertiesTab,
   useSceneSessionSelector,
   writeSceneSession,
@@ -21,8 +22,13 @@ import {
   useCreateNoteStore,
   type PropertiesNoteStore,
 } from './PropertiesShared';
-import { PropertiesRail } from './PropertiesTabs';
-import { primaryBlockOf, propertiesTarget, sameTarget } from './propertiesTarget';
+import { PathNavContext, PropertiesRail, type PathNav } from './PropertiesTabs';
+import {
+  primaryBlockOf,
+  propertiesTarget,
+  sameTarget,
+  type PropertiesTarget,
+} from './propertiesTarget';
 import tabsClasses from './PropertiesTabs.module.css';
 import classes from './ScenePanels.module.css';
 
@@ -78,8 +84,22 @@ function PropertiesBody() {
     deepEqualData
   );
   const noteStore = useCreateNoteStore();
-  const { kind } = target;
-  const tab = resolvePropertiesTab(tabChoice, kind);
+  const { kind, collectionId, trackId } = target;
+  const scope = useMemo(() => ({ collectionId, trackId }), [collectionId, trackId]);
+  const tab = resolvePropertiesTab(tabChoice, kind, scope);
+  // The Collection and Track tabs each show their own block: the selection itself, or the one it sits in.
+  const collectionTarget = useMemo(
+    (): PropertiesTarget => ({ ...target, kind: 'collection', selectedId: collectionId }),
+    [target, collectionId]
+  );
+  const trackTarget = useMemo(
+    (): PropertiesTarget => ({
+      ...target,
+      kind: kind === 'master' ? 'master' : 'track',
+      selectedId: trackId,
+    }),
+    [target, kind, trackId]
+  );
 
   const selectTab = useCallback(
     (next: PropertiesTab) => {
@@ -94,22 +114,35 @@ function PropertiesBody() {
     },
     [kind]
   );
+  const pathNav = useMemo(
+    (): PathNav => ({
+      live: liveTabs(kind, scope),
+      collectionId,
+      trackId,
+      active: tab,
+      go: selectTab,
+    }),
+    [kind, scope, collectionId, trackId, tab, selectTab]
+  );
 
   return (
     <NoteStoreProvider value={noteStore}>
-      <KitScope fill propertySplit>
-        <section className={tabsClasses.tabs} aria-label="Properties">
-          <PropertiesRail kind={kind} active={tab} onSelect={selectTab} />
-          <div className={tabsClasses.body} role="tabpanel" aria-label={`${tab} properties`}>
-            {tab === 'scene' && <PropertiesSceneTab target={target} />}
-            {tab === 'collection' && <PropertiesCollectionTab target={target} />}
-            {tab === 'object' && <PropertiesObjectTab target={target} />}
-            {tab === 'modifiers' && <PropertiesModifiersTab target={target} />}
-            {tab === 'data' && <PropertiesDataTab target={target} />}
-            <StatusLine selectedId={target.selectedId} store={noteStore} />
-          </div>
-        </section>
-      </KitScope>
+      <PathNavContext.Provider value={pathNav}>
+        <KitScope fill propertySplit>
+          <section className={tabsClasses.tabs} aria-label="Properties">
+            <PropertiesRail kind={kind} scope={scope} active={tab} onSelect={selectTab} />
+            <div className={tabsClasses.body} role="tabpanel" aria-label={`${tab} properties`}>
+              {tab === 'scene' && <PropertiesSceneTab target={target} />}
+              {tab === 'collection' && <PropertiesCollectionTab target={collectionTarget} />}
+              {tab === 'track' && <PropertiesCollectionTab target={trackTarget} />}
+              {tab === 'object' && <PropertiesObjectTab target={target} />}
+              {tab === 'modifiers' && <PropertiesModifiersTab target={target} />}
+              {tab === 'data' && <PropertiesDataTab target={target} />}
+              <StatusLine selectedId={target.selectedId} store={noteStore} />
+            </div>
+          </section>
+        </KitScope>
+      </PathNavContext.Provider>
     </NoteStoreProvider>
   );
 }

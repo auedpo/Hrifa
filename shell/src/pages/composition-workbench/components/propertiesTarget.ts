@@ -22,10 +22,33 @@ export interface PropertiesTarget {
   selectedId: string | undefined;
   /** The active scene's id, or null when there is none. */
   sceneId: string | null;
+  /** The collection the selection is, or sits in (nearest): what the Collection tab shows. Undefined when none. */
+  collectionId?: string | undefined;
+  /** The track the selection is, or sits on (nearest): what the Track tab shows ('master' for the master). */
+  trackId?: string | undefined;
 }
 
 export function sameTarget(a: PropertiesTarget, b: PropertiesTarget): boolean {
-  return a.kind === b.kind && a.selectedId === b.selectedId && a.sceneId === b.sceneId;
+  return (
+    a.kind === b.kind &&
+    a.selectedId === b.selectedId &&
+    a.sceneId === b.sceneId &&
+    a.collectionId === b.collectionId &&
+    a.trackId === b.trackId
+  );
+}
+
+/** The rows from the outermost one down to `row` itself, following `parentRowId`. */
+function rowChain(rows: readonly OutlinerRow[], row: OutlinerRow | null): OutlinerRow[] {
+  const chain: OutlinerRow[] = [];
+  for (
+    let current: OutlinerRow | undefined = row ?? undefined;
+    current && !chain.includes(current);
+    current = rows.find((entry) => entry.id === current?.parentRowId)
+  ) {
+    chain.unshift(current);
+  }
+  return chain;
 }
 
 export function propertiesTarget(
@@ -36,7 +59,12 @@ export function propertiesTarget(
   if (selectedId === MASTER_SELECTION_ID) {
     // The master is a track without a block: it shows on the Track tab, named by the scene's master fields.
     const { scene } = deriveSceneView(sceneViewBlocks('structure', allBlocks), activeSceneId, null);
-    return { kind: 'master', selectedId: MASTER_SELECTION_ID, sceneId: scene?.id ?? null };
+    return {
+      kind: 'master',
+      selectedId: MASTER_SELECTION_ID,
+      sceneId: scene?.id ?? null,
+      trackId: MASTER_SELECTION_ID,
+    };
   }
   const view = deriveSceneView(sceneViewBlocks('structure', allBlocks), activeSceneId, selectedId);
   const { selected, selectedRow, scene } = view;
@@ -56,10 +84,15 @@ export function propertiesTarget(
       : track
         ? 'track'
         : 'collection';
+  const chain = hasSelection ? rowChain(view.rows, selectedRow) : [];
+  const nearest = (rowKind: 'collection' | 'track') =>
+    chain.findLast((row) => row.kind === rowKind)?.id;
   return {
     kind,
     selectedId: hasSelection ? selected?.id : undefined,
     sceneId: scene?.id ?? null,
+    collectionId: nearest('collection'),
+    trackId: nearest('track'),
   };
 }
 
@@ -71,15 +104,15 @@ export function propertiesPathSteps(
   allBlocks: readonly StoredDataBlock[],
   activeSceneId: string | null,
   selectedId: string | null
-): { tab: PathKind; name: string }[] {
+): { tab: PathKind; name: string; id?: string }[] {
   const view = deriveSceneView(sceneViewBlocks('structure', allBlocks), activeSceneId, selectedId);
   const { selected, selectedRow, scene, rows, blocks } = view;
-  const steps: { tab: PathKind; name: string }[] = [];
+  const steps: { tab: PathKind; name: string; id?: string }[] = [];
   if (selectedId === MASTER_SELECTION_ID) {
     if (scene) {
       steps.push({ tab: 'scene', name: scene.name });
     }
-    steps.push({ tab: 'track', name: 'Master' });
+    steps.push({ tab: 'track', name: 'Master', id: MASTER_SELECTION_ID });
     return steps;
   }
   if (
@@ -93,18 +126,8 @@ export function propertiesPathSteps(
   if (scene) {
     steps.push({ tab: 'scene', name: scene.name });
   }
-  if (selectedRow) {
-    const chain: OutlinerRow[] = [];
-    for (
-      let row: OutlinerRow | undefined = selectedRow;
-      row;
-      row = rows.find((entry) => entry.id === row?.parentRowId)
-    ) {
-      chain.unshift(row);
-    }
-    for (const row of chain) {
-      steps.push({ tab: row.kind, name: row.name });
-    }
+  for (const row of rowChain(rows, selectedRow)) {
+    steps.push({ tab: row.kind, name: row.name, id: row.id });
   }
   return steps;
 }

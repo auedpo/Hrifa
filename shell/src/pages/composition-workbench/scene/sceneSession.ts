@@ -34,20 +34,47 @@ export interface SceneSession {
   lastCollectionTab: PropertiesTab;
 }
 
-export const PROPERTIES_TABS = ['scene', 'collection', 'object', 'modifiers', 'data'] as const;
+export const PROPERTIES_TABS = [
+  'scene',
+  'collection',
+  'track',
+  'object',
+  'modifiers',
+  'data',
+] as const;
 export type PropertiesTab = (typeof PROPERTIES_TABS)[number];
 /** The selection id of the master track (same string as the Arranger's master row id; the master has no block). */
 export const MASTER_SELECTION_ID = 'master';
 export type PropertiesKind = 'object' | 'collection' | 'track' | 'master' | 'none';
 
-/** The tabs that apply to a selection: Scene always; the rest follow what is selected. */
-export function liveTabs(kind: PropertiesKind): readonly PropertiesTab[] {
-  if (kind === 'object') {
-    return ['scene', 'object', 'modifiers', 'data'];
+/** The collection and track a selection sits in (or is): which of the Collection and Track tabs apply. */
+export interface PropertiesScope {
+  collectionId?: string | undefined;
+  trackId?: string | undefined;
+}
+
+/**
+ * The tabs that apply to a selection: Scene always; Collection and Track when the selection is, or sits in,
+ * one (M4, human 2026-12-03); Object, Modifiers and Data for an object.
+ */
+export function liveTabs(
+  kind: PropertiesKind,
+  scope: PropertiesScope = {}
+): readonly PropertiesTab[] {
+  const collection: PropertiesTab[] = scope.collectionId === undefined ? [] : ['collection'];
+  const track: PropertiesTab[] = scope.trackId === undefined ? [] : ['track'];
+  switch (kind) {
+    case 'object':
+      return ['scene', ...collection, ...track, 'object', 'modifiers', 'data'];
+    case 'collection':
+      return ['scene', 'collection'];
+    case 'track':
+      return ['scene', ...collection, 'track'];
+    case 'master':
+      return ['scene', 'track'];
+    default:
+      return ['scene'];
   }
-  return kind === 'collection' || kind === 'track' || kind === 'master'
-    ? ['scene', 'collection']
-    : ['scene'];
 }
 
 /**
@@ -56,9 +83,10 @@ export function liveTabs(kind: PropertiesKind): readonly PropertiesTab[] {
  */
 export function resolvePropertiesTab(
   session: Pick<SceneSession, 'propertiesTab' | 'lastObjectTab' | 'lastCollectionTab'>,
-  kind: PropertiesKind
+  kind: PropertiesKind,
+  scope: PropertiesScope = {}
 ): PropertiesTab {
-  const live = liveTabs(kind);
+  const live = liveTabs(kind, scope);
   if (live.includes(session.propertiesTab)) {
     return session.propertiesTab;
   }
@@ -66,7 +94,7 @@ export function resolvePropertiesTab(
   if (kind !== 'none' && live.includes(last)) {
     return last;
   }
-  return kind === 'none' ? 'scene' : kind === 'track' || kind === 'master' ? 'collection' : kind;
+  return kind === 'none' ? 'scene' : kind === 'master' ? 'track' : kind;
 }
 
 const tabOr = (value: unknown, fallback: PropertiesTab): PropertiesTab =>

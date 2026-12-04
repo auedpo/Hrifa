@@ -46,7 +46,7 @@ describe('M2a: Inspector/DeviceChain parity & stale-closure safety', () => {
       collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
       trackBlock('t1', false, 'Lead'),
     ]);
-    writeSceneSession({ activeSceneId: 's1', selectedId: 't1', propertiesTab: 'collection' });
+    writeSceneSession({ activeSceneId: 's1', selectedId: 't1', propertiesTab: 'track' });
 
     render(
       <CompositionSettingsProvider>
@@ -89,7 +89,7 @@ describe('M2a: Inspector/DeviceChain parity & stale-closure safety', () => {
       collectionBlock('root', ['t1', 's1:return:reverb', 's1:return:delay']),
       subTrack,
     ]);
-    writeSceneSession({ activeSceneId: 's1', selectedId: 't1', propertiesTab: 'collection' });
+    writeSceneSession({ activeSceneId: 's1', selectedId: 't1', propertiesTab: 'track' });
 
     render(
       <CompositionSettingsProvider>

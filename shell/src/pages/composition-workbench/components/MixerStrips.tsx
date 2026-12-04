@@ -23,6 +23,7 @@ import {
   setPan,
   toggleSceneSolo,
 } from '../scene/sceneOps';
+import { selectWithTab } from '../scene/selectWithTab';
 import {
   updateBusInsertsInList,
   updateBusSendsInList,
@@ -182,7 +183,11 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
         data-audible={String(strip.audible)}
         data-selected={String(selected)}
         style={stripColor ? ({ '--strip-color': stripColor } as CSSProperties) : undefined}
-        onClick={() => api.updateSession({ selectedId: strip.id })}
+        onClick={() =>
+          api.updateSession(
+            selectWithTab(strip.id, strip.kind === 'group' ? 'collection' : 'track')
+          )
+        }
       >
         {/* Band 1: Insert FX */}
         <div className={classes.insertsBox}>
@@ -508,7 +513,7 @@ export const MixerReturnStrip = memo(function MixerReturnStrip({
         data-audible={String(audible)}
         data-selected={String(selected)}
         style={rColor ? ({ '--strip-color': rColor } as CSSProperties) : undefined}
-        onClick={() => api.updateSession({ selectedId: selKey })}
+        onClick={() => api.updateSession(selectWithTab(selKey, 'track'))}
       >
         <div className={classes.insertsBox}>
           <div className={classes.insertsInner}>
@@ -739,7 +744,7 @@ export const MixerMasterStrip = memo(function MixerMasterStrip({
         data-kind="master"
         data-audible={String(!m.masterMute)}
         data-selected={String(selected)}
-        onClick={() => api.updateSession({ selectedId: 'master' })}
+        onClick={() => api.updateSession(selectWithTab('master', 'master'))}
       >
         <div className={classes.insertsBox}>
           <div className={classes.insertsInner}>

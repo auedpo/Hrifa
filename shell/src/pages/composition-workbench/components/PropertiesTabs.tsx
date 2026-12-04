@@ -1,5 +1,11 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { liveTabs, type PropertiesKind, type PropertiesTab } from '../scene/sceneSession';
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
+import { Anchor } from '@mantine/core';
+import {
+  liveTabs,
+  type PropertiesKind,
+  type PropertiesScope,
+  type PropertiesTab,
+} from '../scene/sceneSession';
 import classes from './PropertiesTabs.module.css';
 
 /**
@@ -15,6 +21,13 @@ const ICON_PATHS_16: Record<PropertiesTab, ReactNode> = {
     </>
   ),
   collection: <path d="M1.5 3.5h9M1.5 8.5h13M5.5 13.5h9" />,
+  track: (
+    <>
+      <path d="M1.5 1.5v13" />
+      <rect x="4.5" y="1.5" width="6" height="5" rx="1" />
+      <rect x="4.5" y="9.5" width="10" height="5" rx="1" />
+    </>
+  ),
   object: (
     <>
       <path d="M14.5 4.8a1.4 1.4 0 0 0-.7-1.2L8.7 0.7a1.4 1.4 0 0 0-1.4 0L2.2 3.6a1.4 1.4 0 0 0-.7 1.2v6.4a1.4 1.4 0 0 0 .7 1.2l5.1 2.9a1.4 1.4 0 0 0 1.4 0l5.1-2.9a1.4 1.4 0 0 0 .7-1.2z" />
@@ -45,6 +58,13 @@ const ICON_PATHS_12: Record<PropertiesTab, ReactNode> = {
     </>
   ),
   collection: <path d="M1.5 2.5h7M1.5 6.5h9M3.5 10.5h7" />,
+  track: (
+    <>
+      <path d="M1.5 1.5v9" />
+      <rect x="4.5" y="1.5" width="4" height="3" rx="0.75" />
+      <rect x="4.5" y="7.5" width="7" height="3" rx="0.75" />
+    </>
+  ),
   object: (
     <>
       <path d="M11 3.7a1 1 0 0 0-.5-.9L6.5 0.6a1 1 0 0 0-1 0L1.5 2.8a1 1 0 0 0-.5.9v4.6a1 1 0 0 0 .5.9l4 2.2a1 1 0 0 0 1 0l4-2.2a1 1 0 0 0 .5-.9z" />
@@ -74,8 +94,8 @@ const ICON_PATHS_12: Record<PropertiesTab, ReactNode> = {
  */
 export const TRACK_COLOR = { '--tab': 'var(--mark-teal)' } as CSSProperties;
 
-/** What an icon can stand for: one of the five tabs, or a Track (which has no tab of its own). */
-export type PathKind = PropertiesTab | 'track';
+/** What an icon can stand for: one of the tabs (the Track is one since M4). */
+export type PathKind = PropertiesTab;
 
 export function TrackIcon({ size = 16 }: { size?: 12 | 16 }) {
   return (
@@ -121,13 +141,14 @@ const TABS: {
   tab: PropertiesTab;
   label: string;
   hue: string;
-  needs: 'none' | 'collection' | 'object';
+  needs: string;
 }[] = [
-  { tab: 'scene', label: 'Scene', hue: 'violet', needs: 'none' },
-  { tab: 'collection', label: 'Collection', hue: 'yellow', needs: 'collection' },
-  { tab: 'object', label: 'Object', hue: 'orange', needs: 'object' },
-  { tab: 'modifiers', label: 'Modifiers', hue: 'blue', needs: 'object' },
-  { tab: 'data', label: 'Data', hue: 'green', needs: 'object' },
+  { tab: 'scene', label: 'Scene', hue: 'violet', needs: '' },
+  { tab: 'collection', label: 'Collection', hue: 'yellow', needs: 'a collection or a track' },
+  { tab: 'track', label: 'Track', hue: 'teal', needs: 'a track or a clip' },
+  { tab: 'object', label: 'Object', hue: 'orange', needs: 'an object' },
+  { tab: 'modifiers', label: 'Modifiers', hue: 'blue', needs: 'an object' },
+  { tab: 'data', label: 'Data', hue: 'green', needs: 'an object' },
 ];
 
 export const tabColor = (tab: PropertiesTab): CSSProperties =>
@@ -144,17 +165,19 @@ export function KindIcon({ kind, size = 16 }: { kind: PathKind; size?: 12 | 16 }
   return kind === 'track' ? <TrackIcon size={size} /> : <TabIcon tab={kind} size={size} />;
 }
 
-/** The vertical icon rail: five tabs in a fixed order; those that do not apply are dimmed with the reason on hover. */
+/** The vertical icon rail: six tabs in a fixed order; those that do not apply are dimmed with the reason on hover. */
 export function PropertiesRail({
   kind,
+  scope,
   active,
   onSelect,
 }: {
   kind: PropertiesKind;
+  scope: PropertiesScope;
   active: PropertiesTab;
   onSelect(tab: PropertiesTab): void;
 }) {
-  const live = liveTabs(kind);
+  const live = liveTabs(kind, scope);
   return (
     <div
       className={classes.rail}
@@ -164,17 +187,15 @@ export function PropertiesRail({
     >
       {TABS.map(({ tab, label: tabLabel, needs }) => {
         const enabled = live.includes(tab);
-        // The Collection tab is also where a Track is shown: it takes the Track's icon, color and name.
-        const asTrack = tab === 'collection' && (kind === 'track' || kind === 'master');
-        const label = asTrack ? 'Track' : tabLabel;
-        const reason = `${label}: select ${needs === 'collection' ? 'a collection or a track' : 'an object'} in the Outliner`;
+        const label = tabLabel;
+        const reason = `${label}: select ${needs} in the Outliner`;
         return (
           <button
             key={tab}
             type="button"
             role="tab"
             className={classes.tab}
-            style={asTrack ? TRACK_COLOR : tabColor(tab)}
+            style={tabColor(tab)}
             aria-selected={tab === active}
             aria-disabled={enabled ? undefined : true}
             aria-label={label}
@@ -182,7 +203,7 @@ export function PropertiesRail({
             data-info={enabled ? label : reason}
             onClick={() => enabled && onSelect(tab)}
           >
-            {asTrack ? <TrackIcon /> : <TabIcon tab={tab} />}
+            <TabIcon tab={tab} />
           </button>
         );
       })}
@@ -190,8 +211,31 @@ export function PropertiesRail({
   );
 }
 
-/** The plain path line: colored icons and names with a chevron between. */
-export function PathLine({ steps }: { steps: { tab: PathKind; name: string }[] }) {
+/**
+ * What a path segment needs to jump to its tab (M4): the tabs that apply, the collection and track the Collection
+ * and Track tabs show, the open tab and the switch. Provided by the Properties shell; absent, segments are plain.
+ */
+export interface PathNav {
+  live: readonly PropertiesTab[];
+  collectionId: string | undefined;
+  trackId: string | undefined;
+  active: PropertiesTab;
+  go(tab: PropertiesTab): void;
+}
+export const PathNavContext = createContext<PathNav | null>(null);
+
+/** The plain path line: colored icons and names with a chevron between; a segment opens its tab when it can. */
+export function PathLine({ steps }: { steps: { tab: PathKind; name: string; id?: string }[] }) {
+  const nav = useContext(PathNavContext);
+  const canGo = (step: { tab: PathKind; id?: string }) =>
+    nav !== null &&
+    step.tab !== nav.active &&
+    nav.live.includes(step.tab) &&
+    (step.tab === 'collection'
+      ? step.id === nav.collectionId
+      : step.tab === 'track'
+        ? step.id === nav.trackId
+        : true);
   return (
     <div className={classes.path} aria-label="Path">
       {steps.map((step, index) => (
@@ -204,7 +248,22 @@ export function PathLine({ steps }: { steps: { tab: PathKind; name: string }[] }
           <span className={classes.stepIcon} style={kindColor(step.tab)}>
             <KindIcon kind={step.tab} size={12} />
           </span>
-          <span className={classes.stepName}>{step.name}</span>
+          {nav !== null && canGo(step) ? (
+            <Anchor
+              component="button"
+              type="button"
+              c="inherit"
+              fz="inherit"
+              underline="hover"
+              className={classes.stepName}
+              aria-label={`Open the ${step.tab} tab: ${step.name}`}
+              onClick={() => nav.go(step.tab)}
+            >
+              {step.name}
+            </Anchor>
+          ) : (
+            <span className={classes.stepName}>{step.name}</span>
+          )}
         </span>
       ))}
     </div>

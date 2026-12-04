@@ -33,13 +33,7 @@ Audio path, limiter, pre/post fader, synth presets, playhead leading-edge cue (s
 
 ### M3: Master track is a normal track: DONE 2026-12-03, W-157 (selection id `master`, Track tab holds Output and Insert FX, Arranger double-click, Mixer click, Outliner Master row)
 
-### M4: Properties tabs always present
-- Scope: Properties always shows the collection and track icon tabs; clicking an object makes its own, its track's and its collection's tabs available; clicking a breadcrumb segment in Properties goes there. Check the draw cost: tabs read existing selection state and add no extra subscriptions per frame.
-- Scenarios (confirm first): select a clip -> tabs Object, Track, Collection all visible; click the track tab -> track properties; click the breadcrumb "Collection" -> collection tab.
-- Static mock needed? Only if the tab strip layout changes; copy `old/mock-properties-tabs.html` per `UI-RULES.md` 6.
-- Acceptance: [ ] page tests [ ] the builder reports the render-count check
-- Human checkpoint after: yes
-
+### M4: Properties tabs always present: DONE 2026-12-03, W-158 (Track and Collection separate tabs, all six always shown, inapplicable dimmed; a click in Outliner, Arranger or Mixer picks the tab, same-kind keeps it)
 ### M5: Clip edge drag
 - Checkpoint decision (human, 2026-12-03): an object's length in the Arranger just follows its mapping (loop, stretch, one-shot), so "dragging it out" means changing the length or loop of the underlying data block. Settle exactly which field each half edits at M5 start, with scenarios per mapping, before building; M6 is related.
 - Scope: right edge of a clip, top half = extend (resize) with its hover cursor; bottom half = drag out the loop with a different hover cursor.

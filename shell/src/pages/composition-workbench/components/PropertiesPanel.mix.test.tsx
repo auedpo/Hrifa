@@ -128,7 +128,7 @@ describe('Properties mix fields come from the whole scene (M4d)', () => {
     await screen.findByRole('spinbutton', { name: 'Late Bus Send' });
   });
 
-  it('the master is a track: kind master, tabs scene and collection, controls on the Track tab only', async () => {
+  it('the master is a track: kind master, tabs scene and track, controls on the Track tab only', async () => {
     await renderProperties('master');
     await screen.findByRole('spinbutton', { name: 'Master Gain dB' }, { timeout: 5000 });
     const rail = within(screen.getByRole('tablist', { name: 'Properties tabs' }));
@@ -138,8 +138,9 @@ describe('Properties mix fields come from the whole scene (M4d)', () => {
       kind: 'master',
       selectedId: 'master',
       sceneId: 's',
+      trackId: 'master',
     });
-    expect(liveTabs('master')).toEqual(['scene', 'collection']);
+    expect(liveTabs('master')).toEqual(['scene', 'track']);
     // 'master' survives a session write and read.
     writeSceneSession({ selectedId: 'master' });
     expect(readSceneSession().selectedId).toBe('master');

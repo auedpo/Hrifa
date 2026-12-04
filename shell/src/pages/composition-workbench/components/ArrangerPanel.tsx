@@ -94,6 +94,7 @@ import {
   resolvedObjectFields,
   trackDataOf,
 } from '../scene/sceneTypes';
+import { selectWithTab } from '../scene/selectWithTab';
 import { sharedDataOf } from '../scene/sharedData';
 import { reorderMemberInScene, setTrackColor } from '../scene/trackOps';
 import { useArrangerPlayStart } from '../scene/useArrangerPlayStart';
@@ -526,7 +527,7 @@ function ArrangerBody() {
     if (event.button !== 0 || tool === 'time') {
       return;
     }
-    updateSession({ selectedId: rowId });
+    updateSession(selectWithTab(rowId, 'object'));
     setMessage('');
     if (!writable) {
       return;
@@ -1160,7 +1161,7 @@ function ArrangerBody() {
             Boolean(headerDragRef.current && headerDragRef.current !== targetId)
           }
           dropPos={headerDrop?.id === band.id ? headerDrop.pos : undefined}
-          onSelect={() => updateSession({ selectedId: band.id })}
+          onSelect={() => updateSession(selectWithTab(band.id, 'collection'))}
           onDragStart={() => {
             headerDragRef.current = band.id;
           }}
@@ -1231,9 +1232,9 @@ function ArrangerBody() {
             report(editor.commit((list) => setTrackColor(list, lane.id, color)));
             setColorTrackId(null);
           }}
-          onSelect={() => updateSession({ selectedId: lane.id })}
+          onSelect={() => updateSession(selectWithTab(lane.id, 'track'))}
           onDoubleClick={() => {
-            updateSession({ selectedId: lane.id });
+            updateSession(selectWithTab(lane.id, 'track'));
             openDeviceChain?.();
           }}
           onDragStart={() => {
@@ -1333,13 +1334,13 @@ function ArrangerBody() {
                 onPointerCancel={cancel}
                 onClick={(event) => {
                   if (tool === 'pointer' || playStart.onBlockClick(event, object.id)) {
-                    updateSession({ selectedId: object.id });
+                    updateSession(selectWithTab(object.id, 'object'));
                     openPrimary(object.id);
                   }
                 }}
                 onDoubleClick={(event) => {
                   event.stopPropagation();
-                  updateSession({ selectedId: object.id });
+                  updateSession(selectWithTab(object.id, 'object'));
                   openPrimary(object.id);
                 }}
                 onContextMenu={(event) => openMenu(event, object.id)}
@@ -1629,7 +1630,7 @@ function ArrangerBody() {
                   sceneId={scene.id}
                   selected={session.selectedId === MASTER_ROW_ID}
                   laneWidth={layout.width}
-                  onSelect={() => updateSession({ selectedId: MASTER_ROW_ID })}
+                  onSelect={() => updateSession(selectWithTab(MASTER_ROW_ID, 'master'))}
                   onDoubleClick={() => openDeviceChain?.()}
                 />
               </div>
