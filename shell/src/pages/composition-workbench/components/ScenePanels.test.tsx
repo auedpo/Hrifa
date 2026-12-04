@@ -668,10 +668,10 @@ describe('Tracks in the Outliner and Properties (TK2)', () => {
     );
     expect(screen.getByRole('tab', { name: 'Track' })).toHaveAttribute('aria-selected', 'true');
     // The path line (Scene, then the Track; the root collection is not shown) draws every step with an
-    // icon, the Track's in its own (teal) color.
+    // icon, using the neutral structural icon token.
     const path = screen.getByLabelText('Path');
     expect(path.querySelectorAll('svg')).toHaveLength(2);
-    expect(path.innerHTML).toContain('--mark-teal');
+    expect(path.innerHTML).toContain('--icon-neutral');
     expect(screen.getByText('3 objects')).toBeInTheDocument();
     expect(screen.getByLabelText('Mute')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('treeitem', { name: /Hold one/ }));

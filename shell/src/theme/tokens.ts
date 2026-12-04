@@ -34,61 +34,137 @@ export const themeTokensStorageKey = 'shell.theme-tokens.v1';
 /** Public neutral-scale labels, ordered lightest to darkest. */
 export const neutralScaleSteps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 
+export type StudioMarkHue =
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'cyan'
+  | 'blue'
+  | 'violet'
+  | 'pink';
+
+export const STUDIO_MARK_HUES: readonly StudioMarkHue[] = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'cyan',
+  'blue',
+  'violet',
+  'pink',
+];
+
+/**
+ * Single source of truth for studio domain marks (`--mark-<hue>`), tuned to sit on a uniform
+ * contrast-balanced matte plane on Warm Graphite (dark) and Warm Alabaster (light) — replacing
+ * Radix Step-11 pastel/neon marks while leaving `--rx-<hue>-<step>` intact for scientific tiles.
+ */
+export const STUDIO_MARKS: Record<'light' | 'dark', Record<StudioMarkHue, string>> = {
+  light: {
+    red: '#b03430',
+    orange: '#b5541c',
+    yellow: '#8a6a12',
+    green: '#21704d',
+    cyan: '#176d7c',
+    blue: '#2f5ea8',
+    violet: '#6448a6',
+    pink: '#9e3e6e',
+  },
+  dark: {
+    red: '#e67c77',
+    orange: '#e89358',
+    yellow: '#c9a844',
+    green: '#5ab88c',
+    cyan: '#4cb6c7',
+    blue: '#87ade8',
+    violet: '#b299e6',
+    pink: '#dc8ab2',
+  },
+};
+
+/** High-contrast text paired with `--tint-<hue>-bg` (7:1+ in both schemes). */
+export const STUDIO_TINT_TEXT: Record<'light' | 'dark', Record<StudioMarkHue, string>> = {
+  light: {
+    red: '#5e1412',
+    orange: '#592308',
+    yellow: '#473405',
+    green: '#0d3b26',
+    cyan: '#0c3942',
+    blue: '#152e59',
+    violet: '#301d5e',
+    pink: '#541937',
+  },
+  dark: {
+    red: '#ffd6d4',
+    orange: '#ffe0c7',
+    yellow: '#f7ecc4',
+    green: '#cff2e0',
+    cyan: '#d4f3f8',
+    blue: '#dce8fc',
+    violet: '#e8dffc',
+    pink: '#fad9ea',
+  },
+};
+
 /** Chosen shell neutral foundation, while retaining Mantine's stock role behavior. */
 /*
- * One warm neutral family, lightest to darkest in each ramp, tuned so Mantine's stock role mapping
- * (see semantic.ts for the three places the app overrides it) gives real surface and text tiers:
- *   light  gray-0 page · white panel · gray-1 hover/inset · gray-2 border · gray-4 control border
- *          gray-5 subtle text · gray-6 muted text · black main text
- *   dark   dark-9 well · dark-8 page · dark-7 panel · dark-6 raised/input/slot · dark-5 border/hover/
- *          body · dark-4 control border · dark-3 subtle text · dark-2 muted text · dark-0 main text
- *          (the dark ramp is a barely-warm gray; the light ramp is warmer)
+ * One subtle warm-neutral family (Warm Alabaster light / Warm Graphite dark), lightest to darkest
+ * in each ramp (3-5pt R-B spread, never manila-yellow or blue-obsidian):
+ *   light  gray-0 page · white panel · gray-1 slot/header · gray-2 well · gray-3 machined seam
+ *          gray-4 control border · gray-5 subtle text · gray-6 muted text · gray-7 neutral icons
+ *          black main text
+ *   dark   dark-9 well & dark 1px seam · dark-8 page · dark-7 panel · dark-6 slot · dark-5 body/hover
+ *          dark-4 control border · dark-3 subtle text · dark-2 muted text · dark-1 neutral icons
+ *          dark-0 main text
  */
 export const defaultThemeTokens: ThemeTokens = {
-  white: '#fbf9f5',
-  black: '#1b1814',
+  white: '#f7f6f4',
+  black: '#1a1918',
+  // Warm Alabaster light ramp (subtle 3-5pt warmth matching Warm Graphite).
   gray: [
-    '#f3f0ea',
-    '#ece8e0',
-    '#ddd7cc',
-    '#b8b0a3',
-    '#8c8478',
-    '#6f685e',
-    '#554f47',
-    '#3a352f',
-    '#27231f',
-    '#1b1814',
+    '#ecebe8',
+    '#e2e1dd',
+    '#d4d2cd',
+    '#b6b4ae',
+    '#8a8882',
+    '#686661',
+    '#504e4a',
+    '#3c3b38',
+    '#292826',
+    '#1a1918',
   ],
-  // Warm neutral ladder tuned to Bitwig/Blender dark tiers (well #1e -> surface #2a -> panel #36 -> slot #44 -> body #51).
+  // Warm Graphite dark ramp (well/seam #16 -> surface #20 -> panel #30 -> slot #3e -> body #47).
   dark: [
-    '#ece9e4',
-    '#d2cfca',
-    '#b9b5af',
-    '#a4a09c',
-    '#8a8682',
-    '#514e49',
-    '#44413c',
-    '#363430',
-    '#2a2825',
-    '#1e1c1a',
+    '#efedea',
+    '#d0ceca',
+    '#b5b3ae',
+    '#9f9c97',
+    '#83807b',
+    '#474542',
+    '#3e3c39',
+    '#302f2c',
+    '#201f1d',
+    '#161514',
   ],
-  // Blender's signature accent/selection blue (#4772b3 at step 6): the one interactive accent.
+  // Studio Petrol interactive UI accent: step 6 (#1f7080, Lc -83.4 / 5.69:1) for solid fills,
+  // step 5 (#2c96a6) for crisp borders, focus rings, and tinted active chips (Lc -83.4 / 7.07:1).
   primary: [
-    '#eef3fb',
-    '#d5e1f4',
-    '#b3c9eb',
-    '#8daee0',
-    '#6d94d1',
-    '#5680c2',
-    '#4772b3',
-    '#395d94',
-    '#2c4975',
-    '#1f3557',
+    '#dff6fa',
+    '#b6e6ee',
+    '#89d1de',
+    '#5db9ca',
+    '#3da5b6',
+    '#2c96a6',
+    '#1f7080',
+    '#195a67',
+    '#13444e',
+    '#0d2e35',
   ],
-  // The same step in both schemes: white text holds 4.5:1 or more on it either way (4.85:1 on #4772b3).
+  // The same step in both schemes: white text holds 5.69:1 (APCA Lc -83.4) in both light and dark.
   primaryShade: { light: 6, dark: 6 },
   primaryRamp: {
-    core: '#4772b3',
+    core: '#1f7080',
     contrast: 90,
     curve: 'even',
     endpointChroma: 100,

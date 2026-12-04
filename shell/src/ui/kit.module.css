@@ -41,6 +41,7 @@
 .stripTitle {
   font-family: inherit;
   font-size: var(--mantine-font-size-md);
+  font-weight: var(--font-weight-heading);
   letter-spacing: var(--kit-strip-title-tracking);
   margin: 0;
   overflow: hidden;
@@ -93,7 +94,7 @@
 
 .sectionTitle {
   font-size: inherit;
-  font-weight: inherit;
+  font-weight: var(--font-weight-heading);
   line-height: var(--mantine-line-height-md);
   margin: 0;
   min-width: 0;

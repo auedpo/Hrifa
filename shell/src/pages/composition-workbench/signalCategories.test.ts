@@ -12,7 +12,7 @@ describe('signal categories', () => {
   it('colors follow the Bitwig-style mapping', () => {
     expect(signalCategoryHue).toEqual({
       rhythm: 'yellow',
-      pitch: 'orange',
+      pitch: 'violet',
       events: 'green',
       audio: 'red',
       numeric: null,

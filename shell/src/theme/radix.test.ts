@@ -42,7 +42,7 @@ describe('radix.ts', () => {
     }
   });
 
-  it('Radix --mark-<hue> holds 3:1 on --panel and --tint-<hue>-text holds 7:1 on --tint-<hue>-bg', () => {
+  it('studio --mark-<hue> holds 4.5:1 on --panel and --tint-<hue>-text holds 7:1 on --tint-<hue>-bg', () => {
     const out = semanticVariablesResolver({} as never);
     const panel = {
       light: hexToLinearRgb(defaultThemeTokens.white),
@@ -54,7 +54,7 @@ describe('radix.ts', () => {
         expect(
           linearContrast(mark, panel[scheme]),
           `${scheme} --mark-${hue}`
-        ).toBeGreaterThanOrEqual(3);
+        ).toBeGreaterThanOrEqual(4.5);
         const bg = hexToLinearRgb(out[scheme][`--tint-${hue}-bg`]);
         const text = hexToLinearRgb(out[scheme][`--tint-${hue}-text`]);
         expect(linearContrast(text, bg), `${scheme} --tint-${hue}`).toBeGreaterThanOrEqual(7);

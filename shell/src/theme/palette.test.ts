@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { apcaContrast } from './contrast';
 import {
   defaultMarkerHues,
   defaultMarkerRamp,
@@ -9,7 +10,7 @@ import {
   markLinear,
   markTint,
 } from './markers';
-import { defaultThemeTokens as tokens } from './tokens';
+import { defaultThemeTokens as tokens, STUDIO_MARK_HUES, STUDIO_MARKS } from './tokens';
 
 type Rgb = [number, number, number];
 
@@ -200,4 +201,36 @@ describe('categorical hue separation', () => {
     expect(closestPair(scheme, matrices.deuteranopia)).toBeGreaterThanOrEqual(4);
     expect(closestPair(scheme, matrices.protanopia)).toBeGreaterThanOrEqual(4);
   });
+});
+
+describe('WCAG 3 (APCA) studio palette guards', () => {
+  it('holds strong APCA contrast (|Lc| >= 75) on solid Petrol fills in both schemes', () => {
+    for (const scheme of schemes) {
+      const fill = tokens.primary[tokens.primaryShade[scheme]];
+      expect(Math.abs(apcaContrast('#ffffff', fill)), scheme).toBeGreaterThanOrEqual(75);
+    }
+  });
+
+  it('keeps neutral structural icons (dark[1] / gray[7]) crisp on wells and slots (|Lc| >= 65)', () => {
+    expect(Math.abs(apcaContrast(tokens.dark[1], tokens.dark[9]))).toBeGreaterThanOrEqual(70);
+    expect(Math.abs(apcaContrast(tokens.dark[1], tokens.dark[6]))).toBeGreaterThanOrEqual(65);
+    expect(Math.abs(apcaContrast(tokens.gray[7], tokens.gray[2]))).toBeGreaterThanOrEqual(65);
+    expect(Math.abs(apcaContrast(tokens.gray[7], tokens.gray[1]))).toBeGreaterThanOrEqual(70);
+  });
+
+  it.each(schemes)(
+    '%s: every studio domain mark holds >= 4.5:1 on panel and |Lc| >= 47 on well',
+    (scheme) => {
+      const panel = scheme === 'light' ? tokens.white : tokens.dark[7];
+      const well = scheme === 'light' ? tokens.gray[2] : tokens.dark[9];
+      for (const hue of STUDIO_MARK_HUES) {
+        const hex = STUDIO_MARKS[scheme][hue];
+        expect(contrast(hex, panel), `${scheme} ${hue} on panel`).toBeGreaterThanOrEqual(4.5);
+        expect(
+          Math.abs(apcaContrast(hex, well)),
+          `${scheme} ${hue} on well`
+        ).toBeGreaterThanOrEqual(47);
+      }
+    }
+  );
 });

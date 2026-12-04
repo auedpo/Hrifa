@@ -34,7 +34,7 @@ export function OutlinerMasterRowView({
     >
       <span className={classes.toggle} aria-hidden />
       <span className={classes.glyphIcon} style={TRACK_COLOR} aria-hidden>
-        <TrackIcon />
+        <TrackIcon size={12} />
       </span>
       <span className={classes.rowName}>{row.name}</span>
       <span className={classes.rowData} />

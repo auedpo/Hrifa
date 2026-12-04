@@ -64,7 +64,7 @@
             "/^(inherit|var\\(--mantine-font-size-(sm|md)\\))$/"
           ],
           "font-weight": [
-            "/^(400|inherit)$/"
+            "/^(400|inherit|var\\(--font-weight-(heading|active)\\))$/"
           ]
         }
       }

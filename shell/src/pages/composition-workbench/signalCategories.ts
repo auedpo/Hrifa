@@ -12,10 +12,10 @@ export type SignalCategory = 'rhythm' | 'pitch' | 'events' | 'audio' | 'numeric'
 /** The `--mark-<hue>` that draws a category; `null` is the neutral muted text color. */
 export const signalCategoryHue: Record<
   SignalCategory,
-  'yellow' | 'orange' | 'green' | 'red' | null
+  'yellow' | 'violet' | 'green' | 'red' | null
 > = {
   rhythm: 'yellow',
-  pitch: 'orange',
+  pitch: 'violet',
   events: 'green',
   audio: 'red',
   numeric: null,

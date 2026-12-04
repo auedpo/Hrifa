@@ -17,6 +17,7 @@ import { libraryObjectsOf, objectDataOf, TRACK_COLORS, type TrackColor } from '.
 import type { SharedData } from '../scene/sharedData';
 import type { FollowMode } from './arrangerFollow';
 import { DataBlockPreview } from './DataBlockPreview';
+import { TabIcon } from './PropertiesTabs';
 import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
 
@@ -114,6 +115,16 @@ export function ArrangerBandHeader({
       >
         {folded ? '▸' : '▾'}
       </button>
+      <span
+        style={{
+          color: folded ? 'var(--icon-neutral)' : 'var(--text)',
+          display: 'inline-flex',
+          flex: 'none',
+        }}
+        aria-hidden
+      >
+        <TabIcon tab="collection" size={12} open={!folded} />
+      </span>
       <span className={classes.nameText}>{band.name}</span>
       <SoloButton
         label={`${band.solo ? 'Unsolo' : 'Solo'} ${band.name}`}

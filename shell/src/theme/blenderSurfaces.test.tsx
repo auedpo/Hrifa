@@ -357,8 +357,39 @@ describe('Blender 2-tier widget surfaces (UI-RULES.md §3)', () => {
 
     expect(kitCss).toMatch(/\.scrub\s*\{[^}]*background:\s*var\(--panel-slot\)/);
     expect(kitCss).toMatch(/\.scrubInput\s*\{[^}]*background:\s*var\(--surface\)/);
+    expect(kitCss).toMatch(/\.stripTitle\s*\{[^}]*font-weight:\s*var\(--font-weight-heading\)/);
+    expect(kitCss).toMatch(/\.sectionTitle\s*\{[^}]*font-weight:\s*var\(--font-weight-heading\)/);
     expect(notesEditorCss).toMatch(
       /\.segmentedButton\s*\{[^}]*font-size:\s*var\(--mantine-font-size-md\)/
     );
+  });
+
+  it('uses 500 Medium strictly on filled active buttons and active segments while keeping default controls 400', () => {
+    document.documentElement.setAttribute('data-mantine-color-scheme', 'dark');
+
+    render(
+      <MantineProvider
+        theme={appTheme}
+        cssVariablesResolver={semanticVariablesResolver}
+        forceColorScheme="dark"
+      >
+        <Button variant="default">Regular Action</Button>
+        <Button variant="filled">Primary Action</Button>
+        <SegmentedControl data={['Set step', 'Chromatic']} defaultValue="Set step" />
+      </MantineProvider>
+    );
+
+    expect(
+      resolveComputedProp(screen.getByRole('button', { name: 'Regular Action' }), 'font-weight')
+    ).toBe('400');
+    expect(
+      resolveComputedProp(screen.getByRole('button', { name: 'Primary Action' }), 'font-weight')
+    ).toBe('500');
+    const activeSeg = screen.getByText('Set step').closest('.mantine-SegmentedControl-label');
+    const inactiveSeg = screen.getByText('Chromatic').closest('.mantine-SegmentedControl-label');
+    expect(activeSeg).not.toBeNull();
+    expect(inactiveSeg).not.toBeNull();
+    expect(resolveComputedProp(activeSeg!, 'font-weight')).toBe('500');
+    expect(resolveComputedProp(inactiveSeg!, 'font-weight')).toBe('400');
   });
 });

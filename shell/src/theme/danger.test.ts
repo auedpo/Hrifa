@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hexToLinearRgb, linearContrast, markHex, markTint } from './markers';
+import { hexToLinearRgb, linearContrast } from './markers';
 import { semanticVariablesResolver } from './semantic';
-import { defaultThemeTokens as T } from './tokens';
+import { defaultThemeTokens as T, STUDIO_MARKS, STUDIO_TINT_TEXT } from './tokens';
 
 /**
  * `--text-danger`: the text-safe red. Dark is `--tint-red-text`; light is `--mark-red` darkened by mixing 85% of it
@@ -21,14 +21,13 @@ const mixHex = (a: string, b: string, aPercent: number) => {
 function dangerAndSurfaces(scheme: 'light' | 'dark') {
   if (scheme === 'light') {
     return {
-      text: mixHex(markHex(T.markerHues.red, 'light', 'red'), T.black, 85),
+      text: mixHex(STUDIO_MARKS.light.red, T.black, 85),
       surfaces: { panel: T.white, slot: T.gray[1], input: T.white },
     };
   }
-  const base = { background: T.dark[6], hover: T.dark[5] };
   return {
-    text: markTint(T.markerHues.red, 'dark', base).text,
-    surfaces: { panel: T.dark[7], slot: T.dark[6], input: T.dark[6] },
+    text: STUDIO_TINT_TEXT.dark.red,
+    surfaces: { panel: T.dark[7], slot: T.dark[6], input: T.dark[8] },
   };
 }
 

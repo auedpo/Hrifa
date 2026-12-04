@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Popover, Text } from '@mantine/core';
 import { Button, MuteButton, Select, SoloButton } from '../../../ui';
 import {
@@ -644,15 +644,23 @@ function OutlinerRowView({
       </button>
       {row.kind === 'track' ? (
         <span className={classes.glyphIcon} style={TRACK_COLOR} aria-hidden>
-          <TrackIcon />
+          <TrackIcon size={12} />
         </span>
       ) : (
         <span
           className={classes.glyphIcon}
-          style={tabColor(row.kind === 'collection' ? 'collection' : 'object')}
+          style={
+            row.kind === 'collection' && !collapsed
+              ? ({ '--tab': 'var(--text)' } as CSSProperties)
+              : tabColor(row.kind === 'collection' ? 'collection' : 'object')
+          }
           aria-hidden
         >
-          <TabIcon tab={row.kind === 'collection' ? 'collection' : 'object'} />
+          <TabIcon
+            tab={row.kind === 'collection' ? 'collection' : 'object'}
+            size={12}
+            open={row.kind === 'collection' ? !collapsed : false}
+          />
         </span>
       )}
       {renaming ? (

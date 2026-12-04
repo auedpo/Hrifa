@@ -1,7 +1,13 @@
 import type { CSSVariablesResolver } from '@mantine/core';
 import { markerColorNames, markHex, markTint, type MarkScheme } from './markers';
 import { RADIX_HUES, RADIX_STEPS_USED, radixHex, type RadixScheme } from './radix';
-import { defaultThemeTokens, type ThemeTokens } from './tokens';
+import {
+  defaultThemeTokens,
+  STUDIO_MARK_HUES,
+  STUDIO_MARKS,
+  STUDIO_TINT_TEXT,
+  type ThemeTokens,
+} from './tokens';
 
 type Variables = Record<string, string>;
 
@@ -63,37 +69,42 @@ function mixHex(fgHex: string, bgHex: string, weight: number): string {
 }
 
 /**
- * `--rx-<hue>-<step>`: the Radix Colors step for the scheme (see radix.ts), for the colored tiles of the Modes and
- * Pairs panels. Also drives `--mark-<hue>` (step 11: high-contrast mark/line/dot) and `--tint-<hue>-*` (steps 3/4/12)
- * for the eight core Radix hues so all marks, lines, polygons, chips, and tiles share one Radix standard.
+ * `--rx-<hue>-<step>`: Radix Colors steps (see radix.ts), strictly for scientific heatmap tiles
+ * (Harmonic Field Lab Modes/Pairs, Affine Focus, Segment-Tangent). Never overwrites studio `--mark-*`.
  */
-function radixVariables(scheme: RadixScheme, baseHex: string): Variables {
+function radixVariables(scheme: RadixScheme): Variables {
   const variables: Variables = {};
   for (const hue of RADIX_HUES) {
     for (const step of RADIX_STEPS_USED) {
       variables[`--rx-${hue}-${step}`] = radixHex(scheme, hue, step);
     }
+  }
+  return variables;
+}
+
+/**
+ * Studio matte domain marks (`--mark-<hue>`) and high-contrast tints (`--tint-<hue>-*`) from the
+ * single source of truth in `tokens.ts` (`STUDIO_MARKS` / `STUDIO_TINT_TEXT`). Dark tint fills mix
+ * the deep light-mode ink onto `--panel` so tint text holds 7.8:1+ AAA; light tint fills mix onto
+ * `white` so tint text holds 9:1+ AAA.
+ */
+function studioMarkVariables(scheme: RadixScheme, baseHex: string): Variables {
+  const variables: Variables = {};
+  for (const hue of STUDIO_MARK_HUES) {
+    const mark = STUDIO_MARKS[scheme][hue];
+    const tintSource = STUDIO_MARKS.light[hue];
     const bg =
-      scheme === 'dark'
-        ? mixHex(radixHex('dark', hue, 8), baseHex, 0.3)
-        : mixHex(radixHex('light', hue, 6), baseHex, 0.28);
+      scheme === 'dark' ? mixHex(tintSource, baseHex, 0.34) : mixHex(tintSource, baseHex, 0.16);
     const bgHover =
-      scheme === 'dark'
-        ? mixHex(radixHex('dark', hue, 8), baseHex, 0.42)
-        : mixHex(radixHex('light', hue, 6), baseHex, 0.4);
-    const text = radixHex(scheme, hue, 12);
-    variables[`--mark-${hue}`] = radixHex(scheme, hue, 11);
+      scheme === 'dark' ? mixHex(tintSource, baseHex, 0.46) : mixHex(tintSource, baseHex, 0.24);
+    const text = STUDIO_TINT_TEXT[scheme][hue];
+    variables[`--mark-${hue}`] = mark;
     variables[`--tint-${hue}-bg`] = bg;
     variables[`--tint-${hue}-bg-hover`] = bgHover;
     variables[`--tint-${hue}-text`] = text;
     variables[`--mantine-color-${hue}-light`] = bg;
     variables[`--mantine-color-${hue}-light-hover`] = bgHover;
     variables[`--mantine-color-${hue}-light-color`] = text;
-  }
-  // Primary light variants track Radix blue.
-  for (const suffix of ['light', 'light-hover', 'light-color']) {
-    variables[`--mantine-primary-color-${suffix}`] = variables[`--mantine-color-blue-${suffix}`];
-    variables[`--mantine-color-primary-${suffix}`] = variables[`--mantine-color-blue-${suffix}`];
   }
   return variables;
 }
@@ -115,9 +126,12 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
   return () => ({
     variables: {
       '--accent': 'var(--mantine-primary-color-filled)',
+      '--accent-border': 'var(--mantine-color-primary-5)',
       '--accent-tint': 'var(--mantine-primary-color-light)',
       '--accent-tint-text': 'var(--mantine-primary-color-light-color)',
-      '--focus-ring': 'var(--mantine-primary-color-filled)',
+      '--focus-ring': 'var(--mantine-color-primary-5)',
+      '--font-weight-heading': '500',
+      '--font-weight-active': '500',
       '--radius-panel': 'var(--mantine-radius-default)',
       '--radius-control': 'var(--mantine-radius-sm)',
       '--radius-hairline': '2px',
@@ -149,8 +163,9 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--panel-slot': 'var(--mantine-color-gray-1)',
       '--panel-body': 'var(--mantine-color-white)',
       '--panel-header': 'var(--mantine-color-gray-1)',
-      '--grid': 'color-mix(in srgb, var(--mantine-color-gray-3) 45%, var(--mantine-color-gray-2))',
+      '--grid': 'var(--mantine-color-gray-3)',
       '--chrome': 'var(--mantine-color-white)',
+      '--icon-neutral': 'var(--mantine-color-gray-7)',
       '--row-alt': 'color-mix(in srgb, var(--mantine-color-black) 3.5%, transparent)',
       '--piano-key-white': 'var(--mantine-color-white)',
       '--piano-key-white-border': 'var(--mantine-color-gray-2)',
@@ -174,15 +189,16 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--control-border': 'var(--mantine-color-gray-4)',
       '--text-danger': 'color-mix(in srgb, var(--mark-red) 85%, var(--text))',
       '--mantine-color-error': 'var(--text-danger)',
-      '--mantine-color-default-border': 'var(--mantine-color-gray-2)',
+      '--mantine-color-default-border': 'var(--mantine-color-gray-3)',
       '--mantine-color-default-hover': 'var(--mantine-color-gray-1)',
       ...markerVariables(tokens, 'light'),
-      ...radixVariables('light', tokens.white),
-      // Match the ScrubNumber fill bar (26% --accent) so Light buttons/badges are calm and consistent.
+      ...radixVariables('light'),
+      ...studioMarkVariables('light', tokens.white),
+      // Petrol tinted chip/button fill on Warm Alabaster (Lc +78.8 / 9.06:1).
       '--mantine-primary-color-light':
-        'color-mix(in srgb, var(--mantine-primary-color-filled) 26%, transparent)',
+        'color-mix(in srgb, var(--mantine-primary-color-filled) 20%, transparent)',
       '--mantine-primary-color-light-hover':
-        'color-mix(in srgb, var(--mantine-primary-color-filled) 36%, transparent)',
+        'color-mix(in srgb, var(--mantine-primary-color-filled) 30%, transparent)',
       '--mantine-primary-color-light-color': tokens.primary[9],
       '--mantine-color-primary-light': 'var(--mantine-primary-color-light)',
       '--mantine-color-primary-light-hover': 'var(--mantine-primary-color-light-hover)',
@@ -196,10 +212,10 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--panel-slot': 'var(--mantine-color-dark-6)',
       '--panel-body': 'var(--mantine-color-dark-5)',
       '--panel-header':
-        'color-mix(in srgb, var(--mantine-color-dark-4) 10%, var(--mantine-color-dark-5))',
-      '--grid': 'color-mix(in srgb, var(--mantine-color-dark-4) 24%, var(--mantine-color-dark-5))',
-      '--chrome':
-        'color-mix(in srgb, var(--mantine-color-dark-4) 32%, var(--mantine-color-dark-5))',
+        'color-mix(in srgb, var(--mantine-color-dark-6) 50%, var(--mantine-color-dark-7))',
+      '--grid': 'var(--mantine-color-dark-9)',
+      '--chrome': 'var(--mantine-color-dark-5)',
+      '--icon-neutral': 'var(--mantine-color-dark-1)',
       '--row-alt': 'color-mix(in srgb, var(--mantine-color-black) 10%, transparent)',
       '--piano-key-white':
         'color-mix(in srgb, var(--mantine-color-dark-3) 50%, var(--mantine-color-dark-5))',
@@ -209,14 +225,13 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--piano-key-black-border': 'var(--mantine-color-black)',
       '--piano-key-black-text': 'var(--mantine-color-dark-2)',
       '--piano-key-c-border': 'var(--mantine-color-dark-7)',
-      '--roll-bg':
-        'color-mix(in srgb, var(--mantine-color-dark-6) 72%, var(--mantine-color-dark-5))',
-      '--roll-band-alt': 'color-mix(in srgb, var(--mantine-color-dark-8) 46%, transparent)',
-      '--roll-grid-sub': 'color-mix(in srgb, var(--mantine-color-dark-4) 24%, transparent)',
-      '--roll-grid-beat': 'color-mix(in srgb, var(--mantine-color-dark-3) 26%, transparent)',
-      '--roll-grid-bar': 'color-mix(in srgb, var(--mantine-color-dark-2) 40%, transparent)',
-      '--roll-grid-row': 'color-mix(in srgb, var(--mantine-color-dark-9) 45%, transparent)',
-      '--roll-grid-octave': 'color-mix(in srgb, var(--mantine-color-dark-9) 85%, transparent)',
+      '--roll-bg': 'var(--mantine-color-dark-6)',
+      '--roll-band-alt': 'color-mix(in srgb, var(--mantine-color-dark-9) 20%, transparent)',
+      '--roll-grid-sub': 'color-mix(in srgb, var(--mantine-color-dark-9) 24%, transparent)',
+      '--roll-grid-beat': 'color-mix(in srgb, var(--mantine-color-dark-9) 38%, transparent)',
+      '--roll-grid-bar': 'color-mix(in srgb, var(--mantine-color-dark-9) 62%, transparent)',
+      '--roll-grid-row': 'color-mix(in srgb, var(--mantine-color-dark-9) 36%, transparent)',
+      '--roll-grid-octave': 'color-mix(in srgb, var(--mantine-color-dark-9) 80%, transparent)',
       '--roll-note-tone': '84%',
       '--roll-note-neutral':
         'color-mix(in srgb, var(--mantine-color-dark-4) 18%, var(--panel-body))',
@@ -225,13 +240,13 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--control-border': 'var(--mantine-color-dark-4)',
       '--text-danger': 'var(--tint-red-text)',
       '--mantine-color-error': 'var(--text-danger)',
-      '--mantine-color-default-border': 'var(--mantine-color-dark-5)',
+      '--mantine-color-default-border': 'var(--mantine-color-dark-9)',
       ...markerVariables(tokens, 'dark'),
-      ...radixVariables('dark', tokens.dark[7]),
-      // Override Radix dark blue step 3 (#0d2847), which is darker than our warm-gray panels;
-      // mix primary-5 over --panel-slot so light buttons/badges stay noticeably blue without going dark.
-      '--mantine-primary-color-light': `color-mix(in srgb, ${tokens.primary[5]} 38%, var(--panel-slot))`,
-      '--mantine-primary-color-light-hover': `color-mix(in srgb, ${tokens.primary[5]} 50%, var(--panel-slot))`,
+      ...radixVariables('dark'),
+      ...studioMarkVariables('dark', tokens.dark[7]),
+      // Petrol tinted active chip/button over --panel-slot (Lc -83.4 / 7.07:1 with primary[0] ink).
+      '--mantine-primary-color-light': `color-mix(in srgb, ${tokens.primary[5]} 30%, var(--panel-slot))`,
+      '--mantine-primary-color-light-hover': `color-mix(in srgb, ${tokens.primary[5]} 42%, var(--panel-slot))`,
       '--mantine-primary-color-light-color': tokens.primary[0],
       '--mantine-color-primary-light': 'var(--mantine-primary-color-light)',
       '--mantine-color-primary-light-hover': 'var(--mantine-primary-color-light-hover)',

@@ -59,12 +59,9 @@
   display: block;
   fill: none;
   flex: none;
-  height: 1rem;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1;
-  width: 1rem;
 }
 
 .body {

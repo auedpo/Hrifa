@@ -4,7 +4,7 @@
   font-synthesis-weight: none;
 }
 
-/* Regular weight (400) for HTML defaults and Mantine controls that ship bold/semibold by default. */
+/* Regular weight (400) for HTML defaults and Mantine controls; 500 Medium is locked strictly to heading & active roles. */
 b,
 strong,
 th,
@@ -20,11 +20,18 @@ h6,
 .mantine-InputWrapper-label,
 .mantine-Menu-label,
 .mantine-SegmentedControl-label,
-.mantine-Modal-title,
-.mantine-Drawer-title,
 .mantine-Tabs-tab,
 .mantine-Alert-title {
   font-weight: 400;
+}
+
+.mantine-Modal-title,
+.mantine-Drawer-title {
+  font-weight: var(--font-weight-heading);
+}
+
+.mantine-Button-root[data-variant='filled'] {
+  font-weight: var(--font-weight-active);
 }
 
 body {
@@ -273,6 +280,7 @@ body {
 .mantine-SegmentedControl-root[data-size='sm'] .mantine-SegmentedControl-label[data-active='true'],
 .mantine-SegmentedControl-root[data-size='xs'] .mantine-SegmentedControl-label[data-active='true'] {
   color: var(--mantine-primary-color-contrast);
+  font-weight: var(--font-weight-active);
 }
 
 /* Switch, Checkbox, Radio, Badge, Chip, Tabs */

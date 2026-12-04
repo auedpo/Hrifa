@@ -130,6 +130,10 @@
   background: var(--panel-header);
 }
 
+.row[aria-selected='true'] .rowName {
+  font-weight: var(--font-weight-active);
+}
+
 .rowDrop {
   box-shadow: inset 0 0 0 1px var(--text-subtle);
 }
@@ -259,6 +263,7 @@
   color: var(--text);
   flex: 1 1 0;
   font-size: var(--mantine-font-size-md);
+  font-weight: var(--font-weight-heading);
 }
 
 .cards {
@@ -301,6 +306,7 @@
   display: inline-flex;
   flex: 1 1 0;
   font: inherit;
+  font-weight: var(--font-weight-heading);
   gap: 0.25rem;
   line-height: var(--mantine-line-height-md);
   min-width: 0;

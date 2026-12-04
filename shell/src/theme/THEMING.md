@@ -203,9 +203,7 @@ from the canonical token ramp (`xs = 11px`, `sm = 12px`, `md = 13px`, `lg = 15px
 - **Micro (`sm`, `12px`, `--mantine-font-size-sm`)**: compact badges and secondary metadata (`S`/`M`
   letter toggles, meter scales, dB readouts, status/ready lines, fold carets, helper descriptions,
   compact tables). `xs` (`11px`) is reserved for genuinely tiny sub-micro annotations.
-- **Regular weight (`400`) everywhere**, in the Studio and the Extended tier alike (GOVERNANCE-11; a
-  heavier weight needs its own `DECISIONS.md` row), with `font-synthesis-weight: none` in
-  `global.css` so `DM Mono` never synthesizes faux bold.
+- **Regular weight (`400`) by default**, with **`500` Medium** locked strictly to `--font-weight-heading` (panel/strip titles, collapsible section headers, modal/drawer titles) and `--font-weight-active` (solid filled accent buttons, active segmented-control options, selected Outliner row title), enforced by `.stylelintrc.json` (raw `500`/`600`/`700`/`bold` remain banned in CSS modules) and `font-synthesis-weight: none` in `global.css` (`DM Mono` stays `400`).
 
 ### 7. One icon family
 
