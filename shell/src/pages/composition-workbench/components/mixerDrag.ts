@@ -110,6 +110,9 @@ function applyGainDom(stripEl: HTMLElement | null, db: number | null) {
   }
 }
 
+const finiteCoord = (value: number | undefined, fallback: number): number =>
+  Number.isFinite(value) ? (value as number) : fallback;
+
 export function startMixerGainDrag(
   event: ReactPointerEvent<HTMLElement>,
   opts: {
@@ -132,14 +135,15 @@ export function startMixerGainDrag(
     stripEl.dataset.dragging = 'true';
   }
 
-  let lastY = event.clientY;
+  let lastY = finiteCoord(event.clientY, 0);
   let currentDb = startGainDb === null ? GAIN_DB_MIN - 0.5 : startGainDb;
   let lastSnapped: number | null = startGainDb;
   let moved = false;
 
   const onMove = (ev: PointerEvent) => {
-    const dy = lastY - ev.clientY;
-    lastY = ev.clientY;
+    const y = finiteCoord(ev.clientY, lastY);
+    const dy = lastY - y;
+    lastY = y;
     moved = true;
     const rate = 0.3 * (ev.shiftKey ? SHIFT_FINE : 1);
     currentDb = Math.max(GAIN_DB_MIN - 1, Math.min(GAIN_DB_MAX, currentDb + dy * rate));
@@ -262,17 +266,19 @@ export function startMixerPanDrag(
   target.setPointerCapture?.(event.pointerId);
   const panRowEl = target.parentElement;
 
-  let lastX = event.clientX;
-  let lastY = event.clientY;
+  let lastX = finiteCoord(event.clientX, 0);
+  let lastY = finiteCoord(event.clientY, 0);
   let current = initialPan;
   let lastSnapped = initialPan;
   let moved = false;
 
   const onMove = (ev: PointerEvent) => {
     // 2D scrub matching ScrubNumber: Right or Up pans Right (+); Left or Down pans Left (-).
-    const delta = ev.clientX - lastX + (lastY - ev.clientY);
-    lastX = ev.clientX;
-    lastY = ev.clientY;
+    const x = finiteCoord(ev.clientX, lastX);
+    const y = finiteCoord(ev.clientY, lastY);
+    const delta = x - lastX + (lastY - y);
+    lastX = x;
+    lastY = y;
     moved = true;
     const mult = ev.shiftKey ? SHIFT_FINE : 1;
     current = Math.max(-1, Math.min(1, current + (delta / 70) * 2 * mult));
@@ -392,17 +398,19 @@ export function startMixerSendDrag(
   target.setPointerCapture?.(event.pointerId);
   target.dataset.dragging = 'true';
 
-  let lastX = event.clientX;
-  let lastY = event.clientY;
+  let lastX = finiteCoord(event.clientX, 0);
+  let lastY = finiteCoord(event.clientY, 0);
   let current = initialPct;
   let lastRounded = initialPct;
   let moved = false;
 
   const onMove = (ev: PointerEvent) => {
     // 2D scrub matching ScrubNumber: Right or Up increases send %; Left or Down decreases.
-    const delta = ev.clientX - lastX + (lastY - ev.clientY);
-    lastX = ev.clientX;
-    lastY = ev.clientY;
+    const x = finiteCoord(ev.clientX, lastX);
+    const y = finiteCoord(ev.clientY, lastY);
+    const delta = x - lastX + (lastY - y);
+    lastX = x;
+    lastY = y;
     moved = true;
     const mult = ev.shiftKey ? SHIFT_FINE : 1;
     current = Math.max(0, Math.min(100, current + (delta / 70) * 100 * mult));
