@@ -249,9 +249,9 @@ export function trackPaletteInk(hex: string): string {
 /*
  * One subtle warm-neutral family (Warm Alabaster light / Warm Graphite dark), lightest to darkest
  * in each ramp (3-5pt R-B spread, never manila-yellow or blue-obsidian):
- *   light  gray-0 page · white panel · gray-1 slot/header · gray-2 well · gray-3 machined seam
- *          gray-4 control border · gray-5 subtle text · gray-6 muted text · gray-7 neutral icons
- *          black main text
+ *   light  gray-0 page · 40% gray-0/white panel · white body/raised · gray-1 slot/header
+ *          gray-2 well/inset · gray-3 seam/border · gray-4 control border · gray-5 subtle text
+ *          gray-6 muted text · gray-7 neutral icons · black main text
  *   dark   dark-9 well (--seam mixes 55% black / dark-9) · dark-8 page · dark-7 panel · dark-6 slot
  *          dark-5 body/hover · dark-4 control border · dark-3 subtle text · dark-2 muted text
  *          dark-1 neutral icons · dark-0 main text
@@ -286,7 +286,7 @@ export const defaultThemeTokens: ThemeTokens = {
     '#222221',
   ],
   // Studio Petrol interactive UI accent: step 6 (#1f7080, Lc -83.4 / 5.69:1) for solid fills,
-  // step 5 (#2c96a6) for crisp borders, focus rings, and tinted active chips (Lc -83.4 / 7.07:1).
+  // step 5 (#2c96a6) for crisp borders, focus rings, and tinted active chips (5.54:1 on --panel-slot).
   primary: [
     '#dff6fa',
     '#b6e6ee',

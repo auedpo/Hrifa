@@ -431,7 +431,7 @@
 }
 
 .block[data-colored='true'] {
-  background: color-mix(in srgb, var(--track-color) 52%, var(--roll-bg));
+  background: color-mix(in srgb, var(--track-color) 34%, var(--surface));
   border-color: color-mix(in srgb, var(--track-color) 78%, var(--roll-note-edge));
 }
 
@@ -527,7 +527,7 @@
 }
 
 .block[data-colored='true'] .preview {
-  fill: color-mix(in srgb, var(--text) 55%, transparent);
+  fill: color-mix(in srgb, var(--text) 80%, transparent);
 }
 
 /*

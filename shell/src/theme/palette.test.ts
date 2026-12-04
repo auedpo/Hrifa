@@ -252,13 +252,22 @@ describe('WCAG 3 (APCA) studio palette guards', () => {
           `${scheme} ${hue} on well`
         ).toBeGreaterThanOrEqual(47);
       }
+      if (scheme === 'light') {
+        for (const hue of TRACK_PALETTE_HUES) {
+          expect(
+            contrast(TRACK_PALETTE.light.studio[hue], panel),
+            `light studio ${hue} on panel`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
     }
   );
 
   it.each(schemes)(
-    '%s: track swatches clear WCAG 3 APCA |Lc| >= 54 on headers and >= 4.5:1 on send fills',
+    '%s: track swatches clear WCAG 3 APCA |Lc| >= 54 on headers, >= 4.5:1 on send fills, and >= 3:1 on clip previews',
     (scheme) => {
       const well = scheme === 'light' ? tokens.gray[2] : tokens.dark[9];
+      const surface = roles[scheme].page;
       const text = scheme === 'light' ? tokens.black : tokens.dark[0];
       const sendWeight = scheme === 'light' ? 0.3 : 0.44;
       for (const step of TRACK_PALETTE_STEPS) {
@@ -274,6 +283,16 @@ describe('WCAG 3 (APCA) studio palette guards', () => {
             contrast(text, sendBg),
             `${scheme} ${step} ${hue} send bar`
           ).toBeGreaterThanOrEqual(4.5);
+          // Colored Arranger clip body (34% swatch / 66% --surface) + note preview (80% --text, 60% muted).
+          const clipBg = mixSrgb(swatch, surface, 0.34);
+          expect(
+            contrast(mixSrgb(text, clipBg, 0.8), clipBg),
+            `${scheme} ${step} ${hue} clip preview`
+          ).toBeGreaterThanOrEqual(4);
+          expect(
+            contrast(mixSrgb(text, clipBg, 0.6), clipBg),
+            `${scheme} ${step} ${hue} muted clip preview`
+          ).toBeGreaterThanOrEqual(3);
         }
       }
     }

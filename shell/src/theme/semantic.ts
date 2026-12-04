@@ -88,8 +88,8 @@ function radixVariables(scheme: RadixScheme): Variables {
 /**
  * Studio matte domain marks (`--mark-<hue>`) and high-contrast tints (`--tint-<hue>-*`) from the
  * single source of truth in `tokens.ts` (`STUDIO_MARKS` / `STUDIO_TINT_TEXT`). Dark tint fills mix
- * the deep light-mode ink onto `--panel` so tint text holds 7.8:1+ AAA; light tint fills mix onto
- * `white` so tint text holds 9:1+ AAA.
+ * the deep light-mode ink onto `--surface` (`dark-8`) so tint text holds 7.8:1+ AAA; light tint
+ * fills mix onto `white` so tint text holds 9:1+ AAA.
  */
 function studioMarkVariables(scheme: RadixScheme, baseHex: string): Variables {
   const variables: Variables = {};
@@ -222,7 +222,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       ...radixVariables('light'),
       ...studioMarkVariables('light', tokens.white),
       ...trackPaletteVariables('light'),
-      // Petrol tinted chip/button fill on Warm Alabaster (Lc +78.8 / 9.06:1).
+      // Petrol tinted chip/button fill on Warm Alabaster (9.81:1 on --panel / 8.68:1 on --panel-slot).
       '--mantine-primary-color-light':
         'color-mix(in srgb, var(--mantine-primary-color-filled) 20%, transparent)',
       '--mantine-primary-color-light-hover':
@@ -280,7 +280,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       ...radixVariables('dark'),
       ...studioMarkVariables('dark', tokens.dark[8]),
       ...trackPaletteVariables('dark'),
-      // Petrol tinted active chip/button over --panel-slot (Lc -83.4 / 7.07:1 with primary[0] ink).
+      // Petrol tinted active chip/button over --panel-slot (5.54:1 with primary[0] ink).
       '--mantine-primary-color-light': `color-mix(in srgb, ${tokens.primary[5]} 30%, var(--panel-slot))`,
       '--mantine-primary-color-light-hover': `color-mix(in srgb, ${tokens.primary[5]} 42%, var(--panel-slot))`,
       '--mantine-primary-color-light-color': tokens.primary[0],
