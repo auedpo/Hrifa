@@ -1,8 +1,9 @@
-# DIGEST: workbench horizon-1 arc (builders read this plus their milestone section in `ARC.md`)
+# DIGEST: workbench (no active arc after `etude-fixes`; builders read this plus their milestone section in the next `ARC.md`)
 
 Overwritten by the orchestrator at each milestone end. Cap 100 lines. Arc `horizon-1` (`fixes-2` archived in `old/`). Locks: see `arcs/LOCKS.md`.
 
 ## Contracts and shapes
+- Etude fixes (W-154..W-163, archived `old/ARC.etude-fixes.md`): selection id `'master'` (`MASTER_SELECTION_ID`, `scene/sceneSession.ts`) is a selectable track; Properties has six tabs always shown, inapplicable ones dimmed (`liveTabs`, `resolvePropertiesTab`; a track or Master opens its own tab), and a click picks the tab in ONE update (`scene/selectWithTab.ts`). Arranger right edge: top half = clip length, bottom half = data-block loop length plus clip, one undo step (`dataBlocks/loopLength.ts` `setLoopLength`, `components/arrangerClipEdge.ts`). Rhythm blocks store `metadata.rhythmWindow` = { start, loopOn, loopStart, loopEnd } (quarters) and window playback like Notes (`dataBlocks/rhythmWindow.ts`; modifiers on rhythm are NOT windowed); rhythm Properties panel `RhythmPropertiesPanel.tsx` shares rows with Notes (`PropertyRows.tsx`). Both roll editors pass `endMarker`/`loopBand`/`onLoopChange` to the shared roll (`useLoopBandEdit.ts`, coalesce key `${id}:loopBand`). No hand-made controls (W-155, `check-boundaries`); broad test runs are blocked by `guard_test_scope.py` (W-159).
 - A data-block on the desk is a `StoredDataBlock` (`dataBlocks/`): `{ id, typeId, name, payload, ... }`. Scene records use `payload: { kind: 'record', data }`; read them with `sceneDataOf`, `trackDataOf`, `collectionDataOf`, `objectDataOf` (`scene/sceneTypes.ts`).
 - `SceneData` (`scene/sceneTypes.ts`): `rootCollectionRef`, `markers`, `masterGainDb`, `masterMute`, `masterInserts?` (W-136), `returnsAsTracks?: true` (W-134).
 - `TrackData` (`scene/sceneTypes.ts`): mute, color, solo, gainDb, pan, synthPatch, inserts, sends, `isReturn?` (W-134).
