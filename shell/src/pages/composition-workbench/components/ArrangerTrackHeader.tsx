@@ -13,7 +13,15 @@ import {
 } from '../scene/libraryOps';
 import { setPrimaryDataWithFit } from '../scene/objectCreationOps';
 import type { OpEnv, SceneOpResult } from '../scene/sceneOps';
-import { libraryObjectsOf, objectDataOf, TRACK_COLORS, type TrackColor } from '../scene/sceneTypes';
+import {
+  libraryObjectsOf,
+  objectDataOf,
+  TRACK_COLOR_HUES,
+  TRACK_COLOR_STEPS,
+  trackColorCss,
+  trackColorToken,
+  type TrackColor,
+} from '../scene/sceneTypes';
 import type { SharedData } from '../scene/sharedData';
 import type { FollowMode } from './arrangerFollow';
 import { DataBlockPreview } from './DataBlockPreview';
@@ -281,19 +289,26 @@ export function ArrangerLaneHeader({
               aria-label={`Colors for ${lane.name}`}
               onClick={(event) => event.stopPropagation()}
             >
-              {TRACK_COLORS.map((hue) => (
-                <button
-                  key={hue}
-                  type="button"
-                  className={`${classes.colorSwatch} ${
-                    lane.color === hue ? classes.colorSwatchActive : ''
-                  }`}
-                  aria-label={hue}
-                  aria-pressed={lane.color === hue}
-                  style={{ '--swatch-color': `var(--mark-${hue})` } as CSSProperties}
-                  onClick={() => onSelectTrackColor(hue)}
-                />
-              ))}
+              {TRACK_COLOR_STEPS.flatMap((step) =>
+                TRACK_COLOR_HUES.map((hue) => {
+                  const token = trackColorToken(hue, step);
+                  const label = step === 'studio' ? hue : `${hue} ${step}`;
+                  return (
+                    <button
+                      key={token}
+                      type="button"
+                      className={`${classes.colorSwatch} ${
+                        lane.color === token ? classes.colorSwatchActive : ''
+                      }`}
+                      aria-label={label}
+                      aria-pressed={lane.color === token}
+                      title={label}
+                      style={{ '--swatch-color': trackColorCss(token) } as CSSProperties}
+                      onClick={() => onSelectTrackColor(token)}
+                    />
+                  );
+                })
+              )}
               <button
                 type="button"
                 className={`${classes.colorSwatch} ${classes.colorNeutral} ${

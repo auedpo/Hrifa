@@ -92,6 +92,7 @@ import {
   collectionDataOf,
   objectDataOf,
   resolvedObjectFields,
+  trackColorCss,
   trackDataOf,
 } from '../scene/sceneTypes';
 import { selectWithTab } from '../scene/selectWithTab';
@@ -1221,7 +1222,7 @@ function ArrangerBody() {
         style={
           {
             height: `${subRem * lane.subLanes}rem`,
-            '--track-color': lane.color ? `var(--mark-${lane.color})` : undefined,
+            '--track-color': trackColorCss(lane.color),
           } as CSSProperties
         }
       >

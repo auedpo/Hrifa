@@ -9,7 +9,7 @@ const UI_FONT_DATA = UI_FONT_OPTIONS.map((font) => ({
   label: font.label,
 }));
 
-/** Lucide `square-code`, ported to the 16 grid in the same 12-unit box as the File icon. */
+/** Semi-filled 16×16 hardware plate with `< >` chevrons, matched to `FileMenuIcon`. */
 function DeveloperMenuIcon() {
   return (
     <svg
@@ -18,14 +18,14 @@ function DeveloperMenuIcon() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
       style={{ display: 'block', flex: 'none' }}
     >
-      <rect x="1.5" y="1.5" width="12" height="12" rx="2" />
-      <path d="M6.5 5.5l-2 2 2 2M8.5 9.5l2-2-2-2" />
+      <rect x="1.5" y="2" width="13" height="12" rx="2" fill="currentColor" fillOpacity="0.2" />
+      <path d="M6.2 5.6L3.8 8l2.4 2.4M9.8 5.6L12.2 8l-2.4 2.4" />
     </svg>
   );
 }

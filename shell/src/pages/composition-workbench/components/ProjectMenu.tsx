@@ -40,14 +40,14 @@ function FileMenuIcon() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
       style={{ display: 'block', flex: 'none' }}
     >
-      <rect x="1.5" y="1.5" width="12" height="12" rx="2" />
-      <path d="M4.5 4.5h6M4.5 7.5h6M4.5 10.5h6" />
+      <rect x="1.5" y="2" width="13" height="12" rx="2" fill="currentColor" fillOpacity="0.2" />
+      <path d="M4.5 5.4h7M4.5 8h7M4.5 10.6h5" />
     </svg>
   );
 }

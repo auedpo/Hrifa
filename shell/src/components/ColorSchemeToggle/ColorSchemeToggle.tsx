@@ -14,14 +14,14 @@ function SunIcon() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.45"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       style={{ display: 'block', flex: 'none' }}
     >
-      <circle cx="8" cy="8" r="3" />
-      <path d="M8 0.5v2M8 13.5v2M0.5 8h2M13.5 8h2M2.7 2.7l1.4 1.4M11.9 11.9l1.4 1.4M13.3 2.7l-1.4 1.4M4.1 11.9l-1.4 1.4" />
+      <circle cx="8" cy="8" r="3.3" fill="currentColor" stroke="none" />
+      <path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1" />
     </svg>
   );
 }
@@ -32,15 +32,11 @@ function MoonIcon() {
       width="16"
       height="16"
       viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
       aria-hidden="true"
       style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M15 9.6A7 7 0 1 1 6.4 1a5.4 5.4 0 0 0 8.6 8.6z" />
+      <path d="M14.2 9.8A6.4 6.4 0 1 1 6.2 1.8a5 5 0 0 0 8 8z" />
     </svg>
   );
 }

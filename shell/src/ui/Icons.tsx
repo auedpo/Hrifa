@@ -73,7 +73,7 @@ export function CheckGlyph({ size = 12, style, ...rest }: IconSvgProps & { size?
   );
 }
 
-/** Lucide `copy-plus` ported 1:1 onto 16×16 (every straight edge & plus arm on .5 coords). */
+/** Semi-filled 16×16 hardware `copy-plus` glyph. */
 export function CopyPlusGlyph({ style, ...rest }: IconSvgProps) {
   return (
     <svg
@@ -82,21 +82,29 @@ export function CopyPlusGlyph({ style, ...rest }: IconSvgProps) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1}
+      strokeWidth={1.4}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       style={style ? { ...ICON_STYLE, ...style } : ICON_STYLE}
       {...rest}
     >
-      <rect x="5.5" y="5.5" width="10" height="10" rx="1.5" />
-      <path d="M3.5 10.5h-2a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v2" />
-      <path d="M10.5 8v5M8 10.5h5" />
+      <rect
+        x="5.2"
+        y="5.2"
+        width="9.5"
+        height="9.5"
+        rx="1.4"
+        fill="currentColor"
+        fillOpacity="0.22"
+      />
+      <path d="M3.4 10.2H2.2a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1.2" />
+      <path d="M10 7.7v4.6M7.7 10h4.6" />
     </svg>
   );
 }
 
-/** Lucide `copy` ported 1:1 onto 16×16 (all card edges on .5 coords). */
+/** Semi-filled 16×16 hardware `copy` glyph. */
 export function CopyGlyph({ style, ...rest }: IconSvgProps) {
   return (
     <svg
@@ -105,20 +113,28 @@ export function CopyGlyph({ style, ...rest }: IconSvgProps) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1}
+      strokeWidth={1.4}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       style={style ? { ...ICON_STYLE, ...style } : ICON_STYLE}
       {...rest}
     >
-      <rect x="5.5" y="5.5" width="10" height="10" rx="1.5" />
-      <path d="M3.5 10.5h-2a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v2" />
+      <rect
+        x="5.2"
+        y="5.2"
+        width="9.5"
+        height="9.5"
+        rx="1.4"
+        fill="currentColor"
+        fillOpacity="0.22"
+      />
+      <path d="M3.4 10.2H2.2a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1.2" />
     </svg>
   );
 }
 
-/** Lucide `unlink` ported 1:1 onto 16×16 (all 4 break ticks on .5 coords). */
+/** Crisp 1.5px 16×16 `unlink` glyph. */
 export function UnlinkGlyph({ style, ...rest }: IconSvgProps) {
   return (
     <svg
@@ -127,43 +143,42 @@ export function UnlinkGlyph({ style, ...rest }: IconSvgProps) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1}
+      strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       style={style ? { ...ICON_STYLE, ...style } : ICON_STYLE}
       {...rest}
     >
-      <path d="M12.25 8.25l1.75-1.75a3.5 3.5 0 0 0-4.95-4.95L7.3 3.3" />
-      <path d="M3.75 7.75L2 9.5a3.5 3.5 0 0 0 4.95 4.95L8.7 12.7" />
-      <path d="M5.5 0.5v2M0.5 5.5h2M10.5 13.5v2M13.5 10.5h2" />
+      <path d="M12 8.2l1.6-1.6a3.2 3.2 0 0 0-4.5-4.5L7.5 3.7" />
+      <path d="M4 7.8L2.4 9.4a3.2 3.2 0 0 0 4.5 4.5l1.6-1.6" />
+      <path d="M5.4 1.2v1.8M1.2 5.4H3M10.6 13v1.8M13 10.6h1.8" />
     </svg>
   );
 }
 
-/** Lucide `settings` gear ported 1:1 onto 16×16 full-bleed. */
+/** Solid 16×16 hardware `settings` gear glyph. */
 export function GearGlyph({ style, ...rest }: IconSvgProps) {
   return (
     <svg
       width={16}
       height={16}
       viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
       aria-hidden="true"
       style={style ? { ...ICON_STYLE, ...style } : ICON_STYLE}
       {...rest}
     >
-      <path d="M6.25 2.1a1.75 1.75 0 0 1 3.5 0 1.75 1.75 0 0 0 2.49 1.44 1.75 1.75 0 0 1 1.75 3.02 1.75 1.75 0 0 0 0 2.88 1.75 1.75 0 0 1-1.75 3.02 1.75 1.75 0 0 0-2.49 1.44 1.75 1.75 0 0 1-3.5 0 1.75 1.75 0 0 0-2.49-1.44 1.75 1.75 0 0 1-1.75-3.02 1.75 1.75 0 0 0 0-2.88 1.75 1.75 0 0 1 1.75-3.02 1.75 1.75 0 0 0 2.49-1.44z" />
-      <circle cx="8" cy="8" r="2.25" />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M6.5 1.6h3l.4 1.7c.5.2.9.4 1.3.8l1.6-.6 1.5 2.6-1.2 1.2c.1.5.1 1 0 1.4l1.2 1.2-1.5 2.6-1.6-.6c-.4.3-.8.6-1.3.8l-.4 1.7h-3l-.4-1.7c-.5-.2-.9-.4-1.3-.8l-1.6.6-1.5-2.6 1.2-1.2a4.6 4.6 0 0 1 0-1.4L1.7 6.1l1.5-2.6 1.6.6c.4-.3.8-.6 1.3-.8zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"
+      />
     </svg>
   );
 }
 
-/** Lucide `trash-2` ported 1:1 onto 16×16 full-bleed (rectilinear lines on .5 coords). */
+/** Solid-lid / semi-filled 16×16 hardware `trash` glyph. */
 export function TrashGlyph({ style, ...rest }: IconSvgProps) {
   return (
     <svg
@@ -172,14 +187,21 @@ export function TrashGlyph({ style, ...rest }: IconSvgProps) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1}
+      strokeWidth={1.35}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       style={style ? { ...ICON_STYLE, ...style } : ICON_STYLE}
       {...rest}
     >
-      <path d="M1.5 3.5h13M5.5 3.5v-2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M2.5 3.5l.8 11a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-11M6.5 6.5v5M9.5 6.5v5" />
+      <rect x="2" y="3" width="12" height="1.8" rx="0.6" fill="currentColor" stroke="none" />
+      <path d="M5.6 3V1.8a.8.8 0 0 1 .8-.8h3.2a.8.8 0 0 1 .8.8V3" />
+      <path
+        d="M3.2 5.4h9.6l-.7 8.4a1 1 0 0 1-1 .9H4.9a1 1 0 0 1-1-.9z"
+        fill="currentColor"
+        fillOpacity="0.28"
+      />
+      <path d="M6.5 7.5v4.5M9.5 7.5v4.5" />
     </svg>
   );
 }

@@ -10,7 +10,12 @@ export {
   STUDIO_MARK_HUES,
   STUDIO_MARKS,
   STUDIO_TINT_TEXT,
+  TRACK_PALETTE,
+  TRACK_PALETTE_HUES,
+  TRACK_PALETTE_STEPS,
   type StudioMarkHue,
+  type TrackPaletteHue,
+  type TrackPaletteStep,
 } from './tokens';
 export * from './radix';
 export * from './radixRoles';

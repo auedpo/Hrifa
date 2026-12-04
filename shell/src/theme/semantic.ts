@@ -6,6 +6,9 @@ import {
   STUDIO_MARK_HUES,
   STUDIO_MARKS,
   STUDIO_TINT_TEXT,
+  TRACK_PALETTE,
+  TRACK_PALETTE_HUES,
+  TRACK_PALETTE_STEPS,
   type ThemeTokens,
 } from './tokens';
 
@@ -110,6 +113,21 @@ function studioMarkVariables(scheme: RadixScheme, baseHex: string): Variables {
 }
 
 /**
+ * Stepped matte track colors (`--track-<hue>-deep`, `--track-<hue>`, `--track-<hue>-soft`)
+ * for the 11×3 track color picker, Arranger stripes/clips, and Mixer strips.
+ */
+function trackPaletteVariables(scheme: RadixScheme): Variables {
+  const variables: Variables = {};
+  for (const step of TRACK_PALETTE_STEPS) {
+    for (const hue of TRACK_PALETTE_HUES) {
+      const name = step === 'studio' ? `--track-${hue}` : `--track-${hue}-${step}`;
+      variables[name] = TRACK_PALETTE[scheme][step][hue];
+    }
+  }
+  return variables;
+}
+
+/**
  * Application roles. Apps use these names, never palette positions. Mantine's stock mapping of
  * neutral steps to roles is kept, except in three places the roles need more than it offers:
  *  - the page is its own tier (`--surface`), so a panel is visibly distinct from it;
@@ -166,6 +184,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--grid': 'var(--mantine-color-gray-3)',
       '--chrome': 'var(--mantine-color-white)',
       '--icon-neutral': 'var(--mantine-color-gray-7)',
+      '--letter-active-ink': 'var(--mantine-color-white)',
       '--row-alt': 'color-mix(in srgb, var(--mantine-color-black) 3.5%, transparent)',
       '--piano-key-white': 'var(--mantine-color-white)',
       '--piano-key-white-border': 'var(--mantine-color-gray-2)',
@@ -194,6 +213,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       ...markerVariables(tokens, 'light'),
       ...radixVariables('light'),
       ...studioMarkVariables('light', tokens.white),
+      ...trackPaletteVariables('light'),
       // Petrol tinted chip/button fill on Warm Alabaster (Lc +78.8 / 9.06:1).
       '--mantine-primary-color-light':
         'color-mix(in srgb, var(--mantine-primary-color-filled) 20%, transparent)',
@@ -216,6 +236,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--grid': 'var(--mantine-color-dark-9)',
       '--chrome': 'var(--mantine-color-dark-5)',
       '--icon-neutral': 'var(--mantine-color-dark-1)',
+      '--letter-active-ink': 'var(--mantine-color-dark-9)',
       '--row-alt': 'color-mix(in srgb, var(--mantine-color-black) 10%, transparent)',
       '--piano-key-white':
         'color-mix(in srgb, var(--mantine-color-dark-3) 50%, var(--mantine-color-dark-5))',
@@ -244,6 +265,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       ...markerVariables(tokens, 'dark'),
       ...radixVariables('dark'),
       ...studioMarkVariables('dark', tokens.dark[7]),
+      ...trackPaletteVariables('dark'),
       // Petrol tinted active chip/button over --panel-slot (Lc -83.4 / 7.07:1 with primary[0] ink).
       '--mantine-primary-color-light': `color-mix(in srgb, ${tokens.primary[5]} 30%, var(--panel-slot))`,
       '--mantine-primary-color-light-hover': `color-mix(in srgb, ${tokens.primary[5]} 42%, var(--panel-slot))`,

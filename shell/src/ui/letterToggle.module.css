@@ -26,33 +26,39 @@
   color: var(--text);
 }
 
-/* Mute = solid orange with high-contrast dark text (no outline during solo). */
+/* Mute = solid orange LED inside the locked dark 1px bezel (no optical size swell). */
 .letter[data-kind='mute'][aria-pressed='true'],
 .letter[data-kind='mute'][aria-pressed='true']:hover:not(:disabled) {
   background: var(--mark-orange);
-  border-color: var(--mark-orange);
-  color: var(--mantine-color-dark-9);
+  border-color: var(--grid);
+  color: var(--letter-active-ink);
+  font-weight: var(--font-weight-active);
 }
 
-/* Solo = solid yellow with high-contrast dark text. */
+/* Solo inherited = inner inset yellow ring inside the locked dark bezel. */
 .letter[data-kind='solo'][data-inherited='true'] {
-  border-color: var(--mark-yellow);
+  border-color: var(--grid);
+  box-shadow: inset 0 0 0 1px var(--mark-yellow);
   color: var(--mark-yellow);
 }
 
+/* Solo = solid brass LED inside the locked dark 1px bezel. */
 .letter[data-kind='solo'][aria-pressed='true'],
 .letter[data-kind='solo'][aria-pressed='true']:hover:not(:disabled) {
   background: var(--mark-yellow);
-  border-color: var(--mark-yellow);
-  color: var(--mantine-color-dark-9);
+  border-color: var(--grid);
+  color: var(--letter-active-ink);
+  font-weight: var(--font-weight-active);
 }
 
-/* Solo in front (Alt+click) = yellow outline + subtle yellow tint fill. */
+/* Solo in front (Alt+click) = inset yellow ring + subtle yellow tint fill inside the dark bezel. */
 .letter[data-kind='solo'][aria-pressed='true'][data-solo-in-front='true'],
 .letter[data-kind='solo'][aria-pressed='true'][data-solo-in-front='true']:hover:not(:disabled) {
   background: var(--tint-yellow-bg);
-  border-color: var(--mark-yellow);
+  border-color: var(--grid);
+  box-shadow: inset 0 0 0 1px var(--mark-yellow);
   color: var(--mark-yellow);
+  font-weight: var(--font-weight-active);
 }
 
 .letter:disabled {

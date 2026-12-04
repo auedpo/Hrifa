@@ -1,5 +1,11 @@
 import { markerColorNames, type MarkerColorName } from '../../../theme/markers';
 import {
+  TRACK_PALETTE_HUES,
+  TRACK_PALETTE_STEPS,
+  type TrackPaletteHue,
+  type TrackPaletteStep,
+} from '../../../theme/tokens';
+import {
   createDefaultSubtractivePatch,
   validateGainDb,
   validateInsertFxList,
@@ -90,12 +96,48 @@ export interface CollectionData {
   sends?: SendConfig[];
 }
 
-export type TrackColor = MarkerColorName;
-export const TRACK_COLORS = markerColorNames;
+export type TrackColor =
+  | MarkerColorName
+  | TrackPaletteHue
+  | `${TrackPaletteHue}:deep`
+  | `${TrackPaletteHue}:soft`;
 
-/** True when `value` is a supported theme track color name. */
+export const TRACK_COLORS = markerColorNames;
+export const TRACK_COLOR_HUES = TRACK_PALETTE_HUES;
+export const TRACK_COLOR_STEPS = TRACK_PALETTE_STEPS;
+
+/** Builds the stored `TrackColor` token for a palette cell (Studio uses bare hue for back-compat). */
+export function trackColorToken(hue: TrackPaletteHue, step: TrackPaletteStep): TrackColor {
+  return step === 'studio' ? hue : `${hue}:${step}`;
+}
+
+/** Resolves a stored `TrackColor` to its CSS custom property (supports 11×3 stepped + legacy hues). */
+export function trackColorCss(color: TrackColor | null | undefined): string | undefined {
+  if (!color) {
+    return undefined;
+  }
+  const [hue, step] = color.split(':');
+  if ((TRACK_PALETTE_HUES as readonly string[]).includes(hue)) {
+    return step === 'deep' || step === 'soft'
+      ? `var(--track-${hue}-${step})`
+      : `var(--track-${hue})`;
+  }
+  return `var(--mark-${color})`;
+}
+
+/** True when `value` is a supported 11×3 stepped track color or legacy marker hue name. */
 export function isTrackColor(value: unknown): value is TrackColor {
-  return typeof value === 'string' && (TRACK_COLORS as readonly string[]).includes(value);
+  if (typeof value !== 'string') {
+    return false;
+  }
+  if ((markerColorNames as readonly string[]).includes(value)) {
+    return true;
+  }
+  const [hue, step, extra] = value.split(':');
+  if (extra !== undefined || !(TRACK_PALETTE_HUES as readonly string[]).includes(hue)) {
+    return false;
+  }
+  return step === undefined || step === 'deep' || step === 'soft';
 }
 
 /**

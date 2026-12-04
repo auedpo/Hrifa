@@ -557,6 +557,13 @@ describe('track colors & timeline zoom (Arranger polish)', () => {
       expect(screen.getByTestId('track-color-t1')).toHaveAttribute('data-color', 'cyan')
     );
     expect(block('Lead')).toHaveAttribute('data-colored', 'true');
+    // Pick a stepped brown swatch from the 11x3 Radix-style palette.
+    await userEvent.click(screen.getByTestId('track-color-t1'));
+    const brownDeep = await screen.findByRole('button', { name: 'brown deep' });
+    await userEvent.click(brownDeep);
+    await waitFor(() =>
+      expect(screen.getByTestId('track-color-t1')).toHaveAttribute('data-color', 'brown:deep')
+    );
   });
 
   it('drags vertically on the ruler to zoom the timeline and double-clicks to reset', async () => {

@@ -75,16 +75,16 @@ function LoopIcon() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
       style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M12.5 0.5l2.5 2.5-2.5 2.5" />
-      <path d="M1.5 7.5V5.5a2.5 2.5 0 0 1 2.5-2.5h11" />
-      <path d="M3.5 15.5L1 13l2.5-2.5" />
-      <path d="M14.5 8.5v2a2.5 2.5 0 0 1-2.5 2.5H1" />
+      <path d="M2 7.5V5.8A2.3 2.3 0 0 1 4.3 3.5H12" />
+      <path d="M11.2 1.2L14.8 3.5L11.2 5.8Z" fill="currentColor" stroke="none" />
+      <path d="M14 8.5v1.7a2.3 2.3 0 0 1-2.3 2.3H4" />
+      <path d="M4.8 10.2L1.2 12.5L4.8 14.8Z" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -97,14 +97,14 @@ function UndoIcon() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
       style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M5 9.5l-3.5-3.5L5 2.5" />
-      <path d="M1.5 6h9a4 4 0 0 1 0 8h-3" />
+      <path d="M5.8 2.4L1.5 5.8L5.8 9.2Z" fill="currentColor" stroke="none" />
+      <path d="M5 5.8h5.3a3.7 3.7 0 0 1 0 7.4H7.2" />
     </svg>
   );
 }
@@ -117,14 +117,14 @@ function RedoIcon() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
       style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M11 9.5l3.5-3.5L11 2.5" />
-      <path d="M14.5 6h-9a4 4 0 0 0 0 8h3" />
+      <path d="M10.2 2.4L14.5 5.8L10.2 9.2Z" fill="currentColor" stroke="none" />
+      <path d="M11 5.8H5.7a3.7 3.7 0 0 0 0 7.4h3.1" />
     </svg>
   );
 }
@@ -137,15 +137,16 @@ function MetronomeIcon() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth="1.3"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
       style={{ display: 'block', flex: 'none' }}
     >
-      <path d="M5.5 0.5h5l3.5 15H2z" />
-      <path d="M8 11.5l5-7.5" />
-      <path d="M4 9.5h8" />
+      <path d="M5.6 1.5h4.8l3.4 13H2.2z" fill="currentColor" fillOpacity="0.24" />
+      <path d="M3.2 11.2h9.6l.9 3.3H2.3z" fill="currentColor" stroke="none" />
+      <path d="M8 11.2l4.8-7.4" strokeWidth="1.5" />
+      <circle cx="11.6" cy="5.6" r="1.4" fill="currentColor" stroke="none" />
     </svg>
   );
 }

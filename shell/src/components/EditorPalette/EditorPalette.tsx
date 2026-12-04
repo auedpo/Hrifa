@@ -21,7 +21,13 @@ function hint(label: string, shortcut?: string) {
   return shortcut ? `${label} (${shortcut.toUpperCase()})` : label;
 }
 
-function PaletteIcon({ children }: { children: ReactNode }) {
+function PaletteIcon({
+  children,
+  strokeWidth = 1.4,
+}: {
+  children: ReactNode;
+  strokeWidth?: number;
+}) {
   return (
     <svg
       width="16"
@@ -29,7 +35,7 @@ function PaletteIcon({ children }: { children: ReactNode }) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -40,53 +46,86 @@ function PaletteIcon({ children }: { children: ReactNode }) {
   );
 }
 
-const POINTER_PATH =
-  'M1.8 2.3a.5.5 0 0 1 .65-.65l12.6 5.1a.5.5 0 0 1-.06.94l-4.8 1.24a1.6 1.6 0 0 0-1.14 1.14l-1.24 4.8a.5.5 0 0 1-.94.06z';
+const POINTER_PATH = 'M2.5 1.8l11.6 5.2-4.7 1.4-1.4 4.7z';
 
 const ICONS: Record<string, () => ReactNode> = {
   pointer: () => (
-    <PaletteIcon>
-      <path d={POINTER_PATH} />
+    <PaletteIcon strokeWidth={1}>
+      <path d={POINTER_PATH} fill="currentColor" />
     </PaletteIcon>
   ),
   select: () => (
-    <PaletteIcon>
-      <path d={POINTER_PATH} />
+    <PaletteIcon strokeWidth={1}>
+      <path d={POINTER_PATH} fill="currentColor" />
     </PaletteIcon>
   ),
   time: () => (
-    <PaletteIcon>
-      <path d="M3.5 1.5v13M12.5 1.5v13M3.5 8.5h9" />
+    <PaletteIcon strokeWidth={1.5}>
+      <rect
+        x="3.5"
+        y="3"
+        width="9"
+        height="10"
+        fill="currentColor"
+        fillOpacity="0.24"
+        stroke="none"
+      />
+      <path d="M3 2v12M13 2v12M5.2 8h5.6" />
     </PaletteIcon>
   ),
   pencil: () => (
-    <PaletteIcon>
-      <path d="M11.8 1.5a1.9 1.9 0 1 1 2.7 2.7L4.8 13.9 1 15l1.1-3.8z" />
-      <path d="M10.3 3l2.7 2.7" />
+    <PaletteIcon strokeWidth={1}>
+      <path
+        d="M11.5 1.6a1.7 1.7 0 0 1 2.4 0l.5.5a1.7 1.7 0 0 1 0 2.4L13 5.9 10.1 3z"
+        fill="currentColor"
+        fillOpacity="0.62"
+        stroke="none"
+      />
+      <path d="M9.4 3.7L12.3 6.6L5.5 13.4L2.6 10.5Z" fill="currentColor" stroke="none" />
+      <path d="M2.2 11.2L4.8 13.8L1.4 14.6Z" fill="currentColor" fillOpacity="0.82" stroke="none" />
     </PaletteIcon>
   ),
   paint: () => (
-    <PaletteIcon>
-      <path d="M6.5 0.5v2M9.5 0.5v3.5" />
-      <path d="M11.5 0.5a1 1 0 0 1 1 1v6h-9v-6a1 1 0 0 1 1-1z" />
-      <path d="M3.5 7.5a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1h2a1 1 0 0 1 1 1v2.5a1.5 1.5 0 0 0 3 0v-2.5a1 1 0 0 1 1-1h2a1 1 0 0 0 1-1v-1a1 1 0 0 0-1-1" />
+    <PaletteIcon strokeWidth={1}>
+      <rect
+        x="3"
+        y="1"
+        width="10"
+        height="5.5"
+        rx="1"
+        fill="currentColor"
+        fillOpacity="0.68"
+        stroke="none"
+      />
+      <rect x="2.5" y="7.4" width="11" height="2.4" rx="0.8" fill="currentColor" stroke="none" />
+      <path d="M6.3 9.8h3.4v3.4a1.7 1.7 0 0 1-3.4 0z" fill="currentColor" stroke="none" />
     </PaletteIcon>
   ),
   knife: () => (
-    <PaletteIcon>
-      <circle cx="3.5" cy="3.5" r="2.25" />
-      <circle cx="3.5" cy="12.5" r="2.25" />
-      <path d="M5.1 5.1L8 8M15 1.5L5.1 10.9M10 10l5 4.5" />
+    <PaletteIcon strokeWidth={1.4}>
+      <circle cx="3.6" cy="3.6" r="2.1" />
+      <circle cx="3.6" cy="12.4" r="2.1" />
+      <path d="M5.3 5.2L14.5 13.8M5.3 10.8L14.5 2.2" />
     </PaletteIcon>
   ),
   eraser: () => (
-    <PaletteIcon>
-      <path d="M15.5 14.5H5.5a1.5 1.5 0 0 1-1.06-.44L1.44 11.06a1.5 1.5 0 0 1 0-2.12l7.1-7.1a1.5 1.5 0 0 1 2.12 0l4.4 4.4a1.5 1.5 0 0 1 0 2.12L8.92 14.5" />
-      <path d="M3.4 7.1l6.1 6.1" />
+    <PaletteIcon strokeWidth={1.4}>
+      <path
+        d="M8.8 2.2a1.3 1.3 0 0 1 1.8 0l3.2 3.2a1.3 1.3 0 0 1 0 1.8l-3.6 3.6-5-5z"
+        fill="currentColor"
+        stroke="none"
+      />
+      <path
+        d="M4.8 6.2l5 5-2.1 2.1H5.2l-3-3a1.3 1.3 0 0 1 0-1.8z"
+        fill="currentColor"
+        fillOpacity="0.48"
+        stroke="none"
+      />
+      <path d="M2 14.2h12" />
     </PaletteIcon>
   ),
   chords: () => (
-    <PaletteIcon>
+    <PaletteIcon strokeWidth={1.1}>
       <path d="M5.5 1.5v12.5M13.5 0.5v13.5" />
       <ellipse
         cx="3.6"
@@ -145,23 +184,61 @@ const ICONS: Record<string, () => ReactNode> = {
     </PaletteIcon>
   ),
   ratio: () => (
-    <PaletteIcon>
-      <circle cx="8" cy="8" r="6.5" />
-      <circle cx="8" cy="8" r="1.25" fill="currentColor" stroke="none" />
-      <path d="M8 1.5v5.25" />
+    <PaletteIcon strokeWidth={1.45}>
+      <circle cx="8" cy="8" r="6" fill="currentColor" fillOpacity="0.16" />
+      <circle cx="8" cy="8" r="1.7" fill="currentColor" stroke="none" />
+      <path d="M8 2.2v4.3" />
     </PaletteIcon>
   ),
   delete: () => <TrashGlyph />,
   louder: () => (
-    <PaletteIcon>
-      <path d="M2.5 10.5L8 5l5.5 5.5" />
-      <path d="M2.5 13.5h11" />
+    <PaletteIcon strokeWidth={1}>
+      <rect
+        x="2"
+        y="10"
+        width="3"
+        height="4"
+        rx="0.6"
+        fill="currentColor"
+        fillOpacity="0.52"
+        stroke="none"
+      />
+      <rect
+        x="6.5"
+        y="6.5"
+        width="3"
+        height="7.5"
+        rx="0.6"
+        fill="currentColor"
+        fillOpacity="0.76"
+        stroke="none"
+      />
+      <rect x="11" y="2.5" width="3" height="11.5" rx="0.6" fill="currentColor" stroke="none" />
     </PaletteIcon>
   ),
   softer: () => (
-    <PaletteIcon>
-      <path d="M2.5 5.5L8 11l5.5-5.5" />
-      <path d="M2.5 2.5h11" />
+    <PaletteIcon strokeWidth={1}>
+      <rect x="2" y="2.5" width="3" height="11.5" rx="0.6" fill="currentColor" stroke="none" />
+      <rect
+        x="6.5"
+        y="6.5"
+        width="3"
+        height="7.5"
+        rx="0.6"
+        fill="currentColor"
+        fillOpacity="0.76"
+        stroke="none"
+      />
+      <rect
+        x="11"
+        y="10"
+        width="3"
+        height="4"
+        rx="0.6"
+        fill="currentColor"
+        fillOpacity="0.52"
+        stroke="none"
+      />
     </PaletteIcon>
   ),
 };

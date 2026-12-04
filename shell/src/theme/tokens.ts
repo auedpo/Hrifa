@@ -107,6 +107,129 @@ export const STUDIO_TINT_TEXT: Record<'light' | 'dark', Record<StudioMarkHue, st
   },
 };
 
+export type TrackPaletteHue =
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'lime'
+  | 'green'
+  | 'cyan'
+  | 'blue'
+  | 'violet'
+  | 'pink'
+  | 'brown'
+  | 'slate';
+
+export type TrackPaletteStep = 'deep' | 'studio' | 'soft';
+
+export const TRACK_PALETTE_HUES: readonly TrackPaletteHue[] = [
+  'red',
+  'orange',
+  'yellow',
+  'lime',
+  'green',
+  'cyan',
+  'blue',
+  'violet',
+  'pink',
+  'brown',
+  'slate',
+];
+
+export const TRACK_PALETTE_STEPS: readonly TrackPaletteStep[] = ['deep', 'studio', 'soft'];
+
+/**
+ * Radix-style 3-step matte track palette (11 hues including 3 browns and 3 slate neutrals × Deep /
+ * Studio / Soft). The `studio` step aligns directly with `STUDIO_MARKS` for the 8 core hues.
+ */
+export const TRACK_PALETTE: Record<
+  'light' | 'dark',
+  Record<TrackPaletteStep, Record<TrackPaletteHue, string>>
+> = {
+  light: {
+    deep: {
+      red: '#8c2421',
+      orange: '#8f3f12',
+      yellow: '#6b510b',
+      lime: '#496314',
+      green: '#175438',
+      cyan: '#10515c',
+      blue: '#224682',
+      violet: '#4b3382',
+      pink: '#782b52',
+      brown: '#5c3c28',
+      slate: '#45474a',
+    },
+    studio: {
+      red: '#b03430',
+      orange: '#b5541c',
+      yellow: '#8a6a12',
+      lime: '#5f801f',
+      green: '#21704d',
+      cyan: '#176d7c',
+      blue: '#2f5ea8',
+      violet: '#6448a6',
+      pink: '#9e3e6e',
+      brown: '#825a3e',
+      slate: '#6b6d70',
+    },
+    soft: {
+      red: '#d46662',
+      orange: '#d97d45',
+      yellow: '#b89432',
+      lime: '#86a642',
+      green: '#459972',
+      cyan: '#3b96a6',
+      blue: '#5c88cf',
+      violet: '#8c72cc',
+      pink: '#c26995',
+      brown: '#ab8468',
+      slate: '#9a9b99',
+    },
+  },
+  dark: {
+    deep: {
+      red: '#a84744',
+      orange: '#b05c27',
+      yellow: '#947824',
+      lime: '#6b852e',
+      green: '#2e7d58',
+      cyan: '#227585',
+      blue: '#4a6fad',
+      violet: '#735bb0',
+      pink: '#9e4c74',
+      brown: '#75533c',
+      slate: '#5f6266',
+    },
+    studio: {
+      red: '#e67c77',
+      orange: '#e89358',
+      yellow: '#c9a844',
+      lime: '#98b84f',
+      green: '#5ab88c',
+      cyan: '#4cb6c7',
+      blue: '#87ade8',
+      violet: '#b299e6',
+      pink: '#dc8ab2',
+      brown: '#a87f62',
+      slate: '#8e9296',
+    },
+    soft: {
+      red: '#f2aba7',
+      orange: '#f2bc94',
+      yellow: '#e0ca7e',
+      lime: '#bed684',
+      green: '#90d4b3',
+      cyan: '#8ad4e0',
+      blue: '#b3ccf2',
+      violet: '#cfc0f0',
+      pink: '#ebb5cf',
+      brown: '#cfaea0',
+      slate: '#bdbbb6',
+    },
+  },
+};
+
 /** Chosen shell neutral foundation, while retaining Mantine's stock role behavior. */
 /*
  * One subtle warm-neutral family (Warm Alabaster light / Warm Graphite dark), lightest to darkest

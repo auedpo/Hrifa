@@ -23,6 +23,7 @@ import {
   setPan,
   toggleSceneSolo,
 } from '../scene/sceneOps';
+import { trackColorCss } from '../scene/sceneTypes';
 import { selectWithTab } from '../scene/selectWithTab';
 import {
   updateBusInsertsInList,
@@ -124,7 +125,7 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
   sendBuses: readonly SendBusDefinition[];
   soloInFront: boolean;
 }) {
-  const stripColor = strip.color ? `var(--mark-${strip.color})` : undefined;
+  const stripColor = trackColorCss(strip.color);
   const entry = api.ensureMeterEntry(strip.id);
   // Live Properties drag preview (small per-bus subscription), else the committed gain.
   const previewGainDb = useGainPreview(strip.id);
@@ -445,7 +446,9 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
                 strip.closingGroups.length > 1 &&
                 strip.closingGroups[strip.closingGroups.length - 1]?.color
                   ? ({
-                      '--outer-group-color': `var(--mark-${strip.closingGroups[strip.closingGroups.length - 1].color})`,
+                      '--outer-group-color': trackColorCss(
+                        strip.closingGroups[strip.closingGroups.length - 1].color
+                      ),
                     } as CSSProperties)
                   : undefined
               }
@@ -492,7 +495,7 @@ export const MixerReturnStrip = memo(function MixerReturnStrip({
   audible: boolean;
   soloInFront: boolean;
 }) {
-  const rColor = rb.color ? `var(--mark-${rb.color})` : undefined;
+  const rColor = trackColorCss(rb.color);
   const rGainDb = rb.gainDb === undefined ? 0 : rb.gainDb;
   const rPan = rb.pan ?? 0;
   const rEntry = api.ensureMeterEntry(rb.id);
