@@ -209,7 +209,7 @@ function MenuPanel({
 
   function renderRow(row: MenuRow) {
     const mark = FAMILY_MARK[row.family];
-    const color = mark.hue ? `var(--mark-${mark.hue})` : 'var(--text-muted)';
+    const color = mark.hue ? `var(--mark-${mark.hue})` : 'var(--icon-neutral)';
     const key = `${row.block.id}:${row.conversion?.id ?? ''}`;
     return (
       <button

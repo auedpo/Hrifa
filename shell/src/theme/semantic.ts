@@ -9,6 +9,7 @@ import {
   TRACK_PALETTE,
   TRACK_PALETTE_HUES,
   TRACK_PALETTE_STEPS,
+  trackPaletteInk,
   type ThemeTokens,
 } from './tokens';
 
@@ -113,15 +114,18 @@ function studioMarkVariables(scheme: RadixScheme, baseHex: string): Variables {
 }
 
 /**
- * Stepped matte track colors (`--track-<hue>-deep`, `--track-<hue>`, `--track-<hue>-soft`)
- * for the 11×3 track color picker, Arranger stripes/clips, and Mixer strips.
+ * Stepped matte track colors (`--track-<hue>-deep`, `--track-<hue>`, `--track-<hue>-soft`) and
+ * contrast-matched clip/label inks (`--track-<hue>[-step]-ink`) for the 11×3 track color picker,
+ * Arranger stripes/clips, and Mixer strips.
  */
 function trackPaletteVariables(scheme: RadixScheme): Variables {
   const variables: Variables = {};
   for (const step of TRACK_PALETTE_STEPS) {
     for (const hue of TRACK_PALETTE_HUES) {
       const name = step === 'studio' ? `--track-${hue}` : `--track-${hue}-${step}`;
-      variables[name] = TRACK_PALETTE[scheme][step][hue];
+      const hex = TRACK_PALETTE[scheme][step][hue];
+      variables[name] = hex;
+      variables[`${name}-ink`] = trackPaletteInk(hex);
     }
   }
   return variables;
@@ -169,7 +173,7 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--ui-row-height': 'var(--input-height-sm)',
       '--ui-strip-height': '1.625rem',
       '--input-bg': 'var(--surface)',
-      '--input-bd': 'var(--grid)',
+      '--input-bd': 'var(--seam)',
       '--input-bd-focus': 'var(--focus-ring)',
     },
     light: {
@@ -181,8 +185,13 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--panel-slot': 'var(--mantine-color-gray-1)',
       '--panel-body': 'var(--mantine-color-white)',
       '--panel-header': 'var(--mantine-color-gray-1)',
-      '--grid': 'var(--mantine-color-gray-3)',
+      '--seam': 'var(--mantine-color-gray-3)',
+      '--grid': 'color-mix(in srgb, var(--mantine-color-gray-4) 60%, var(--mantine-color-gray-3))',
       '--chrome': 'var(--mantine-color-white)',
+      '--accent-line': 'var(--mantine-color-primary-6)',
+      '--scrub-fill': 'color-mix(in srgb, var(--accent-border) 28%, var(--panel-slot))',
+      '--scrub-fill-edge': 'var(--accent)',
+      '--send-fill-pct': '30%',
       '--icon-neutral': 'var(--mantine-color-gray-7)',
       '--letter-active-ink': 'var(--mantine-color-white)',
       '--row-alt': 'color-mix(in srgb, var(--mantine-color-black) 3.5%, transparent)',
@@ -233,8 +242,13 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--panel-body': 'var(--mantine-color-dark-5)',
       '--panel-header':
         'color-mix(in srgb, var(--mantine-color-dark-6) 50%, var(--mantine-color-dark-7))',
-      '--grid': 'var(--mantine-color-dark-9)',
+      '--seam': 'color-mix(in srgb, var(--mantine-color-black) 55%, var(--mantine-color-dark-9))',
+      '--grid': 'color-mix(in srgb, var(--mantine-color-dark-4) 52%, var(--mantine-color-dark-5))',
       '--chrome': 'var(--mantine-color-dark-5)',
+      '--accent-line': 'var(--mantine-color-primary-2)',
+      '--scrub-fill': 'var(--accent)',
+      '--scrub-fill-edge': 'var(--accent-line)',
+      '--send-fill-pct': '44%',
       '--icon-neutral': 'var(--mantine-color-dark-1)',
       '--letter-active-ink': 'var(--mantine-color-dark-9)',
       '--row-alt': 'color-mix(in srgb, var(--mantine-color-black) 10%, transparent)',
@@ -261,10 +275,11 @@ export function createSemanticResolver(tokens: ThemeTokens): CSSVariablesResolve
       '--control-border': 'var(--mantine-color-dark-4)',
       '--text-danger': 'var(--tint-red-text)',
       '--mantine-color-error': 'var(--text-danger)',
-      '--mantine-color-default-border': 'var(--mantine-color-dark-9)',
+      '--mantine-color-default-border':
+        'color-mix(in srgb, var(--mantine-color-dark-4) 28%, var(--mantine-color-dark-5))',
       ...markerVariables(tokens, 'dark'),
       ...radixVariables('dark'),
-      ...studioMarkVariables('dark', tokens.dark[7]),
+      ...studioMarkVariables('dark', tokens.dark[8]),
       ...trackPaletteVariables('dark'),
       // Petrol tinted active chip/button over --panel-slot (Lc -83.4 / 7.07:1 with primary[0] ink).
       '--mantine-primary-color-light': `color-mix(in srgb, ${tokens.primary[5]} 30%, var(--panel-slot))`,

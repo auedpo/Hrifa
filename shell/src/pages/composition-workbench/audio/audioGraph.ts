@@ -4,6 +4,7 @@ import { safeRampParam } from '../../../lib/audio/safeParam';
 import { MAX_LINEAR_GAIN, dbToLinearGain, type InsertFxSlot } from './audioSchema';
 import { createInsertFxSync, type InsertFxInstance } from './insertFxFactory';
 import { applyInsertDiffs, routeInsertSlotParam, sameInsertStructure } from './insertSlotDiffs';
+import { configureLiveToneMeter, readMeterDb, readMeterStereoDb } from './meterRead';
 import {
   MASTER_BUS_ID,
   PREVIEW_BUS_ID,
@@ -121,26 +122,6 @@ function connectNodes(tone: ToneModule, from: unknown, to: unknown): void {
   src?.connect?.(to);
 }
 
-function readMeterStereoDb(meter: Meter | undefined): [number, number] {
-  if (!meter || typeof meter.getValue !== 'function') {
-    return [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
-  }
-  const raw = meter.getValue() as number | number[];
-  if (Array.isArray(raw)) {
-    const l = raw.length > 0 && Number.isFinite(raw[0]) ? raw[0] : Number.NEGATIVE_INFINITY;
-    const rSrc = raw.length > 1 ? raw[1] : raw[0];
-    const r = Number.isFinite(rSrc) ? rSrc : Number.NEGATIVE_INFINITY;
-    return [l, r];
-  }
-  const scalar = Number.isFinite(raw) ? raw : Number.NEGATIVE_INFINITY;
-  return [scalar, scalar];
-}
-
-function readMeterDb(meter: Meter | undefined): number {
-  const [l, r] = readMeterStereoDb(meter);
-  return Math.max(l, r);
-}
-
 function disposeBusNodes(nodes: BusNodes | undefined) {
   if (!nodes) {
     return;
@@ -208,6 +189,7 @@ export class PersistentAudioGraph {
     ).Meter;
     if (typeof meterCtor === 'function') {
       this.masterMeter = new meterCtor({ channelCount: 2 });
+      configureLiveToneMeter(this.masterMeter);
       if (this.masterLimiter) {
         connectNodes(tone, this.masterLimiter, this.masterMeter);
       }
@@ -765,6 +747,7 @@ export class PersistentAudioGraph {
     let meter: Meter | undefined;
     if (typeof meterCtor === 'function') {
       meter = new meterCtor({ channelCount: 2 });
+      configureLiveToneMeter(meter);
       connectNodes(this.tone, gain, meter);
     }
     const nodes: BusNodes = {

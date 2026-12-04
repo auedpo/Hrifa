@@ -303,6 +303,14 @@ describe('M1c: real stereo L/R metering & clip-hold reset', () => {
       name: 'Reset clip indicator for VU meter gain Master',
     });
     expect(masterClip).toHaveAttribute('data-clipped', 'true');
+    expect(masterClip.textContent).toBe('+0.4 dB');
+
+    // Hovering the peak readout reveals the Bitwig-style Peak / RMS / Peak Hold telemetry card
+    fireEvent.pointerEnter(masterClip);
+    const card = within(masterVu).getByText('Peak Hold').closest('[data-role="vu-hover-card"]');
+    expect(card?.textContent).toContain('+0.4 dB');
+    fireEvent.pointerLeave(masterClip);
+    expect(document.querySelector('[data-role="vu-hover-card"]')).toBeNull();
 
     // Signal returns below 0 dBFS -> LED remains latched until clicked
     stereoEngineState.masterStereo = [-18, -18];
@@ -311,5 +319,6 @@ describe('M1c: real stereo L/R metering & clip-hold reset', () => {
 
     fireEvent.click(masterClip);
     expect(masterClip).toHaveAttribute('data-clipped', 'false');
+    expect(masterClip.textContent).toBe('-∞ dB');
   });
 });

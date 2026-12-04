@@ -307,7 +307,7 @@ export const tabColor = (tab: PropertiesTab): CSSProperties => {
   } as CSSProperties;
 };
 
-/** The color of a kind's icon: its tab's hue, or the Track's teal. */
+/** The color of a kind's icon: its tab's hue, or the Track's neutral `--icon-neutral`. */
 export const kindColor = (kind: PathKind): CSSProperties =>
   kind === 'track' ? TRACK_COLOR : tabColor(kind);
 

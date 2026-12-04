@@ -10,10 +10,14 @@ import {
   createBlankScene,
   createBlankTrack,
   isLibraryObject,
+  isTrackColor,
   libraryObjectsOf,
   objectDataOf,
   resolvedObjectFields,
   SOURCE_OBJECT_SLOT,
+  trackColorCss,
+  trackColorInkCss,
+  trackColorToken,
   trackDataOf,
   validateAliasLink,
   type CollectionData,
@@ -49,13 +53,45 @@ describe('the track record type', () => {
     expect(bad({ mute: true })).toBeNull();
   });
 
-  it('validates optional track colors (theme hue names or null)', () => {
+  it('validates optional track colors (11×3 stepped palette, legacy marker hues, or null)', () => {
     const check = (data: unknown) =>
       validateBlock({ ...createBlankTrack(request), payload: { kind: 'record', data } });
     expect(check({ mute: false, color: 'cyan' })).toBeNull();
+    expect(check({ mute: false, color: 'brown' })).toBeNull();
+    expect(check({ mute: false, color: 'slate' })).toBeNull();
+    expect(check({ mute: false, color: 'blue:deep' })).toBeNull();
+    expect(check({ mute: false, color: 'brown:soft' })).toBeNull();
+    expect(check({ mute: false, color: 'teal' })).toBeNull();
     expect(check({ mute: false, color: null })).toBeNull();
     expect(check({ mute: false, color: 'magenta' })).not.toBeNull();
+    expect(check({ mute: false, color: 'blue:studio' })).not.toBeNull();
+    expect(check({ mute: false, color: 'teal:deep' })).not.toBeNull();
+    expect(check({ mute: false, color: 'blue:deep:extra' })).not.toBeNull();
     expect(check({ mute: false, color: 42 })).not.toBeNull();
+  });
+
+  it('builds and resolves stepped and legacy track color tokens and inks', () => {
+    expect(trackColorToken('blue', 'studio')).toBe('blue');
+    expect(trackColorToken('brown', 'deep')).toBe('brown:deep');
+    expect(trackColorToken('slate', 'soft')).toBe('slate:soft');
+
+    expect(trackColorCss('blue')).toBe('var(--track-blue)');
+    expect(trackColorCss('brown:deep')).toBe('var(--track-brown-deep)');
+    expect(trackColorCss('slate:soft')).toBe('var(--track-slate-soft)');
+    expect(trackColorCss('teal')).toBe('var(--mark-teal)');
+    expect(trackColorCss(null)).toBeUndefined();
+
+    expect(trackColorInkCss('blue')).toBe('var(--track-blue-ink)');
+    expect(trackColorInkCss('brown:deep')).toBe('var(--track-brown-deep-ink)');
+    expect(trackColorInkCss('slate:soft')).toBe('var(--track-slate-soft-ink)');
+    expect(trackColorInkCss('teal')).toBe('var(--roll-note-colored-text)');
+    expect(trackColorInkCss(undefined)).toBeUndefined();
+
+    expect(isTrackColor('brown:deep')).toBe(true);
+    expect(isTrackColor('slate:soft')).toBe(true);
+    expect(isTrackColor('blue:studio')).toBe(false);
+    expect(isTrackColor('teal:deep')).toBe(false);
+    expect(isTrackColor('blue:deep:extra')).toBe(false);
   });
 });
 

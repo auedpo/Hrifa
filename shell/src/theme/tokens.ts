@@ -1,4 +1,5 @@
 import type { MantineColorsTuple } from '@mantine/core';
+import { apcaContrast } from './contrast';
 import { defaultMarkerHues, defaultMarkerRamp, type MarkerHues, type MarkerRamp } from './markers';
 
 export type ColorShade = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
@@ -72,14 +73,14 @@ export const STUDIO_MARKS: Record<'light' | 'dark', Record<StudioMarkHue, string
     pink: '#9e3e6e',
   },
   dark: {
-    red: '#e67c77',
-    orange: '#e89358',
-    yellow: '#c9a844',
-    green: '#5ab88c',
-    cyan: '#4cb6c7',
-    blue: '#87ade8',
-    violet: '#b299e6',
-    pink: '#dc8ab2',
+    red: '#f59792',
+    orange: '#f2a56e',
+    yellow: '#d9ba52',
+    green: '#68c99b',
+    cyan: '#5bc4d4',
+    blue: '#96baf0',
+    violet: '#c1abf0',
+    pink: '#e89bc0',
   },
 };
 
@@ -139,8 +140,9 @@ export const TRACK_PALETTE_HUES: readonly TrackPaletteHue[] = [
 export const TRACK_PALETTE_STEPS: readonly TrackPaletteStep[] = ['deep', 'studio', 'soft'];
 
 /**
- * Radix-style 3-step matte track palette (11 hues including 3 browns and 3 slate neutrals × Deep /
- * Studio / Soft). The `studio` step aligns directly with `STUDIO_MARKS` for the 8 core hues.
+ * Radix-style 3-step matte track palette (11 hues including `brown` and `slate` neutrals × Deep /
+ * Studio / Soft = 33 swatches + Neutral). The `studio` step aligns directly with `STUDIO_MARKS` for
+ * the 8 core hues; every swatch is tuned so its auto-selected `--track-*-ink` holds >= 4.5:1 WCAG AA.
  */
 export const TRACK_PALETTE: Record<
   'light' | 'dark',
@@ -164,14 +166,14 @@ export const TRACK_PALETTE: Record<
       red: '#b03430',
       orange: '#b5541c',
       yellow: '#8a6a12',
-      lime: '#5f801f',
+      lime: '#56751b',
       green: '#21704d',
       cyan: '#176d7c',
       blue: '#2f5ea8',
       violet: '#6448a6',
       pink: '#9e3e6e',
-      brown: '#825a3e',
-      slate: '#6b6d70',
+      brown: '#754e34',
+      slate: '#5c5e61',
     },
     soft: {
       red: '#d46662',
@@ -181,7 +183,7 @@ export const TRACK_PALETTE: Record<
       green: '#459972',
       cyan: '#3b96a6',
       blue: '#5c88cf',
-      violet: '#8c72cc',
+      violet: '#9982d4',
       pink: '#c26995',
       brown: '#ab8468',
       slate: '#9a9b99',
@@ -190,12 +192,12 @@ export const TRACK_PALETTE: Record<
   dark: {
     deep: {
       red: '#a84744',
-      orange: '#b05c27',
-      yellow: '#947824',
-      lime: '#6b852e',
-      green: '#2e7d58',
+      orange: '#9e4f1e',
+      yellow: '#7d6319',
+      lime: '#556e20',
+      green: '#256e4c',
       cyan: '#227585',
-      blue: '#4a6fad',
+      blue: '#3f639e',
       violet: '#735bb0',
       pink: '#9e4c74',
       brown: '#75533c',
@@ -211,7 +213,7 @@ export const TRACK_PALETTE: Record<
       blue: '#87ade8',
       violet: '#b299e6',
       pink: '#dc8ab2',
-      brown: '#a87f62',
+      brown: '#b58a6c',
       slate: '#8e9296',
     },
     soft: {
@@ -229,6 +231,18 @@ export const TRACK_PALETTE: Record<
     },
   },
 };
+
+/**
+ * Picks the higher-contrast ink (`#ffffff` vs `#161514`) using WCAG 3 APCA perceptual contrast so
+ * all 66 track swatches (33 light + 33 dark) hold |Lc| >= 54 on clip headers and Mixer footer tabs.
+ */
+export function trackPaletteInk(hex: string): string {
+  const lightInk = '#ffffff';
+  const darkInk = '#161514';
+  const lightLc = Math.abs(apcaContrast(lightInk, hex));
+  const darkLc = Math.abs(apcaContrast(darkInk, hex));
+  return lightLc >= darkLc ? lightInk : darkInk;
+}
 
 /** Chosen shell neutral foundation, while retaining Mantine's stock role behavior. */
 /*
@@ -257,18 +271,18 @@ export const defaultThemeTokens: ThemeTokens = {
     '#292826',
     '#1a1918',
   ],
-  // Warm Graphite dark ramp (well/seam #16 -> surface #20 -> panel #30 -> slot #3e -> body #47).
+  // Bitwig Subtle Warm dark ramp (L=+19, R-B=+2: well #22 -> surface #31 -> panel #43 -> slot #52 -> body #5d).
   dark: [
-    '#efedea',
-    '#d0ceca',
-    '#b5b3ae',
-    '#9f9c97',
-    '#83807b',
-    '#474542',
-    '#3e3c39',
-    '#302f2c',
-    '#201f1d',
-    '#161514',
+    '#f6f5f4',
+    '#dedddc',
+    '#c5c4c3',
+    '#b0b0ae',
+    '#959493',
+    '#5d5c5b',
+    '#525150',
+    '#434241',
+    '#313130',
+    '#222221',
   ],
   // Studio Petrol interactive UI accent: step 6 (#1f7080, Lc -83.4 / 5.69:1) for solid fills,
   // step 5 (#2c96a6) for crisp borders, focus rings, and tinted active chips (Lc -83.4 / 7.07:1).

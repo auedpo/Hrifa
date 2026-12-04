@@ -635,6 +635,7 @@ export function ScrubNumber({
 
   const displayValue = previewValue ?? value;
   let fillStyle: { left: string; width: string } | null = null;
+  let fillDir: 'left' | 'right' = 'right';
   if (displayValue !== null && range !== undefined && range[1] > range[0]) {
     const [rMin, rMax] = range;
     const span = rMax - rMin;
@@ -643,6 +644,7 @@ export function ScrubNumber({
       // Bipolar: grow left or right from zero so 0 reads empty.
       const zeroPct = ((0 - rMin) / span) * 100;
       const valPct = ((clamped - rMin) / span) * 100;
+      fillDir = valPct < zeroPct ? 'left' : 'right';
       fillStyle = {
         left: `${Math.min(zeroPct, valPct)}%`,
         width: `${Math.abs(valPct - zeroPct)}%`,
@@ -894,7 +896,12 @@ export function ScrubNumber({
       {...labelProps}
     >
       {fillStyle !== null && (
-        <span className={classes.scrubFill} style={fillStyle} aria-hidden="true" />
+        <span
+          className={classes.scrubFill}
+          data-dir={fillDir}
+          style={fillStyle}
+          aria-hidden="true"
+        />
       )}
       <span className={classes.scrubValue}>
         {displayValue === null ? (

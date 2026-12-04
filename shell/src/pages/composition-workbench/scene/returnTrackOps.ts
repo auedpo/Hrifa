@@ -21,7 +21,7 @@ import {
   type ReturnBusData,
   type TrackData,
 } from './sceneTypes';
-import { returnTracksOf } from './sendGraph';
+import { returnTracksOf, stripSendsTo } from './sendGraph';
 
 /**
  * Return tracks are Tracks with `isReturn: true` in the scene's root collection (workbench M4e). These
@@ -120,19 +120,19 @@ export function updateReturnBus(
   );
 }
 
-/** Deletes a return track and its listing. Sends that target it stay as they are. */
+/** Deletes a return track, removes it from the root listing, and strips all sends targeting it. */
 export function removeReturnBus(blocks: Blocks, sceneId: string, returnId: string): SceneOpResult {
   const rootId = sceneDataOf(blocks.find((block) => block.id === sceneId))?.rootCollectionRef?.id;
   if (!rootId || !returnTracksOf(blocks, sceneId).some((block) => block.id === returnId)) {
     return fail('Return bus not found.');
   }
-  const next = update(blocks, rootId, (block) =>
+  const withoutReturn = update(blocks, rootId, (block) =>
     mapData<CollectionData>(block, (col) => ({
       ...col,
       memberRefs: col.memberRefs.filter((member) => member.id !== returnId),
     }))
   ).filter((block) => block.id !== returnId);
-  return done(next);
+  return done(stripSendsTo(withoutReturn, new Set([returnId])));
 }
 
 /** Why a track cannot become (or stop being) a return track, or null. Pure and cheap: setTrackReturn uses it too. */

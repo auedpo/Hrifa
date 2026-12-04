@@ -125,6 +125,20 @@ export function trackColorCss(color: TrackColor | null | undefined): string | un
   return `var(--mark-${color})`;
 }
 
+/** Resolves a stored `TrackColor` to its contrast-matched ink CSS custom property (>= 4.5:1 WCAG AA). */
+export function trackColorInkCss(color: TrackColor | null | undefined): string | undefined {
+  if (!color) {
+    return undefined;
+  }
+  const [hue, step] = color.split(':');
+  if ((TRACK_PALETTE_HUES as readonly string[]).includes(hue)) {
+    return step === 'deep' || step === 'soft'
+      ? `var(--track-${hue}-${step}-ink)`
+      : `var(--track-${hue}-ink)`;
+  }
+  return 'var(--roll-note-colored-text)';
+}
+
 /** True when `value` is a supported 11×3 stepped track color or legacy marker hue name. */
 export function isTrackColor(value: unknown): value is TrackColor {
   if (typeof value !== 'string') {

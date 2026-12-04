@@ -4,8 +4,8 @@ import type { DataPacket } from './model';
 /**
  * What a port or node is about, for color on the node tree canvas. This is not the routing signal type
  * (`signalTypes.ts` decides treatments): it adds events and audio, which routing has no treatment for.
- * Colors follow Bitwig's Grid: gates yellow, pitch orange, audio red; events are green and untyped
- * numbers stay neutral. The accent never encodes data (see THEMING.md).
+ * Colors follow the Hrifa domain palette: rhythm yellow, pitch violet (unified with Data-Blocks,
+ * W-164), events green, audio red, and untyped numbers stay neutral. The accent never encodes data.
  */
 export type SignalCategory = 'rhythm' | 'pitch' | 'events' | 'audio' | 'numeric';
 

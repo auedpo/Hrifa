@@ -262,7 +262,7 @@
 /* toggle: the kit's only on/off control, a pressed button with an accent fill while on */
 .toggle {
   background: var(--panel-slot);
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--seam);
   border-radius: var(--radius-control);
   color: var(--text-muted);
   cursor: pointer;
@@ -272,10 +272,16 @@
   padding: 0 var(--kit-chip-padding-x);
 }
 
+.toggle:hover:not(:disabled) {
+  background: var(--chrome);
+  color: var(--text);
+}
+
 .toggle[aria-pressed="true"] {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--seam);
   color: var(--mantine-primary-color-contrast);
+  font-weight: var(--font-weight-active);
 }
 
 .toggle:focus-visible,
@@ -288,7 +294,7 @@
 .scrub {
   align-items: center;
   background: var(--panel-slot);
-  border: 1px solid var(--grid);
+  border: 1px solid var(--seam);
   border-radius: var(--radius-control);
   color: var(--text);
   /* The box scrubs by dragging; the image lives in the theme (semantic.ts). */
@@ -322,12 +328,17 @@
  */
 
 .scrubFill {
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  background: var(--scrub-fill);
   bottom: 0;
+  box-shadow: inset -1.5px 0 0 var(--scrub-fill-edge);
   left: 0;
   pointer-events: none;
   position: absolute;
   top: 0;
+}
+
+.scrubFill[data-dir="left"] {
+  box-shadow: inset 1.5px 0 0 var(--scrub-fill-edge);
 }
 
 .scrubValue {

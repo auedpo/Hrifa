@@ -121,6 +121,40 @@ describe('return bus ops', () => {
     }
   });
 
+  it('strips sends on tracks and collections when their target return track is removed', () => {
+    const blocks = [
+      sceneBlock('s', 'root'),
+      collectionBlock('root', ['g', 't1', 'ret-1']),
+      collectionBlock('g', [], {
+        sends: [{ id: 's-g', targetBusId: 'ret-1', gainDb: -4 }],
+      }),
+      {
+        ...trackBlock('t1', false, 'Lead'),
+        payload: {
+          kind: 'record' as const,
+          data: {
+            mute: false,
+            sends: [{ id: 's-1', targetBusId: 'ret-1', gainDb: -6 }],
+          },
+        },
+      },
+      {
+        ...trackBlock('ret-1', false, 'Delay'),
+        payload: { kind: 'record' as const, data: { mute: false, isReturn: true, color: 'cyan' } },
+      },
+    ];
+
+    const removed = removeReturnBus(blocks, 's', 'ret-1');
+    expect(removed.ok).toBe(true);
+    if (!removed.ok) {
+      return;
+    }
+    const t1 = removed.blocks.find((b) => b.id === 't1');
+    const g = removed.blocks.find((b) => b.id === 'g');
+    expect((t1?.payload as { data: { sends?: unknown[] } }).data.sends).toBeUndefined();
+    expect((g?.payload as { data: { sends?: unknown[] } }).data.sends).toBeUndefined();
+  });
+
   it('turns a root track into a return track and back, but not one inside a group', () => {
     const blocks = [
       sceneBlock('s', 'root'),

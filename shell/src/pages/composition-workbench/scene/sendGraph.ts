@@ -1,6 +1,12 @@
 import type { SendConfig } from '../audio/audioSchema';
 import type { StoredDataBlock } from '../dataBlocks/registry';
-import { collectionDataOf, sceneDataOf, trackDataOf } from './sceneTypes';
+import {
+  collectionDataOf,
+  sceneDataOf,
+  trackDataOf,
+  type CollectionData,
+  type TrackData,
+} from './sceneTypes';
 
 /**
  * Return tracks and send checks (workbench M4e). Pure, and it imports no ops module, so `sceneOps` can
@@ -169,4 +175,29 @@ export function checkMoveLoop(
     }
   }
   return null;
+}
+
+/** Removes any send entries targeting one of `removedIds` from every track and collection. */
+export function stripSendsTo(blocks: Blocks, removedIds: ReadonlySet<string>): StoredDataBlock[] {
+  if (removedIds.size === 0) {
+    return blocks as StoredDataBlock[];
+  }
+  return blocks.map((block) => {
+    const track = trackDataOf(block);
+    if (track?.sends?.some((s) => removedIds.has(s.targetBusId))) {
+      const nextSends = track.sends.filter((s) => !removedIds.has(s.targetBusId));
+      const { sends: _removed, ...rest } = track;
+      const nextData: TrackData = nextSends.length === 0 ? rest : { ...rest, sends: nextSends };
+      return { ...block, payload: { kind: 'record', data: nextData } };
+    }
+    const col = collectionDataOf(block);
+    if (col?.sends?.some((s) => removedIds.has(s.targetBusId))) {
+      const nextSends = col.sends.filter((s) => !removedIds.has(s.targetBusId));
+      const { sends: _removed, ...rest } = col;
+      const nextData: CollectionData =
+        nextSends.length === 0 ? rest : { ...rest, sends: nextSends };
+      return { ...block, payload: { kind: 'record', data: nextData } };
+    }
+    return block;
+  });
 }

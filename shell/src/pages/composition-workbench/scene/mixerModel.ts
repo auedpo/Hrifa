@@ -120,9 +120,9 @@ export function buildSceneMixerSnapshot(
   }
 
   const routing = computeSceneMixRouting(blocks, sceneId);
+  const liveReturnIds = new Set(returnBuses.map((rb) => rb.id));
   const rawEntries: RawStripEntry[] = [];
   const seen = new Set<string>([rootId]);
-  const extraSendIds = new Set<string>();
   let numCounter = 1;
   let colorCounter = 0;
 
@@ -139,12 +139,8 @@ export function buildSceneMixerSnapshot(
       return 0;
     }
 
-    const collectSends = (sends: SendConfig[] | undefined) => {
-      for (const s of sends ?? []) {
-        extraSendIds.add(s.targetBusId);
-      }
-      return sends ?? [];
-    };
+    const collectSends = (sends: SendConfig[] | undefined) =>
+      (sends ?? []).filter((s) => liveReturnIds.has(s.targetBusId));
 
     let groupColor: TrackColor | null = null;
 
@@ -301,22 +297,11 @@ export function buildSceneMixerSnapshot(
     };
   });
 
-  const sendBuses: SendBusDefinition[] = [...baseSendBuses];
-  for (const id of extraSendIds) {
-    if (!sendBuses.some((s) => s.id === id)) {
-      sendBuses.push({
-        id,
-        label: id.slice(0, 6),
-        colorHue: 'blue',
-      });
-    }
-  }
-
   return {
     strips,
     returnBuses,
     masterGainDb: scene.masterGainDb === undefined ? 0 : scene.masterGainDb,
     masterMute: scene.masterMute ?? false,
-    sendBuses,
+    sendBuses: baseSendBuses,
   };
 }

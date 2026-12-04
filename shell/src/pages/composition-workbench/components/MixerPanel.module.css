@@ -290,7 +290,7 @@
   background: var(--panel-well);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-hairline);
-  cursor: ew-resize;
+  cursor: var(--cursor-scrub);
   display: flex;
   flex: 0 0 0.94rem;
   gap: 3px;
@@ -313,8 +313,12 @@
 }
 
 .sendFill {
-  background: color-mix(in srgb, var(--send-color, var(--mark-violet)) 30%, transparent);
-  border-right: 1.5px solid var(--send-color, var(--mark-violet));
+  background: color-mix(
+    in srgb,
+    var(--send-color, var(--accent)) var(--send-fill-pct),
+    var(--panel-well)
+  );
+  border-right: 2px solid var(--send-color, var(--accent));
   inset: 0 auto 0 0;
   pointer-events: none;
   position: absolute;
@@ -383,7 +387,7 @@
   background: var(--panel-well);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-hairline);
-  cursor: ew-resize;
+  cursor: var(--cursor-scrub);
   height: 0.625rem;
   overflow: hidden;
   position: relative;
@@ -406,6 +410,14 @@
   top: 1px;
 }
 
+.panBar[data-dir="right"] {
+  box-shadow: inset -1.5px 0 0 color-mix(in srgb, var(--mark-orange) 45%, var(--text));
+}
+
+.panBar[data-dir="left"] {
+  box-shadow: inset 1.5px 0 0 color-mix(in srgb, var(--mark-orange) 45%, var(--text));
+}
+
 .panLabel {
   color: var(--text-muted);
   font-size: var(--mantine-font-size-sm);
@@ -414,79 +426,136 @@
   text-align: center;
 }
 
-/* Band 4: Stacked S/M on Left + dB Scale + Skinny Direct-Drag Stereo VU Meter */
+/* Band 4: Full-width S/M + Peak Hold top bar over calibrated dB scale + wide Stereo VU Meter */
 .meterSection {
-  align-items: stretch;
   background: var(--panel-well);
-  display: grid;
+  display: flex;
   flex: 1 1 0;
-  gap: 3px;
-  grid-template-columns: 1.25rem 1.15rem 1fr;
+  flex-direction: column;
   min-height: 7.5rem;
-  padding: 6px 5px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px;
 }
 
-.smStack {
+.vuPair {
+  cursor: var(--cursor-scrub);
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
+.vuHeaderRow {
+  align-items: stretch;
+  cursor: default;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.smRow {
   align-items: center;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  justify-content: flex-start;
-  padding-top: 1px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
 }
 
-.dbScale {
-  align-items: flex-end;
-  color: var(--text-subtle);
+.clipLed {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--seam);
+  border-radius: var(--radius-hairline);
+  color: var(--text-muted);
+  cursor: pointer;
   display: flex;
-  flex-direction: column;
+  flex: 0 0 1.125rem;
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
-  justify-content: space-between;
+  height: 1.125rem;
+  justify-content: flex-end;
   line-height: 1;
-  padding: 1px 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 4px;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.clipLed:hover {
+  border-color: var(--control-border);
+  color: var(--text);
+}
+
+.clipLed[data-clipped="true"] {
+  background: var(--mark-red);
+  border-color: var(--seam);
+  color: var(--letter-active-ink);
+  font-weight: var(--font-weight-active);
+}
+
+.vuBody {
+  align-items: stretch;
+  display: grid;
+  flex: 1 1 0;
+  gap: 4px;
+  grid-template-columns: 1.35rem minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.dbScale {
+  color: var(--text-subtle);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  position: relative;
+}
+
+.dbTick {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.dbTick:first-child {
+  transform: translateY(0);
+}
+
+.dbTick:last-child {
+  transform: translateY(-100%);
 }
 
 .dbUnity {
   color: var(--text-muted);
 }
 
-.vuPair {
+.vuTracks {
   background: var(--panel-inset);
   border: 1px solid var(--grid);
   border-radius: var(--radius-hairline);
-  cursor: var(--cursor-scrub);
   display: grid;
   gap: 2px;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 4px 1fr;
-  padding: 2px 4px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  padding: 2px;
   position: relative;
 }
 
-.clipLed {
-  background: color-mix(in srgb, var(--grid) 55%, transparent);
-  border: 0;
-  border-radius: var(--radius-hairline);
-  cursor: pointer;
-  grid-column: 1 / -1;
-  height: 4px;
-  padding: 0;
-  width: 100%;
-}
-
-.clipLed[data-clipped="true"] {
-  background: var(--mark-red);
-  box-shadow: 0 0 4px var(--mark-red);
-}
-
-.strip[data-dragging="true"] .vuPair {
-  border-color: var(--accent);
+.strip[data-dragging="true"] .vuTracks {
+  border-color: var(--focus-ring);
 }
 
 .unityRule {
-  background: color-mix(in srgb, var(--text-subtle) 42%, transparent);
+  background: color-mix(in srgb, var(--text-subtle) 55%, transparent);
   height: 1px;
   left: 0;
   pointer-events: none;
@@ -498,7 +567,7 @@
 
 .meterCol {
   align-items: flex-end;
-  background: color-mix(in srgb, var(--grid) 35%, transparent);
+  background: var(--panel);
   border-radius: var(--radius-hairline);
   display: flex;
   overflow: hidden;
@@ -509,8 +578,9 @@
   background: linear-gradient(
     0deg,
     var(--mark-green) 0%,
-    var(--mark-green) 76%,
-    var(--mark-yellow) 90%,
+    var(--track-lime) 68%,
+    var(--mark-yellow) 84%,
+    var(--mark-orange) 93%,
     var(--mark-red) 100%
   );
   clip-path: inset(100% 0 0 0);
@@ -520,13 +590,61 @@
 }
 
 .meterPeak {
-  background: var(--text);
-  height: 1.5px;
+  background: var(--mark-yellow);
+  height: 2px;
   left: 0;
   opacity: 0;
   pointer-events: none;
   position: absolute;
   right: 0;
+}
+
+/* Bitwig-style live Peak / RMS / Peak Hold hover telemetry card */
+.vuHoverCard {
+  background: var(--panel);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-panel);
+  color: var(--text);
+  font-size: var(--mantine-font-size-sm);
+  padding: 0.35rem 0.5rem;
+  pointer-events: none;
+  position: fixed;
+  width: 12.25rem;
+  z-index: 400;
+}
+
+.vuHoverGrid {
+  align-items: baseline;
+  column-gap: 0.5rem;
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  row-gap: 0.15rem;
+}
+
+.vuHoverHead {
+  color: var(--text-muted);
+  font-size: var(--mantine-font-size-sm);
+  text-align: right;
+}
+
+.vuHoverLabel {
+  color: var(--text-muted);
+}
+
+.vuHoverVal {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.vuHoverHoldRow {
+  align-items: baseline;
+  border-top: 1px solid var(--grid);
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  padding-top: 0.2rem;
 }
 
 /* Direct-drag horizontal dB level tick: broken edge ticks at rest, unified orange line while dragging */
@@ -607,14 +725,21 @@
 }
 
 .dbFooterFill {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--scrub-fill);
+  border-right: 1.5px solid var(--scrub-fill-edge);
   inset: 0 auto 0 0;
+  opacity: 0;
   pointer-events: none;
   position: absolute;
+  transition: opacity 80ms ease;
+}
+
+.strip[data-dragging="true"] .dbFooterFill {
+  opacity: 0.55;
 }
 
 .trackNum {
-  color: var(--mark-orange);
+  color: color-mix(in srgb, var(--text) 78%, transparent);
   font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   position: relative;
@@ -653,8 +778,8 @@
 
 .titleFooterRow {
   align-items: center;
-  background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 34%, var(--panel));
-  color: var(--text);
+  background: var(--strip-color, var(--panel-header));
+  color: var(--strip-ink, var(--text));
   display: flex;
   flex: 1 1 auto;
   font-size: var(--mantine-font-size-sm);
@@ -666,7 +791,8 @@
 }
 
 .strip[data-kind="group"] .titleFooterRow {
-  background: color-mix(in srgb, var(--strip-color, var(--panel-header)) 44%, var(--panel));
+  background: var(--strip-color, var(--panel-header));
+  color: var(--strip-ink, var(--text));
   justify-content: flex-start;
   padding-left: 3px;
 }
@@ -694,8 +820,7 @@
 }
 
 .titleFooterRow[data-group-end-multi="true"] {
-  border-right: 4px solid
-    color-mix(in srgb, var(--outer-group-color, var(--strip-color)) 44%, var(--panel));
+  border-right: 4px solid var(--outer-group-color, var(--strip-color));
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
 }
 
@@ -711,7 +836,7 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-hairline);
-  color: var(--text);
+  color: inherit;
   cursor: pointer;
   display: inline-flex;
   flex: 1 1 auto;
@@ -734,7 +859,7 @@
 }
 
 .foldBadge {
-  color: var(--text-muted);
+  color: color-mix(in srgb, currentColor 78%, transparent);
   flex: 0 0 auto;
   font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;

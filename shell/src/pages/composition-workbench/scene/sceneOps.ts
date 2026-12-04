@@ -52,7 +52,7 @@ import {
   type SceneData,
   type TrackData,
 } from './sceneTypes';
-import { checkMoveLoop, checkSendTargets } from './sendGraph';
+import { checkMoveLoop, checkSendTargets, stripSendsTo } from './sendGraph';
 import { layoutSubLanes } from './subLanes';
 
 /**
@@ -812,10 +812,15 @@ export function deleteHierarchy(project: RefsProject, id: string): RefsProject {
   if (!objectDataOf(target) && !collectionDataOf(target) && !trackDataOf(target)) {
     return project;
   }
+  const doomed = membersToDelete(project.dataBlocks, id);
   // Members before the collection: each removal sees the full list, so a child keeps its world place.
-  return membersToDelete(project.dataBlocks, id)
+  const deleted = doomed
     .reverse()
     .reduce((next, doomedId) => deleteBlockFromProject(next, doomedId), project);
+  return {
+    ...deleted,
+    dataBlocks: stripSendsTo(deleted.dataBlocks, new Set(doomed)),
+  };
 }
 
 /**

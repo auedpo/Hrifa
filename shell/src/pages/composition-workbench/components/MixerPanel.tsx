@@ -11,7 +11,12 @@ import { addReturnBus } from '../scene/returnTrackOps';
 import { setSolo } from '../scene/sceneOps';
 import { MASTER_SELECTION_ID } from '../scene/sceneSession';
 import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
-import { createMeterChannelState, readStereoMeterDb, stepMeterChannel } from './meterBallistics';
+import {
+  createMeterChannelState,
+  formatMeterDb,
+  readStereoMeterDb,
+  stepMeterChannel,
+} from './meterBallistics';
 import { mixerGainPct } from './mixerDrag';
 import {
   MixerMasterStrip,
@@ -91,7 +96,7 @@ function MixerBody() {
         }
         const changedL = stepMeterChannel(entry.l, mixerGainPct(lDb), dtMs, lDb);
         const changedR = stepMeterChannel(entry.r, mixerGainPct(rDb), dtMs, rDb);
-        if (!changedL && !changedR) {
+        if (!changedL && !changedR && !entry.hovered) {
           return;
         }
         if (entry.fillL) {
@@ -102,14 +107,39 @@ function MixerBody() {
         }
         if (entry.peakL) {
           entry.peakL.style.bottom = `${entry.l.peak.toFixed(1)}%`;
-          entry.peakL.style.opacity = entry.l.peak > 2 ? '0.85' : '0';
+          entry.peakL.style.opacity = entry.l.peak > 2 ? '1' : '0';
         }
         if (entry.peakR) {
           entry.peakR.style.bottom = `${entry.r.peak.toFixed(1)}%`;
-          entry.peakR.style.opacity = entry.r.peak > 2 ? '0.85' : '0';
+          entry.peakR.style.opacity = entry.r.peak > 2 ? '1' : '0';
         }
+        const holdDb = Math.max(entry.l.peakHoldDb, entry.r.peakHoldDb);
         if (entry.clipEl) {
-          entry.clipEl.dataset.clipped = String(entry.l.clipped || entry.r.clipped);
+          const clippedStr = String(entry.l.clipped || entry.r.clipped);
+          if (entry.clipEl.dataset.clipped !== clippedStr) {
+            entry.clipEl.dataset.clipped = clippedStr;
+          }
+          const nextHoldText = formatMeterDb(holdDb, true);
+          if (entry.clipEl.textContent !== nextHoldText) {
+            entry.clipEl.textContent = nextHoldText;
+          }
+        }
+        if (entry.hovered) {
+          if (entry.hoverPeakLEl) {
+            entry.hoverPeakLEl.textContent = formatMeterDb(entry.l.peakDb, true);
+          }
+          if (entry.hoverPeakREl) {
+            entry.hoverPeakREl.textContent = formatMeterDb(entry.r.peakDb, true);
+          }
+          if (entry.hoverRmsLEl) {
+            entry.hoverRmsLEl.textContent = formatMeterDb(entry.l.rmsDb, true);
+          }
+          if (entry.hoverRmsREl) {
+            entry.hoverRmsREl.textContent = formatMeterDb(entry.r.rmsDb, true);
+          }
+          if (entry.hoverHoldEl) {
+            entry.hoverHoldEl.textContent = formatMeterDb(holdDb, true);
+          }
         }
       });
     });
@@ -141,6 +171,12 @@ function MixerBody() {
         peakL: null,
         peakR: null,
         clipEl: null,
+        hovered: false,
+        hoverPeakLEl: null,
+        hoverPeakREl: null,
+        hoverRmsLEl: null,
+        hoverRmsREl: null,
+        hoverHoldEl: null,
         l: createMeterChannelState(),
         r: createMeterChannelState(),
       };

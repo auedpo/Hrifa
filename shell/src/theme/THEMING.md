@@ -4,11 +4,12 @@
 
 ## Layers
 
-1. `tokens.ts` holds the values the application deliberately owns: two neutral ramps (`gray` for
-   light, `dark` for dark), the primary ramp (Blender's `#4772b3` at step 6), the marker hues and
-   the marker ramp. `foundation.ts` owns the compact 22px (`1.375rem`) type, spacing,
-   radius, and component defaults (`xs` / `compact-xs` / `sm`). Omitted Mantine values (`shadows`,
-   `breakpoints`) use Mantine defaults.
+1. `tokens.ts` holds the values the application deliberately owns: two neutral ramps (`gray` Warm
+   Alabaster for light, `dark` Warm Graphite for dark), the Studio Petrol primary ramp (`#1f7080`
+   at step 6, `#2c96a6` at step 5), `STUDIO_MARKS` / `STUDIO_TINT_TEXT`, `TRACK_PALETTE` (11×3
+   matte track swatches + `trackPaletteInk`), and the legacy marker ramp. `foundation.ts` owns the
+   compact 22px (`1.375rem`) type, spacing, radius, and component defaults (`xs` / `compact-xs` /
+   `sm`). Omitted Mantine values (`shadows`, `breakpoints`) use Mantine defaults.
 2. `semantic.ts` maps application roles such as `--panel` and `--text-muted` to steps in those ramps
    and emits the per-scheme color variables (`--mark-*`, `--tint-*`). Applets use roles, never
    palette positions.
@@ -68,17 +69,20 @@ sit alongside the ones above; light mode gets the nearest equivalents.
 
 | Role | Use | Dark | Light |
 | --- | --- | --- | --- |
-| `--panel-well` | deepest recess: screens, plots, minimap, input wells | `dark-9` `#1e1c1a` | `gray-2` `#ddd7cc` |
-| `--surface` | page floor, gaps and splitters | `dark-8` `#2a2825` | `gray-0` `#f3f0ea` |
-| `--panel` | sidebars, inspector, outliner | `dark-7` `#363430` | 40% `gray-0` / `white` |
-| `--panel-slot` | empty cells, clip slots, inset groups | `dark-6` `#44413c` | `gray-1` `#ece8e0` |
-| `--panel-body` | work area: canvas, lanes, device body | `dark-5` `#514e49` | `white` `#fbf9f5` |
-| `--panel-header` | device and panel headers | `dark-5` + 10% `dark-4` | `gray-1` `#ece8e0` |
-| `--grid` | gridlines, subtle input edges, cell edges | `dark-5` + 24% `dark-4` | 45% `gray-3` / `gray-2` |
-| `--chrome` | raised clickable controls, buttons, active segmented thumb | `dark-5` + 32% `dark-4` | `white` `#fbf9f5` |
+| `--panel-well` | deepest recess: screens, plots, minimap, VU wells | `dark-9` `#222221` | `gray-2` `#d4d2cd` |
+| `--surface` | page floor, gaps, splitters, recessed inputs | `dark-8` `#313130` | `gray-0` `#ecebe8` |
+| `--panel` | sidebars, inspector, outliner | `dark-7` `#434241` | 40% `gray-0` / `white` |
+| `--panel-slot` | empty cells, clip slots, inset groups, push buttons | `dark-6` `#525150` | `gray-1` `#e2e1dd` |
+| `--panel-body` | work area: canvas, lanes, device body | `dark-5` `#5d5c5b` | `white` `#f7f6f4` |
+| `--panel-header` | device and panel headers | 50% `dark-6` / `dark-7` | `gray-1` `#e2e1dd` |
+| `--seam` | recessed 1px hardware bezels on buttons, inputs, segmented controls, S/M toggles | 55% `black` / `dark-9` | `gray-3` `#b6b4ae` |
+| `--border` | generic panel/card borders and structural diagram outlines | 28% `dark-4` / `dark-5` | `gray-3` `#b6b4ae` |
+| `--grid` | diagram strokes (pitch rings, lattices, VU frames/troughs), gridlines, dividers | 52% `dark-4` / `dark-5` | 60% `gray-4` / `gray-3` |
+| `--chrome` | raised clickable control hover surface, Master strip | `dark-5` `#5d5c5b` | `white` `#f7f6f4` |
 
-Use `--grid`, not `--border`, for lines drawn on `--panel-body`: `--border` has the same value as the
-body in dark mode.
+Use `--seam` for recessed 1px chrome bezels around buttons, inputs, segmented controls, and Solo/Mute
+switches; use `--grid` (or `--border`) for diagram strokes, rings, meter wells, and dividers drawn
+over `--panel`, `--panel-inset`, `--panel-well`, or `--panel-body` so lines never disappear into dark wells.
 
 Targets, enforced by `palette.test.ts`: main text 7:1 or more on the panel; muted and subtle text
 4.5:1 or more, and main text visibly stronger than muted (1.5:1 between them); control borders 3:1
@@ -99,27 +103,28 @@ or smaller inline SVG with a fallback keyword. The cursor reference mock is
 
 Apps that use several colors to mean different things draw from four separate roles:
 
-- **Accent**: the primary color (`tokens.primary`, `#4772b3` at step 6). Focus, selection, links,
+- **Accent**: Studio Petrol (`tokens.primary`, `#1f7080` at step 6 for solid fills; `#2c96a6` at
+  step 5 for focus rings, `--accent-border`, and tinted active chips). Focus, selection, links,
   primary actions. It never encodes data. `--mantine-primary-color-light*` uses `tokens.primary`
-  directly (26% `--accent` matching `ScrubNumber` with `primary[9]` text in light mode; 38%
-  `primary[5]` over `--panel-slot` with `primary[0]` text in dark mode), never Radix blue.
+  directly (20%/30% `--accent` with `primary[9]` text in light mode; 30%/42% `primary[5]` over
+  `--panel-slot` with `primary[0]` text in dark mode), never Radix blue.
 - **Status**: success, warning, danger and info are green, orange, red and blue tints, always with an
   icon and a word, never color alone.
-- **Categories**: eight core hues (red, orange, yellow, green, cyan, blue, violet, pink) spaced at
-  least 40 degrees apart. Lime, teal, indigo and grape remain so Mantine components that name them
-  keep working, but they sit at the 25-degree minimum from their neighbours; do not place them beside
-  those neighbours. Address a category by hue name through `--mark-<hue>` or `markHue`.
-- **Tints**: `--tint-<hue>-bg`, `-bg-hover` and `-text`: a faint fill with hue-colored text at 7:1 or
-  more, for chips and badges that say what kind of thing something is. Mantine's "light" variants use
-  the same values. `radixVariables` mixes Radix step 8 over `dark[7]` (`--panel`) in dark mode
-  (30%/42%) and step 6 over `white` in light mode (28%/40%) so tints stay in our warm-neutral value
-  ladder instead of Radix's dark or neon step 3/4.
+- **Categories**: eight core matte hues (`STUDIO_MARKS` in `tokens.ts`: red, orange, yellow, green,
+  cyan, blue, violet, pink) emitted by `studioMarkVariables` as `--mark-<hue>`. Lime, teal, indigo
+  and grape remain from `markers.ts` so legacy Mantine/saved hues keep working. Address a category
+  by hue name through `--mark-<hue>` or `markHue`.
+- **Tints**: `--tint-<hue>-bg`, `-bg-hover` and `-text`: a faint fill with hue-colored text
+  (`STUDIO_TINT_TEXT`, >= 7.8:1 dark / >= 9:1 light), for chips and badges that say what kind of
+  thing something is. Mantine's "light" variants use the same values. `radixVariables` emits only
+  `--rx-<hue>-<step>` strictly for scientific heatmap tiles and never overwrites `--mark-*` or
+  `--tint-*`. `trackPaletteVariables` emits `--track-<hue>[-deep|-soft]` and contrast-matched
+  `--track-<hue>[-deep|-soft]-ink` for the 11×3 track color picker.
 
-`--mark-<hue>` is the hue as a mark (line, dot, text) on a panel. Its lightness is set per scheme
-(`markLightness` in `markers.ts`): about 72% in dark and 52% in light, staggered between neighbouring
-hues, so every hue holds 3:1 or more against the panel and neighbours stay apart for viewers who
-cannot separate red from green. Filled controls use the shared ramp step 6 in both schemes, where
-white text holds 4.5:1 or more on every hue.
+`--mark-<hue>` is the hue as a mark (line, dot, text) on a panel: calibrated matte hexes from
+`STUDIO_MARKS` for the 8 core hues (>= 4.5:1 on `--panel` and |Lc| >= 47 on `--panel-well` in both
+schemes) and `markLightness` in `markers.ts` for legacy secondary hues. Filled controls use the
+shared ramp step 6 in both schemes, where white text holds 4.5:1 or more on every hue.
 
 Hue alone is not enough for two marks that appear together. Where a view shows red beside orange,
 yellow beside green, or blue beside violet, add a second channel: a dash pattern, a shape or a

@@ -62,4 +62,35 @@ describe('buildSceneMixerSnapshot', () => {
     expect(synths.groupOpen).toBe(false);
     expect(synths.descendantCount).toBe(5);
   });
+
+  it('drops orphaned sends for deleted return tracks and carries live return track colors', () => {
+    const blocks = [
+      sceneBlock('s', 'root'),
+      collectionBlock('root', ['t1', 'ret-live']),
+      {
+        ...trackBlock('t1', false, 'Lead'),
+        payload: {
+          kind: 'record' as const,
+          data: {
+            mute: false,
+            sends: [
+              { id: 'send-live', targetBusId: 'ret-live', gainDb: -6 },
+              { id: 'send-ghost', targetBusId: 'ret-deleted', gainDb: -3 },
+            ],
+          },
+        },
+      },
+      {
+        ...trackBlock('ret-live', false, 'Plate'),
+        payload: {
+          kind: 'record' as const,
+          data: { mute: false, isReturn: true, color: 'orange:deep' },
+        },
+      },
+    ];
+
+    const snap = buildSceneMixerSnapshot(blocks, 's');
+    expect(snap.sendBuses).toEqual([{ id: 'ret-live', label: 'Plate', colorHue: 'orange:deep' }]);
+    expect(snap.strips[0]?.sends.map((s) => s.targetBusId)).toEqual(['ret-live']);
+  });
 });

@@ -146,6 +146,19 @@ describe('mixer pan drag, held wheel', () => {
     expect(preview2).toHaveBeenLastCalledWith(0.5);
     expect(wheel(-100).defaultPrevented).toBe(false);
   });
+
+  it('supports vertical up/down dragging: up pans right, down pans left', () => {
+    const target = strip();
+    const onPreview = vi.fn();
+    const onCommit = vi.fn();
+    startMixerPanDrag(down(target), { writable: true, initialPan: 0, onPreview, onCommit });
+    move(target, 100, 86); // 14 px up -> +0.4 right
+    expect(onPreview).toHaveBeenLastCalledWith(0.4);
+    move(target, 100, 114); // 28 px down -> -0.4 left
+    expect(onPreview).toHaveBeenLastCalledWith(-0.4);
+    up(target);
+    expect(onCommit).toHaveBeenCalledWith(-0.4);
+  });
 });
 
 describe('mixer send drag, held wheel', () => {
@@ -182,6 +195,19 @@ describe('mixer send drag, held wheel', () => {
     escape();
     expect(preview2).toHaveBeenLastCalledWith(20);
     expect(wheel(-100).defaultPrevented).toBe(false);
+  });
+
+  it('supports vertical up/down dragging: up increases send %, down decreases', () => {
+    const target = strip();
+    const onPreview = vi.fn();
+    const onCommit = vi.fn();
+    startMixerSendDrag(down(target), { writable: true, initialPct: 30, onPreview, onCommit });
+    move(target, 100, 86); // 14 px up -> +20% (50%)
+    expect(onPreview).toHaveBeenLastCalledWith(50);
+    move(target, 100, 107); // 21 px down -> -30% (20%)
+    expect(onPreview).toHaveBeenLastCalledWith(20);
+    up(target);
+    expect(onCommit).toHaveBeenCalledWith(20);
   });
 });
 

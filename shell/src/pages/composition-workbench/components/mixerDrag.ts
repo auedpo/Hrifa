@@ -229,6 +229,13 @@ function applyPanDom(panRowEl: HTMLElement | null, trackEl: HTMLElement, pan: nu
   if (bar) {
     bar.style.left = panPct >= 0 ? '50%' : `${50 + panPct}%`;
     bar.style.width = `${Math.abs(panPct)}%`;
+    if (panPct < 0) {
+      bar.dataset.dir = 'left';
+    } else if (panPct > 0) {
+      bar.dataset.dir = 'right';
+    } else {
+      delete bar.dataset.dir;
+    }
   }
   const label = panRowEl?.querySelector<HTMLElement>('[data-role="pan-label"]');
   if (label) {
@@ -256,16 +263,19 @@ export function startMixerPanDrag(
   const panRowEl = target.parentElement;
 
   let lastX = event.clientX;
+  let lastY = event.clientY;
   let current = initialPan;
   let lastSnapped = initialPan;
   let moved = false;
 
   const onMove = (ev: PointerEvent) => {
-    const dx = ev.clientX - lastX;
+    // 2D scrub matching ScrubNumber: Right or Up pans Right (+); Left or Down pans Left (-).
+    const delta = ev.clientX - lastX + (lastY - ev.clientY);
     lastX = ev.clientX;
+    lastY = ev.clientY;
     moved = true;
     const mult = ev.shiftKey ? SHIFT_FINE : 1;
-    current = Math.max(-1, Math.min(1, current + (dx / 70) * 2 * mult));
+    current = Math.max(-1, Math.min(1, current + (delta / 70) * 2 * mult));
     const snapped = !ev.shiftKey && Math.abs(current) <= 0.05 ? 0 : Math.round(current * 100) / 100;
     if (snapped !== lastSnapped) {
       lastSnapped = snapped;
@@ -383,16 +393,19 @@ export function startMixerSendDrag(
   target.dataset.dragging = 'true';
 
   let lastX = event.clientX;
+  let lastY = event.clientY;
   let current = initialPct;
   let lastRounded = initialPct;
   let moved = false;
 
   const onMove = (ev: PointerEvent) => {
-    const dx = ev.clientX - lastX;
+    // 2D scrub matching ScrubNumber: Right or Up increases send %; Left or Down decreases.
+    const delta = ev.clientX - lastX + (lastY - ev.clientY);
     lastX = ev.clientX;
+    lastY = ev.clientY;
     moved = true;
     const mult = ev.shiftKey ? SHIFT_FINE : 1;
-    current = Math.max(0, Math.min(100, current + (dx / 70) * 100 * mult));
+    current = Math.max(0, Math.min(100, current + (delta / 70) * 100 * mult));
     const rounded = Math.max(0, Math.min(100, Math.round(current)));
     if (rounded !== lastRounded) {
       lastRounded = rounded;

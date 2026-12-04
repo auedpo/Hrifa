@@ -2,7 +2,7 @@
 .letter {
   align-items: center;
   background: var(--panel-slot);
-  border: 1px solid var(--grid);
+  border: 1px solid var(--seam);
   border-radius: var(--radius-hairline);
   box-sizing: border-box;
   color: var(--text-subtle);
@@ -30,14 +30,14 @@
 .letter[data-kind='mute'][aria-pressed='true'],
 .letter[data-kind='mute'][aria-pressed='true']:hover:not(:disabled) {
   background: var(--mark-orange);
-  border-color: var(--grid);
+  border-color: var(--seam);
   color: var(--letter-active-ink);
   font-weight: var(--font-weight-active);
 }
 
 /* Solo inherited = inner inset yellow ring inside the locked dark bezel. */
 .letter[data-kind='solo'][data-inherited='true'] {
-  border-color: var(--grid);
+  border-color: var(--seam);
   box-shadow: inset 0 0 0 1px var(--mark-yellow);
   color: var(--mark-yellow);
 }
@@ -46,7 +46,7 @@
 .letter[data-kind='solo'][aria-pressed='true'],
 .letter[data-kind='solo'][aria-pressed='true']:hover:not(:disabled) {
   background: var(--mark-yellow);
-  border-color: var(--grid);
+  border-color: var(--seam);
   color: var(--letter-active-ink);
   font-weight: var(--font-weight-active);
 }
@@ -55,7 +55,7 @@
 .letter[data-kind='solo'][aria-pressed='true'][data-solo-in-front='true'],
 .letter[data-kind='solo'][aria-pressed='true'][data-solo-in-front='true']:hover:not(:disabled) {
   background: var(--tint-yellow-bg);
-  border-color: var(--grid);
+  border-color: var(--seam);
   box-shadow: inset 0 0 0 1px var(--mark-yellow);
   color: var(--mark-yellow);
   font-weight: var(--font-weight-active);

@@ -527,7 +527,7 @@
 }
 
 .block[data-colored='true'] .preview {
-  fill: color-mix(in srgb, var(--roll-note-colored-text) 62%, transparent);
+  fill: color-mix(in srgb, var(--track-ink, var(--roll-note-colored-text)) 62%, transparent);
 }
 
 /*
@@ -551,9 +551,13 @@
 }
 
 .block[data-colored='true'] .titleBar {
-  background: color-mix(in srgb, var(--track-color) 86%, var(--panel-body));
-  border-bottom-color: color-mix(in srgb, var(--roll-note-colored-text) 16%, transparent);
-  color: var(--roll-note-colored-text);
+  background: var(--track-color);
+  border-bottom-color: color-mix(
+    in srgb,
+    var(--track-ink, var(--roll-note-colored-text)) 16%,
+    transparent
+  );
+  color: var(--track-ink, var(--roll-note-colored-text));
 }
 
 .titleText {
@@ -594,15 +598,15 @@
 
 .block[data-colored='true'] .dataName,
 .block[data-colored='true'] .follows {
-  color: color-mix(in srgb, var(--roll-note-colored-text) 72%, transparent);
+  color: color-mix(in srgb, var(--track-ink, var(--roll-note-colored-text)) 78%, transparent);
 }
 
 .block[data-colored='true'] .shares[data-kind='alias'] {
-  color: var(--roll-note-colored-text);
+  color: var(--track-ink, var(--roll-note-colored-text));
 }
 
 .block[data-colored='true'] .shares[data-kind='data'] {
-  color: color-mix(in srgb, var(--roll-note-colored-text) 82%, transparent);
+  color: color-mix(in srgb, var(--track-ink, var(--roll-note-colored-text)) 84%, transparent);
 }
 
 /* The linked marker (L5): a small light triangle on the left edge of the OTHER blocks sharing the selected data, tip pointing in, centered vertically; clip-path gives a real point. */
@@ -681,13 +685,9 @@
   top: 50%;
 }
 
-/* The play start: an accent line with a cap, always at the play start (M11). */
+/* The play start: a high-contrast accent line with a cap, always at the play start (M11, W-166). */
 .playStart {
-  /*
-   * A line takes the mark role, not the accent fill: --accent (#4772b3) on the dark roll is 1.97:1, under the
-   * 3:1 for graphics; --mark-blue is 4.54:1 dark, 4.19:1 light (human 2026-12-02: "tough to see").
-   */
-  background: var(--mark-blue);
+  background: var(--accent-line);
   bottom: 0;
   left: 14rem;
   pointer-events: none;
@@ -712,7 +712,7 @@
 }
 
 .playheadCap {
-  background: var(--mark-blue);
+  background: var(--accent-line);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   height: 0.45rem;
   left: -0.25rem;

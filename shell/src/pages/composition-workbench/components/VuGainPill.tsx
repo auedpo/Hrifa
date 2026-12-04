@@ -101,11 +101,11 @@ export function VuGainPill({
       }
       if (peakLRef.current) {
         peakLRef.current.style.left = `${s.l.peak.toFixed(1)}%`;
-        peakLRef.current.style.opacity = s.l.peak > 2 ? '0.85' : '0';
+        peakLRef.current.style.opacity = s.l.peak > 2 ? '1' : '0';
       }
       if (peakRRef.current) {
         peakRRef.current.style.left = `${s.r.peak.toFixed(1)}%`;
-        peakRRef.current.style.opacity = s.r.peak > 2 ? '0.85' : '0';
+        peakRRef.current.style.opacity = s.r.peak > 2 ? '1' : '0';
       }
       if (clipRef.current) {
         clipRef.current.dataset.clipped = String(s.l.clipped || s.r.clipped);
@@ -302,8 +302,6 @@ export function VuGainPill({
       }}
       onKeyDown={onKeyDown}
     >
-      <div className={classes.fill} style={{ width: `${pct}%` }} />
-      <div className={classes.unityTick} />
       <div className={classes.vuMeters}>
         <div className={classes.vuTrack}>
           <div ref={barLRef} className={classes.vuBar} />
@@ -314,6 +312,9 @@ export function VuGainPill({
           <div ref={peakRRef} className={classes.vuPeak} />
         </div>
       </div>
+      <div className={classes.fill} style={{ width: `${pct}%` }} />
+      <div className={classes.unityTick} />
+      <span className={classes.readout}>{formatted}</span>
       <button
         ref={clipRef}
         type="button"
@@ -334,7 +335,6 @@ export function VuGainPill({
           }
         }}
       />
-      <span className={classes.readout}>{formatted}</span>
     </div>
   );
 }

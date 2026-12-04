@@ -10,7 +10,15 @@ import {
   markLinear,
   markTint,
 } from './markers';
-import { defaultThemeTokens as tokens, STUDIO_MARK_HUES, STUDIO_MARKS } from './tokens';
+import {
+  defaultThemeTokens as tokens,
+  STUDIO_MARK_HUES,
+  STUDIO_MARKS,
+  TRACK_PALETTE,
+  TRACK_PALETTE_HUES,
+  TRACK_PALETTE_STEPS,
+  trackPaletteInk,
+} from './tokens';
 
 type Rgb = [number, number, number];
 
@@ -233,4 +241,120 @@ describe('WCAG 3 (APCA) studio palette guards', () => {
       }
     }
   );
+
+  it.each(schemes)(
+    '%s: track swatches clear WCAG 3 APCA |Lc| >= 54 on headers and >= 4.5:1 on send fills',
+    (scheme) => {
+      const mixSrgb = (fgHex: string, bgHex: string, weight: number): string => {
+        const ch = (hex: string, offset: number) =>
+          Number.parseInt(hex.slice(offset, offset + 2), 16);
+        const blend = (offset: number) =>
+          Math.round(ch(fgHex, offset) * weight + ch(bgHex, offset) * (1 - weight))
+            .toString(16)
+            .padStart(2, '0');
+        return `#${blend(1)}${blend(3)}${blend(5)}`;
+      };
+      const well = scheme === 'light' ? tokens.gray[2] : tokens.dark[9];
+      const text = scheme === 'light' ? tokens.black : tokens.dark[0];
+      const sendWeight = scheme === 'light' ? 0.3 : 0.44;
+      for (const step of TRACK_PALETTE_STEPS) {
+        for (const hue of TRACK_PALETTE_HUES) {
+          const swatch = TRACK_PALETTE[scheme][step][hue];
+          const ink = trackPaletteInk(swatch);
+          expect(
+            Math.abs(apcaContrast(ink, swatch)),
+            `${scheme} ${step} ${hue} APCA`
+          ).toBeGreaterThanOrEqual(54);
+          const sendBg = mixSrgb(swatch, well, sendWeight);
+          expect(
+            contrast(text, sendBg),
+            `${scheme} ${step} ${hue} send bar`
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  );
+
+  it('keeps --accent-line playheads and --scrub-fill sliders crisp in dark and light', () => {
+    const mixSrgb = (fgHex: string, bgHex: string, weight: number): string => {
+      const ch = (hex: string, offset: number) =>
+        Number.parseInt(hex.slice(offset, offset + 2), 16);
+      const blend = (offset: number) =>
+        Math.round(ch(fgHex, offset) * weight + ch(bgHex, offset) * (1 - weight))
+          .toString(16)
+          .padStart(2, '0');
+      return `#${blend(1)}${blend(3)}${blend(5)}`;
+    };
+
+    // Playhead / accent line contrast on roll background (dark primary[2], light primary[6]).
+    expect(
+      contrast(tokens.primary[2], tokens.dark[6]),
+      'dark --accent-line on --roll-bg'
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(tokens.primary[6], tokens.gray[0]),
+      'light --accent-line on --roll-bg'
+    ).toBeGreaterThanOrEqual(4.5);
+
+    // Slider / volume fill text readability (APCA |Lc| >= 70) and clear separation from track.
+    const darkScrubFill = tokens.primary[6];
+    expect(
+      Math.abs(apcaContrast(tokens.dark[0], darkScrubFill)),
+      'dark text on --scrub-fill'
+    ).toBeGreaterThanOrEqual(70);
+    expect(
+      contrast(darkScrubFill, tokens.dark[8]),
+      'dark --scrub-fill on --surface'
+    ).toBeGreaterThanOrEqual(2.2);
+
+    const lightScrubFill = mixSrgb(tokens.primary[5], tokens.gray[1], 0.28);
+    expect(
+      Math.abs(apcaContrast(tokens.black, lightScrubFill)),
+      'light text on --scrub-fill'
+    ).toBeGreaterThanOrEqual(70);
+  });
+
+  it('keeps --grid and --border visible on --panel and --panel-well in dark and light', () => {
+    const mixSrgb = (fgHex: string, bgHex: string, weight: number): string => {
+      const ch = (hex: string, offset: number) =>
+        Number.parseInt(hex.slice(offset, offset + 2), 16);
+      const blend = (offset: number) =>
+        Math.round(ch(fgHex, offset) * weight + ch(bgHex, offset) * (1 - weight))
+          .toString(16)
+          .padStart(2, '0');
+      return `#${blend(1)}${blend(3)}${blend(5)}`;
+    };
+
+    // Mirrors semantic.ts --grid and --mantine-color-default-border so pitch rings and VU wells
+    // can never collapse into --panel-well / --panel-inset.
+    const darkGrid = mixSrgb(tokens.dark[4], tokens.dark[5], 0.52);
+    const darkBorder = mixSrgb(tokens.dark[4], tokens.dark[5], 0.28);
+    expect(
+      contrast(darkGrid, tokens.dark[9]),
+      'dark --grid on --panel-well'
+    ).toBeGreaterThanOrEqual(3);
+    expect(contrast(darkGrid, tokens.dark[7]), 'dark --grid on --panel').toBeGreaterThanOrEqual(2);
+    expect(
+      contrast(darkBorder, tokens.dark[9]),
+      'dark --border on --panel-well'
+    ).toBeGreaterThanOrEqual(2.2);
+    expect(contrast(darkBorder, tokens.dark[7]), 'dark --border on --panel').toBeGreaterThanOrEqual(
+      1.7
+    );
+
+    const lightGrid = mixSrgb(tokens.gray[4], tokens.gray[3], 0.6);
+    const lightBorder = tokens.gray[3];
+    expect(
+      contrast(lightGrid, tokens.gray[2]),
+      'light --grid on --panel-well'
+    ).toBeGreaterThanOrEqual(1.8);
+    expect(
+      contrast(lightGrid, tokens.white),
+      'light --grid on --panel-body'
+    ).toBeGreaterThanOrEqual(2.4);
+    expect(
+      contrast(lightBorder, tokens.white),
+      'light --border on --panel-body'
+    ).toBeGreaterThanOrEqual(1.8);
+  });
 });

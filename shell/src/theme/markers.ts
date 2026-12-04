@@ -231,7 +231,7 @@ export const markLightness: Record<MarkScheme, Record<MarkerColorName, number>> 
     teal: 0.76,
     cyan: 0.8,
     blue: 0.66,
-    indigo: 0.64,
+    indigo: 0.67,
     violet: 0.76,
     grape: 0.7,
     pink: 0.72,

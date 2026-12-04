@@ -23,7 +23,7 @@ import {
   setPan,
   toggleSceneSolo,
 } from '../scene/sceneOps';
-import { trackColorCss } from '../scene/sceneTypes';
+import { trackColorCss, trackColorInkCss } from '../scene/sceneTypes';
 import { selectWithTab } from '../scene/selectWithTab';
 import {
   updateBusInsertsInList,
@@ -126,6 +126,7 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
   soloInFront: boolean;
 }) {
   const stripColor = trackColorCss(strip.color);
+  const stripInk = trackColorInkCss(strip.color);
   const entry = api.ensureMeterEntry(strip.id);
   // Live Properties drag preview (small per-bus subscription), else the committed gain.
   const previewGainDb = useGainPreview(strip.id);
@@ -183,7 +184,11 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
         data-depth={strip.depth > 0 ? '1' : '0'}
         data-audible={String(strip.audible)}
         data-selected={String(selected)}
-        style={stripColor ? ({ '--strip-color': stripColor } as CSSProperties) : undefined}
+        style={
+          stripColor
+            ? ({ '--strip-color': stripColor, '--strip-ink': stripInk } as CSSProperties)
+            : undefined
+        }
         onClick={() =>
           api.updateSession(
             selectWithTab(strip.id, strip.kind === 'group' ? 'collection' : 'track')
@@ -252,7 +257,7 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
                   aria-valuemax={100}
                   aria-valuenow={sendPct}
                   data-active={String(sendPct > 0)}
-                  style={{ '--send-color': `var(--mark-${sdef.colorHue})` } as CSSProperties}
+                  style={{ '--send-color': trackColorCss(sdef.colorHue) } as CSSProperties}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     if (writable) {
@@ -324,6 +329,7 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
             <div className={classes.panCenter} />
             <div
               data-role="pan-bar"
+              data-dir={panPct < 0 ? 'left' : panPct > 0 ? 'right' : undefined}
               className={classes.panBar}
               style={{
                 left: panPct >= 0 ? '50%' : `${50 + panPct}%`,
@@ -336,59 +342,51 @@ export const MixerTrackStrip = memo(function MixerTrackStrip({
           </div>
         </div>
 
-        {/* Band 4: Stacked S/M + dB Scale + Skinny Direct-Drag Stereo VU */}
+        {/* Band 4: Top S/M + Peak Hold row over calibrated dB scale + wide Stereo VU */}
         <div className={classes.meterSection}>
-          <div className={classes.smStack}>
-            <SoloButton
-              tabIndex={-1}
-              disabled={!writable}
-              pressed={strip.solo}
-              inherited={strip.inheritedSolo || strip.passThroughSolo}
-              soloInFront={soloInFront}
-              label={`Solo ${strip.name}`}
-              onToggle={(_next, ev) => {
-                if (ev.altKey) {
-                  const nextSif = !soloInFront;
-                  api.updateSettings({ soloInFront: nextSif });
-                  if (nextSif && !strip.solo) {
-                    api.commit((list) =>
-                      toggleSceneSolo(list, sceneId, strip.id, { additive: false })
-                    );
-                  }
-                  return;
-                }
-                api.commit((list) =>
-                  toggleSceneSolo(list, sceneId, strip.id, {
-                    additive: ev.ctrlKey || ev.metaKey,
-                  })
-                );
-              }}
-            />
-            <MuteButton
-              tabIndex={-1}
-              disabled={!writable}
-              pressed={strip.mute}
-              inherited={strip.inheritedMute}
-              label={`Mute ${strip.name}`}
-              onToggle={(next) => api.commit((list) => setMute(list, strip.id, next))}
-            />
-          </div>
-
-          <div className={classes.dbScale}>
-            <span>+6</span>
-            <span className={classes.dbUnity}>0</span>
-            <span>-12</span>
-            <span>-24</span>
-            <span>-48</span>
-            <span>-∞</span>
-          </div>
-
           <MixerVuMeter
             entry={entry}
             ariaLabel={`VU meter gain ${strip.name}`}
             writable={writable}
             gainDb={shownGainDb}
             gainPct={pct}
+            controls={
+              <>
+                <SoloButton
+                  tabIndex={-1}
+                  disabled={!writable}
+                  pressed={strip.solo}
+                  inherited={strip.inheritedSolo || strip.passThroughSolo}
+                  soloInFront={soloInFront}
+                  label={`Solo ${strip.name}`}
+                  onToggle={(_next, ev) => {
+                    if (ev.altKey) {
+                      const nextSif = !soloInFront;
+                      api.updateSettings({ soloInFront: nextSif });
+                      if (nextSif && !strip.solo) {
+                        api.commit((list) =>
+                          toggleSceneSolo(list, sceneId, strip.id, { additive: false })
+                        );
+                      }
+                      return;
+                    }
+                    api.commit((list) =>
+                      toggleSceneSolo(list, sceneId, strip.id, {
+                        additive: ev.ctrlKey || ev.metaKey,
+                      })
+                    );
+                  }}
+                />
+                <MuteButton
+                  tabIndex={-1}
+                  disabled={!writable}
+                  pressed={strip.mute}
+                  inherited={strip.inheritedMute}
+                  label={`Mute ${strip.name}`}
+                  onToggle={(next) => api.commit((list) => setMute(list, strip.id, next))}
+                />
+              </>
+            }
             onResetGain={() => updateStripGain(strip.id, 0)}
             onPointerDown={(e) =>
               startMixerGainDrag(e, {
@@ -496,6 +494,7 @@ export const MixerReturnStrip = memo(function MixerReturnStrip({
   soloInFront: boolean;
 }) {
   const rColor = trackColorCss(rb.color);
+  const rInk = trackColorInkCss(rb.color);
   const rGainDb = rb.gainDb === undefined ? 0 : rb.gainDb;
   const rPan = rb.pan ?? 0;
   const rEntry = api.ensureMeterEntry(rb.id);
@@ -515,7 +514,9 @@ export const MixerReturnStrip = memo(function MixerReturnStrip({
         data-kind="return"
         data-audible={String(audible)}
         data-selected={String(selected)}
-        style={rColor ? ({ '--strip-color': rColor } as CSSProperties) : undefined}
+        style={
+          rColor ? ({ '--strip-color': rColor, '--strip-ink': rInk } as CSSProperties) : undefined
+        }
         onClick={() => api.updateSession(selectWithTab(selKey, 'track'))}
       >
         <div className={classes.insertsBox}>
@@ -567,6 +568,7 @@ export const MixerReturnStrip = memo(function MixerReturnStrip({
             <div className={classes.panCenter} />
             <div
               data-role="pan-bar"
+              data-dir={rPanPct < 0 ? 'left' : rPanPct > 0 ? 'right' : undefined}
               className={classes.panBar}
               style={{
                 left: rPanPct >= 0 ? '50%' : `${50 + rPanPct}%`,
@@ -580,75 +582,67 @@ export const MixerReturnStrip = memo(function MixerReturnStrip({
         </div>
 
         <div className={classes.meterSection}>
-          <div className={classes.smStack}>
-            <SoloButton
-              tabIndex={-1}
-              disabled={!writable}
-              pressed={Boolean(rb.solo)}
-              soloInFront={soloInFront}
-              label={`Solo ${rb.name}`}
-              onToggle={(_next, ev) => {
-                if (ev.altKey) {
-                  const nextSif = !soloInFront;
-                  api.updateSettings({ soloInFront: nextSif });
-                  if (nextSif && !rb.solo) {
-                    api.commit((list) => updateReturnBus(list, sceneId, rb.id, { solo: true }));
-                  }
-                  return;
-                }
-                const additive = ev.ctrlKey || ev.metaKey;
-                api.commit((list) => {
-                  let cur = list;
-                  const returns = returnBusesOf(list, sceneId);
-                  const currentReturn = returns.find((r) => r.id === rb.id);
-                  const otherSoloed = returns.some((r) => r.id !== rb.id && r.solo);
-                  if (!additive) {
-                    for (const other of returns) {
-                      if (other.id !== rb.id && other.solo) {
-                        const r = updateReturnBus(cur, sceneId, other.id, {
-                          solo: false,
-                        });
-                        if (r.ok) {
-                          cur = r.blocks;
-                        }
-                      }
-                    }
-                  }
-                  const nextSolo = additive
-                    ? !currentReturn?.solo
-                    : !(currentReturn?.solo && !otherSoloed);
-                  return updateReturnBus(cur, sceneId, rb.id, {
-                    solo: nextSolo,
-                  });
-                });
-              }}
-            />
-            <MuteButton
-              tabIndex={-1}
-              disabled={!writable}
-              pressed={Boolean(rb.mute)}
-              label={`Mute ${rb.name}`}
-              onToggle={(next) =>
-                api.commit((list) => updateReturnBus(list, sceneId, rb.id, { mute: next }))
-              }
-            />
-          </div>
-
-          <div className={classes.dbScale}>
-            <span>+6</span>
-            <span className={classes.dbUnity}>0</span>
-            <span>-12</span>
-            <span>-24</span>
-            <span>-48</span>
-            <span>-∞</span>
-          </div>
-
           <MixerVuMeter
             entry={rEntry}
             ariaLabel={`VU meter gain ${rb.name}`}
             writable={writable}
             gainDb={rGainDb}
             gainPct={rPct}
+            controls={
+              <>
+                <SoloButton
+                  tabIndex={-1}
+                  disabled={!writable}
+                  pressed={Boolean(rb.solo)}
+                  soloInFront={soloInFront}
+                  label={`Solo ${rb.name}`}
+                  onToggle={(_next, ev) => {
+                    if (ev.altKey) {
+                      const nextSif = !soloInFront;
+                      api.updateSettings({ soloInFront: nextSif });
+                      if (nextSif && !rb.solo) {
+                        api.commit((list) => updateReturnBus(list, sceneId, rb.id, { solo: true }));
+                      }
+                      return;
+                    }
+                    const additive = ev.ctrlKey || ev.metaKey;
+                    api.commit((list) => {
+                      let cur = list;
+                      const returns = returnBusesOf(list, sceneId);
+                      const currentReturn = returns.find((r) => r.id === rb.id);
+                      const otherSoloed = returns.some((r) => r.id !== rb.id && r.solo);
+                      if (!additive) {
+                        for (const other of returns) {
+                          if (other.id !== rb.id && other.solo) {
+                            const r = updateReturnBus(cur, sceneId, other.id, {
+                              solo: false,
+                            });
+                            if (r.ok) {
+                              cur = r.blocks;
+                            }
+                          }
+                        }
+                      }
+                      const nextSolo = additive
+                        ? !currentReturn?.solo
+                        : !(currentReturn?.solo && !otherSoloed);
+                      return updateReturnBus(cur, sceneId, rb.id, {
+                        solo: nextSolo,
+                      });
+                    });
+                  }}
+                />
+                <MuteButton
+                  tabIndex={-1}
+                  disabled={!writable}
+                  pressed={Boolean(rb.mute)}
+                  label={`Mute ${rb.name}`}
+                  onToggle={(next) =>
+                    api.commit((list) => updateReturnBus(list, sceneId, rb.id, { mute: next }))
+                  }
+                />
+              </>
+            }
             onResetGain={() =>
               api.commit((list) => updateReturnBus(list, sceneId, rb.id, { gainDb: 0 }))
             }
@@ -780,29 +774,21 @@ export const MixerMasterStrip = memo(function MixerMasterStrip({
         </div>
 
         <div className={classes.meterSection}>
-          <div className={classes.smStack}>
-            <MuteButton
-              tabIndex={-1}
-              disabled={!writable}
-              pressed={m.masterMute}
-              label="Mute Master"
-              onToggle={(next) => api.commit((list) => setMasterMute(list, sceneId, next))}
-            />
-          </div>
-          <div className={classes.dbScale}>
-            <span>+6</span>
-            <span className={classes.dbUnity}>0</span>
-            <span>-12</span>
-            <span>-24</span>
-            <span>-48</span>
-            <span>-∞</span>
-          </div>
           <MixerVuMeter
             entry={masterEntry}
             ariaLabel="VU meter gain Master"
             writable={writable}
             gainDb={m.masterGainDb}
             gainPct={mPct}
+            controls={
+              <MuteButton
+                tabIndex={-1}
+                disabled={!writable}
+                pressed={m.masterMute}
+                label="Mute Master"
+                onToggle={(next) => api.commit((list) => setMasterMute(list, sceneId, next))}
+              />
+            }
             onResetGain={() => updateMasterGain(0)}
             onPointerDown={(e) =>
               startMixerGainDrag(e, {

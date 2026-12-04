@@ -1,31 +1,36 @@
 /*
- * Compact combined stereo VU meter + tabular-numeral draggable dB gain control for Arranger headers
- * (approved MOCK.arranger-header.html). Uses strictly semantic theme roles from src/theme/.
+ * Bitwig-style integrated Arranger gain readout + full-height horizontal stereo VU pill:
+ * - At rest: full pill displays stereo L/R VU bars cleanly behind the crisp dB readout (no blue clutter)
+ * - While dragging: dimmed Petrol gain fill + leading edge fades in to show exact gain level
  */
 .pill {
   align-items: center;
-  background: var(--panel-well);
-  border: 1px solid var(--control-border);
+  background: var(--surface);
+  border: 1px solid var(--seam);
   border-radius: var(--radius-control);
   cursor: var(--cursor-scrub);
   display: inline-flex;
-  flex: 0 0 4.65rem;
-  height: 1.35rem;
+  flex: 0 0 4.9rem;
+  height: 1.375rem;
   justify-content: flex-end;
   overflow: hidden;
-  padding: 0 0.42rem 0 0.3rem;
+  padding: 0 0.45rem 0 0.35rem;
   position: relative;
   user-select: none;
-  width: 4.65rem;
+  width: 4.9rem;
+}
+
+.pill:hover:not([data-disabled='true']) {
+  border-color: var(--control-border);
 }
 
 .pill[data-compact='true'] {
-  height: 1.2rem;
+  height: 1.25rem;
 }
 
 .pill[data-dragging='true'] {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  border-color: var(--focus-ring);
+  outline: 1px solid var(--focus-ring);
 }
 
 .pill[data-disabled='true'] {
@@ -38,39 +43,53 @@
   outline-offset: 1px;
 }
 
+/* Dimmed gain fill + leading edge appears strictly while dragging */
 .fill {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--scrub-fill);
+  border-right: 1.5px solid var(--scrub-fill-edge);
   inset: 0 auto 0 0;
+  opacity: 0;
   pointer-events: none;
   position: absolute;
+  transition: opacity 80ms ease;
+  z-index: 1;
+}
+
+.pill[data-dragging='true'] .fill {
+  opacity: 0.55;
 }
 
 .unityTick {
   background: color-mix(in srgb, var(--text-subtle) 45%, transparent);
   bottom: 0;
   left: 90.9%;
+  opacity: 0;
   pointer-events: none;
   position: absolute;
   top: 0;
+  transition: opacity 80ms ease;
   width: 1px;
+  z-index: 1;
 }
 
+.pill[data-dragging='true'] .unityTick {
+  opacity: 1;
+}
+
+/* Full-height horizontal stereo L/R VU meter filling the entire recessed pill */
 .vuMeters {
-  bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  height: 5px;
-  left: 0;
-  padding: 0 1px 1px;
+  inset: 1px 4px 1px 1px;
   pointer-events: none;
   position: absolute;
-  right: 0;
+  z-index: 0;
 }
 
 .vuTrack {
-  background: color-mix(in srgb, var(--grid) 55%, transparent);
-  height: 2px;
+  background: var(--panel-well);
+  flex: 1 1 0;
   overflow: hidden;
   position: relative;
 }
@@ -79,56 +98,62 @@
   background: linear-gradient(
     90deg,
     var(--mark-green) 0%,
-    var(--mark-green) 72%,
-    var(--mark-yellow) 88%,
+    var(--track-lime) 68%,
+    var(--mark-yellow) 84%,
+    var(--mark-orange) 93%,
     var(--mark-red) 100%
   );
   clip-path: inset(0 100% 0 0);
   height: 100%;
+  opacity: 0.38;
   width: 100%;
   will-change: clip-path;
 }
 
 .vuPeak {
-  background: var(--text);
+  background: var(--mark-yellow);
   bottom: 0;
   opacity: 0;
   pointer-events: none;
   position: absolute;
   top: 0;
-  width: 1.5px;
+  width: 2px;
 }
 
 .vuClip {
-  background: color-mix(in srgb, var(--grid) 45%, transparent);
+  background: var(--panel-well);
   border: 0;
-  border-radius: var(--radius-hairline);
+  border-left: 1px solid var(--seam);
+  bottom: 0;
   cursor: pointer;
-  height: 5px;
   padding: 0;
   position: absolute;
-  right: 2px;
-  top: 2px;
+  right: 0;
+  top: 0;
   width: 4px;
-  z-index: 2;
+  z-index: 3;
 }
 
 .vuClip[data-clipped='true'] {
   background: var(--mark-red);
-  box-shadow: 0 0 3px var(--mark-red);
 }
 
 .readout {
-  color: var(--text);
+  color: var(--text-muted);
   font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  margin-bottom: 2px;
+  letter-spacing: 0;
+  line-height: 1;
   pointer-events: none;
   position: relative;
-  text-shadow: 0 1px 1px color-mix(in srgb, var(--panel-well) 70%, transparent);
-  z-index: 1;
+  z-index: 2;
+}
+
+.pill:hover:not([data-disabled='true']) .readout,
+.pill[data-dragging='true'] .readout,
+.pill:focus-visible .readout {
+  color: var(--text);
 }
 
 .pill[data-boost='true'] .readout {
