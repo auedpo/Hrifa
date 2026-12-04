@@ -125,7 +125,7 @@ export function trackColorCss(color: TrackColor | null | undefined): string | un
   return `var(--mark-${color})`;
 }
 
-/** Resolves a stored `TrackColor` to its contrast-matched ink CSS custom property (>= 4.5:1 WCAG AA). */
+/** Resolves a stored `TrackColor` to its contrast-matched ink CSS custom property (WCAG 3 APCA |Lc| >= 54). */
 export function trackColorInkCss(color: TrackColor | null | undefined): string | undefined {
   if (!color) {
     return undefined;

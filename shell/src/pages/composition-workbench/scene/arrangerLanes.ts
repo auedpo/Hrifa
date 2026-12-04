@@ -12,7 +12,7 @@ import {
 } from './sceneTypes';
 import { layoutSubLanes } from './subLanes';
 
-/** Curated default track palette following the theme's Bitwig-inspired categorical hues. */
+/** Curated default track palette drawn strictly from the 11×3 `TRACK_PALETTE_HUES`. */
 export const DEFAULT_TRACK_PALETTE: readonly TrackColor[] = [
   'blue',
   'green',
@@ -22,10 +22,9 @@ export const DEFAULT_TRACK_PALETTE: readonly TrackColor[] = [
   'pink',
   'lime',
   'yellow',
-  'teal',
   'red',
-  'indigo',
-  'grape',
+  'brown',
+  'slate',
 ];
 
 /**

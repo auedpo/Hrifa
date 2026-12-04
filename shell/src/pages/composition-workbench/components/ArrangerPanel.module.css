@@ -527,7 +527,7 @@
 }
 
 .block[data-colored='true'] .preview {
-  fill: color-mix(in srgb, var(--track-ink, var(--roll-note-colored-text)) 62%, transparent);
+  fill: color-mix(in srgb, var(--text) 55%, transparent);
 }
 
 /*

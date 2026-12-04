@@ -124,7 +124,8 @@ export function buildSceneMixerSnapshot(
   const rawEntries: RawStripEntry[] = [];
   const seen = new Set<string>([rootId]);
   let numCounter = 1;
-  let colorCounter = 0;
+  let groupColorCounter = 0;
+  let trackColorCounter = 0;
 
   const walk = (
     colId: string,
@@ -146,8 +147,8 @@ export function buildSceneMixerSnapshot(
 
     if (colId !== rootId) {
       const colNum = numCounter++;
-      groupColor = DEFAULT_TRACK_PALETTE[colorCounter % DEFAULT_TRACK_PALETTE.length];
-      colorCounter += 1;
+      groupColor = DEFAULT_TRACK_PALETTE[groupColorCounter % DEFAULT_TRACK_PALETTE.length];
+      groupColorCounter += 1;
       const folded = foldedIds.has(colId);
       if (!hiddenByFold) {
         rawEntries.push({
@@ -195,8 +196,8 @@ export function buildSceneMixerSnapshot(
         const color =
           track.color !== undefined
             ? track.color
-            : DEFAULT_TRACK_PALETTE[colorCounter % DEFAULT_TRACK_PALETTE.length];
-        colorCounter += 1;
+            : DEFAULT_TRACK_PALETTE[trackColorCounter % DEFAULT_TRACK_PALETTE.length];
+        trackColorCounter += 1;
         descendants += 1;
         if (!foldDown) {
           rawEntries.push({

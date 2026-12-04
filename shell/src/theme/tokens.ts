@@ -64,7 +64,7 @@ export const STUDIO_MARK_HUES: readonly StudioMarkHue[] = [
 export const STUDIO_MARKS: Record<'light' | 'dark', Record<StudioMarkHue, string>> = {
   light: {
     red: '#b03430',
-    orange: '#b5541c',
+    orange: '#ad4e18',
     yellow: '#8a6a12',
     green: '#21704d',
     cyan: '#176d7c',
@@ -141,8 +141,9 @@ export const TRACK_PALETTE_STEPS: readonly TrackPaletteStep[] = ['deep', 'studio
 
 /**
  * Radix-style 3-step matte track palette (11 hues including `brown` and `slate` neutrals × Deep /
- * Studio / Soft = 33 swatches + Neutral). The `studio` step aligns directly with `STUDIO_MARKS` for
- * the 8 core hues; every swatch is tuned so its auto-selected `--track-*-ink` holds >= 4.5:1 WCAG AA.
+ * Studio / Soft = 33 swatches + Neutral). `light.studio` aligns directly with `STUDIO_MARKS.light`
+ * for the 8 core hues (`dark.studio` sits slightly deeper for solid filled tabs while `STUDIO_MARKS.dark`
+ * is lifted for strokes/labels on `#434241`). Every swatch's `trackPaletteInk` holds APCA |Lc| >= 54.
  */
 export const TRACK_PALETTE: Record<
   'light' | 'dark',
@@ -164,7 +165,7 @@ export const TRACK_PALETTE: Record<
     },
     studio: {
       red: '#b03430',
-      orange: '#b5541c',
+      orange: '#ad4e18',
       yellow: '#8a6a12',
       lime: '#56751b',
       green: '#21704d',
@@ -251,9 +252,9 @@ export function trackPaletteInk(hex: string): string {
  *   light  gray-0 page · white panel · gray-1 slot/header · gray-2 well · gray-3 machined seam
  *          gray-4 control border · gray-5 subtle text · gray-6 muted text · gray-7 neutral icons
  *          black main text
- *   dark   dark-9 well & dark 1px seam · dark-8 page · dark-7 panel · dark-6 slot · dark-5 body/hover
- *          dark-4 control border · dark-3 subtle text · dark-2 muted text · dark-1 neutral icons
- *          dark-0 main text
+ *   dark   dark-9 well (--seam mixes 55% black / dark-9) · dark-8 page · dark-7 panel · dark-6 slot
+ *          dark-5 body/hover · dark-4 control border · dark-3 subtle text · dark-2 muted text
+ *          dark-1 neutral icons · dark-0 main text
  */
 export const defaultThemeTokens: ThemeTokens = {
   white: '#f7f6f4',

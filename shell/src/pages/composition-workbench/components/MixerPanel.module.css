@@ -2,7 +2,7 @@
  * DockStage Mixer panel (M3c), derived strictly from approved MOCK.mixer.html & src/theme/THEMING.md:
  * - Flush edge-to-edge vertical strips separated by 1px --grid dividers (zero nested bordered boxes)
  * - Fixed-height scrollable Insert FX rack and Send FX scrubber rack keeping all VU meters aligned
- * - Stacked S/M toggles beside skinny direct-drag stereo VU meters with broken edge gain ticks
+ * - Top S/M + rolling Peak Hold readout over calibrated dB scale and wide direct-drag stereo VU meters
  * - REAPER-style 2-row bottom footer (index/-x.xx dB + colored title tab with || open seam and snipped ) end)
  */
 .panel {
@@ -345,7 +345,7 @@
 }
 
 .sendVal {
-  color: var(--text-muted);
+  color: var(--text);
   flex: 0 0 auto;
   font-family: var(--mantine-font-family-monospace);
   font-variant-numeric: tabular-nums;
@@ -497,7 +497,6 @@
   background: var(--mark-red);
   border-color: var(--seam);
   color: var(--letter-active-ink);
-  font-weight: var(--font-weight-active);
 }
 
 .vuBody {

@@ -76,6 +76,14 @@ function MixerBody() {
   }, [snapshot]);
 
   useEffect(() => {
+    meterRefs.current.forEach((_entry, id) => {
+      if (!audibleMap.has(id)) {
+        meterRefs.current.delete(id);
+      }
+    });
+  }, [audibleMap]);
+
+  useEffect(() => {
     if (
       typeof engine.getChannelMeterStereoDb !== 'function' &&
       typeof engine.getMasterMeterStereoDb !== 'function' &&

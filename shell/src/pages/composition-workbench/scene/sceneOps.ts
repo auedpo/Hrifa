@@ -855,7 +855,11 @@ export function deleteSelected(project: RefsProject, id: string): RefsProject {
       ),
     };
   }
-  return deleteBlockFromProject(next, id);
+  const deleted = deleteBlockFromProject(next, id);
+  return {
+    ...deleted,
+    dataBlocks: stripSendsTo(deleted.dataBlocks, new Set([id])),
+  };
 }
 
 // ---- Modifiers (O3, W-72) ----

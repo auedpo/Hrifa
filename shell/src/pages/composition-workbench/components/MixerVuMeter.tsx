@@ -116,6 +116,7 @@ export function MixerVuMeter({
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('blur', onWindowBlur);
+      entry.hovered = false;
       if (activeHoverCloser === closeHover) {
         activeHoverCloser = null;
       }
@@ -160,9 +161,7 @@ export function MixerVuMeter({
           aria-label={`Reset clip indicator for ${ariaLabel}`}
           title="Rolling peak hold — click to reset"
           onPointerEnter={(e) => openHover(e.currentTarget)}
-          onMouseEnter={(e) => openHover(e.currentTarget)}
           onPointerLeave={closeHover}
-          onMouseLeave={closeHover}
           onBlur={closeHover}
           onClick={(e) => {
             e.stopPropagation();

@@ -25,13 +25,22 @@ type Rgb = [number, number, number];
 const contrast = (first: string, second: string) =>
   linearContrast(hexToLinearRgb(first), hexToLinearRgb(second));
 
-// The neutral roles, as steps of the shared ramps (see tokens.ts and semantic.ts).
+const mixSrgb = (fgHex: string, bgHex: string, weight: number): string => {
+  const ch = (hex: string, offset: number) => Number.parseInt(hex.slice(offset, offset + 2), 16);
+  const blend = (offset: number) =>
+    Math.round(ch(fgHex, offset) * weight + ch(bgHex, offset) * (1 - weight))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${blend(1)}${blend(3)}${blend(5)}`;
+};
+
+// The neutral roles, mirroring the resolved values in tokens.ts and semantic.ts.
 const roles = {
   light: {
     page: tokens.gray[0],
-    panel: tokens.white,
+    panel: mixSrgb(tokens.gray[0], tokens.white, 0.4),
     hover: tokens.gray[1],
-    border: tokens.gray[2],
+    border: tokens.gray[3],
     control: tokens.gray[4],
     subtle: tokens.gray[5],
     muted: tokens.gray[6],
@@ -41,7 +50,7 @@ const roles = {
     page: tokens.dark[8],
     panel: tokens.dark[7],
     hover: tokens.dark[5],
-    border: tokens.dark[5],
+    border: mixSrgb(tokens.dark[4], tokens.dark[5], 0.28),
     control: tokens.dark[4],
     subtle: tokens.dark[3],
     muted: tokens.dark[2],
@@ -75,7 +84,11 @@ describe('neutral roles', () => {
 
   it.each(schemes)('%s: panels, borders and controls separate from what they sit on', (scheme) => {
     const { page, panel, hover, border, control } = roles[scheme];
-    expect(contrast(panel, page)).toBeGreaterThanOrEqual(1.08);
+    // Light `--panel` is a 40% gray-0 / white blend between page and `--panel-body` (`white`).
+    expect(contrast(panel, page)).toBeGreaterThanOrEqual(scheme === 'light' ? 1.06 : 1.08);
+    if (scheme === 'light') {
+      expect(contrast(tokens.white, page)).toBeGreaterThanOrEqual(1.08);
+    }
     expect(contrast(hover, panel)).toBeGreaterThanOrEqual(1.15);
     expect(contrast(border, panel)).toBeGreaterThanOrEqual(1.3);
     // Input outlines and similar control boundaries need 3:1 against the panel.
@@ -229,7 +242,7 @@ describe('WCAG 3 (APCA) studio palette guards', () => {
   it.each(schemes)(
     '%s: every studio domain mark holds >= 4.5:1 on panel and |Lc| >= 47 on well',
     (scheme) => {
-      const panel = scheme === 'light' ? tokens.white : tokens.dark[7];
+      const panel = roles[scheme].panel;
       const well = scheme === 'light' ? tokens.gray[2] : tokens.dark[9];
       for (const hue of STUDIO_MARK_HUES) {
         const hex = STUDIO_MARKS[scheme][hue];
@@ -245,15 +258,6 @@ describe('WCAG 3 (APCA) studio palette guards', () => {
   it.each(schemes)(
     '%s: track swatches clear WCAG 3 APCA |Lc| >= 54 on headers and >= 4.5:1 on send fills',
     (scheme) => {
-      const mixSrgb = (fgHex: string, bgHex: string, weight: number): string => {
-        const ch = (hex: string, offset: number) =>
-          Number.parseInt(hex.slice(offset, offset + 2), 16);
-        const blend = (offset: number) =>
-          Math.round(ch(fgHex, offset) * weight + ch(bgHex, offset) * (1 - weight))
-            .toString(16)
-            .padStart(2, '0');
-        return `#${blend(1)}${blend(3)}${blend(5)}`;
-      };
       const well = scheme === 'light' ? tokens.gray[2] : tokens.dark[9];
       const text = scheme === 'light' ? tokens.black : tokens.dark[0];
       const sendWeight = scheme === 'light' ? 0.3 : 0.44;
@@ -276,16 +280,6 @@ describe('WCAG 3 (APCA) studio palette guards', () => {
   );
 
   it('keeps --accent-line playheads and --scrub-fill sliders crisp in dark and light', () => {
-    const mixSrgb = (fgHex: string, bgHex: string, weight: number): string => {
-      const ch = (hex: string, offset: number) =>
-        Number.parseInt(hex.slice(offset, offset + 2), 16);
-      const blend = (offset: number) =>
-        Math.round(ch(fgHex, offset) * weight + ch(bgHex, offset) * (1 - weight))
-          .toString(16)
-          .padStart(2, '0');
-      return `#${blend(1)}${blend(3)}${blend(5)}`;
-    };
-
     // Playhead / accent line contrast on roll background (dark primary[2], light primary[6]).
     expect(
       contrast(tokens.primary[2], tokens.dark[6]),
@@ -315,16 +309,6 @@ describe('WCAG 3 (APCA) studio palette guards', () => {
   });
 
   it('keeps --grid and --border visible on --panel and --panel-well in dark and light', () => {
-    const mixSrgb = (fgHex: string, bgHex: string, weight: number): string => {
-      const ch = (hex: string, offset: number) =>
-        Number.parseInt(hex.slice(offset, offset + 2), 16);
-      const blend = (offset: number) =>
-        Math.round(ch(fgHex, offset) * weight + ch(bgHex, offset) * (1 - weight))
-          .toString(16)
-          .padStart(2, '0');
-      return `#${blend(1)}${blend(3)}${blend(5)}`;
-    };
-
     // Mirrors semantic.ts --grid and --mantine-color-default-border so pitch rings and VU wells
     // can never collapse into --panel-well / --panel-inset.
     const darkGrid = mixSrgb(tokens.dark[4], tokens.dark[5], 0.52);

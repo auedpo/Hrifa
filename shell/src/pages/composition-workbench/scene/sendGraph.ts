@@ -182,13 +182,16 @@ export function stripSendsTo(blocks: Blocks, removedIds: ReadonlySet<string>): S
   if (removedIds.size === 0) {
     return blocks as StoredDataBlock[];
   }
-  return blocks.map((block) => {
+  return blocks.map((block): StoredDataBlock => {
+    if (block.payload.kind !== 'record') {
+      return block;
+    }
     const track = trackDataOf(block);
     if (track?.sends?.some((s) => removedIds.has(s.targetBusId))) {
       const nextSends = track.sends.filter((s) => !removedIds.has(s.targetBusId));
       const { sends: _removed, ...rest } = track;
       const nextData: TrackData = nextSends.length === 0 ? rest : { ...rest, sends: nextSends };
-      return { ...block, payload: { kind: 'record', data: nextData } };
+      return { ...block, payload: { kind: 'record', data: nextData } } as StoredDataBlock;
     }
     const col = collectionDataOf(block);
     if (col?.sends?.some((s) => removedIds.has(s.targetBusId))) {
@@ -196,7 +199,7 @@ export function stripSendsTo(blocks: Blocks, removedIds: ReadonlySet<string>): S
       const { sends: _removed, ...rest } = col;
       const nextData: CollectionData =
         nextSends.length === 0 ? rest : { ...rest, sends: nextSends };
-      return { ...block, payload: { kind: 'record', data: nextData } };
+      return { ...block, payload: { kind: 'record', data: nextData } } as StoredDataBlock;
     }
     return block;
   });

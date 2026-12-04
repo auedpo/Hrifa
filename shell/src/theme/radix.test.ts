@@ -44,8 +44,18 @@ describe('radix.ts', () => {
 
   it('studio --mark-<hue> holds 4.5:1 on --panel and --tint-<hue>-text holds 7:1 on --tint-<hue>-bg', () => {
     const out = semanticVariablesResolver({} as never);
+    // Light `--panel` is `color-mix(in srgb, gray-0 40%, white)` (#f3f2ef).
+    const mixHex = (a: string, b: string, w: number) => {
+      const ch = (hex: string, offset: number) =>
+        Number.parseInt(hex.slice(offset, offset + 2), 16);
+      const blend = (offset: number) =>
+        Math.round(ch(a, offset) * w + ch(b, offset) * (1 - w))
+          .toString(16)
+          .padStart(2, '0');
+      return `#${blend(1)}${blend(3)}${blend(5)}`;
+    };
     const panel = {
-      light: hexToLinearRgb(defaultThemeTokens.white),
+      light: hexToLinearRgb(mixHex(defaultThemeTokens.gray[0], defaultThemeTokens.white, 0.4)),
       dark: hexToLinearRgb(defaultThemeTokens.dark[7]),
     };
     for (const scheme of ['light', 'dark'] as const) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { rational, rationalToNumber } from '../musicalTime';
 import { outlinerRows } from './outlinerRows';
-import { removeReturnBus, returnTracksOf } from './returnTrackOps';
+import { addReturnBus, removeReturnBus, returnTracksOf } from './returnTrackOps';
 import {
   addChildEmpty,
   addCollection,
@@ -24,7 +24,7 @@ import {
   type SceneOpResult,
 } from './sceneOps';
 import { claveBlock } from './sceneTestHelpers';
-import { collectionDataOf, objectDataOf, sceneDataOf } from './sceneTypes';
+import { collectionDataOf, objectDataOf, sceneDataOf, trackDataOf } from './sceneTypes';
 
 function env(): OpEnv {
   let n = 0;
@@ -254,6 +254,41 @@ describe('deleting through the existing path', () => {
     const next = deleteSelected({ dataBlocks: orphaned, instances: [] }, group.created[0]);
     expect(byId(next.dataBlocks, group.created[0])).toBeUndefined();
     expect(byId(next.dataBlocks, made.created[0])).toBeDefined();
+  });
+
+  it('Delete Hierarchy and Delete Selected strip sends targeting the deleted bus or collection', () => {
+    const { e, blocks, sceneId } = start();
+    const made = ok(addEmpty(blocks, e, sceneId, null));
+    const trackId = made.created[1];
+    const ret = ok(addReturnBus(made.blocks, e, sceneId, 'Plate'));
+    const retId = ret.created[0];
+    const group = ok(addCollection(ret.blocks, e, sceneId, null));
+    const groupId = group.created[0];
+    const withSends: StoredDataBlock[] = group.blocks.map((block) =>
+      block.id === trackId && block.payload.kind === 'record'
+        ? ({
+            ...block,
+            payload: {
+              kind: 'record' as const,
+              data: {
+                ...trackDataOf(block)!,
+                sends: [
+                  { id: 's-ret', targetBusId: retId, gainDb: -6 },
+                  { id: 's-grp', targetBusId: groupId, gainDb: -3 },
+                ],
+              },
+            },
+          } as StoredDataBlock)
+        : block
+    );
+
+    const afterRet = deleteHierarchy({ dataBlocks: withSends, instances: [] }, retId);
+    expect(trackDataOf(byId(afterRet.dataBlocks, trackId))?.sends).toEqual([
+      { id: 's-grp', targetBusId: groupId, gainDb: -3 },
+    ]);
+
+    const afterGrp = deleteSelected(afterRet, groupId);
+    expect(trackDataOf(byId(afterGrp.dataBlocks, trackId))?.sends).toBeUndefined();
   });
 });
 

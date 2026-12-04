@@ -53,9 +53,8 @@ function markerVariables(tokens: ThemeTokens, scheme: MarkScheme): Variables {
     variables[`--mantine-color-${name}-light-hover`] = tint.backgroundHover;
     variables[`--mantine-color-${name}-light-color`] = tint.text;
   }
-  // The primary color is the one interactive accent, drawn from the blue ramp. Buttons and badges
-  // that take the primary color read `--mantine-color-primary-light`, so it is set alongside the
-  // `--mantine-primary-color-*` names; left to Mantine it would blend the filled shade into black.
+  // Default fallback for `--mantine-primary-color-light*` before the Studio Petrol (`tokens.primary`)
+  // overrides emitted in `createSemanticResolver` below, so Mantine never blends an oklch shade to black.
   for (const suffix of ['light', 'light-hover', 'light-color']) {
     variables[`--mantine-primary-color-${suffix}`] = variables[`--mantine-color-blue-${suffix}`];
     variables[`--mantine-color-primary-${suffix}`] = variables[`--mantine-color-blue-${suffix}`];

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { arrangerLanes } from './arrangerLanes';
 import { buildSceneMixerSnapshot } from './mixerModel';
 import { collectionBlock, sceneBlock, trackBlock } from './sceneTestHelpers';
 
@@ -92,5 +93,21 @@ describe('buildSceneMixerSnapshot', () => {
     const snap = buildSceneMixerSnapshot(blocks, 's');
     expect(snap.sendBuses).toEqual([{ id: 'ret-live', label: 'Plate', colorHue: 'orange:deep' }]);
     expect(snap.strips[0]?.sends.map((s) => s.targetBusId)).toEqual(['ret-live']);
+  });
+
+  it('assigns uncolored tracks the exact same default palette hue as arrangerLanes even with groups', () => {
+    const blocks = [
+      sceneBlock('s', 'root'),
+      collectionBlock('root', ['grp', 't2']),
+      collectionBlock('grp', ['t1']),
+      trackBlock('t1', false, 'Kick'),
+      trackBlock('t2', false, 'Bass'),
+    ];
+    const lanes = arrangerLanes(blocks, 's');
+    const snap = buildSceneMixerSnapshot(blocks, 's');
+    const mixerTracks = snap.strips.filter((strip) => strip.kind === 'track');
+    expect(mixerTracks.map((strip) => [strip.id, strip.color])).toEqual(
+      lanes.map((lane) => [lane.id, lane.color])
+    );
   });
 });

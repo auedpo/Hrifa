@@ -25,11 +25,11 @@ subtler than control outlines; light-mode hover is `gray-1`).
 | Role | Light | Dark |
 | --- | --- | --- |
 | Page (`--surface`) | `gray-0` | `dark-8` |
-| Panel (`--panel`, Mantine body) | `white` | `dark-7` |
+| Panel (`--panel`, Mantine body) | 40% `gray-0` / `white` | `dark-7` |
 | Raised (`--panel-raised`) | `white` | `dark-6` |
-| Inset (`--panel-inset`) | `gray-1` | `dark-9` |
+| Inset (`--panel-inset`) | `gray-2` | `dark-9` |
 | Hover | `gray-1` | `dark-5` |
-| Border (`--border`) | `gray-2` | `dark-5` |
+| Border (`--border`) | `gray-3` | 28% `dark-4` / `dark-5` |
 | Control border (`--control-border`, inputs) | `gray-4` | `dark-4` |
 | Subtle text / placeholder (`--text-subtle`) | `gray-5` | `dark-3` |
 | Muted text (`--text-muted`) | `gray-6` | `dark-2` |
@@ -39,10 +39,10 @@ Danger text (`--text-danger`) is the red for error and caution text and borders.
 text on a panel or input, never `--mark-red` (marks, 3:1) or Mantine's red shades. Mantine's own
 `--mantine-color-error` is set to it in both schemes, so every error input (border, typed text,
 placeholder, icon, message) uses it. It differs per scheme because one value cannot do both jobs:
-dark is `--tint-red-text` (8.37:1 on `--panel`); light is `--mark-red` mixed 85% with `--text`
-(`#a73d3b`), which stays clearly red instead of near-black. Measured: light 5.92:1 on `--panel` and
-the input background, 5.09:1 on `--panel-slot`; dark 8.37:1 on `--panel`, 7.49 or better on the slot
-and input background.
+dark is `--tint-red-text` (`#ffd6d4`, 7.55:1 on `--panel`); light is `--mark-red` mixed 85% with
+`--text` (`#9a302c`), which stays clearly red instead of near-black. Measured: light 6.62:1 on
+`--panel`, 6.22:1 on `--surface` (input background), 5.66:1 on `--panel-slot`; dark 7.55:1 on
+`--panel`, 9.81:1 on `--surface` (input background), 5.97:1 on `--panel-slot`.
 
 Radix Colors (tile scales). `src/theme/radix.ts` holds the Radix Colors 3.0.0 scales (MIT license, notice in the file header; values copied from
 the package, no dependency added) for the eight hues red, orange, yellow, green, cyan, blue, violet and pink, 12 steps each, light and dark.
@@ -208,7 +208,7 @@ from the canonical token ramp (`xs = 11px`, `sm = 12px`, `md = 13px`, `lg = 15px
 - **Micro (`sm`, `12px`, `--mantine-font-size-sm`)**: compact badges and secondary metadata (`S`/`M`
   letter toggles, meter scales, dB readouts, status/ready lines, fold carets, helper descriptions,
   compact tables). `xs` (`11px`) is reserved for genuinely tiny sub-micro annotations.
-- **Regular weight (`400`) by default**, with **`500` Medium** locked strictly to `--font-weight-heading` (panel/strip titles, collapsible section headers, modal/drawer titles) and `--font-weight-active` (solid filled accent buttons, active segmented-control options, selected Outliner row title), enforced by `.stylelintrc.json` (raw `500`/`600`/`700`/`bold` remain banned in CSS modules) and `font-synthesis-weight: none` in `global.css` (`DM Mono` stays `400`).
+- **Regular weight (`400`) by default**, with **`500` Medium** locked strictly to `--font-weight-heading` (panel/strip titles, collapsible section headers, modal/drawer titles) and `--font-weight-active` (solid filled accent buttons, active segmented-control options, selected Outliner row title, active pressed `S`/`M` letter toggles), enforced by `.stylelintrc.json` (raw `500`/`600`/`700`/`bold` remain banned in CSS modules) and `font-synthesis-weight: none` in `global.css` (`DM Mono` `500` is used only for active `S`/`M` switches; numeric readouts stay `400`).
 
 ### 7. One icon family
 
