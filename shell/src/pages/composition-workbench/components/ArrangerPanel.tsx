@@ -1630,6 +1630,7 @@ function ArrangerBody() {
                   selected={session.selectedId === MASTER_ROW_ID}
                   laneWidth={layout.width}
                   onSelect={() => updateSession({ selectedId: MASTER_ROW_ID })}
+                  onDoubleClick={() => openDeviceChain?.()}
                 />
               </div>
               <ArrangerRelationLines

@@ -46,7 +46,10 @@ async function renderPanels() {
 
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
-const names = () => screen.queryAllByRole('treeitem').map((item) => item.textContent);
+// The bottom Master row is not an outline item of the scene's content.
+const treeItems = () =>
+  screen.queryAllByRole('treeitem').filter((item) => !item.hasAttribute('data-master-row'));
+const names = () => treeItems().map((item) => item.textContent);
 
 beforeEach(() => {
   localStorage.clear();
@@ -195,22 +198,22 @@ describe('the Outliner and Properties panels (O2a)', () => {
     await click('Add Empty');
     await click('Add Child Empty');
     // Track, its Empty, and the child nested under the Empty (same Track).
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(3));
-    expect(screen.getAllByRole('treeitem')[2]).toHaveAttribute('aria-level', '3');
+    await waitFor(() => expect(treeItems()).toHaveLength(3));
+    expect(treeItems()[2]).toHaveAttribute('aria-level', '3');
 
-    await userEvent.click(screen.getAllByRole('treeitem')[1]);
+    await userEvent.click(treeItems()[1]);
     await click('Delete');
     await userEvent.click(await screen.findByRole('button', { name: 'Confirm delete' }));
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(2));
+    await waitFor(() => expect(treeItems()).toHaveLength(2));
     // The child stays on its Track, now directly under it.
-    expect(screen.getAllByRole('treeitem')[1]).toHaveAttribute('aria-level', '2');
-    expect(screen.getAllByRole('treeitem')[1].textContent).toContain('Empty.001');
+    expect(treeItems()[1]).toHaveAttribute('aria-level', '2');
+    expect(treeItems()[1].textContent).toContain('Empty.001');
 
     act(() => undo());
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(3));
-    expect(screen.getAllByRole('treeitem')[2]).toHaveAttribute('aria-level', '3');
+    await waitFor(() => expect(treeItems()).toHaveLength(3));
+    expect(treeItems()[2]).toHaveAttribute('aria-level', '3');
     act(() => redo());
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(2));
+    await waitFor(() => expect(treeItems()).toHaveLength(2));
   });
 
   it('inline rename: Escape cancels, Enter commits once (one undo step)', async () => {
@@ -239,7 +242,7 @@ describe('the Outliner and Properties panels (O2a)', () => {
       expect(screen.getByRole('button', { name: 'Add Collection' })).toBeEnabled()
     );
     await click('Add Collection');
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(1));
+    await waitFor(() => expect(treeItems()).toHaveLength(1));
     expect(screen.getByLabelText('Name')).toBeInTheDocument();
     expect(screen.getByLabelText('Mute')).toBeInTheDocument();
     expect(screen.queryByLabelText('Start')).toBeNull();
@@ -248,17 +251,17 @@ describe('the Outliner and Properties panels (O2a)', () => {
 
     // Add Empty with the collection selected makes its first Track and the Empty on it.
     await click('Add Empty');
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(3));
-    expect(screen.getAllByRole('treeitem')[1]).toHaveAttribute('aria-level', '2');
-    expect(screen.getAllByRole('treeitem')[2]).toHaveAttribute('aria-level', '3');
-    await userEvent.click(screen.getAllByRole('treeitem')[0]);
+    await waitFor(() => expect(treeItems()).toHaveLength(3));
+    expect(treeItems()[1]).toHaveAttribute('aria-level', '2');
+    expect(treeItems()[2]).toHaveAttribute('aria-level', '3');
+    await userEvent.click(treeItems()[0]);
     await click('Delete');
     await userEvent.click(await screen.findByRole('button', { name: 'Confirm delete' }));
     // The collection goes; its Track (and the Empty on it) move up one level.
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(2));
-    expect(screen.getAllByRole('treeitem')[0]).toHaveAttribute('aria-level', '1');
-    expect(screen.getAllByRole('treeitem')[1]).toHaveAttribute('aria-level', '2');
-    expect(screen.getAllByRole('treeitem')[1].textContent).toContain('Empty');
+    await waitFor(() => expect(treeItems()).toHaveLength(2));
+    expect(treeItems()[0]).toHaveAttribute('aria-level', '1');
+    expect(treeItems()[1]).toHaveAttribute('aria-level', '2');
+    expect(treeItems()[1].textContent).toContain('Empty');
   });
 });
 
@@ -268,7 +271,7 @@ describe('Duplicate Object and Duplicate Linked in Properties (W-77)', () => {
     await click('New scene');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Empty' })).toBeEnabled());
     await click('Add Empty');
-    await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(2));
+    await waitFor(() => expect(treeItems()).toHaveLength(2));
     // Duplicate is a folded section of the Object tab (U6 / M6).
     await click('Duplicate');
     await click('Duplicate Object');
@@ -626,6 +629,18 @@ describe('Tracks in the Outliner and Properties (TK2)', () => {
     expect(screen.queryByRole('treeitem', { name: /Hold one/ })).toBeNull();
     expect(screen.queryByRole('treeitem', { name: /Hold two/ })).toBeNull();
     expect(screen.getByRole('treeitem', { name: /Theme/ })).toBeInTheDocument();
+  });
+
+  it('the bottom Master row selects the master and has no rename, delete or drag', async () => {
+    await renderTracks();
+    const master = screen.getAllByRole('treeitem').at(-1) as HTMLElement;
+    expect(master.hasAttribute('data-master-row')).toBe(true);
+    expect(master.getAttribute('draggable')).toBe('false');
+    await userEvent.click(master);
+    await waitFor(() => expect(master).toHaveAttribute('aria-selected', 'true'));
+    await userEvent.dblClick(master);
+    expect(screen.queryByRole('textbox', { name: /Rename/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
   });
 
   it('a child on another Track shows a child-of icon that selects the parent', async () => {

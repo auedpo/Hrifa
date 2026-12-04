@@ -2,12 +2,13 @@ import { MuteButton } from '../../../ui';
 import { useAudioEngine } from '../audio/AudioEngineProvider';
 import { useDeskSelector } from '../desk';
 import { setMasterGainDb, setMasterMute } from '../scene/sceneOps';
+import { MASTER_SELECTION_ID } from '../scene/sceneSession';
 import { sceneDataOf } from '../scene/sceneTypes';
 import { useSceneActions, useSceneWritable } from './ScenePanels';
 import { VuGainPill } from './VuGainPill';
 import classes from './ArrangerPanel.module.css';
 
-export const MASTER_ROW_ID = 'master';
+export const MASTER_ROW_ID = MASTER_SELECTION_ID;
 
 /** The last Arranger row: the scene's master (name, Mute, Gain). It holds no clips and takes no drops. */
 export function ArrangerMasterRow({
@@ -15,11 +16,14 @@ export function ArrangerMasterRow({
   selected,
   laneWidth,
   onSelect,
+  onDoubleClick,
 }: {
   sceneId: string;
   selected: boolean;
   laneWidth: number;
   onSelect: () => void;
+  /** Selects the master and opens its device chain, like a track header. */
+  onDoubleClick?: () => void;
 }) {
   const writable = useSceneWritable();
   const editor = useSceneActions();
@@ -36,7 +40,12 @@ export function ArrangerMasterRow({
       aria-selected={selected}
       data-master-row
     >
-      <div className={classes.name} role="rowheader" onClick={onSelect}>
+      <div
+        className={classes.name}
+        role="rowheader"
+        onClick={onSelect}
+        onDoubleClick={onDoubleClick}
+      >
         <span className={classes.nameText}>Master</span>
         <MuteButton
           label={`${mute ? 'Unmute' : 'Mute'} Master`}

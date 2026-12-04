@@ -36,14 +36,18 @@ export interface SceneSession {
 
 export const PROPERTIES_TABS = ['scene', 'collection', 'object', 'modifiers', 'data'] as const;
 export type PropertiesTab = (typeof PROPERTIES_TABS)[number];
-export type PropertiesKind = 'object' | 'collection' | 'track' | 'none';
+/** The selection id of the master track (same string as the Arranger's master row id; the master has no block). */
+export const MASTER_SELECTION_ID = 'master';
+export type PropertiesKind = 'object' | 'collection' | 'track' | 'master' | 'none';
 
 /** The tabs that apply to a selection: Scene always; the rest follow what is selected. */
 export function liveTabs(kind: PropertiesKind): readonly PropertiesTab[] {
   if (kind === 'object') {
     return ['scene', 'object', 'modifiers', 'data'];
   }
-  return kind === 'collection' || kind === 'track' ? ['scene', 'collection'] : ['scene'];
+  return kind === 'collection' || kind === 'track' || kind === 'master'
+    ? ['scene', 'collection']
+    : ['scene'];
 }
 
 /**
@@ -62,7 +66,7 @@ export function resolvePropertiesTab(
   if (kind !== 'none' && live.includes(last)) {
     return last;
   }
-  return kind === 'none' ? 'scene' : kind === 'track' ? 'collection' : kind;
+  return kind === 'none' ? 'scene' : kind === 'track' || kind === 'master' ? 'collection' : kind;
 }
 
 const tabOr = (value: unknown, fallback: PropertiesTab): PropertiesTab =>

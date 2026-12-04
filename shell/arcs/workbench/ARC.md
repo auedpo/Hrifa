@@ -31,11 +31,7 @@ Audio path, limiter, pre/post fader, synth presets, playhead leading-edge cue (s
 
 ### G1: No invented controls: DONE 2026-12-03, W-155, commit in PROGRESS (ratchet in check-boundaries, hook asks the human, pre-commit needs a DECISIONS row)
 
-### M3: Master track is a normal track
-- Scope: master track selectable from the mixer, by double-click in the Arranger, and from the Outliner; Properties shows its track tabs, not only under "Scene".
-- Consumer check (selection record): table `Panel | Reads | Shows or does` for Outliner, Mixer, Arranger, Properties, project save; confirm before building. Master must not gain clips or collection rules it does not have today.
-- Acceptance: [ ] page tests for the three entry points
-- Human checkpoint after: yes
+### M3: Master track is a normal track: DONE 2026-12-03, W-157 (selection id `master`, Track tab holds Output and Insert FX, Arranger double-click, Mixer click, Outliner Master row)
 
 ### M4: Properties tabs always present
 - Scope: Properties always shows the collection and track icon tabs; clicking an object makes its own, its track's and its collection's tabs available; clicking a breadcrumb segment in Properties goes there. Check the draw cost: tabs read existing selection state and add no extra subscriptions per frame.

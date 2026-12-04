@@ -18,6 +18,7 @@ import {
   trackBlock,
 } from '../scene/sceneTestHelpers';
 import { ArrangerPanel } from './ArrangerPanel';
+import { OpenDeviceChainContext } from './OpenDataBlockContext';
 import { mockEngine, mockEngineState } from './sceneEngineMock';
 import { OutlinerPanel, PropertiesPanel } from './ScenePanels';
 import { TransportBar } from './TransportBar';
@@ -635,6 +636,33 @@ describe('the Master row (M4f)', () => {
     // The row shows the master gain with the same pill as a track row; Properties shows Master Output.
     expect(within(last).getByRole('slider', { name: 'Gain Master' })).toBeTruthy();
     expect(screen.getByLabelText('Master Gain dB')).toBeTruthy();
+  });
+
+  it('a double-click on the Master name selects it and opens the device chain', async () => {
+    await seedDesk([
+      sceneBlock('scene-1', 'root'),
+      collectionBlock('root', ['t1']),
+      trackBlock('t1', false, 'Track 1'),
+    ]);
+    writeSceneSession({ activeSceneId: 'scene-1', selectedId: null });
+    const openChain = vi.fn();
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <OpenDeviceChainContext.Provider value={openChain}>
+            <ScenePlaybackHost />
+            <ArrangerPanel />
+          </OpenDeviceChainContext.Provider>
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    const rows = await screen.findAllByRole('row');
+    const last = rows[rows.length - 1];
+    await userEvent.dblClick(within(last).getByText('Master'));
+    await waitFor(() =>
+      expect(screen.getAllByRole('row').at(-1)?.getAttribute('aria-selected')).toBe('true')
+    );
+    expect(openChain).toHaveBeenCalledTimes(1);
   });
 
   async function renderBottom(blocks: Parameters<typeof seedDesk>[0]) {

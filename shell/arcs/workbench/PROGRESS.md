@@ -2,12 +2,13 @@
 
 ## Status
 - Arc: workbench / etude-fixes (`arcs/workbench`)
-- Current milestone: M3 (ARC.md approved by the human 2026-12-03 with two amendments: M1 gains a Pointer + Time Selection toolbar; M5 is about the data block's length/loop)
-- State: M1, G1 committed; M2 committed (0b1f163); M3 consumer table drafted, awaiting the human's answers
+- Current milestone: M4 (M1, M2, G1, M3 all confirmed by the human 2026-12-03)
+- State: M3 committed; M4 scenarios to confirm before building
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
+| M3 | DONE 2026-12-03, W-157, human: "good! confirmed". Human answers: master is "just a track", controls only on the track tab, double-click opens device chain. M3a ~88k, M3b ~100k | Mix 3/3, ChannelStrip 2/2, redrawGuard 4/4, Arranger 28, Mixer 3, ScenePanels 27, typecheck exit 0, boundaries ok (orchestrator re-ran the first three plus typecheck/boundaries) | New OutlinerMasterRow.tsx; ArrangerPanel.tsx +1 line |
 | G1 | DONE 2026-12-03, `261ce31`, W-155; guard against hand-made controls, 137 controls in 70 files frozen; builder ~99k | `uiControlsGuard.test.ts` 5/5, hook test 18/18, check:boundaries ok; probe `<button>` fails with the reuse message | Locks released after the commit. Not covered: Mantine controls restyled in CSS modules (second ratchet offered) |
 | M2 | DONE 2026-12-03, W-156; human: "Looks good for now. Onto m3". M2a headers + Follow (Page/Continuous), M2b live mixer gain. Builders ~152k (M2a, 5 resumes) and ~108k (M2b) | `arrangerFollow.test.ts` 20/20, `ArrangerPanel.follow.test.tsx` 3/3, `tools` 11/11, `gainPreview` 2/2, `mixerGainPreview` 3/3, check:boundaries ok, typecheck exit 0 (orchestrator re-ran follow, boundaries, typecheck) | First M2a build could not reproduce the bug (no timeline-start concept): restated by the human. DOM input listeners and visual lock untested (jsdom) |
 | M1 | DONE 2026-12-03, `d27604b`, human: "Looks good onto m2"; W-154 (builder ~158k tokens over 4 runs, resumed; no reviewer run, human looked first) | `ArrangerPanel.tools.test.tsx` 11/11 (re-run by orchestrator), `playStart` 11/11, typecheck clean | New `ArrangerTools.tsx`; ArrangerPanel.tsx 60,536 B (+687 B over HEAD, cap 1,024); tool state not saved |
@@ -30,4 +31,4 @@ G1 locks (check-boundaries.mjs, ui-controls-baseline.json, .claude hooks and bot
 - Pre/post fader default proposed: post-fader, with a Pre/Post toggle per send (second arc).
 
 ## Next action
-Read `arcs/workbench/HANDOFF.md`. M3: get the human's three answers on the consumer table (Scene tab move, double-click, tab slot), write the confirmed table into ARC.md, then two builders (types and selection plumbing, then UI).
+M4: confirm its scenarios with the human (select a clip, tabs Object, Track, Collection all visible; track tab opens track properties; breadcrumb "Collection" opens the collection tab), then one builder. Open from M3: Delete/F2 on the master row unchecked; Mute on the master row also selects it.

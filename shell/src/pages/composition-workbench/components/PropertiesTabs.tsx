@@ -165,7 +165,7 @@ export function PropertiesRail({
       {TABS.map(({ tab, label: tabLabel, needs }) => {
         const enabled = live.includes(tab);
         // The Collection tab is also where a Track is shown: it takes the Track's icon, color and name.
-        const asTrack = tab === 'collection' && kind === 'track';
+        const asTrack = tab === 'collection' && (kind === 'track' || kind === 'master');
         const label = asTrack ? 'Track' : tabLabel;
         const reason = `${label}: select ${needs === 'collection' ? 'a collection or a track' : 'an object'} in the Outliner`;
         return (

@@ -91,6 +91,26 @@ describe('DockStage MixerPanel', () => {
     expect(muteMaster).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('clicking the Master strip selects it with the track strip highlight', async () => {
+    await seedDesk([
+      sceneBlock('s1', 'root'),
+      collectionBlock('root', ['t1']),
+      trackBlock('t1', false, 't1'),
+    ]);
+    writeSceneSession({ activeSceneId: 's1', selectedId: 't1' });
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <MixerPanel />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    const strip = (await screen.findByText('Main Out 1/2')).closest('[data-kind="master"]');
+    expect(strip).toHaveAttribute('data-selected', 'false');
+    fireEvent.click(screen.getByText('Stereo Bus'));
+    await waitFor(() => expect(strip).toHaveAttribute('data-selected', 'true'));
+  });
+
   it('adds a Master insert from the Master strip and toggles its bypass', async () => {
     await seedDesk([
       sceneBlock('s1', 'root'),

@@ -5,9 +5,9 @@ import { useDeskSelector } from '../desk';
 import { arrangerLanes } from '../scene/arrangerLanes';
 import { returnBusesOf, returnToggleReason } from '../scene/returnTrackOps';
 import { objectsOnTrack } from '../scene/sceneOps';
-import { collectionDataOf, trackDataOf } from '../scene/sceneTypes';
+import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
 import { deepEqualData, sceneViewBlocks } from '../scene/sceneViews';
-import { ChannelStripInspector } from './ChannelStripInspector';
+import { ChannelStripInspector, MasterChannelInspector } from './ChannelStripInspector';
 import { RenameField, useTabActions } from './PropertiesShared';
 import { IdRow, PathLine } from './PropertiesTabs';
 import { propertiesPathSteps, type PropertiesTarget } from './propertiesTarget';
@@ -26,6 +26,7 @@ function CollectionHeader({ target }: { target: PropertiesTarget }) {
   const { sceneId, selectedId } = target;
   const block = useSelectedBlock(selectedId);
   const isTrack = useMemo(() => trackDataOf(block) !== null, [block]);
+  const isMaster = target.kind === 'master';
   const steps = useDeskSelector(
     (snapshot) => propertiesPathSteps(snapshot.allDataBlocks, sceneId, selectedId ?? null),
     deepEqualData
@@ -34,14 +35,16 @@ function CollectionHeader({ target }: { target: PropertiesTarget }) {
   return (
     <>
       <PathLine steps={steps} />
-      <IdRow tab={isTrack ? 'track' : 'collection'}>
-        <RenameField
-          targetId={block?.id}
-          name={block?.name ?? ''}
-          disabled={deskReason !== null}
-          apply={apply}
-        />
-      </IdRow>
+      {!isMaster && (
+        <IdRow tab={isTrack ? 'track' : 'collection'}>
+          <RenameField
+            targetId={block?.id}
+            name={block?.name ?? ''}
+            disabled={deskReason !== null}
+            apply={apply}
+          />
+        </IdRow>
+      )}
     </>
   );
 }
@@ -113,7 +116,39 @@ function CollectionStrip({ target }: { target: PropertiesTarget }) {
  * component reads only the target, so it redraws on a selection change, never for an edit of the block.
  * Mounted only while it shows.
  */
+function MasterStrip({ target }: { target: PropertiesTarget }) {
+  const { sceneId } = target;
+  const scene = useDeskSelector((snapshot) =>
+    sceneId === null ? undefined : snapshot.allDataBlocks.find((block) => block.id === sceneId)
+  );
+  const sceneData = useMemo(() => sceneDataOf(scene), [scene]);
+  const engine = useAudioEngine();
+  const { apply, deskReason } = useTabActions(target.selectedId);
+  if (sceneId === null || !sceneData) {
+    return null;
+  }
+  return (
+    <MasterChannelInspector
+      sceneId={sceneId}
+      scene={sceneData}
+      disabled={deskReason !== null}
+      engine={engine}
+      apply={apply}
+    />
+  );
+}
+
 export function PropertiesCollectionTab({ target }: { target: PropertiesTarget }) {
+  if (target.kind === 'master') {
+    return (
+      <>
+        <CollectionHeader target={target} />
+        <SectionGroup>
+          <MasterStrip target={target} />
+        </SectionGroup>
+      </>
+    );
+  }
   return (
     <>
       <CollectionHeader target={target} />

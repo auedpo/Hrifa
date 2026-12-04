@@ -716,7 +716,8 @@ export const MixerMasterStrip = memo(function MixerMasterStrip({
   api,
   sceneId,
   writable,
-}: Omit<CommonStripProps, 'selected'> & {
+  selected,
+}: CommonStripProps & {
   masterGainDb: number | null;
   masterMute: boolean;
   masterInserts: Parameters<typeof MixerInsertSlots>[0]['inserts'];
@@ -733,7 +734,13 @@ export const MixerMasterStrip = memo(function MixerMasterStrip({
 
   return (
     <Profiler id="mixer-strip:master" onRender={() => noteSectionCommit('mixer-strip:master')}>
-      <div className={classes.strip} data-kind="master" data-audible={String(!m.masterMute)}>
+      <div
+        className={classes.strip}
+        data-kind="master"
+        data-audible={String(!m.masterMute)}
+        data-selected={String(selected)}
+        onClick={() => api.updateSession({ selectedId: 'master' })}
+      >
         <div className={classes.insertsBox}>
           <div className={classes.insertsInner}>
             <MixerInsertSlots

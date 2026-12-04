@@ -1,13 +1,14 @@
-import { act, fireEvent, render, screen, waitFor } from '@test-utils';
+import { act, fireEvent, render, screen, waitFor, within } from '@test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompositionSettingsProvider } from '../compositionSettings';
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { DeskProvider, useDeskActions, type DeskActions } from '../desk';
 import { seedDesk } from '../deskTestUtils';
 import { resetHistory } from '../history';
-import { writeSceneSession } from '../scene/sceneSession';
+import { liveTabs, readSceneSession, writeSceneSession } from '../scene/sceneSession';
 import { claveBlock, collectionBlock, sceneBlock, trackBlock } from '../scene/sceneTestHelpers';
 import { sceneDataOf, trackDataOf } from '../scene/sceneTypes';
+import { propertiesTarget } from './propertiesTarget';
 import { mockEngineState } from './sceneEngineMock';
 import { PropertiesPanel } from './ScenePanels';
 
@@ -69,7 +70,7 @@ beforeEach(() => {
 
 describe('Properties mix fields come from the whole scene (M4d)', () => {
   it('Master Gain shows the scene value and keeps it after a scrub', async () => {
-    await renderProperties(null);
+    await renderProperties('master');
     const gain = await screen.findByRole(
       'spinbutton',
       { name: 'Master Gain dB' },
@@ -125,5 +126,27 @@ describe('Properties mix fields come from the whole scene (M4d)', () => {
       ] as StoredDataBlock[]);
     });
     await screen.findByRole('spinbutton', { name: 'Late Bus Send' });
+  });
+
+  it('the master is a track: kind master, tabs scene and collection, controls on the Track tab only', async () => {
+    await renderProperties('master');
+    await screen.findByRole('spinbutton', { name: 'Master Gain dB' }, { timeout: 5000 });
+    const rail = within(screen.getByRole('tablist', { name: 'Properties tabs' }));
+    expect(rail.getByRole('tab', { name: 'Track' })).toHaveAttribute('aria-selected', 'true');
+    const blocks = actions?.latestDataBlockList() ?? [];
+    expect(propertiesTarget(blocks, 's', 'master')).toEqual({
+      kind: 'master',
+      selectedId: 'master',
+      sceneId: 's',
+    });
+    expect(liveTabs('master')).toEqual(['scene', 'collection']);
+    // 'master' survives a session write and read.
+    writeSceneSession({ selectedId: 'master' });
+    expect(readSceneSession().selectedId).toBe('master');
+    // The Scene tab no longer shows the master.
+    fireEvent.click(rail.getByRole('tab', { name: 'Scene' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('spinbutton', { name: 'Master Gain dB' })).toBeNull()
+    );
   });
 });

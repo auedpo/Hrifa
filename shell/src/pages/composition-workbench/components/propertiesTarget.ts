@@ -1,6 +1,6 @@
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import type { OutlinerRow } from '../scene/outlinerRows';
-import type { PropertiesKind } from '../scene/sceneSession';
+import { MASTER_SELECTION_ID, type PropertiesKind } from '../scene/sceneSession';
 import {
   collectionDataOf,
   isLibraryObject,
@@ -33,6 +33,11 @@ export function propertiesTarget(
   activeSceneId: string | null,
   selectedId: string | null
 ): PropertiesTarget {
+  if (selectedId === MASTER_SELECTION_ID) {
+    // The master is a track without a block: it shows on the Track tab, named by the scene's master fields.
+    const { scene } = deriveSceneView(sceneViewBlocks('structure', allBlocks), activeSceneId, null);
+    return { kind: 'master', selectedId: MASTER_SELECTION_ID, sceneId: scene?.id ?? null };
+  }
   const view = deriveSceneView(sceneViewBlocks('structure', allBlocks), activeSceneId, selectedId);
   const { selected, selectedRow, scene } = view;
   const object = objectDataOf(selected);
@@ -70,6 +75,13 @@ export function propertiesPathSteps(
   const view = deriveSceneView(sceneViewBlocks('structure', allBlocks), activeSceneId, selectedId);
   const { selected, selectedRow, scene, rows, blocks } = view;
   const steps: { tab: PathKind; name: string }[] = [];
+  if (selectedId === MASTER_SELECTION_ID) {
+    if (scene) {
+      steps.push({ tab: 'scene', name: scene.name });
+    }
+    steps.push({ tab: 'track', name: 'Master' });
+    return steps;
+  }
   if (
     selected !== undefined &&
     objectDataOf(selected) !== null &&

@@ -87,7 +87,7 @@ function PropertiesBody() {
         propertiesTab: next,
         ...(kind === 'object'
           ? { lastObjectTab: next }
-          : kind === 'collection' || kind === 'track'
+          : kind === 'collection' || kind === 'track' || kind === 'master'
             ? { lastCollectionTab: next }
             : {}),
       });

@@ -9,6 +9,7 @@ import { newDataBlockId } from '../desk';
 import { buildSceneMixerSnapshot } from '../scene/mixerModel';
 import { addReturnBus } from '../scene/returnTrackOps';
 import { setSolo } from '../scene/sceneOps';
+import { MASTER_SELECTION_ID } from '../scene/sceneSession';
 import { collectionDataOf, sceneDataOf, trackDataOf } from '../scene/sceneTypes';
 import { createMeterChannelState, readStereoMeterDb, stepMeterChannel } from './meterBallistics';
 import { mixerGainPct } from './mixerDrag';
@@ -291,6 +292,7 @@ function MixerBody() {
               api={api}
               sceneId={scene.id}
               writable={writable}
+              selected={selectedId === MASTER_SELECTION_ID}
             />
           </div>
         </div>

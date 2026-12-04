@@ -13,7 +13,7 @@ import { NOTES_TYPE_ID } from '../dataBlocks/types/notes';
 import { RHYTHM_TYPE_ID } from '../dataBlocks/types/rhythm';
 import { barQuarters } from '../meterTime';
 import { addPopulatedObject, type QuickDataBlockTypeId } from '../scene/objectCreationOps';
-import type { OutlinerRow } from '../scene/outlinerRows';
+import { outlinerMasterRow, type OutlinerRow } from '../scene/outlinerRows';
 import type { SceneEvaluationResult } from '../scene/SceneEvaluationContext';
 import {
   addChildEmpty,
@@ -23,10 +23,12 @@ import {
   createScene,
   deleteSummary,
   renameBlock,
+  setMasterMute,
   setMute,
   toggleSceneSolo,
   type SceneOpResult,
 } from '../scene/sceneOps';
+import { MASTER_SELECTION_ID } from '../scene/sceneSession';
 import { objectDataOf } from '../scene/sceneTypes';
 import {
   addTrack,
@@ -37,6 +39,7 @@ import {
 import { useSceneEvaluationSlice } from '../scene/useScenePlayback';
 import { ShareLinkIcon } from './ArrangerTrackHeader';
 import { useOpenDataBlock } from './OpenDataBlockContext';
+import { OutlinerMasterRowView } from './OutlinerMasterRow';
 import { TRACK_COLOR, TabIcon, TrackIcon, tabColor } from './PropertiesTabs';
 import {
   NO_DESK,
@@ -468,6 +471,21 @@ function OutlinerBody() {
               }}
             />
           ))
+        )}
+        {scene !== null && (
+          <OutlinerMasterRowView
+            row={outlinerMasterRow(blocks, scene.id)}
+            selected={selectedId === MASTER_SELECTION_ID}
+            writable={writable}
+            onSelect={() => {
+              select(MASTER_SELECTION_ID);
+              treeRef.current?.focus();
+            }}
+            onMute={() => {
+              const next = !outlinerMasterRow(blocks, scene.id).mute;
+              report(editor.commit((list) => setMasterMute(list, scene.id, next)));
+            }}
+          />
         )}
       </div>
     </section>

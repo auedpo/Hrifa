@@ -1,6 +1,7 @@
 import type { StoredDataBlock } from '../dataBlocks/registry';
 import { compareRational, rational, type Rational } from '../musicalTime';
 import { computeSceneMixRouting } from './mixRouting';
+import { MASTER_SELECTION_ID } from './sceneSession';
 import {
   chainPlacement,
   collectionDataOf,
@@ -237,4 +238,19 @@ export function outlinerRows(blocks: readonly StoredDataBlock[], sceneId: string
   listCollection(rootId, 0, null, rootMute);
   listCollection(rootId, 0, null, rootMute, deferredReturns);
   return rows;
+}
+
+/** The Outliner's bottom "Master" row (M3b): selectable and mutable, never dragged, renamed or deleted. */
+export interface OutlinerMasterRow {
+  id: string;
+  name: 'Master';
+  mute: boolean;
+}
+
+export function outlinerMasterRow(
+  blocks: readonly StoredDataBlock[],
+  sceneId: string
+): OutlinerMasterRow {
+  const scene = sceneDataOf(blocks.find((block) => block.id === sceneId));
+  return { id: MASTER_SELECTION_ID, name: 'Master', mute: scene?.masterMute ?? false };
 }
