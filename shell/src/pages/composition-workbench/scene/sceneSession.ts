@@ -90,8 +90,10 @@ export function resolvePropertiesTab(
   if (live.includes(session.propertiesTab)) {
     return session.propertiesTab;
   }
+  // A track or the Master has its own tab: the last Collection tab says nothing about it (a track inside a
+  // collection would otherwise open on the Collection tab, M4 regression found by the arc gate).
   const last = kind === 'object' ? session.lastObjectTab : session.lastCollectionTab;
-  if (kind !== 'none' && live.includes(last)) {
+  if ((kind === 'object' || kind === 'collection') && live.includes(last)) {
     return last;
   }
   return kind === 'none' ? 'scene' : kind === 'master' ? 'track' : kind;
