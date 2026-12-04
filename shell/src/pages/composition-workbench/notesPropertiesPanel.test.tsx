@@ -263,7 +263,6 @@ describe('the notes properties panel', () => {
     expect(shown(field(/^Playback start/))).toBe(startText);
 
     await enterLoop('Length', 'nonsense');
-    await enterLoop('Length', '9.0.0');
     await enterLoop('Length', '0.0.0');
     // A Start at or after the data-block's end leaves no loop: refused.
     await enterLoop('Start', '3.1.1');
@@ -675,11 +674,49 @@ describe('the loop controls', () => {
     expect(current()).toMatchObject({ loopStart: rational(2), loopEnd: rational(4) });
     await enterLoop('Length', '1.2.0');
     expect(current().loopEnd).toEqual(rational(8));
+    // A loop that runs past the data-block's end makes the data-block that long too (M6).
     await enterLoop('Length', '1.3.0');
-    expect(current().loopEnd).toEqual(rational(8));
+    expect(current()).toMatchObject({ loopEnd: rational(9), length: rational(9) });
     // A data-block shorter than the loop's end is still refused.
     await enter(/^Length/, '1.0.0');
-    expect(current().length).toEqual(rational(8));
+    expect(current().length).toEqual(rational(9));
+  });
+
+  it('a loop longer than the data-block grows both, one undo restores both (M6)', async () => {
+    await open();
+    expect(current()).toMatchObject({ length: rational(4), loopEnd: rational(4) });
+    const changes = historyChangeCount();
+    await enterLoop('Length', '8.0.0');
+    expect(current()).toMatchObject({ length: rational(32), loopEnd: rational(32) });
+    expect(shown(field(/^Length/))).toBe('8.0.0.00');
+    expect(historyChangeCount()).toBeGreaterThan(changes);
+    act(() => undo());
+    expect(current()).toMatchObject({ length: rational(4), loopEnd: rational(4) });
+  });
+
+  it('a shorter loop changes nothing else: the length stays and the notes stay stored (M6)', async () => {
+    await open(legacyDataBlock());
+    const lengthBefore = current().length;
+    const items = desk.dataBlocks[0].payload.packet.items;
+    await enterLoop('Length', '0.2.0');
+    expect(current().loopEnd).toEqual(rational(2));
+    expect(current().length).toEqual(lengthBefore);
+    expect(desk.dataBlocks[0].payload.packet.items).toEqual(items);
+  });
+
+  it('scrubbing the loop length out past the data-block is one history step (M6)', async () => {
+    await open();
+    const box = loopField('Length');
+    fireEvent.pointerDown(box, { button: 0, clientX: 10, pointerId: 1 });
+    for (const x of [30, 60, 90]) {
+      fireEvent.pointerMove(box, { clientX: x, pointerId: 1 });
+    }
+    fireEvent.pointerUp(box, { button: 0, clientX: 90, pointerId: 1 });
+    const grown = current();
+    expect(grown.length).toEqual(grown.loopEnd);
+    expect(grown.length.numerator).toBeGreaterThan(4);
+    act(() => undo());
+    expect(current()).toMatchObject({ length: rational(4), loopEnd: rational(4) });
   });
 
   it('a Length edit reads the loop start from the latest packet, not the render', async () => {

@@ -222,6 +222,15 @@
   font-size: var(--mantine-font-size-md);
 }
 
+/* A row whose label is longer than the default 4.5rem ("Playback start"): one line, so it never spills onto the next row. */
+.fieldWide {
+  grid-template-columns: 6rem 1fr;
+}
+
+.fieldWide .fieldLabel {
+  white-space: nowrap;
+}
+
 .controls {
   align-items: center;
   display: flex;

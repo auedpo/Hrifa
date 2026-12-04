@@ -36,10 +36,10 @@ Audio path, limiter, pre/post fader, synth presets, playhead leading-edge cue (s
 ### M4: Properties tabs always present: DONE 2026-12-03, W-158 (Track and Collection separate tabs, all six always shown, inapplicable dimmed; a click in Outliner, Arranger or Mixer picks the tab, same-kind keeps it)
 ### M5: Clip edge drag: DONE 2026-12-03, W-160 (top half of the right edge = clip length, bottom half = data block loop length plus clip, one undo step; `dataBlocks/loopLength.ts`, `components/arrangerClipEdge.ts`)
 
-### M6: Loop length grows the data block
-- Scope: setting the loop length in the inspector longer than the data-block length makes both that length (1 mm block, loop 8 mm -> both 8 mm). A shorter loop changes nothing.
-- Consumer check: loop and data-block length readers (evaluator, Arranger, Properties, save); table before building.
-- Acceptance: [ ] test of the 1 mm / 8 mm example and the shorter case, [ ] undo restores both in one step
+### M6: Loop length grows the data block: DONE 2026-12-03, W-161 (Notes inspector Loop length longer than the block grows the block, one undo step; `notesLoopLengthChange` in `dataBlocks/loopLength.ts`)
+
+### M7: Rhythm blocks get the Notes block's data fields
+- Human (2026-12-03): "it should get the same fields as notes": Length, Playback start, Loop on, Loop start, Loop length (and the Notes panel's other rows). Today only Notes registers a Properties panel (`propertiesId: 'notes-properties'`, `dataBlocks/types/notes.ts:94`; Rhythm has none), and Rhythm playback honors only its length (`dataBlocks/types/rhythm.ts`), not a playback start or loop window (Notes does via `scene/notesWindow.ts`). Scenarios and the consumer check (rhythm evaluator, Arranger cycle, roll editor, save) are written and confirmed BEFORE building; reuse the Notes panel's rows, no new control kinds (W-155).
 - Human checkpoint after: yes
 
 ### Close

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Stack } from '@mantine/core';
 import { TextInput, Button } from '../../../ui';
 import type { PacketBlock } from '../dataBlock';
+import { notesLoopLengthChange } from '../dataBlocks/loopLength';
 import { registerDataBlockProperties } from '../dataBlockTypes';
 import { useDeskActions, useDeskStatus } from '../desk';
 import { addRational, compareRational, subtractRational, type Rational } from '../musicalTime';
@@ -124,7 +125,7 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
     info: string,
     onCommit: (value: Rational) => string | null
   ) => (
-    <div className={classes.field}>
+    <div className={`${classes.field} ${classes.fieldWide}`}>
       <span className={classes.fieldLabel}>{label}</span>
       <div className={classes.controls}>
         <PositionScrub
@@ -207,12 +208,10 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
           'length',
           subtractRational(properties.loopEnd, properties.loopStart),
           'Loop length as bars.beats.ticks.%.',
-          // The loop's length is a duration; the end stored is the start plus it.
+          // The loop's length is a duration; the end stored is the start plus it. A loop longer
+          // than the data-block makes the data-block that long too, in the same edit (one undo step).
           (length) =>
-            apply(
-              { loopEnd: addRational(latestProperties().loopStart, length) },
-              `${dataBlock.id}:loopLength`
-            )
+            apply(notesLoopLengthChange(latestProperties(), length), `${dataBlock.id}:loopLength`)
         )}
       </Stack>
       <PropertyField

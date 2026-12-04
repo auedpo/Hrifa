@@ -8,7 +8,7 @@ import {
   rationalToNumber,
   type Rational,
 } from '../musicalTime';
-import { editNotesProperties, readNotesProperties } from '../notesProperties';
+import { editNotesProperties, readNotesProperties, type NotesProperties } from '../notesProperties';
 import { defaultAuditionContext } from './auditionPlans';
 import type { AuditionContext, StoredDataBlock } from './registry';
 import { NOTES_TYPE_ID } from './types/notes';
@@ -21,6 +21,22 @@ export type LoopLengthResult = { ok: true; packet: DataPacket } | { ok: false; e
 
 /** The coalesce key of the loop length, shared with the Notes inspector's Loop length field. */
 export const loopLengthCoalesceKey = (blockId: string): string => `${blockId}:loopLength`;
+
+/**
+ * The Notes properties a loop length of `quarters` changes: the loop end, and the block length when
+ * the loop runs past it (M6 rule). A shorter loop leaves the length alone. The one place this growth
+ * rule lives; the Arranger edge and the Notes inspector both use it.
+ */
+export function notesLoopLengthChange(
+  current: Pick<NotesProperties, 'loopStart' | 'length'>,
+  quarters: Rational
+): Pick<NotesProperties, 'loopEnd' | 'length'> {
+  const loopEnd = addRational(current.loopStart, quarters);
+  return {
+    loopEnd,
+    length: compareRational(loopEnd, current.length) > 0 ? loopEnd : current.length,
+  };
+}
 
 /**
  * The packet with its loop length set to `quarters` (exact, in quarter notes), or the reason it
@@ -43,10 +59,10 @@ export function loopLengthPacket(
   }
   const packet = block.payload.packet;
   if (block.typeId === NOTES_TYPE_ID) {
-    const current = readNotesProperties(packet);
-    const loopEnd = addRational(current.loopStart, quarters);
-    const length = compareRational(loopEnd, current.length) > 0 ? loopEnd : current.length;
-    return editNotesProperties(packet, { loopOn: true, loopEnd, length });
+    return editNotesProperties(packet, {
+      loopOn: true,
+      ...notesLoopLengthChange(readNotesProperties(packet), quarters),
+    });
   }
   if (block.typeId === RHYTHM_TYPE_ID) {
     const pulse = rhythmPulseLength(packet, context.pulseUnit).quarterNotes;
