@@ -129,6 +129,7 @@ import {
 import { NotesEditorHeader } from './NotesEditorHeader';
 import { RadialRatioMenu } from './RadialRatioMenu';
 import { useNotesEditorKeyboard } from './useNotesEditorKeyboard';
+import { useNotesLoopBand } from './useNotesLoopBand';
 import { useRadialRatioSession } from './useRadialRatioSession';
 import classes from './NotesEditor.module.css';
 
@@ -559,6 +560,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         : undefined,
     [notesProperties]
   );
+  const onLoopChange = useNotesLoopBand(dataBlock.id);
   const blockMeter = notesProperties.timeSignature;
   const { numerator, denominator } = parseMeter(blockMeter);
   const barLength = (numerator * 4) / denominator;
@@ -1344,6 +1346,7 @@ function NotesEditorBody({ dataBlock, onChordAnchor }: DataBlockEditorProps) {
         onEntryVelocityChange={(velocity) => updatePreferences({ entryVelocity: velocity })}
         endMarker={extent > 0 ? extent : undefined}
         loopBand={loopBand}
+        onLoopChange={onLoopChange}
         playheadSource={playheadSource}
         isPlaying={isPlaying}
         onSeek={onSeek}

@@ -694,6 +694,61 @@ describe('the loop controls', () => {
     expect(current()).toMatchObject({ length: rational(4), loopEnd: rational(4) });
   });
 
+  describe('dragging the loop brace in the roll (64 px per quarter)', () => {
+    /** One pointer drag on the brace: down, two moves, up. `rect` is where jsdom has no layout. */
+    function dragBrace(fromX: number, toX: number, widthQuarters: number, leftQuarters = 0) {
+      const band = screen.getByTestId('roll-loop-band');
+      const left = leftQuarters * 64;
+      const width = widthQuarters * 64;
+      band.getBoundingClientRect = () =>
+        ({ left, top: 0, right: left + width, bottom: 6, width, height: 6 }) as DOMRect;
+      fireEvent.pointerDown(band, { button: 0, clientX: fromX, clientY: 3, pointerId: 7 });
+      fireEvent.pointerMove(band, {
+        button: 0,
+        clientX: (fromX + toX) / 2,
+        clientY: 3,
+        pointerId: 7,
+      });
+      fireEvent.pointerMove(band, { button: 0, clientX: toX, clientY: 3, pointerId: 7 });
+      fireEvent.pointerUp(band, { button: 0, clientX: toX, clientY: 3, pointerId: 7 });
+    }
+
+    it('the end edge writes loopEnd, the panel follows, and the drag is one undo step', async () => {
+      await open();
+      await enterLoop('Length', '0.3.0');
+      expect(current()).toMatchObject({ loopStart: rational(0), loopEnd: rational(3) });
+      dragBrace(190, 126, 3);
+      expect(current()).toMatchObject({ loopStart: rational(0), loopEnd: rational(2) });
+      expect(shown(loopField('Length'))).toBe('0.2.0.00');
+      act(() => undo());
+      expect(current()).toMatchObject({ loopStart: rational(0), loopEnd: rational(3) });
+    });
+
+    it('the body moves start and end together, keeping the length', async () => {
+      await open();
+      await enterLoop('Length', '0.2.0');
+      dragBrace(64, 128, 2);
+      expect(current()).toMatchObject({ loopStart: rational(1), loopEnd: rational(3) });
+      expect(shown(loopField('Start'))).toBe('1.2.1.00');
+      act(() => undo());
+      expect(current()).toMatchObject({ loopStart: rational(0), loopEnd: rational(2) });
+    });
+
+    it('a drag past the block clamps to its length and never grows it', async () => {
+      await open();
+      await enterLoop('Length', '0.3.0');
+      dragBrace(190, 1400, 3);
+      expect(current()).toMatchObject({ length: rational(4), loopEnd: rational(4) });
+      await enterLoop('Length', '0.2.0');
+      dragBrace(64, 1400, 2);
+      expect(current()).toMatchObject({
+        length: rational(4),
+        loopStart: rational(2),
+        loopEnd: rational(4),
+      });
+    });
+  });
+
   it('a shorter loop changes nothing else: the length stays and the notes stay stored (M6)', async () => {
     await open(legacyDataBlock());
     const lengthBefore = current().length;

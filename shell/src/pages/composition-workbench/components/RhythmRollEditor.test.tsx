@@ -4,7 +4,7 @@ import { CompositionSettingsProvider } from '../compositionSettings';
 import { dataBlockEditorFor } from '../dataBlockEditors';
 import { DATA_BLOCK_SCHEMA_VERSION } from '../dataBlocks/registry';
 import { DeskProvider, useDesk } from '../desk';
-import { resetHistory } from '../history';
+import { resetHistory, undo } from '../history';
 import { packet } from '../model';
 import { readNoteEditor } from '../noteEditorChannel';
 import { DataBlockOperatorsPanel } from './DataBlockOperatorsPanel';
@@ -197,5 +197,134 @@ describe('RhythmRollEditor for list | duration rhythm blocks', () => {
     fireEvent.pointerDown(firstNote, { clientX: 176, clientY: 11, pointerId: 4 });
     fireEvent.pointerUp(firstNote, { clientX: 176, clientY: 11, pointerId: 4 });
     expect(roll.querySelectorAll('[data-info]').length).toBe(countBeforeSplit + 1);
+  });
+});
+
+describe('RhythmRollEditor shows the block length and loop like the Notes editor', () => {
+  async function openRhythm(metadata: Record<string, unknown>) {
+    render(
+      <CompositionSettingsProvider>
+        <DeskProvider>
+          <Harness />
+        </DeskProvider>
+      </CompositionSettingsProvider>
+    );
+    await waitFor(() => expect(desk.loading).toBe(false));
+    act(() => {
+      desk.addDataBlock({
+        schemaVersion: DATA_BLOCK_SCHEMA_VERSION,
+        id: 'len-block',
+        typeId: 'rhythm',
+        name: 'Four quarters',
+        createdAt: '2026-12-03T00:00:00Z',
+        payload: {
+          kind: 'packet',
+          packet: {
+            ...packet(
+              'list',
+              'duration',
+              [1, 1, 1, 1].map((value, index) => ({ id: `h:${index}`, value, provenance: [] })),
+              [],
+              {},
+              {
+                role: 'interOnset',
+                frame: {
+                  topology: 'linear',
+                  unit: 'quarterNote',
+                  extent: 4,
+                  musicalExtent: { quarterNotes: { numerator: 4, denominator: 1 } },
+                },
+              }
+            ),
+            metadata,
+          },
+        },
+      });
+    });
+  }
+
+  it('draws the end of the length and the loop band (the shared roll props the Notes editor passes)', async () => {
+    await openRhythm({
+      rhythmWindow: {
+        start: { numerator: 0, denominator: 1 },
+        loopOn: true,
+        loopStart: { numerator: 1, denominator: 1 },
+        loopEnd: { numerator: 3, denominator: 1 },
+      },
+    });
+    expect(await screen.findByTestId('roll-end-line')).toBeInTheDocument();
+    const band = screen.getByTestId('roll-loop-band');
+    expect(band.style.width).not.toBe('');
+  });
+
+  describe('dragging the loop brace', () => {
+    const window = (loopStart: number, loopEnd: number) => ({
+      rhythmWindow: {
+        start: { numerator: 0, denominator: 1 },
+        loopOn: true,
+        loopStart: { numerator: loopStart, denominator: 1 },
+        loopEnd: { numerator: loopEnd, denominator: 1 },
+      },
+    });
+    const stored = () =>
+      desk.dataBlocks[0].payload.packet.metadata?.rhythmWindow as {
+        loopStart: { numerator: number };
+        loopEnd: { numerator: number };
+      };
+    function drag(fromX: number, toX: number, left: number, width: number) {
+      const band = screen.getByTestId('roll-loop-band');
+      band.getBoundingClientRect = () =>
+        ({ left, top: 0, right: left + width, bottom: 6, width, height: 6 }) as DOMRect;
+      fireEvent.pointerDown(band, { button: 0, clientX: fromX, clientY: 3, pointerId: 9 });
+      fireEvent.pointerMove(band, {
+        button: 0,
+        clientX: (fromX + toX) / 2,
+        clientY: 3,
+        pointerId: 9,
+      });
+      fireEvent.pointerMove(band, { button: 0, clientX: toX, clientY: 3, pointerId: 9 });
+      fireEvent.pointerUp(band, { button: 0, clientX: toX, clientY: 3, pointerId: 9 });
+    }
+    /** The roll's pixels per quarter, read from the drawn band (1 to 3 quarters). */
+    async function pxPerQuarter() {
+      const band = await screen.findByTestId('roll-loop-band');
+      return parseFloat(band.style.width) / 2;
+    }
+
+    it('the end edge writes the rhythm window and one undo restores it', async () => {
+      await openRhythm(window(1, 3));
+      const px = await pxPerQuarter();
+      drag(3 * px - 2, 2 * px - 2, px, 2 * px);
+      expect(stored().loopEnd.numerator).toBe(2);
+      expect(stored().loopStart.numerator).toBe(1);
+      act(() => undo());
+      expect(stored().loopEnd.numerator).toBe(3);
+    });
+
+    it('the body moves the whole loop and a drag past the block clamps to its length', async () => {
+      await openRhythm(window(0, 2));
+      const px = await pxPerQuarter();
+      drag(px, 2 * px, 0, 2 * px);
+      expect(stored().loopStart.numerator).toBe(1);
+      expect(stored().loopEnd.numerator).toBe(3);
+      const band = screen.getByTestId('roll-loop-band');
+      const left = parseFloat(band.style.left);
+      drag(left + px, left + 50 * px, left, 2 * px);
+      expect(stored().loopStart.numerator).toBe(2);
+      expect(stored().loopEnd.numerator).toBe(4);
+    });
+  });
+
+  it('draws no loop band while Looping is off, but still draws the end of the length', async () => {
+    await openRhythm({
+      rhythmWindow: {
+        start: { numerator: 0, denominator: 1 },
+        loopOn: false,
+        loopStart: { numerator: 0, denominator: 1 },
+        loopEnd: { numerator: 4, denominator: 1 },
+      },
+    });
+    expect(await screen.findByTestId('roll-end-line')).toBeInTheDocument();
+    expect(screen.queryByTestId('roll-loop-band')).toBeNull();
   });
 });

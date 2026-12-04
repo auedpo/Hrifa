@@ -67,7 +67,7 @@ export function contentExtent(packet: DataPacket): number {
   return packet.items.reduce((end, item) => Math.max(end, eventEnd(item.value)), 0);
 }
 
-function fromQuarters(value: number): Rational {
+export function fromQuarters(value: number): Rational {
   // Frames written by this app are exact; any other float is approximated on the tick grid.
   return Number.isInteger(value)
     ? rational(value)

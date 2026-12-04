@@ -23,8 +23,12 @@ import {
   useDataBlockSlot,
   useOptionalDataBlockEditorSession,
 } from '../DataBlockEditorSessionProvider';
+import { editRhythmProperties, readRhythmProperties } from '../dataBlocks/rhythmProperties';
+import { rhythmFrameLength } from '../dataBlocks/types/rhythm';
 import { registerDataBlockEditor, type DataBlockEditorProps } from '../dataBlockTypes';
 import { useDeskActions, useDeskStatus } from '../desk';
+import type { DataPacket } from '../model';
+import { rationalToNumber, type Rational } from '../musicalTime';
 import { publishEditorChannel, withdrawEditorChannel } from '../noteEditorChannel';
 import { GRID_OPTIONS, useNoteEditorPreferences } from '../noteEditorPreferences';
 import { newNoteItemId } from '../notesEdits';
@@ -48,6 +52,7 @@ import {
 import { useEditorPlayhead } from '../scene/useEditorPlayhead';
 import { parseMeter, transportPulse } from '../transport';
 import { gridSourceFor, NOTE_EDITOR_TIME_ZOOM } from './NotesEditor';
+import { useLoopBandEdit, type LoopFields } from './useLoopBandEdit';
 import classes from './NotesEditor.module.css';
 
 /** Editor id bound by `rhythm` data-blocks (`dataBlocks/types/rhythm.ts`). */
@@ -148,6 +153,47 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
     () => rhythmPacketToRoll(packet, fallbackPulse, { minLanes: 1 }),
     [packet, fallbackPulse]
   );
+  // The Notes editor's own roll props (NotesEditor.tsx:551-561): `endMarker` draws the end line and the dimmed
+  // area after the length, `loopBand` the loop brace on the ruler (only while Looping is on).
+  const frameLength = useMemo(
+    () => rhythmFrameLength(packet, fallbackPulse),
+    [packet, fallbackPulse]
+  );
+  const endMarker = frameLength === null ? undefined : rationalToNumber(frameLength);
+  const loopBand = useMemo(() => {
+    if (frameLength === null) {
+      return undefined;
+    }
+    const properties = readRhythmProperties(packet, frameLength);
+    return properties.loopOn
+      ? {
+          start: rationalToNumber(properties.loopStart),
+          end: rationalToNumber(properties.loopEnd),
+        }
+      : undefined;
+  }, [packet, frameLength]);
+
+  // A drag of the brace writes the loop through the Properties panel's edit (one undo step per drag).
+  const readLoop = useCallback(
+    (p: DataPacket): LoopFields | null => {
+      const length = rhythmFrameLength(p, fallbackPulse);
+      if (length === null) {
+        return null;
+      }
+      const { loopStart, loopEnd } = readRhythmProperties(p, length);
+      return { length, loopStart, loopEnd };
+    },
+    [fallbackPulse]
+  );
+  const writeLoop = useCallback(
+    (p: DataPacket, fields: LoopFields, loop: { start: Rational; end: Rational }) =>
+      editRhythmProperties(p, fields.length, fallbackPulse, {
+        loopStart: loop.start,
+        loopEnd: loop.end,
+      }),
+    [fallbackPulse]
+  );
+  const onLoopChange = useLoopBandEdit(dataBlock.id, readLoop, writeLoop);
 
   const activeRatioGrid = useMemo(
     () => parseRatioGrid(preferences.ratioGrid),
@@ -611,6 +657,9 @@ function RhythmRollEditorBody({ dataBlock }: DataBlockEditorProps) {
           onSeek={onSeek}
           notes={rolled.notes}
           duration={rolled.durationQuarters}
+          endMarker={endMarker}
+          loopBand={loopBand}
+          onLoopChange={onLoopChange}
           gridLines={gridLines}
           view={view}
           onViewChange={setView}

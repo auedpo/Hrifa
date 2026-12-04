@@ -40,6 +40,8 @@ Audio path, limiter, pre/post fader, synth presets, playhead leading-edge cue (s
 
 ### M7: Rhythm blocks get the Notes block's data fields: DONE 2026-12-03, W-162 (stored `metadata.rhythmWindow`, window playback like Notes, rhythm Properties panel with the Notes rows via `components/PropertyRows.tsx`; the roll editor drawing is M8)
 
+### M8: Data-block editors show length and loop: DONE 2026-12-04, W-163 (rhythm roll shows the end line, dimmed area and loop brace through the shared roll's `endMarker`/`loopBand`; the brace is draggable in the Notes and Rhythm editors through `onLoopChange`, `components/useLoopBandEdit.ts`)
+
 ### Close
 - Ask the human for the arc-end gate (`node scripts/gate-receipt.mjs check:workbench --arc workbench`), update `docs/` for user-visible changes, archive as `old/ARC.etude-fixes.md` / `old/PROGRESS.etude-fixes.md`.
 
