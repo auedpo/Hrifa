@@ -24,6 +24,7 @@ import {
   type AuditionSettings,
   type StoredDataBlock,
 } from '../registry';
+import { rhythmPlayWindow, windowEvents } from '../rhythmWindow';
 import { emptyPacket, packetBlock, refuseWhenEmpty } from './blank';
 
 export const RHYTHM_TYPE_ID = 'rhythm';
@@ -50,6 +51,38 @@ export function rhythmPulseLength(source: DataPacket, fallback: MusicalDuration)
     }
   }
   return fallback;
+}
+
+/** The block's length in quarters from its frame, or null when the frame has none. */
+export function rhythmFrameLength(source: DataPacket, pulseUnit: MusicalDuration): Rational | null {
+  const musical = source.frame?.musicalExtent?.quarterNotes;
+  if (musical && musical.numerator > 0) {
+    return musical;
+  }
+  const extent = source.frame?.extent;
+  if (extent !== undefined && Number.isFinite(extent) && extent > 0) {
+    const len = multiplyRational(
+      rhythmPulseLength(source, pulseUnit).quarterNotes,
+      rationalFromNumber(extent)
+    );
+    return len.numerator > 0 ? len : null;
+  }
+  return null;
+}
+
+/**
+ * What plays of a block: its stored window when it has one (the Notes rule, see `rhythmWindow.ts`),
+ * else everything inside its length.
+ */
+function playable(
+  source: DataPacket,
+  events: MusicalPerformanceEvent[],
+  cycle: Rational
+): { events: MusicalPerformanceEvent[]; cycle: Rational } {
+  const win = rhythmPlayWindow(source, cycle);
+  return win
+    ? { events: windowEvents(trimToCycle(events, cycle), win), cycle: win.length }
+    : { events: trimToCycle(events, cycle), cycle };
 }
 
 /**
@@ -145,9 +178,10 @@ function buildRhythm(
         };
       })
       .sort((x, y) => compareRational(x.at.quarterNotes, y.at.quarterNotes));
-    const cycleLength = { quarterNotes: cycleQuarters };
+    const shown = playable(source, events, cycleQuarters);
+    const cycleLength = { quarterNotes: shown.cycle };
     return {
-      plan: musicalPlanOf(block, trimToCycle(events, cycleQuarters), cycleLength, []),
+      plan: musicalPlanOf(block, shown.events, cycleLength, []),
       cycleLength,
       label: auditionLabel(block),
     };
@@ -184,9 +218,10 @@ function buildRhythm(
       return { ...event, at: { quarterNotes: at }, busId: 'preview' };
     })
     .sort((x, y) => compareRational(x.at.quarterNotes, y.at.quarterNotes));
-  const cycleLength = { quarterNotes: cycleQuarters };
+  const shown = playable(source, events, cycleQuarters);
+  const cycleLength = { quarterNotes: shown.cycle };
   return {
-    plan: musicalPlanOf(block, trimToCycle(events, cycleQuarters), cycleLength, realized.warnings),
+    plan: musicalPlanOf(block, shown.events, cycleLength, realized.warnings),
     cycleLength,
     label: auditionLabel(block),
   };
@@ -212,6 +247,7 @@ export function registerRhythmType() {
       packetBlock(RHYTHM_TYPE_ID, request, emptyPacket('list', 'duration', { role: 'interOnset' })),
     preview: 'rhythm-bars',
     editorId: 'rhythm-roll',
+    propertiesId: 'rhythm-properties',
     operators: rhythmOperators,
     auditionControls: ['loop'],
     audition: { refuse: refuseWhenEmpty, build: buildRhythm },

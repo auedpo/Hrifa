@@ -2,13 +2,14 @@
 
 ## Status
 - Arc: workbench / etude-fixes (`arcs/workbench`)
-- Current milestone: M7 (M5 and M6 confirmed by the human 2026-12-03)
-- State: M6 committed (W-161); M7 scenarios to write and confirm
+- Current milestone: M8 (rhythm roll editor shows the loop brace, loop length and dimmed end like the Notes editor; M7 confirmed)
+- State: M7 committed (W-162); M8 to scope
 
 ## Log
 | Milestone | Result | Test status | Notes / decisions made |
 | --------- | ------ | ----------- | ---------------------- |
 | M3 | DONE 2026-12-03, W-157, human: "good! confirmed". Human answers: master is "just a track", controls only on the track tab, double-click opens device chain. M3a ~88k, M3b ~100k | Mix 3/3, ChannelStrip 2/2, redrawGuard 4/4, Arranger 28, Mixer 3, ScenePanels 27, typecheck exit 0, boundaries ok (orchestrator re-ran the first three plus typecheck/boundaries) | New OutlinerMasterRow.tsx; ArrangerPanel.tsx +1 line |
+| M7 | DONE 2026-12-03, W-162, human: "good". M7a (rhythmWindow.ts, ~55k) + M7b rhythm panel (PropertyRows.tsx shared rows, ~80k) | rhythmWindow 8, rhythmPropertiesPanel 5, notesPropertiesPanel 30, loopLength 7, types 33, audition 36, evaluateScene 40, rhythmPacketEdits 14, loopEdge 4; orchestrator re-ran rhythmWindow, rhythmPropertiesPanel, typecheck, boundaries | Rhythm with modifiers not windowed; a rhythm with no stored window shows Looping on |
 | M6 | DONE 2026-12-03, W-161, human: "looks good". Builder ~40k. Also fixed the Notes panel label column ("Playback start" wrapped onto the Looping button, `.fieldWide`) | notesPropertiesPanel 30, loopLength 7, typecheck, boundaries, stylelint on the css (orchestrator re-ran panel test + stylelint) | Typing a longer loop length used to clamp; it now grows the block |
 | M5 | DONE 2026-12-03, W-160, human: "ok onto m6". M5a op `dataBlocks/loopLength.ts` (~85k), M5b edge zones `arrangerClipEdge.ts` (~60k) | loopLength 7, loopEdge 4, Arranger 28, lanes 17, playStart 11, types 33, audition 36, evaluateScene 40; orchestrator re-ran loopLength, loopEdge, typecheck | bottom zone cursor col-resize (no loop cursor in repo); alias edits the shared block |
 | M4 | DONE 2026-12-03, W-158, human: "i think that works for me". Separate Track and Collection tabs (human choice). Builder ~125k | m4 ts 4, m4 tsx 5, mix 3, ScenePanels 27, inspectorParity 3, redraw 18, redrawGuard 4; orchestrator re-ran m4 tsx, typecheck, boundaries | Breadcrumb click switches tab, keeps selection; root-level track hides Collection tab |
@@ -34,4 +35,4 @@ G1 locks (check-boundaries.mjs, ui-controls-baseline.json, .claude hooks and bot
 - Pre/post fader default proposed: post-fader, with a Pre/Post toggle per send (second arc).
 
 ## Next action
-M7: write scenarios + consumer check for giving Rhythm blocks the Notes fields (Length, Playback start, Loop on, Loop start, Loop length), get the human's confirmation, then builders (rhythm window in evaluator first, then the rhythm Properties panel reusing NotesPropertiesPanel rows). After M7: ask the human for the arc-end gate (gate-receipt.mjs), docs update, archive.
+M8: the rhythm data-block editor must show loop length, loop brace and the dimmed area after the length exactly as the Notes editor does (reuse the Notes editor's named components, invent nothing). Scout where they live, scenarios, builders. Then the arc-end gate ask (gate-receipt.mjs, human's yes), docs, archive, delete HANDOFF.md. Backlog candidate (not yet written): rhythm to notes with a drum mapping.

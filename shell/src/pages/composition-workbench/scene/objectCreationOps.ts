@@ -6,9 +6,10 @@ import {
   type AuditionContext,
   type StoredDataBlock,
 } from '../dataBlocks/registry';
+import { rhythmPlayWindow } from '../dataBlocks/rhythmWindow';
 import { NOTES_TYPE_ID } from '../dataBlocks/types/notes';
-import { RHYTHM_TYPE_ID, rhythmPulseLength } from '../dataBlocks/types/rhythm';
-import { multiplyRational, rational, rationalFromNumber, type Rational } from '../musicalTime';
+import { RHYTHM_TYPE_ID, rhythmFrameLength } from '../dataBlocks/types/rhythm';
+import { rational, type Rational } from '../musicalTime';
 import {
   DEFAULT_TIME_SIGNATURE,
   hasNotesProperties,
@@ -44,15 +45,10 @@ export function defaultDurationOfBlock(
     }
   }
   if (block.typeId === RHYTHM_TYPE_ID) {
-    const musical = packet.frame?.musicalExtent?.quarterNotes;
-    if (musical && musical.numerator > 0) {
-      return musical;
-    }
-    const extent = packet.frame?.extent;
-    if (extent !== undefined && Number.isFinite(extent) && extent > 0) {
-      const pulse = rhythmPulseLength(packet, context.pulseUnit);
-      const len = multiplyRational(pulse.quarterNotes, rationalFromNumber(extent));
-      return len.numerator > 0 ? len : null;
+    const len = rhythmFrameLength(packet, context.pulseUnit);
+    if (len) {
+      // A stored window (Playback start, Loop) decides the cycle, like Notes.
+      return rhythmPlayWindow(packet, len)?.length ?? len;
     }
   }
   const built = auditionBlock(block, defaultAuditionSettings, undefined, context);

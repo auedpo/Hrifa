@@ -1,18 +1,14 @@
+import type { PacketBlock } from '../dataBlock';
 import type { DataPacket } from '../model';
-import {
-  addRational,
-  compareRational,
-  multiplyRational,
-  musicalDuration,
-  rational,
-  rationalToNumber,
-  type Rational,
-} from '../musicalTime';
+import { addRational, compareRational, rational, type Rational } from '../musicalTime';
 import { editNotesProperties, readNotesProperties, type NotesProperties } from '../notesProperties';
+import { auditionBlock } from './audition';
 import { defaultAuditionContext } from './auditionPlans';
-import type { AuditionContext, StoredDataBlock } from './registry';
+import { defaultAuditionSettings, type AuditionContext, type StoredDataBlock } from './registry';
+import { withRhythmLength } from './rhythmProperties';
+import { readRhythmWindow, RHYTHM_WINDOW_KEY, withRhythmWindow } from './rhythmWindow';
 import { NOTES_TYPE_ID } from './types/notes';
-import { RHYTHM_TYPE_ID, rhythmPulseLength } from './types/rhythm';
+import { RHYTHM_TYPE_ID, rhythmFrameLength } from './types/rhythm';
 
 /** The history operation name; the same one the Notes inspector writes its fields under. */
 export const LOOP_LENGTH_OPERATION = 'edit-properties';
@@ -65,25 +61,46 @@ export function loopLengthPacket(
     });
   }
   if (block.typeId === RHYTHM_TYPE_ID) {
-    const pulse = rhythmPulseLength(packet, context.pulseUnit).quarterNotes;
-    const quarterUnit = packet.frame?.unit === 'quarterNote';
-    const extent = quarterUnit
-      ? quarters
-      : multiplyRational(quarters, rational(pulse.denominator, pulse.numerator));
-    return {
-      ok: true,
-      packet: {
-        ...packet,
-        frame: {
-          topology: 'linear',
-          ...packet.frame,
-          extent: rationalToNumber(extent),
-          musicalExtent: musicalDuration(quarters.numerator, quarters.denominator),
-        },
-      },
-    };
+    return rhythmLoopLengthPacket(block as PacketBlock, packet, quarters, context);
   }
   return { ok: false, error: 'This kind of data-block has no loop length.' };
+}
+
+/**
+ * Rhythm: the same window fields and growth rule as Notes (`rhythmWindow.ts`): the loop is on and runs
+ * from its start for `quarters`; the block's length (the frame's, the pulse kept) grows when the loop
+ * end is past it. A block with no frame length gets its content's length written first, like Notes
+ * freezing an old block.
+ */
+function rhythmLoopLengthPacket(
+  block: PacketBlock,
+  packet: DataPacket,
+  quarters: Rational,
+  context: AuditionContext
+): LoopLengthResult {
+  let fullLength = rhythmFrameLength(packet, context.pulseUnit);
+  if (!fullLength) {
+    const { [RHYTHM_WINDOW_KEY]: _window, ...metadata } = packet.metadata ?? {};
+    const whole = auditionBlock(
+      { ...block, payload: { kind: 'packet', packet: { ...packet, metadata } } },
+      defaultAuditionSettings,
+      undefined,
+      context
+    );
+    fullLength = whole.ok ? whole.cycleLength.quarterNotes : null;
+  }
+  const zero = rational(0);
+  const known = fullLength ?? quarters;
+  const fields = readRhythmWindow(packet, known) ?? {
+    start: zero,
+    loopOn: true,
+    loopStart: zero,
+    loopEnd: known,
+  };
+  const loopEnd = addRational(fields.loopStart, quarters);
+  const length = compareRational(loopEnd, known) > 0 ? loopEnd : known;
+  const framed = withRhythmLength(packet, length, context.pulseUnit);
+  return { ok: true, packet: withRhythmWindow(framed, { ...fields, loopOn: true, loopEnd }) };
 }
 
 /** The part of the desk context the op needs (`useDeskActions()` has both). */

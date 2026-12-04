@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 // `registerDataBlockProperties`), so every built-in panel is imported here.
 import './components/NotesEditor';
 import './components/NotesPropertiesPanel';
+import './components/RhythmPropertiesPanel';
 import './components/RhythmRollEditor';
 import './components/SequenceEditor';
 import type { PacketBlock } from './dataBlock';

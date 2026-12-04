@@ -38,9 +38,7 @@ Audio path, limiter, pre/post fader, synth presets, playhead leading-edge cue (s
 
 ### M6: Loop length grows the data block: DONE 2026-12-03, W-161 (Notes inspector Loop length longer than the block grows the block, one undo step; `notesLoopLengthChange` in `dataBlocks/loopLength.ts`)
 
-### M7: Rhythm blocks get the Notes block's data fields
-- Human (2026-12-03): "it should get the same fields as notes": Length, Playback start, Loop on, Loop start, Loop length (and the Notes panel's other rows). Today only Notes registers a Properties panel (`propertiesId: 'notes-properties'`, `dataBlocks/types/notes.ts:94`; Rhythm has none), and Rhythm playback honors only its length (`dataBlocks/types/rhythm.ts`), not a playback start or loop window (Notes does via `scene/notesWindow.ts`). Scenarios and the consumer check (rhythm evaluator, Arranger cycle, roll editor, save) are written and confirmed BEFORE building; reuse the Notes panel's rows, no new control kinds (W-155).
-- Human checkpoint after: yes
+### M7: Rhythm blocks get the Notes block's data fields: DONE 2026-12-03, W-162 (stored `metadata.rhythmWindow`, window playback like Notes, rhythm Properties panel with the Notes rows via `components/PropertyRows.tsx`; the roll editor drawing is M8)
 
 ### Close
 - Ask the human for the arc-end gate (`node scripts/gate-receipt.mjs check:workbench --arc workbench`), update `docs/` for user-visible changes, archive as `old/ARC.etude-fixes.md` / `old/PROGRESS.etude-fixes.md`.

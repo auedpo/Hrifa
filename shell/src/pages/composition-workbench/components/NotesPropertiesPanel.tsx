@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Stack } from '@mantine/core';
-import { TextInput, Button } from '../../../ui';
+import { TextInput } from '../../../ui';
 import type { PacketBlock } from '../dataBlock';
 import { notesLoopLengthChange } from '../dataBlocks/loopLength';
 import { registerDataBlockProperties } from '../dataBlockTypes';
@@ -13,8 +13,7 @@ import {
   type NotesProperties,
 } from '../notesProperties';
 import { formatMeterText, parseMeterText } from '../transport';
-import { PositionScrub } from './PositionScrub';
-import classes from './ScenePanels.module.css';
+import { LoopingButton, TimeField } from './PropertyRows';
 
 /** The operator name of a property edit. Not a hand edit: each one is a version of its own. */
 export const NOTES_PROPERTIES_OPERATION = 'edit-properties';
@@ -125,23 +124,17 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
     info: string,
     onCommit: (value: Rational) => string | null
   ) => (
-    <div className={`${classes.field} ${classes.fieldWide}`}>
-      <span className={classes.fieldLabel}>{label}</span>
-      <div className={classes.controls}>
-        <PositionScrub
-          key={`${key}:${meter}`}
-          aria-label={ariaLabel}
-          className={classes.grow}
-          kind={kind}
-          meter={meter}
-          value={value}
-          disabled={disabled}
-          info={info}
-          // A refused entry leaves the box showing the last valid value; no message is kept (W-148).
-          onCommit={onCommit}
-        />
-      </div>
-    </div>
+    <TimeField
+      fieldKey={key}
+      label={label}
+      ariaLabel={ariaLabel}
+      kind={kind}
+      meter={meter}
+      value={value}
+      disabled={disabled}
+      info={info}
+      onCommit={onCommit}
+    />
   );
 
   if (!applies) {
@@ -169,16 +162,12 @@ export function NotesPropertiesPanel({ dataBlock }: { dataBlock: PacketBlock }) 
         (start) => apply({ start }, `${dataBlock.id}:start`)
       )}
       <Stack gap="xs" role="group" aria-label="Loop">
-        <Button
-          // On is the accent fill (a switch-class control); off is the plain outlined button.
-          variant={properties.loopOn ? 'filled' : 'default'}
-          aria-pressed={properties.loopOn}
+        <LoopingButton
+          on={properties.loopOn}
           disabled={disabled}
           // The latest packet, like the fields: a render that has not caught up cannot flip it back.
-          onClick={() => apply({ loopOn: !latestProperties().loopOn })}
-        >
-          Looping
-        </Button>
+          onToggle={() => apply({ loopOn: !latestProperties().loopOn })}
+        />
         {timeField(
           'loopStart',
           'Start',
